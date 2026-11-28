@@ -9,7 +9,7 @@ namespace TestNoDebugRestart
 
 class Program
 {
-    static void Main(string[] args)
+    static int Main(string[] args)
     {
         // first checkpoint (initialization) must provide "init" as id
         Label.Checkpoint("init", "restart_on_sleep_test",
@@ -32,7 +32,7 @@ class Program
                 Context Context = (Context)context;
                 Context.Restart(@"__FILE__:__LINE__");
                 Context.WasExit(@"__FILE__:__LINE__", checkExitCode: 1);
-                Context.WasExit(@"__FILE__:__LINE__");
+                Context.WasExit(@"__FILE__:__LINE__", checkExitCode: 5);
             });
 
         Label.Checkpoint("restart_after_exit_test", "finish",
@@ -40,7 +40,7 @@ class Program
             {
                 Context Context = (Context)context;
                 Context.Restart(@"__FILE__:__LINE__");
-                Context.WasExit(@"__FILE__:__LINE__");
+                Context.WasExit(@"__FILE__:__LINE__", checkExitCode: 5);
             });
 
         // last checkpoint must provide "finish" as id or empty string ("") as next checkpoint id
@@ -50,6 +50,8 @@ class Program
                 Context Context = (Context)context;
                 Context.DebuggerExit(@"__FILE__:__LINE__");
             });
+
+        return 5;
     }
 }
 }

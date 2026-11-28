@@ -72,6 +72,7 @@ Upcoming changes compared to the previous version.
 - Fixed case-sensitive source path comparison in the PDB lookup when `CASE_INSENSITIVE_FILENAME_COLLISION` is enabled.
 - Fixed a library handle leak in `DbgShim` when an entry point lookup fails, and `DbgShim` being silently left half-initialized with null entry points when the executable path contains no directory separator; it now throws instead.
 - Fixed the child process I/O redirection starting the child process even when the standard streams could not be redirected: the process is no longer launched in that case.
+- Fixed data races in the Linux process exit watcher (`waitpid` hook): the tracked PID, exit code and stop flag are now atomic, the watcher is woken up immediately on cleanup instead of waiting for the next poll, and the process exit is reported only once.
 
 
 <br>

@@ -16,7 +16,7 @@ namespace dncdbg::WaitpidHook
 
 void SetupTrackingPID(pid_t pid);
 void SetupTrackingHook(pid_t pid, std::function<void(int)> exitProcess);
-int GetExitCode();
+[[nodiscard]] int GetExitCode() noexcept;
 void Cleanup();
 
 } // namespace dncdbg::WaitpidHook
