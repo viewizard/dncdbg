@@ -103,11 +103,11 @@ int
     main(int argc, char *argv[])
 {
 #if defined(FEATURE_PAL) && !defined(__APPLE__)
-    // std::mbstowcs(), std::towupper() and std::wcstombs() (see ToUppercase()
+    // std::mbrtowc(), std::towupper() and std::wcrtomb() (see ToUppercase()
     // in utils/utftoupper_unix.cpp) need a UTF-8-capable LC_CTYPE locale. Try
     // the locale from the environment first, but do not trust the result:
     // setlocale(LC_ALL, "") can fail on systems with no locales generated at
-    // all (e.g. a minimal Ubuntu chroot), and, on glibc, it can also succeed
+    // all (e.g. a minimal Ubuntu chroot), and on glibc it can also succeed
     // while selecting the ASCII-only "C" locale (e.g. a Docker container with
     // `LANG` unset). Therefore, verify the codeset of the applied locale and,
     // when it is not UTF-8, fall back to the "C.UTF-8" locale (built into
@@ -115,8 +115,8 @@ int
     // last resort, to the plain "C" locale, which is guaranteed to succeed by
     // the ISO C standard. Only a failure to select the latter (not expected in
     // practice) is treated as fatal. Note: with the plain "C" locale,
-    // ToUppercase() handles ASCII input only and returns its input unchanged
-    // otherwise, so the program keeps working in either case.
+    // ToUppercase() uppercases ASCII letters only and returns non-ASCII input
+    // unchanged, so the program keeps working in either case.
     const bool utf8Locale = std::setlocale(LC_ALL, "") != nullptr &&
                             std::strcmp(nl_langinfo(CODESET), "UTF-8") == 0;
     if (!utf8Locale && std::setlocale(LC_ALL, "C.UTF-8") == nullptr)

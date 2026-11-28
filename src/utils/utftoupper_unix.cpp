@@ -6,54 +6,100 @@
 
 #include "utils/utftoupper.h"
 #include "utils/logger.h"
-#include <vector>
+#include <algorithm>
+#include <array>
+#include <climits> // MB_LEN_MAX NOLINT(misc-include-cleaner)
+#include <cwchar>
+#include <cwctype>
+#include <string_view>
 
 namespace dncdbg
 {
 
-std::string ToUppercase(const std::string &input)
+std::string ToUppercase(std::string_view input)
 {
     if (input.empty())
     {
-        return input;
+        return {};
+    }
+
+    // Locate the first non-ASCII byte in a single pass. The leading ASCII
+    // prefix (the common case for source file paths) is uppercased directly,
+    // without invoking the locale-dependent multibyte conversion functions.
+    static constexpr unsigned char asciiLimit = 0x80;
+    const auto firstNonAscii = std::find_if(input.cbegin(), input.cend(),
+        [](char ch)
+        {
+            return static_cast<unsigned char>(ch) >= asciiLimit;
+        });
+    const auto asciiLength = static_cast<std::size_t>(firstNonAscii - input.cbegin());
+
+    std::string output;
+    output.reserve(input.size());
+
+    for (const char ch : input.substr(0, asciiLength))
+    {
+        output.push_back(static_cast<char>(ch >= 'a' && ch <= 'z' ? ch - ('a' - 'A') : ch));
+    }
+
+    if (asciiLength == input.size())
+    {
+        return output;
     }
 
     static constexpr auto retError = static_cast<std::size_t>(-1);
+    static constexpr auto retIncomplete = static_cast<std::size_t>(-2);
 
-    // Step 1: Convert UTF-8 to wide string (UTF-32)
-    const std::size_t wideSize = std::mbstowcs(nullptr, input.c_str(), 0);
-    if (wideSize == retError)
-    {
-        LOGE(log << "std::mbstowcs (size calculation)");
-        return input;
-    }
+    // Convert one multibyte character at a time, so no intermediate
+    // wide-character buffer is needed. Using explicit std::mbstate_t objects
+    // keeps the function reentrant, unlike mbstowcs() and wcstombs(), which
+    // rely on shared internal conversion state.
+    std::mbstate_t inState{};
+    std::mbstate_t outState{};
 
-    std::vector<wchar_t> wideBuf(wideSize + 1, L'\0');
-    if (retError == std::mbstowcs(wideBuf.data(), input.c_str(), wideBuf.size()))
-    {
-        LOGE(log << "std::mbstowcs (conversion)");
-        return input;
-    }
+    const char *src = input.data() + asciiLength;
+    const char *const srcEnd = input.data() + input.size();
 
-    // Step 2: Convert wide string to uppercase using std::towupper
-    for (std::size_t i = 0; i < wideSize; ++i)
-    {
-        wideBuf.at(i) = static_cast<wchar_t>(std::towupper(wideBuf.at(i)));
-    }
+    wchar_t wc = L'\0';
+    std::array<char, MB_LEN_MAX> mb{};
 
-    // Step 3: Convert uppercase wide string back to UTF-8
-    const std::size_t utf8Size = std::wcstombs(nullptr, wideBuf.data(), 0);
-    if (utf8Size == retError)
+    while (src < srcEnd)
     {
-        LOGE(log << "std::wcstombs (size calculation)");
-        return input;
-    }
+        const auto ch = static_cast<unsigned char>(*src);
 
-    std::string output(utf8Size, '\0');
-    if (retError == std::wcstombs(output.data(), wideBuf.data(), output.size() + 1))
-    {
-        LOGE(log << "std::wcstombs (conversion)");
-        return input;
+        // An ASCII byte is a complete single-byte character when both conversion
+        // states are initial, so it can be uppercased and appended directly,
+        // without the wide-character round trip.
+        if (ch < asciiLimit && std::mbsinit(&inState) != 0 && std::mbsinit(&outState) != 0)
+        {
+            output.push_back(static_cast<char>(ch >= 'a' && ch <= 'z' ? ch - ('a' - 'A') : ch));
+            ++src;
+            continue;
+        }
+
+        const std::size_t len = std::mbrtowc(&wc, src, static_cast<std::size_t>(srcEnd - src), &inState);
+
+        if (len == retError || len == retIncomplete)
+        {
+            LOGE(log << "std::mbrtowc");
+            return std::string{input};
+        }
+
+        // A return value of 0 means that a null wide character was stored and
+        // one input byte (the null byte) was consumed.
+        src += (len == 0) ? 1 : len;
+
+        wc = static_cast<wchar_t>(std::towupper(static_cast<std::wint_t>(wc)));
+
+        const std::size_t outLen = std::wcrtomb(mb.data(), wc, &outState);
+
+        if (outLen == retError)
+        {
+            LOGE(log << "std::wcrtomb");
+            return std::string{input};
+        }
+
+        output.append(mb.data(), outLen);
     }
 
     return output;

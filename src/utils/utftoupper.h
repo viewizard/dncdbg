@@ -6,12 +6,13 @@
 #define UTILS_UTFTOUPPER_H
 
 #include <string>
+#include <string_view>
 
 namespace dncdbg
 {
 
 // Convert a UTF-8 string to uppercase.
-std::string ToUppercase(const std::string &input);
+[[nodiscard]] std::string ToUppercase(std::string_view input);
 
 } // namespace dncdbg
 
