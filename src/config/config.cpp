@@ -5,13 +5,14 @@
 #include "config/config.h"
 #include "protocol/dap_events.h"
 #include "utils/logger.h"
+#include <algorithm>
+#include <array>
 #include <charconv>
 #include <cstdlib>
 #include <limits>
 #include <optional>
-#include <sstream>
 #include <string_view>
-#include <unordered_map>
+#include <utility>
 
 namespace dncdbg::Config
 {
@@ -53,7 +54,7 @@ constexpr uint32_t defaultServerPort = 4711;
 
 // Parses a numeric environment variable value; returns std::nullopt if the value is not a valid
 // number (the entire value must be consumed, so trailing garbage is rejected).
-std::optional<uint32_t> ParseEnvNumber(std::string_view envVal)
+std::optional<uint32_t> ParseEnvNumber(std::string_view envVal) noexcept
 {
     uint32_t value = 0;
     const auto result = std::from_chars(envVal.data(), envVal.data() + envVal.size(), value);
@@ -64,13 +65,18 @@ std::optional<uint32_t> ParseEnvNumber(std::string_view envVal)
     return value;
 }
 
-// Reports a rejected environment variable value to the DAP client (stderr output event) and
-// to the log file. The newline is appended to the client-facing message only, since the debug
-// console does not advance to a new line on its own, while the logger appends one automatically.
-void ReportEnvError(const std::string &message)
+// Reports a rejected environment variable value to the log file and to the DAP client (stderr output event).
+// The message is built from the prefix, envName, and suffix with a single allocation, then moved into the output
+// event. The newline is appended only to the client-facing text: the debug console does not start a new line on
+// its own, whereas the logger adds one automatically.
+void ReportEnvError(std::string_view prefix, std::string_view envName, std::string_view suffix)
 {
-    DAP::EmitOutputEvent({OutputCategory::StdErr, message + '\n'});
+    std::string message;
+    message.reserve(prefix.size() + envName.size() + suffix.size() + 1);
+    message.append(prefix).append(envName).append(suffix);
     LOGE(log << message);
+    message.push_back('\n');
+    DAP::EmitOutputEvent({OutputCategory::StdErr, std::move(message)});
 }
 
 // Holds a configurable value along with the baseline taken from the process environment,
@@ -82,34 +88,33 @@ struct SessionValue
 
     void SetFromEnv(std::string_view envVal, std::string_view envName, uint32_t defaultValue, uint32_t minAllowed, uint32_t maxAllowed)
     {
-        if (const auto parsed = ParseEnvNumber(envVal); parsed.has_value())
+        static constexpr std::string_view envVarNameMessagePrefix = "Environment variable ";
+        static constexpr std::string_view exceedsMaxValueMessageSuffix = " exceeds the maximum allowed value, using the default value.";
+        static constexpr std::string_view belowMinValueMessageSuffix = " is below the minimum allowed value, using the default value.";
+        static constexpr std::string_view parseFailureMessagePrefix = "Failed to parse environment variable ";
+        static constexpr std::string_view parseFailureMessageSuffix = " as a number, using the default value.";
+
+        const auto parsed = ParseEnvNumber(envVal);
+        if (parsed.has_value() && *parsed >= minAllowed && *parsed <= maxAllowed)
         {
-            if (*parsed > maxAllowed)
-            {
-                std::ostringstream ss;
-                ss << "Environment variable " << envName << " exceeds the maximum allowed value, using the default value.";
-                ReportEnvError(ss.str());
-                current = defaultValue;
-            }
-            else if (*parsed < minAllowed)
-            {
-                std::ostringstream ss;
-                ss << "Environment variable " << envName << " is below the minimum allowed value, using the default value.";
-                ReportEnvError(ss.str());
-                current = defaultValue;
-            }
-            else
-            {
-                current = *parsed;
-            }
+            current = *parsed;
+            return;
         }
-        else
+
+        // Rejected value: select the matching message, then fall back to the default value.
+        std::string_view prefix = envVarNameMessagePrefix;
+        std::string_view suffix = exceedsMaxValueMessageSuffix;
+        if (!parsed.has_value())
         {
-            std::ostringstream ss;
-            ss << "Failed to parse environment variable " << envName << " as a number, using the default value.";
-            ReportEnvError(ss.str());
-            current = defaultValue;
+            prefix = parseFailureMessagePrefix;
+            suffix = parseFailureMessageSuffix;
         }
+        else if (*parsed < minAllowed)
+        {
+            suffix = belowMinValueMessageSuffix;
+        }
+        ReportEnvError(prefix, envName, suffix);
+        current = defaultValue;
     }
 };
 
@@ -117,111 +122,114 @@ struct SessionValue
 // fails or the parsed value is outside the allowed range), and the minimum and maximum allowed values.
 struct EnvSetting
 {
+    std::string_view name;
     SessionValue *state;
     uint32_t defaultValue;
     uint32_t minAllowedValue;
     uint32_t maxAllowedValue;
 };
 
-SessionValue &GetStackTraceLimitState()
+SessionValue &GetStackTraceLimitState() noexcept
 {
     static SessionValue stackTraceLimitState{defaultStackTraceLimit, defaultStackTraceLimit};
     return stackTraceLimitState;
 }
 
-SessionValue &GetDapRequestTimeoutState()
+SessionValue &GetDapRequestTimeoutState() noexcept
 {
     static SessionValue dapRequestTimeoutState{defaultDapRequestTimeoutMs, defaultDapRequestTimeoutMs};
     return dapRequestTimeoutState;
 }
 
-SessionValue &GetNormalEvalTimeoutState()
+SessionValue &GetNormalEvalTimeoutState() noexcept
 {
     static SessionValue normalEvalTimeoutState{defaultNormalEvalTimeoutMs, defaultNormalEvalTimeoutMs};
     return normalEvalTimeoutState;
 }
 
-SessionValue &GetAbortEvalTimeoutState()
+SessionValue &GetAbortEvalTimeoutState() noexcept
 {
     static SessionValue abortEvalTimeoutState{defaultAbortEvalTimeoutMs, defaultAbortEvalTimeoutMs};
     return abortEvalTimeoutState;
 }
 
-SessionValue &GetHttpRequestTimeoutState()
+SessionValue &GetHttpRequestTimeoutState() noexcept
 {
     static SessionValue httpRequestTimeoutState{defaultHttpRequestTimeoutMs, defaultHttpRequestTimeoutMs};
     return httpRequestTimeoutState;
 }
 
-SessionValue &GetMembersPerPageLimitState()
+SessionValue &GetMembersPerPageLimitState() noexcept
 {
     static SessionValue membersPerPageLimitState{defaultMembersPerPageLimit, defaultMembersPerPageLimit};
     return membersPerPageLimitState;
 }
 
-SessionValue &GetStartupTimeoutState()
+SessionValue &GetStartupTimeoutState() noexcept
 {
     static SessionValue startupTimeoutState{defaultStartupTimeoutMs, defaultStartupTimeoutMs};
     return startupTimeoutState;
 }
 
-SessionValue &GetTerminationTimeoutState()
+SessionValue &GetTerminationTimeoutState() noexcept
 {
     static SessionValue terminationTimeoutState{defaultTerminationTimeoutMs, defaultTerminationTimeoutMs};
     return terminationTimeoutState;
 }
 
-SessionValue &GetRootHiddenWalkLimitState()
+SessionValue &GetRootHiddenWalkLimitState() noexcept
 {
     static SessionValue rootHiddenWalkLimitState{defaultRootHiddenWalkLimit, defaultRootHiddenWalkLimit};
     return rootHiddenWalkLimitState;
 }
 
-SessionValue &GetInnerExceptionWalkLimitState()
+SessionValue &GetInnerExceptionWalkLimitState() noexcept
 {
     static SessionValue innerExceptionWalkLimitState{defaultInnerExceptionWalkLimit, defaultInnerExceptionWalkLimit};
     return innerExceptionWalkLimitState;
 }
 
-SessionValue &GetPdbMmapPolicyState()
+SessionValue &GetPdbMmapPolicyState() noexcept
 {
     static SessionValue pdbMmapPolicyState{defaultPdbMmapPolicy, defaultPdbMmapPolicy};
     return pdbMmapPolicyState;
 }
 
-SessionValue &GetRemoteConsolePortState()
+SessionValue &GetRemoteConsolePortState() noexcept
 {
     static SessionValue remoteConsolePortState{defaultRemoteConsolePort, defaultRemoteConsolePort};
     return remoteConsolePortState;
 }
 
-// Maps environment variable names to their settings (see EnvSetting).
-const std::unordered_map<std::string_view, EnvSetting> &GetEnvSettings()
+// Maps environment variable names to their settings (see EnvSetting). A flat array is used instead of
+// a hash map: the table is small, so it needs no hashing or heap storage, and scanning it touches only
+// a few cache lines.
+const auto &GetEnvSettings() noexcept
 {
-    static const std::unordered_map<std::string_view, EnvSetting> envSettings{
-        {stackTraceLimitName, {&GetStackTraceLimitState(), defaultStackTraceLimit, 0, maxAllowedStackTraceLimit}},
-        {dapRequestTimeoutName, {&GetDapRequestTimeoutState(), defaultDapRequestTimeoutMs, 0, std::numeric_limits<uint32_t>::max()}},
-        {normalEvalTimeoutName, {&GetNormalEvalTimeoutState(), defaultNormalEvalTimeoutMs, 0, std::numeric_limits<uint32_t>::max()}},
-        {abortEvalTimeoutName, {&GetAbortEvalTimeoutState(), defaultAbortEvalTimeoutMs, 0, std::numeric_limits<uint32_t>::max()}},
-        {httpRequestTimeoutName, {&GetHttpRequestTimeoutState(), defaultHttpRequestTimeoutMs, 0, std::numeric_limits<uint32_t>::max()}},
-        {membersPerPageLimitName, {&GetMembersPerPageLimitState(), defaultMembersPerPageLimit, 0, std::numeric_limits<uint32_t>::max()}},
-        {startupTimeoutName, {&GetStartupTimeoutState(), defaultStartupTimeoutMs, 0, std::numeric_limits<uint32_t>::max()}},
-        {terminationTimeoutName, {&GetTerminationTimeoutState(), defaultTerminationTimeoutMs, 0, std::numeric_limits<uint32_t>::max()}},
-        {rootHiddenWalkLimitName, {&GetRootHiddenWalkLimitState(), defaultRootHiddenWalkLimit, 0, std::numeric_limits<uint32_t>::max()}},
-        {innerExceptionWalkLimitName, {&GetInnerExceptionWalkLimitState(), defaultInnerExceptionWalkLimit, 0, std::numeric_limits<uint32_t>::max()}},
-        {pdbMmapPolicyName, {&GetPdbMmapPolicyState(), defaultPdbMmapPolicy, 0, maxAllowedPdbMmapPolicy}},
-        {remoteConsolePortName, {&GetRemoteConsolePortState(), defaultRemoteConsolePort, minAllowedRemoteConsolePort, maxAllowedRemoteConsolePort}},
+    static const std::array envSettings{
+        EnvSetting{stackTraceLimitName, &GetStackTraceLimitState(), defaultStackTraceLimit, 0, maxAllowedStackTraceLimit},
+        EnvSetting{dapRequestTimeoutName, &GetDapRequestTimeoutState(), defaultDapRequestTimeoutMs, 0, std::numeric_limits<uint32_t>::max()},
+        EnvSetting{normalEvalTimeoutName, &GetNormalEvalTimeoutState(), defaultNormalEvalTimeoutMs, 0, std::numeric_limits<uint32_t>::max()},
+        EnvSetting{abortEvalTimeoutName, &GetAbortEvalTimeoutState(), defaultAbortEvalTimeoutMs, 0, std::numeric_limits<uint32_t>::max()},
+        EnvSetting{httpRequestTimeoutName, &GetHttpRequestTimeoutState(), defaultHttpRequestTimeoutMs, 0, std::numeric_limits<uint32_t>::max()},
+        EnvSetting{membersPerPageLimitName, &GetMembersPerPageLimitState(), defaultMembersPerPageLimit, 0, std::numeric_limits<uint32_t>::max()},
+        EnvSetting{startupTimeoutName, &GetStartupTimeoutState(), defaultStartupTimeoutMs, 0, std::numeric_limits<uint32_t>::max()},
+        EnvSetting{terminationTimeoutName, &GetTerminationTimeoutState(), defaultTerminationTimeoutMs, 0, std::numeric_limits<uint32_t>::max()},
+        EnvSetting{rootHiddenWalkLimitName, &GetRootHiddenWalkLimitState(), defaultRootHiddenWalkLimit, 0, std::numeric_limits<uint32_t>::max()},
+        EnvSetting{innerExceptionWalkLimitName, &GetInnerExceptionWalkLimitState(), defaultInnerExceptionWalkLimit, 0, std::numeric_limits<uint32_t>::max()},
+        EnvSetting{pdbMmapPolicyName, &GetPdbMmapPolicyState(), defaultPdbMmapPolicy, 0, maxAllowedPdbMmapPolicy},
+        EnvSetting{remoteConsolePortName, &GetRemoteConsolePortState(), defaultRemoteConsolePort, minAllowedRemoteConsolePort, maxAllowedRemoteConsolePort},
     };
     return envSettings;
 }
 
-bool &GetRunningViaVsDbgUIState()
+bool &GetRunningViaVsDbgUIState() noexcept
 {
     static bool runningViaVsDbgUIState{false};
     return runningViaVsDbgUIState;
 }
 
-bool &GetJustMyCodeState()
+bool &GetJustMyCodeState() noexcept
 {
     static bool justMyCodeState{true};
     return justMyCodeState;
@@ -229,55 +237,55 @@ bool &GetJustMyCodeState()
 
 // https://docs.microsoft.com/en-us/visualstudio/debugger/navigating-through-code-with-the-debugger?view=vs-2019#BKMK_Step_into_properties_and_operators_in_managed_code
 // The debugger steps over properties and operators in managed code by default. In most cases, this provides a better debugging experience.
-bool &GetStepFilteringState()
+bool &GetStepFilteringState() noexcept
 {
     static bool stepFilteringState{true};
     return stepFilteringState;
 }
 
-bool &GetStopAtEntryState()
+bool &GetStopAtEntryState() noexcept
 {
     static bool stopAtEntryState{false};
     return stopAtEntryState;
 }
 
-bool &GetSuppressJITOptimizationsState()
+bool &GetSuppressJITOptimizationsState() noexcept
 {
     static bool suppressJITOptimizationsState{false};
     return suppressJITOptimizationsState;
 }
 
-uint32_t &GetEvalFlagsState()
+uint32_t &GetEvalFlagsState() noexcept
 {
     static uint32_t evalFlags{EVAL_DEFAULT};
     return evalFlags;
 }
 
-bool &GetLinesStartAt1State()
+bool &GetLinesStartAt1State() noexcept
 {
     static bool linesStartAt1{true};
     return linesStartAt1;
 }
 
-bool &GetColumnsStartAt1State()
+bool &GetColumnsStartAt1State() noexcept
 {
     static bool columnsStartAt1{true};
     return columnsStartAt1;
 }
 
-bool &GetSupportsMemoryReferencesState()
+bool &GetSupportsMemoryReferencesState() noexcept
 {
     static bool supportsMemoryReferences{false};
     return supportsMemoryReferences;
 }
 
-bool &GetServerModeState()
+bool &GetServerModeState() noexcept
 {
     static bool serverMode{false};
     return serverMode;
 }
 
-uint32_t &GetServerPortState()
+uint32_t &GetServerPortState() noexcept
 {
     static uint32_t serverPort{defaultServerPort};
     return serverPort;
@@ -288,11 +296,12 @@ uint32_t &GetServerPortState()
 // Establishes the baseline values by reading the settings from the process environment.
 void Initialize()
 {
-    for (const auto &[envName, envSetting] : GetEnvSettings())
+    for (const EnvSetting &envSetting : GetEnvSettings())
     {
-        if (const char *envVal = std::getenv(envName.data())) // NOLINT(bugprone-suspicious-stringview-data-usage)
+        // The names are string literals, so data() is null-terminated and can be passed to std::getenv.
+        if (const char *envVal = std::getenv(envSetting.name.data()))
         {
-            envSetting.state->SetFromEnv(envVal, envName, envSetting.defaultValue,
+            envSetting.state->SetFromEnv(envVal, envSetting.name, envSetting.defaultValue,
                                          envSetting.minAllowedValue, envSetting.maxAllowedValue);
         }
         envSetting.state->initial = envSetting.state->current;
@@ -305,190 +314,193 @@ void Initialize(const std::map<std::string, std::string> &env)
 
     // Reset to the process environment value, then apply overrides from the request options.
     // Without the reset, a value from a previous session would persist when this session does not set the variable.
-    for (const auto &envSetting : envSettings)
+    for (const EnvSetting &envSetting : envSettings)
     {
-        envSetting.second.state->current = envSetting.second.state->initial;
+        envSetting.state->current = envSetting.state->initial;
     }
 
     for (const auto &[envName, envVal] : env)
     {
-        const auto findSetting = envSettings.find(envName);
+        // Structured bindings cannot be captured by a lambda in C++17, so copy the name into a plain variable first.
+        const std::string_view envNameView{envName};
+        const auto findSetting = std::find_if(envSettings.cbegin(), envSettings.cend(),
+                                              [envNameView](const EnvSetting &envSetting) { return envSetting.name == envNameView; });
         if (findSetting == envSettings.cend())
         {
             continue;
         }
 
-        findSetting->second.state->SetFromEnv(envVal, findSetting->first, findSetting->second.defaultValue,
-                                              findSetting->second.minAllowedValue, findSetting->second.maxAllowedValue);
+        findSetting->state->SetFromEnv(envVal, findSetting->name, findSetting->defaultValue,
+                                       findSetting->minAllowedValue, findSetting->maxAllowedValue);
     }
 }
 
-uint32_t GetStackTraceLimit()
+uint32_t GetStackTraceLimit() noexcept
 {
     return GetStackTraceLimitState().current;
 }
 
-uint32_t GetDapRequestTimeoutMs()
+uint32_t GetDapRequestTimeoutMs() noexcept
 {
     return GetDapRequestTimeoutState().current;
 }
 
-uint32_t GetNormalEvalTimeoutMs()
+uint32_t GetNormalEvalTimeoutMs() noexcept
 {
     return GetNormalEvalTimeoutState().current;
 }
 
-uint32_t GetAbortEvalTimeoutMs()
+uint32_t GetAbortEvalTimeoutMs() noexcept
 {
     return GetAbortEvalTimeoutState().current;
 }
 
-uint32_t GetHttpRequestTimeoutMs()
+uint32_t GetHttpRequestTimeoutMs() noexcept
 {
     return GetHttpRequestTimeoutState().current;
 }
 
-uint32_t GetMembersPerPageLimit()
+uint32_t GetMembersPerPageLimit() noexcept
 {
     return GetMembersPerPageLimitState().current;
 }
 
-uint32_t GetStartupTimeoutMs()
+uint32_t GetStartupTimeoutMs() noexcept
 {
     return GetStartupTimeoutState().current;
 }
 
-uint32_t GetTerminationTimeoutMs()
+uint32_t GetTerminationTimeoutMs() noexcept
 {
     return GetTerminationTimeoutState().current;
 }
 
-uint32_t GetRootHiddenWalkLimit()
+uint32_t GetRootHiddenWalkLimit() noexcept
 {
     return GetRootHiddenWalkLimitState().current;
 }
 
-uint32_t GetInnerExceptionWalkLimit()
+uint32_t GetInnerExceptionWalkLimit() noexcept
 {
     return GetInnerExceptionWalkLimitState().current;
 }
 
-uint32_t GetPdbMmapPolicy()
+uint32_t GetPdbMmapPolicy() noexcept
 {
     return GetPdbMmapPolicyState().current;
 }
 
-uint32_t GetRemoteConsolePort()
+uint32_t GetRemoteConsolePort() noexcept
 {
     return GetRemoteConsolePortState().current;
 }
 
-bool IsRunningViaVsDbgUI()
+bool IsRunningViaVsDbgUI() noexcept
 {
     return GetRunningViaVsDbgUIState();
 }
 
-void SetRunningViaVsDbgUI(bool state)
+void SetRunningViaVsDbgUI(bool state) noexcept
 {
     GetRunningViaVsDbgUIState() = state;
 }
 
-bool GetJustMyCode()
+bool GetJustMyCode() noexcept
 {
     return GetJustMyCodeState();
 }
 
-void SetJustMyCode(bool state)
+void SetJustMyCode(bool state) noexcept
 {
     GetJustMyCodeState() = state;
 }
 
-bool GetStepFiltering()
+bool GetStepFiltering() noexcept
 {
     return GetStepFilteringState();
 }
 
-void SetStepFiltering(bool state)
+void SetStepFiltering(bool state) noexcept
 {
     GetStepFilteringState() = state;
 }
 
-bool GetStopAtEntry()
+bool GetStopAtEntry() noexcept
 {
     return GetStopAtEntryState();
 }
 
-void SetStopAtEntry(bool state)
+void SetStopAtEntry(bool state) noexcept
 {
     GetStopAtEntryState() = state;
 }
 
-bool GetSuppressJITOptimizations()
+bool GetSuppressJITOptimizations() noexcept
 {
     return GetSuppressJITOptimizationsState();
 }
 
-void SetSuppressJITOptimizations(bool state)
+void SetSuppressJITOptimizations(bool state) noexcept
 {
     GetSuppressJITOptimizationsState() = state;
 }
 
-uint32_t GetEvalFlags()
+uint32_t GetEvalFlags() noexcept
 {
     return GetEvalFlagsState();
 }
 
-void SetEvalFlags(uint32_t evalFlags)
+void SetEvalFlags(uint32_t evalFlags) noexcept
 {
     GetEvalFlagsState() = evalFlags;
 }
 
-bool GetLinesStartAt1()
+bool GetLinesStartAt1() noexcept
 {
     return GetLinesStartAt1State();
 }
 
-void SetLinesStartAt1(bool state)
+void SetLinesStartAt1(bool state) noexcept
 {
     GetLinesStartAt1State() = state;
 }
 
-bool GetColumnsStartAt1()
+bool GetColumnsStartAt1() noexcept
 {
     return GetColumnsStartAt1State();
 }
 
-void SetColumnsStartAt1(bool state)
+void SetColumnsStartAt1(bool state) noexcept
 {
     GetColumnsStartAt1State() = state;
 }
 
-bool GetSupportsMemoryReferences()
+bool GetSupportsMemoryReferences() noexcept
 {
     return GetSupportsMemoryReferencesState();
 }
 
-void SetSupportsMemoryReferences(bool state)
+void SetSupportsMemoryReferences(bool state) noexcept
 {
     GetSupportsMemoryReferencesState() = state;
 }
 
-bool IsServerMode()
+bool IsServerMode() noexcept
 {
     return GetServerModeState();
 }
 
-void SetServerMode(bool state)
+void SetServerMode(bool state) noexcept
 {
     GetServerModeState() = state;
 }
 
-uint32_t GetServerPort()
+uint32_t GetServerPort() noexcept
 {
     return GetServerPortState();
 }
 
-void SetServerPort(uint32_t port)
+void SetServerPort(uint32_t port) noexcept
 {
     GetServerPortState() = port;
 }

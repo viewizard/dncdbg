@@ -2,12 +2,11 @@
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
-// Note: DEBUGGER_CONFIG_H is used here, since CONFIG_H is quite common.
+// Note: DEBUGGER_CONFIG_H is used instead of CONFIG_H, which is a fairly common name.
 #ifndef DEBUGGER_CONFIG_H
 #define DEBUGGER_CONFIG_H
 
 #include <cstdint>
-#include <cstddef>
 #include <map>
 #include <string>
 
@@ -18,55 +17,55 @@ void Initialize();
 void Initialize(const std::map<std::string, std::string> &env);
 
 // Maximum number of frames in a stack trace, provided by the DNCDBG_STACKTRACE_LIMIT environment variable.
-uint32_t GetStackTraceLimit();
+uint32_t GetStackTraceLimit() noexcept;
 // DAP request execution timeout in milliseconds, provided by the DNCDBG_DAP_REQUEST_TIMEOUT environment variable.
-uint32_t GetDapRequestTimeoutMs();
+uint32_t GetDapRequestTimeoutMs() noexcept;
 // Normal evaluation timeout in milliseconds, provided by the DNCDBG_NORMAL_EVAL_TIMEOUT environment variable.
-uint32_t GetNormalEvalTimeoutMs();
+uint32_t GetNormalEvalTimeoutMs() noexcept;
 // Abort evaluation timeout in milliseconds, provided by the DNCDBG_ABORT_EVAL_TIMEOUT environment variable.
-uint32_t GetAbortEvalTimeoutMs();
+uint32_t GetAbortEvalTimeoutMs() noexcept;
 // HTTP/HTTPS request timeout in milliseconds, provided by the DNCDBG_HTTP_REQUEST_TIMEOUT environment variable.
-uint32_t GetHttpRequestTimeoutMs();
+uint32_t GetHttpRequestTimeoutMs() noexcept;
 // Maximum number of members per page before a "[More]" entry is added, provided by the DNCDBG_MEMBERS_PER_PAGE_LIMIT environment variable.
-uint32_t GetMembersPerPageLimit();
+uint32_t GetMembersPerPageLimit() noexcept;
 // Startup (launch and attach) timeout in milliseconds, provided by the DNCDBG_STARTUP_TIMEOUT environment variable.
-uint32_t GetStartupTimeoutMs();
+uint32_t GetStartupTimeoutMs() noexcept;
 // Process termination timeout in milliseconds, provided by the DNCDBG_TERMINATION_TIMEOUT environment variable.
-uint32_t GetTerminationTimeoutMs();
+uint32_t GetTerminationTimeoutMs() noexcept;
 // Maximum number of members marked with DebuggerBrowsableState.RootHidden that are unwrapped in
 // a single walk, provided by the DNCDBG_ROOTHIDDEN_WALK_LIMIT environment variable. Zero disables unwrapping.
-uint32_t GetRootHiddenWalkLimit();
+uint32_t GetRootHiddenWalkLimit() noexcept;
 // Maximum number of inner exceptions traversed while building exception details, provided by the
 // DNCDBG_INNER_EXCEPTION_WALK_LIMIT environment variable. Zero disables the walk entirely.
-uint32_t GetInnerExceptionWalkLimit();
+uint32_t GetInnerExceptionWalkLimit() noexcept;
 // Memory-mapped PDB data flush policy, provided by the DNCDBG_PDB_MMAP_POLICY environment variable.
 // Zero (pdbMmapNeverFlush) disables flushing; one (pdbMmapFlushAfterInit) releases the mapped pages
 // once module symbol initialization reads are done, so they are re-read from the backing file on demand.
 constexpr uint32_t pdbMmapNeverFlush = 0;
 constexpr uint32_t pdbMmapFlushAfterInit = 1;
-uint32_t GetPdbMmapPolicy();
+uint32_t GetPdbMmapPolicy() noexcept;
 // TCP port for the remote console loopback server, provided by the DNCDBG_REMOTECONSOLE_PORT environment variable.
-uint32_t GetRemoteConsolePort();
+uint32_t GetRemoteConsolePort() noexcept;
 
 // The debugger runs under the VS Code IDE, which passes the "--interpreter=vscode" command-line option.
-bool IsRunningViaVsDbgUI();
-void SetRunningViaVsDbgUI(bool state);
+bool IsRunningViaVsDbgUI() noexcept;
+void SetRunningViaVsDbgUI(bool state) noexcept;
 
 // Just My Code (JMC) debugger option, provided by the DAP protocol ("launch" request).
-bool GetJustMyCode();
-void SetJustMyCode(bool state);
+bool GetJustMyCode() noexcept;
+void SetJustMyCode(bool state) noexcept;
 
 // Step filtering debugger option, provided by the DAP protocol ("launch" request).
-bool GetStepFiltering();
-void SetStepFiltering(bool state);
+bool GetStepFiltering() noexcept;
+void SetStepFiltering(bool state) noexcept;
 
 // Stop at entry point debugger option, provided by the DAP protocol ("launch" request).
-bool GetStopAtEntry();
-void SetStopAtEntry(bool state);
+bool GetStopAtEntry() noexcept;
+void SetStopAtEntry(bool state) noexcept;
 
 // Suppress JIT optimizations debugger option, provided by the DAP protocol ("launch" request).
-bool GetSuppressJITOptimizations();
-void SetSuppressJITOptimizations(bool state);
+bool GetSuppressJITOptimizations() noexcept;
+void SetSuppressJITOptimizations(bool state) noexcept;
 
 // Expression evaluation flags, provided by the DAP protocol ("launch" request).
 constexpr uint32_t EVAL_DEFAULT       = 0x0000;
@@ -74,28 +73,28 @@ constexpr uint32_t EVAL_NOFUNCEVAL    = 0x0002;
 constexpr uint32_t EVAL_NOTOSTRING    = 0x0004;
 constexpr uint32_t EVAL_SHOWRAWVALUES = 0x0008;
 
-uint32_t GetEvalFlags();
-void SetEvalFlags(uint32_t evalFlags);
+uint32_t GetEvalFlags() noexcept;
+void SetEvalFlags(uint32_t evalFlags) noexcept;
 
 // Line numbering preference, provided by the DAP protocol ("initialize" request).
-bool GetLinesStartAt1();
-void SetLinesStartAt1(bool state);
+bool GetLinesStartAt1() noexcept;
+void SetLinesStartAt1(bool state) noexcept;
 
 // Column numbering preference, provided by the DAP protocol ("initialize" request).
-bool GetColumnsStartAt1();
-void SetColumnsStartAt1(bool state);
+bool GetColumnsStartAt1() noexcept;
+void SetColumnsStartAt1(bool state) noexcept;
 
 // Support for memory references, provided by the DAP protocol ("initialize" request).
-bool GetSupportsMemoryReferences();
-void SetSupportsMemoryReferences(bool state);
+bool GetSupportsMemoryReferences() noexcept;
+void SetSupportsMemoryReferences(bool state) noexcept;
 
 // Protocol server mode, enabled by the --server command-line option. When enabled, the DAP protocol
 // is served over a loopback TCP connection (RemoteServer) instead of stdin/stdout.
-bool IsServerMode();
-void SetServerMode(bool state);
+bool IsServerMode() noexcept;
+void SetServerMode(bool state) noexcept;
 // TCP port of the protocol server, set by the --server=port command-line option (4711 by default).
-uint32_t GetServerPort();
-void SetServerPort(uint32_t port);
+uint32_t GetServerPort() noexcept;
+void SetServerPort(uint32_t port) noexcept;
 
 } // namespace dncdbg::Config
 
