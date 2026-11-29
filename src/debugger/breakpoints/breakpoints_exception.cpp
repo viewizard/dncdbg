@@ -18,6 +18,7 @@
 #include <memory>
 #include <mutex>
 #include <numeric>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -27,16 +28,15 @@ namespace dncdbg::ExceptionBreakpoints
 namespace
 {
 
-// Hash combining algorithm based on boost::hash_combine.
-// Provides good distribution and avalanche properties.
-// The magic number 0x9e3779b9 is based on the golden ratio (phi ≈ 1.6180339887...),
-// which provides good bit distribution for hash combining.
-constexpr size_t HASH_GOLDEN_RATIO = 0x9e3779b9;
-constexpr size_t HASH_SHIFT_BITS = 6;
-
 size_t HashCombine(size_t seed, size_t value) noexcept
 {
-    return seed ^ (value + HASH_GOLDEN_RATIO + (seed << HASH_SHIFT_BITS) + (seed >> HASH_SHIFT_BITS));
+    // Combine two hash values (based on boost::hash_combine).
+    // The golden ratio constant provides a good bit distribution for hash combining,
+    // so the hash values stay evenly spread.
+    static constexpr size_t hashGoldenRatio = 0x9e3779b9; // Approximately 2^32 / phi (phi ≈ 1.6180339887...).
+    static constexpr size_t hashShiftBits = 6;
+
+    return seed ^ (value + hashGoldenRatio + (seed << hashShiftBits) + (seed >> hashShiftBits));
 }
 
 size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcept
@@ -50,30 +50,52 @@ size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcep
 
         // Hash all conditions in a deterministic order
         // Note: unordered_set iteration order is not guaranteed, so we need to sort
-        // for consistent hash values across different runs
-        std::vector<std::string> sortedConditions(expb.conditions.cbegin(), expb.conditions.cend());
-        std::sort(sortedConditions.begin(), sortedConditions.end());
+        // for consistent hash values across different runs.
+        std::vector<const std::string *> sortedConditions;
+        sortedConditions.reserve(expb.conditions.size());
+        for (const auto &condition : expb.conditions)
+        {
+            sortedConditions.emplace_back(&condition);
+        }
+        std::sort(sortedConditions.begin(), sortedConditions.end(),
+                  [](const std::string *lhs, const std::string *rhs)
+                  {
+                      return *lhs < *rhs;
+                  });
 
         const std::hash<std::string> stringHasher;
         hash = std::accumulate(sortedConditions.cbegin(), sortedConditions.cend(), hash,
-                               [&stringHasher](size_t h, const auto &entry)
+                               [&stringHasher](size_t h, const std::string *condition)
                                {
-                                   return HashCombine(h, stringHasher(entry));
+                                   return HashCombine(h, stringHasher(*condition));
                                });
 
         // Hash all wildcard conditions in a deterministic order
         // Note: wildcardConditions preserves the token order of the condition string and
         // may contain duplicates, so it is sorted and deduplicated here for consistent
         // hash values across different runs
-        std::vector<std::string> sortedWildcardConditions(expb.wildcardConditions.cbegin(), expb.wildcardConditions.cend());
-        std::sort(sortedWildcardConditions.begin(), sortedWildcardConditions.end());
-        sortedWildcardConditions.erase(std::unique(sortedWildcardConditions.begin(), sortedWildcardConditions.end()),
-                                       sortedWildcardConditions.cend());
+        sortedConditions.clear();
+        sortedConditions.reserve(expb.wildcardConditions.size());
+        for (const auto &wildcardCondition : expb.wildcardConditions)
+        {
+            sortedConditions.emplace_back(&wildcardCondition);
+        }
+        std::sort(sortedConditions.begin(), sortedConditions.end(),
+                  [](const std::string *lhs, const std::string *rhs)
+                  {
+                      return *lhs < *rhs;
+                  });
+        sortedConditions.erase(std::unique(sortedConditions.begin(), sortedConditions.end(),
+                                           [](const std::string *lhs, const std::string *rhs)
+                                           {
+                                               return *lhs == *rhs;
+                                           }),
+                               sortedConditions.end());
 
-        hash = std::accumulate(sortedWildcardConditions.cbegin(), sortedWildcardConditions.cend(), hash,
-                               [&stringHasher](size_t h, const auto &entry)
+        hash = std::accumulate(sortedConditions.cbegin(), sortedConditions.cend(), hash,
+                               [&stringHasher](size_t h, const std::string *condition)
                                {
-                                   return HashCombine(h, stringHasher(entry));
+                                   return HashCombine(h, stringHasher(*condition));
                                });
 
         return hash;
@@ -90,23 +112,45 @@ size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcep
 
 void GetExceptionShortDescription(ExceptionBreakMode breakMode, const std::string &excType, const std::string &excModule, std::string &result)
 {
+    static constexpr std::string_view thrownPrefix = "Exception thrown: '";
+    static constexpr std::string_view thrownInfix = "' in ";
+    static constexpr std::string_view userUnhandledPrefix = "An exception of type '";
+    static constexpr std::string_view occurredInfix = "' occurred in ";
+    static constexpr std::string_view userUnhandledSuffix = " but was not handled in user code";
+    static constexpr std::string_view unhandledPrefix = "An unhandled exception of type '";
+
+    result.clear();
+
     switch (breakMode)
     {
     case ExceptionBreakMode::THROW:
-        result = "Exception thrown: '" + excType + "' in " + excModule;
+        result.reserve(thrownPrefix.size() + excType.size() + thrownInfix.size() + excModule.size());
+        result.append(thrownPrefix);
+        result.append(excType);
+        result.append(thrownInfix);
+        result.append(excModule);
         break;
 
     case ExceptionBreakMode::USER_UNHANDLED:
-        result = "An exception of type '" + excType + "' occurred in " + excModule + " but was not handled in user code";
+        result.reserve(userUnhandledPrefix.size() + excType.size() + occurredInfix.size() +
+                       excModule.size() + userUnhandledSuffix.size());
+        result.append(userUnhandledPrefix);
+        result.append(excType);
+        result.append(occurredInfix);
+        result.append(excModule);
+        result.append(userUnhandledSuffix);
         break;
 
     case ExceptionBreakMode::UNHANDLED:
-        result = "An unhandled exception of type '" + excType + "' occurred in " + excModule;
+        result.reserve(unhandledPrefix.size() + excType.size() + occurredInfix.size() + excModule.size());
+        result.append(unhandledPrefix);
+        result.append(excType);
+        result.append(occurredInfix);
+        result.append(excModule);
         break;
 
     default:
         assert(false);
-        result = "";
         break;
     }
 }
@@ -159,6 +203,10 @@ HRESULT FindExceptionDispatchInfoThrow(ICorDebugThread *pThread, CORDB_ADDRESS &
 
 HRESULT GetExceptionDetails(ICorDebugThread *pThread, ICorDebugValue *pExceptionValue, ExceptionDetails *pDetails)
 {
+    static constexpr std::string_view descriptionMark = "**";
+    static constexpr std::string_view formattedMessageOpen = " '";
+    static constexpr std::string_view messageClose = "'";
+
     ToRelease<ICorDebugValue> trInnerExceptionValue;
     pExceptionValue->AddRef();
     ToRelease<ICorDebugValue> trExceptionValue(pExceptionValue);
@@ -176,7 +224,7 @@ HRESULT GetExceptionDetails(ICorDebugThread *pThread, ICorDebugValue *pException
         const auto lastDotPosition = pDetails->fullTypeName.find_last_of('.');
         if (lastDotPosition < pDetails->fullTypeName.size())
         {
-            pDetails->typeName = pDetails->fullTypeName.substr(lastDotPosition + 1);
+            pDetails->typeName.assign(pDetails->fullTypeName, lastDotPosition + 1, std::string::npos);
         }
         else
         {
@@ -189,10 +237,11 @@ HRESULT GetExceptionDetails(ICorDebugThread *pThread, ICorDebugValue *pException
             [&](ICorDebugType *, bool, const std::string &memberName,
                 const Walkers::GetValueCallback &getValue, Walkers::SetterData *, std::string *) -> HRESULT
             {
+                const std::string_view memberNameView(memberName);
                 const auto getMemberValue =
-                    [&](const std::string &name, bool expectString, ToRelease<ICorDebugValue> &trValue) -> bool
+                    [&](std::string_view name, bool expectString, ToRelease<ICorDebugValue> &trValue) -> bool
                     {
-                        if (memberName != name)
+                        if (memberNameView != name)
                         {
                             return false;
                         }
@@ -253,10 +302,18 @@ HRESULT GetExceptionDetails(ICorDebugThread *pThread, ICorDebugValue *pException
                 return S_OK; // Return success to continue walking.
             });
 
-        pDetails->formattedDescription = "**" + pDetails->fullTypeName + "**";
+        pDetails->formattedDescription.clear();
+        pDetails->formattedDescription.reserve(descriptionMark.size() + pDetails->fullTypeName.size() +
+                                               descriptionMark.size() + formattedMessageOpen.size() +
+                                               pDetails->message.size() + messageClose.size());
+        pDetails->formattedDescription.append(descriptionMark);
+        pDetails->formattedDescription.append(pDetails->fullTypeName);
+        pDetails->formattedDescription.append(descriptionMark);
         if (!pDetails->message.empty())
         {
-            pDetails->formattedDescription += " '" + pDetails->message + "'";
+            pDetails->formattedDescription.append(formattedMessageOpen);
+            pDetails->formattedDescription.append(pDetails->message);
+            pDetails->formattedDescription.append(messageClose);
         }
 
         // Append the next inner exception only while the walk stays below the limit, so the last
@@ -381,10 +438,20 @@ bool CoveredByFilter(ExceptionBreakpointFilter filterId, const std::string &excT
 
     // Note, in the case of an unhandled exception, the event is emitted by default.
     bool covered = (filterId == ExceptionBreakpointFilter::UNHANDLED);
-    const std::string negativeExcType = '!' + excType;
+    const auto &exceptionBreakpoints = GetExceptionBreakpoints().at(static_cast<size_t>(filterId));
+
+    // Note, no breakpoints for this filter means nothing to scan and no negation string to build.
+    if (exceptionBreakpoints.empty())
+    {
+        return covered;
+    }
+
+    // Note, built lazily below, since wildcard-only configurations do not need it.
+    std::string negativeExcType;
+    bool negativeExcTypeBuilt = false;
 
     // Check wildcard conditions first.
-    for (const auto &expb : GetExceptionBreakpoints().at(static_cast<size_t>(filterId)))
+    for (const auto &expb : exceptionBreakpoints)
     {
         if (expb.second.categoryHint != excCategory &&
             expb.second.categoryHint != ExceptionCategory::ANY)
@@ -403,7 +470,8 @@ bool CoveredByFilter(ExceptionBreakpointFilter filterId, const std::string &excT
 
             // Negated wildcard ("!<prefix>*") match: do not break on this exception type.
             // Note, negation takes priority over a positive match, regardless of the container iteration order.
-            if (negativeExcType.rfind(wildcardCondition, 0) == 0)
+            if (wildcardCondition.front() == '!' &&
+                excType.compare(0, wildcardCondition.size() - 1, wildcardCondition, 1, std::string::npos) == 0)
             {
                 return false;
             }
@@ -416,7 +484,7 @@ bool CoveredByFilter(ExceptionBreakpointFilter filterId, const std::string &excT
         }
     }
 
-    for (const auto &expb : GetExceptionBreakpoints().at(static_cast<size_t>(filterId)))
+    for (const auto &expb : exceptionBreakpoints)
     {
         if (expb.second.categoryHint != excCategory &&
             expb.second.categoryHint != ExceptionCategory::ANY)
@@ -427,10 +495,19 @@ bool CoveredByFilter(ExceptionBreakpointFilter filterId, const std::string &excT
         // Note, a breakpoint with no condition covers all exception types.
         // Note, a breakpoint with only wildcard conditions is not handled here,
         // since such a breakpoint covers only exception types matched by its wildcards.
-        if (expb.second.conditions.empty() && expb.second.wildcardConditions.empty())
+        if (expb.second.conditions.empty())
         {
-            covered = true;
+            if (expb.second.wildcardConditions.empty())
+            {
+                covered = true;
+            }
             continue;
+        }
+
+        if (!negativeExcTypeBuilt)
+        {
+            negativeExcType = '!' + excType;
+            negativeExcTypeBuilt = true;
         }
 
         // Negated condition ("!<exception type>") match: do not break on this exception type.
@@ -457,19 +534,28 @@ HRESULT SetExceptionBreakpoints(const std::vector<ExceptionBreakpoint> &exceptio
 {
     const std::scoped_lock lock(GetBreakpointsMutex());
 
-    // Remove old breakpoints
-    std::vector<std::unordered_set<size_t>> expBreakpoints(static_cast<size_t>(ExceptionBreakpointFilter::Size));
+    std::vector<size_t> expHashes;
+    expHashes.reserve(exceptionBreakpoints.size());
     for (const auto &expb : exceptionBreakpoints)
     {
-        expBreakpoints.at(static_cast<size_t>(expb.filterId)).insert(CalculateExceptionBreakpointHash(expb));
+        expHashes.emplace_back(CalculateExceptionBreakpointHash(expb));
+    }
+
+    // Remove old breakpoints
+    std::vector<std::unordered_set<size_t>> expBreakpoints(static_cast<size_t>(ExceptionBreakpointFilter::Size));
+    for (size_t index = 0; index < exceptionBreakpoints.size(); ++index)
+    {
+        expBreakpoints.at(static_cast<size_t>(exceptionBreakpoints.at(index).filterId)).insert(expHashes.at(index));
     }
     for (size_t filter = 0; filter < static_cast<size_t>(ExceptionBreakpointFilter::Size); ++filter)
     {
-        for (auto it = GetExceptionBreakpoints().at(filter).begin(); it != GetExceptionBreakpoints().at(filter).end();)
+        auto &exceptionBreakpointsByFilter = GetExceptionBreakpoints().at(filter);
+        const auto &expectedHashes = expBreakpoints.at(filter);
+        for (auto it = exceptionBreakpointsByFilter.begin(); it != exceptionBreakpointsByFilter.end();)
         {
-            if (expBreakpoints.at(filter).find(it->first) == expBreakpoints.at(filter).cend())
+            if (expectedHashes.find(it->first) == expectedHashes.cend())
             {
-                it = GetExceptionBreakpoints().at(filter).erase(it);
+                it = exceptionBreakpointsByFilter.erase(it);
             }
             else
             {
@@ -483,15 +569,19 @@ HRESULT SetExceptionBreakpoints(const std::vector<ExceptionBreakpoint> &exceptio
         return S_OK;
     }
 
+    breakpoints.reserve(breakpoints.size() + exceptionBreakpoints.size());
+
     // Export exception breakpoints
-    for (const auto &expb : exceptionBreakpoints)
+    for (size_t index = 0; index < exceptionBreakpoints.size(); ++index)
     {
-        const size_t expHash = CalculateExceptionBreakpointHash(expb);
+        const ExceptionBreakpoint &expb = exceptionBreakpoints.at(index);
+        const size_t expHash = expHashes.at(index);
 
         Breakpoint breakpoint;
 
-        const auto b = GetExceptionBreakpoints().at(static_cast<size_t>(expb.filterId)).find(expHash);
-        if (b == GetExceptionBreakpoints().at(static_cast<size_t>(expb.filterId)).cend())
+        auto &exceptionBreakpointsByFilter = GetExceptionBreakpoints().at(static_cast<size_t>(expb.filterId));
+        const auto b = exceptionBreakpointsByFilter.find(expHash);
+        if (b == exceptionBreakpointsByFilter.cend())
         {
             // New breakpoint
             ManagedExceptionBreakpoint bp;
@@ -501,7 +591,7 @@ HRESULT SetExceptionBreakpoints(const std::vector<ExceptionBreakpoint> &exceptio
             bp.wildcardConditions = expb.wildcardConditions;
 
             bp.ToBreakpoint(breakpoint);
-            GetExceptionBreakpoints().at(static_cast<size_t>(expb.filterId)).insert(std::make_pair(expHash, std::move(bp)));
+            exceptionBreakpointsByFilter.emplace(expHash, std::move(bp));
         }
         else
         {
@@ -509,7 +599,7 @@ HRESULT SetExceptionBreakpoints(const std::vector<ExceptionBreakpoint> &exceptio
             bp.ToBreakpoint(breakpoint);
         }
 
-        breakpoints.push_back(breakpoint);
+        breakpoints.push_back(std::move(breakpoint));
     }
 
     return S_OK;
@@ -528,12 +618,16 @@ HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
     DWORD tid = 0;
     IfFailRet(pThread->GetID(&tid));
 
-    const std::scoped_lock lock(GetThreadsExceptionMutex());
-
-    const auto findBreakMode = GetThreadsExceptionBreakMode().find(tid);
-    if (findBreakMode == GetThreadsExceptionBreakMode().cend() || findBreakMode->second == ExceptionBreakMode::NEVER)
+    ExceptionBreakMode breakMode = ExceptionBreakMode::NEVER;
     {
-        return E_FAIL;
+        const std::scoped_lock lock(GetThreadsExceptionMutex());
+        const auto &threadsExceptionBreakMode = GetThreadsExceptionBreakMode();
+        const auto findBreakMode = threadsExceptionBreakMode.find(tid);
+        if (findBreakMode == threadsExceptionBreakMode.cend() || findBreakMode->second == ExceptionBreakMode::NEVER)
+        {
+            return E_FAIL;
+        }
+        breakMode = findBreakMode->second;
     }
 
     IfFailRet(GetExceptionDetails(pThread, trExceptionValue, &exceptionInfo.details));
@@ -545,33 +639,50 @@ HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
     }
     else
     {
-        excModule = exceptionInfo.details.source + ".dll";
+        static constexpr std::string_view moduleExtension = ".dll";
+        excModule.reserve(exceptionInfo.details.source.size() + moduleExtension.size());
+        excModule = exceptionInfo.details.source;
+        excModule.append(moduleExtension);
     }
 
-    GetExceptionShortDescription(findBreakMode->second, exceptionInfo.details.fullTypeName, excModule, exceptionInfo.description);
+    GetExceptionShortDescription(breakMode, exceptionInfo.details.fullTypeName, excModule, exceptionInfo.description);
 
     if (!exceptionInfo.details.message.empty())
     {
-        exceptionInfo.description += ": '" + exceptionInfo.details.message + "'";
+        static constexpr std::string_view messagePrefix = ": '";
+        static constexpr std::string_view messageClose = "'";
+        exceptionInfo.description.reserve(exceptionInfo.description.size() + messagePrefix.size() +
+                                          exceptionInfo.details.message.size() + messageClose.size());
+        exceptionInfo.description.append(messagePrefix);
+        exceptionInfo.description.append(exceptionInfo.details.message);
+        exceptionInfo.description.append(messageClose);
     }
 
     if (exceptionInfo.details.innerException != nullptr)
     {
-        exceptionInfo.description += "\n Inner exceptions found, see $exception in variables window for more details.";
-
         // Walk the InnerException chain down to the innermost exception.
         const ExceptionDetails *innermost = exceptionInfo.details.innerException.get();
         while (innermost->innerException != nullptr)
         {
             innermost = innermost->innerException.get();
         }
-        exceptionInfo.description += "\n Innermost exception: " + innermost->fullTypeName;
+
+        static constexpr std::string_view innerFound = "\n Inner exceptions found, see $exception in variables window for more details.";
+        static constexpr std::string_view innermostPrefix = "\n Innermost exception: ";
+        exceptionInfo.description.reserve(exceptionInfo.description.size() + innerFound.size() +
+                                          innermostPrefix.size() + innermost->fullTypeName.size());
+        exceptionInfo.description.append(innerFound);
+        exceptionInfo.description.append(innermostPrefix);
+        exceptionInfo.description.append(innermost->fullTypeName);
     }
 
-    GetExceptionBreakModeName(findBreakMode->second, exceptionInfo.breakMode);
+    GetExceptionBreakModeName(breakMode, exceptionInfo.breakMode);
     // CLR only for now, MDA not implemented
     // TODO: need to store info about the category too (not only BreakMode) during Exception() (CLR) and MDANotification() (MDA) callbacks.
-    exceptionInfo.exceptionId = "CLR/" + exceptionInfo.details.fullTypeName;
+    static constexpr std::string_view idClrPrefix = "CLR/";
+    exceptionInfo.exceptionId.reserve(idClrPrefix.size() + exceptionInfo.details.fullTypeName.size());
+    exceptionInfo.exceptionId = idClrPrefix;
+    exceptionInfo.exceptionId.append(exceptionInfo.details.fullTypeName);
 
     return S_OK;
 }
@@ -632,10 +743,17 @@ HRESULT ManagedCallbackException(ICorDebugThread *pThread, ExceptionCallbackType
         return E_FAIL;
     }
 
+    const bool justMyCode = Config::GetJustMyCode();
     std::string displayExcTypeName;
-    if (FAILED(MetadataHelpers::GetFQDisplayTypeName(trExceptionValue, displayExcTypeName)))
+    if (eventType == ExceptionCallbackType::FIRST_CHANCE ||
+        eventType == ExceptionCallbackType::USER_FIRST_CHANCE ||
+        eventType == ExceptionCallbackType::UNHANDLED ||
+        (eventType == ExceptionCallbackType::CATCH_HANDLER_FOUND && justMyCode))
     {
-        displayExcTypeName = "<unknown exception>";
+        if (FAILED(MetadataHelpers::GetFQDisplayTypeName(trExceptionValue, displayExcTypeName)))
+        {
+            displayExcTypeName = "<unknown exception>";
+        }
     }
 
     const std::scoped_lock lock(GetThreadsExceptionMutex());
@@ -650,39 +768,16 @@ HRESULT ManagedCallbackException(ICorDebugThread *pThread, ExceptionCallbackType
             // Prevent debugger from breaking on internal async state machine rethrow when user code leaves an exception unhandled.
             if (IsTopFrameExceptionDispatchInfoThrow(pThread))
             {
-                const auto findExceptionCallbackType = threadsExceptionCallbackType.find(tid);
-                if (findExceptionCallbackType != threadsExceptionCallbackType.cend())
-                {
-                    findExceptionCallbackType->second = ExceptionCallbackType::FIRST_CHANCE;
-                }
-                else
-                {
-                    threadsExceptionCallbackType.emplace(tid, ExceptionCallbackType::FIRST_CHANCE);
-                }
+                threadsExceptionCallbackType.insert_or_assign(tid, ExceptionCallbackType::FIRST_CHANCE);
 
                 return S_IGNORE;
             }
 
             // Important, reset previous stage for this thread.
-            const auto findBreakMode = threadsExceptionBreakMode.find(tid);
-            if (findBreakMode != threadsExceptionBreakMode.cend())
-            {
-                findBreakMode->second = ExceptionBreakMode::NEVER;
-            }
-            else
-            {
-                threadsExceptionBreakMode.emplace(tid, ExceptionBreakMode::NEVER);
-            }
+            const auto itBreakMode = threadsExceptionBreakMode.try_emplace(tid, ExceptionBreakMode::NEVER).first;
+            itBreakMode->second = ExceptionBreakMode::NEVER;
 
-            const auto findExceptionCallbackType = threadsExceptionCallbackType.find(tid);
-            if (findExceptionCallbackType != threadsExceptionCallbackType.cend())
-            {
-                findExceptionCallbackType->second = ExceptionCallbackType::FIRST_CHANCE;
-            }
-            else
-            {
-                threadsExceptionCallbackType.emplace(tid, ExceptionCallbackType::FIRST_CHANCE);
-            }
+            threadsExceptionCallbackType.insert_or_assign(tid, ExceptionCallbackType::FIRST_CHANCE);
 
             if (!CoveredByFilter(ExceptionBreakpointFilter::THROW, displayExcTypeName, ExceptionCategory::CLR) &&
                 !CoveredByFilter(ExceptionBreakpointFilter::THROW_USER_UNHANDLED, displayExcTypeName, ExceptionCategory::CLR))
@@ -690,21 +785,19 @@ HRESULT ManagedCallbackException(ICorDebugThread *pThread, ExceptionCallbackType
                 return S_IGNORE;
             }
 
-            threadsExceptionBreakMode.at(tid) = ExceptionBreakMode::THROW;
+            itBreakMode->second = ExceptionBreakMode::THROW;
             break;
         }
 
         case ExceptionCallbackType::USER_FIRST_CHANCE:
         {
             // In case we already "THROW" at FIRST CHANCE, don't emit "THROW" event again.
-            const auto find = threadsExceptionCallbackType.find(tid);
-            if (find != threadsExceptionCallbackType.cend())
+            const auto [itCallbackType, inserted] = threadsExceptionCallbackType.try_emplace(tid, ExceptionCallbackType::USER_FIRST_CHANCE);
+            if (!inserted)
             {
-                find->second = ExceptionCallbackType::USER_FIRST_CHANCE;
+                itCallbackType->second = ExceptionCallbackType::USER_FIRST_CHANCE;
                 return S_IGNORE;
             }
-
-            threadsExceptionCallbackType.emplace(tid, ExceptionCallbackType::USER_FIRST_CHANCE);
 
             if (!CoveredByFilter(ExceptionBreakpointFilter::THROW, displayExcTypeName, ExceptionCategory::CLR) &&
                 !CoveredByFilter(ExceptionBreakpointFilter::THROW_USER_UNHANDLED, displayExcTypeName, ExceptionCategory::CLR))
@@ -712,15 +805,7 @@ HRESULT ManagedCallbackException(ICorDebugThread *pThread, ExceptionCallbackType
                 return S_IGNORE;
             }
 
-            const auto findBreakMode = threadsExceptionBreakMode.find(tid);
-            if (findBreakMode != threadsExceptionBreakMode.cend())
-            {
-                findBreakMode->second = ExceptionBreakMode::THROW;
-            }
-            else
-            {
-                threadsExceptionBreakMode.emplace(tid, ExceptionBreakMode::THROW);
-            }
+            threadsExceptionBreakMode.insert_or_assign(tid, ExceptionBreakMode::THROW);
             break;
         }
 
@@ -728,7 +813,7 @@ HRESULT ManagedCallbackException(ICorDebugThread *pThread, ExceptionCallbackType
         {
             assert(threadsExceptionCallbackType.find(tid) != threadsExceptionCallbackType.cend());
 
-            if (!Config::GetJustMyCode() ||
+            if (!justMyCode ||
                 threadsExceptionCallbackType.at(tid) == ExceptionCallbackType::FIRST_CHANCE)
             {
                 threadsExceptionCallbackType.erase(tid);
@@ -744,15 +829,7 @@ HRESULT ManagedCallbackException(ICorDebugThread *pThread, ExceptionCallbackType
 
             threadsExceptionCallbackType.erase(tid);
 
-            const auto findBreakMode = threadsExceptionBreakMode.find(tid);
-            if (findBreakMode != threadsExceptionBreakMode.cend())
-            {
-                findBreakMode->second = ExceptionBreakMode::USER_UNHANDLED;
-            }
-            else
-            {
-                threadsExceptionBreakMode.emplace(tid, ExceptionBreakMode::USER_UNHANDLED);
-            }
+            threadsExceptionBreakMode.insert_or_assign(tid, ExceptionBreakMode::USER_UNHANDLED);
             break;
         }
 
@@ -774,15 +851,7 @@ HRESULT ManagedCallbackException(ICorDebugThread *pThread, ExceptionCallbackType
                 return S_IGNORE;
             }
 
-            const auto findBreakMode = threadsExceptionBreakMode.find(tid);
-            if (findBreakMode != threadsExceptionBreakMode.cend())
-            {
-                findBreakMode->second = ExceptionBreakMode::UNHANDLED;
-            }
-            else
-            {
-                threadsExceptionBreakMode.emplace(tid, ExceptionBreakMode::UNHANDLED);
-            }
+            threadsExceptionBreakMode.insert_or_assign(tid, ExceptionBreakMode::UNHANDLED);
             break;
         }
 
