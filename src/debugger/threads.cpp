@@ -152,7 +152,7 @@ ThreadId GetLastStoppedThreadId()
     return GetLastStoppedThreadIdState();
 }
 
-void Add(ICorDebugThread *pThread, const ThreadId &threadId)
+void Add(ICorDebugThread *pThread, ThreadId threadId)
 {
     const WriteLock w_lock(GetUserThreadsRWLock());
 
@@ -195,7 +195,7 @@ void ChangeName(ICorDebugThread *pThread)
     userThreads.at(threadId) = threadName;
 }
 
-void Remove(const ThreadId &threadId)
+void Remove(ThreadId threadId)
 {
     const WriteLock w_lock(GetUserThreadsRWLock());
 

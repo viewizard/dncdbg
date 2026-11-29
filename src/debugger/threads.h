@@ -27,10 +27,10 @@ void SetLastStoppedThread(ICorDebugProcess *pProcess, ThreadId threadId);
 void InvalidateLastStoppedThread();
 ThreadId GetLastStoppedThreadId();
 
-void Add(ICorDebugThread *pThread, const ThreadId &threadId);
+void Add(ICorDebugThread *pThread, ThreadId threadId);
 void SetProcessAttached(bool state);
 void ChangeName(ICorDebugThread *pThread);
-void Remove(const ThreadId &threadId);
+void Remove(ThreadId threadId);
 HRESULT GetThreads(std::vector<Thread> &threads);
 // Returns the user thread name, or "<No name>" if the thread is unknown.
 std::string GetThreadName(ICorDebugThread *pThread);

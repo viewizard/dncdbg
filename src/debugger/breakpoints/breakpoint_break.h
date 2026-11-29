@@ -26,7 +26,7 @@ void SetLastStoppedIlOffset(ICorDebugThread *pThread);
 // Good:
 //     IfFailRet(pThread->GetID(&threadId));
 //     return S_OK;
-HRESULT ManagedCallbackBreak(ICorDebugThread *pThread, const ThreadId &lastStoppedThreadId);
+HRESULT ManagedCallbackBreak(ICorDebugThread *pThread, ThreadId lastStoppedThreadId);
 
 // Cleans up the BreakBreakpoint internal state. See Breakpoints::Cleanup().
 void Cleanup();

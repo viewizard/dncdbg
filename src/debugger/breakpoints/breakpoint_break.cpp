@@ -22,10 +22,10 @@ struct FullyQualifiedIlOffset
     mdMethodDef methodToken = mdMethodDefNil;
     uint32_t ilOffset = 0;
 
-    void Reset()
+    void Reset() noexcept
     {
         modAddress = 0;
-        methodToken = 0;
+        methodToken = mdMethodDefNil;
         ilOffset = 0;
     }
 };
@@ -42,30 +42,19 @@ FullyQualifiedIlOffset &GetLastStoppedIlOffset()
     return lastStoppedIlOffset;
 }
 
-HRESULT GetFullyQualifiedIlOffset(ICorDebugThread *pThread, FullyQualifiedIlOffset &fullyQualifiedIlOffset)
+// pFunction must be the function of pFrame. The caller owns it, so it is not queried again here.
+HRESULT GetFullyQualifiedIlOffset(ICorDebugFrame *pFrame, ICorDebugFunction *pFunction,
+                                  FullyQualifiedIlOffset &fullyQualifiedIlOffset)
 {
-    HRESULT Status = S_OK;
-    ToRelease<ICorDebugFrame> trFrame;
-    IfFailRet(pThread->GetActiveFrame(&trFrame));
-    if (trFrame == nullptr)
+    if (pFrame == nullptr || pFunction == nullptr)
     {
-        return E_FAIL;
+        return E_INVALIDARG;
     }
 
-    mdMethodDef methodToken = mdMethodDefNil;
-    IfFailRet(trFrame->GetFunctionToken(&methodToken));
-
-    ToRelease<ICorDebugFunction> trFunc;
-    IfFailRet(trFrame->GetFunction(&trFunc));
-
-    ToRelease<ICorDebugModule> trModule;
-    IfFailRet(trFunc->GetModule(&trModule));
-
-    CORDB_ADDRESS modAddress = 0;
-    IfFailRet(trModule->GetBaseAddress(&modAddress));
+    HRESULT Status = S_OK;
 
     ToRelease<ICorDebugILFrame> trILFrame;
-    IfFailRet(trFrame->QueryInterface(IID_ICorDebugILFrame, reinterpret_cast<void **>(&trILFrame)));
+    IfFailRet(pFrame->QueryInterface(IID_ICorDebugILFrame, reinterpret_cast<void **>(&trILFrame)));
 
     uint32_t ilOffset = 0;
     CorDebugMappingResult mappingResult = MAPPING_NO_INFO;
@@ -76,6 +65,15 @@ HRESULT GetFullyQualifiedIlOffset(ICorDebugThread *pThread, FullyQualifiedIlOffs
         return E_FAIL;
     }
 
+    mdMethodDef methodToken = mdMethodDefNil;
+    IfFailRet(pFrame->GetFunctionToken(&methodToken));
+
+    ToRelease<ICorDebugModule> trModule;
+    IfFailRet(pFunction->GetModule(&trModule));
+
+    CORDB_ADDRESS modAddress = 0;
+    IfFailRet(trModule->GetBaseAddress(&modAddress));
+
     fullyQualifiedIlOffset.modAddress = modAddress;
     fullyQualifiedIlOffset.methodToken = methodToken;
     fullyQualifiedIlOffset.ilOffset = ilOffset;
@@ -83,69 +81,116 @@ HRESULT GetFullyQualifiedIlOffset(ICorDebugThread *pThread, FullyQualifiedIlOffs
     return S_OK;
 }
 
+HRESULT GetFullyQualifiedIlOffset(ICorDebugThread *pThread, FullyQualifiedIlOffset &fullyQualifiedIlOffset)
+{
+    if (pThread == nullptr)
+    {
+        return E_INVALIDARG;
+    }
+
+    HRESULT Status = S_OK;
+    ToRelease<ICorDebugFrame> trFrame;
+    IfFailRet(pThread->GetActiveFrame(&trFrame));
+    if (trFrame == nullptr)
+    {
+        return E_FAIL;
+    }
+
+    ToRelease<ICorDebugFunction> trFunc;
+    IfFailRet(trFrame->GetFunction(&trFunc));
+
+    return GetFullyQualifiedIlOffset(trFrame.GetPtr(), trFunc.GetPtr(), fullyQualifiedIlOffset);
+}
+
 } // unnamed namespace
 
 void SetLastStoppedIlOffset(ICorDebugThread *pThread)
 {
-    const std::scoped_lock lock(GetBreakMutex());
+    FullyQualifiedIlOffset fullyQualifiedIlOffset;
 
-    GetLastStoppedIlOffset().Reset();
-
-    if (pThread != nullptr)
+    if (pThread != nullptr &&
+        FAILED(GetFullyQualifiedIlOffset(pThread, fullyQualifiedIlOffset)))
     {
-        GetFullyQualifiedIlOffset(pThread, GetLastStoppedIlOffset());
+        fullyQualifiedIlOffset.Reset();
     }
+
+    const std::scoped_lock lock(GetBreakMutex());
+    GetLastStoppedIlOffset() = fullyQualifiedIlOffset;
 }
 
-HRESULT ManagedCallbackBreak(ICorDebugThread *pThread, const ThreadId &lastStoppedThreadId)
+HRESULT ManagedCallbackBreak(ICorDebugThread *pThread, ThreadId lastStoppedThreadId)
 {
+    if (pThread == nullptr)
+    {
+        return S_OK;
+    }
+
     HRESULT Status = S_OK;
     ToRelease<ICorDebugFrame> trFrame;
     IfFailRet(pThread->GetActiveFrame(&trFrame));
 
-    // Ignore break on Break() outside of code with loaded PDB (see JMC setup during module load).
-    if (trFrame != nullptr)
+    if (trFrame == nullptr)
     {
-        ToRelease<ICorDebugFunction> trFunction;
-        IfFailRet(trFrame->GetFunction(&trFunction));
-        ToRelease<ICorDebugFunction2> trFunction2;
-        IfFailRet(trFunction->QueryInterface(IID_ICorDebugFunction2, reinterpret_cast<void **>(&trFunction2)));
-        BOOL JMCStatus = FALSE;
-        IfFailRet(trFunction2->GetJMCStatus(&JMCStatus));
+        return S_OK;
+    }
 
-        if (JMCStatus == FALSE)
-        {
-            return S_IGNORE;
-        }
+    ToRelease<ICorDebugFunction> trFunction;
+    IfFailRet(trFrame->GetFunction(&trFunction));
+
+    // Ignore break on Break() outside of code with loaded PDB (see JMC setup during module load).
+    ToRelease<ICorDebugFunction2> trFunction2;
+    IfFailRet(trFunction->QueryInterface(IID_ICorDebugFunction2, reinterpret_cast<void **>(&trFunction2)));
+    BOOL JMCStatus = FALSE;
+    IfFailRet(trFunction2->GetJMCStatus(&JMCStatus));
+
+    if (JMCStatus == FALSE)
+    {
+        return S_IGNORE;
     }
 
     const ThreadId threadId(Threads::GetId(pThread));
 
     // Prevent a duplicate stop event if the previous stop event was for the same thread and the same code point.
-    // The idea is to store the "fully-qualified IL offset" (data for module + method + IL) on any stop event
-    // and check the real sequence point (required delegate call) only at the Break() callback.
-    // Note, the step/breakpoint/etc stop event at the "Debugger.Break()" source line and the stop event
+    // The idea is to store the "fully-qualified IL offset" (module + method + IL offset) on any stop event
+    // and check the actual sequence point (which requires PDB lookups) only in the Break() callback.
+    // Note, the step, breakpoint, etc. stop event at the "Debugger.Break()" source line and the stop event
     // generated by CoreCLR during Debugger.Break() execution in managed code have different IL offsets,
     // but the same sequence point.
 
-    const std::scoped_lock lock(GetBreakMutex());
+    if (threadId != lastStoppedThreadId)
+    {
+        return S_OK;
+    }
 
-    const FullyQualifiedIlOffset &lastStoppedIlOffset = GetLastStoppedIlOffset();
+    FullyQualifiedIlOffset lastStoppedIlOffset;
+    {
+        const std::scoped_lock lock(GetBreakMutex());
+        lastStoppedIlOffset = GetLastStoppedIlOffset();
+    }
 
-    if (threadId != lastStoppedThreadId ||
-        lastStoppedIlOffset.modAddress == 0 ||
-        lastStoppedIlOffset.methodToken == 0)
+    if (lastStoppedIlOffset.modAddress == 0 ||
+        lastStoppedIlOffset.methodToken == mdMethodDefNil)
     {
         return S_OK;
     }
 
     FullyQualifiedIlOffset fullyQualifiedIlOffset;
-    IfFailRet(GetFullyQualifiedIlOffset(pThread, fullyQualifiedIlOffset));
+    if (FAILED(GetFullyQualifiedIlOffset(trFrame.GetPtr(), trFunction.GetPtr(), fullyQualifiedIlOffset)))
+    {
+        return S_OK;
+    }
 
     if (fullyQualifiedIlOffset.modAddress != lastStoppedIlOffset.modAddress ||
         fullyQualifiedIlOffset.methodToken != lastStoppedIlOffset.methodToken)
     {
         return S_OK;
+    }
+
+    // The same IL offset in the same method always maps to the same sequence point, so the PDB lookups
+    // below are unnecessary for this common duplicate stop event.
+    if (fullyQualifiedIlOffset.ilOffset == lastStoppedIlOffset.ilOffset)
+    {
+        return S_IGNORE;
     }
 
     PDB::SequencePoint lastSP;
