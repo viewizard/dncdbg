@@ -11,17 +11,17 @@
 #include "utils/remote_server.h"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <clocale>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include <functional>
+#include <exception>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <system_error>
-#include <unordered_map>
-#include <utility>
-#include <vector>
 
 #ifdef _WIN32
 #include <fcntl.h>
@@ -39,28 +39,62 @@ extern void RunInternalTests();
 namespace
 {
 
+constexpr uint32_t minAllowedServerPort = 1;
+constexpr uint32_t maxAllowedServerPort = 65535;
+
+constexpr std::string_view logProtocolPrefix = "--logProtocol=";
+constexpr std::string_view logPrefix = "--log=";
+constexpr std::string_view logLevelPrefix = "--loglevel=";
+constexpr std::string_view serverPrefix = "--server=";
+
+struct ParseContext
+{
+    std::string_view protocolLogFilePath;
+    bool serverMode = false;
+    uint32_t serverPort = dncdbg::Config::GetServerPort();
+};
+
+using EntireArgumentHandler = void (*)(ParseContext &context);
+using PartialArgumentHandler = void (*)(ParseContext &context, std::string_view arg);
+
+struct EntireArgument
+{
+    std::string_view name;
+    EntireArgumentHandler handler;
+};
+
+struct PartialArgument
+{
+    std::string_view prefix;
+    PartialArgumentHandler handler;
+};
+
 void PrintHelp()
 {
+    constexpr std::string_view optionsText = R"(
+Options:
+--buildinfo                              Print build info.
+--logProtocol=<path to log file>         Enable protocol interaction logging to file.
+--log=<path to log file>                 Enable debugger logging to file.
+--loglevel=number/level                  Minimal logging level:
+                                         0 or DEBUG (available for debug build only)
+                                         1 or INFO
+                                         2 or WARNING
+                                         3 or ERROR
+                                         by default, set to INFO.
+--server[=port]                          Starts the debugger listening for requests on the
+                                         specified TCP/IP port instead of stdin/stdout. If the
+                                         port is not specified, the default TCP port 4711 is used.
+--version                                Displays the current version.
+)";
+
 #ifdef _WIN32
-    std::cout << "Usage: dncdbg.exe [options]\n"
+    constexpr std::string_view programName = "dncdbg.exe";
 #else
-    std::cout << "Usage: dncdbg [options]\n"
+    constexpr std::string_view programName = "dncdbg";
 #endif
-              << "\n"
-              << "Options:\n"
-              << "--buildinfo                              Print build info.\n"
-              << "--logProtocol=<path to log file>         Enable protocol interaction logging to file.\n"
-              << "--log=<path to log file>                 Enable debugger logging to file.\n"
-              << "--loglevel=number/level                  Minimal logging level:\n"
-              << "                                         0 or DEBUG (available for debug build only)\n"
-              << "                                         1 or INFO\n"
-              << "                                         2 or WARNING\n"
-              << "                                         3 or ERROR\n"
-              << "                                         by default, set to INFO.\n"
-              << "--server[=port]                          Starts the debugger listening for requests on the\n"
-              << "                                         specified TCP/IP port instead of stdin/stdout. If the\n"
-              << "                                         port is not specified, the default TCP port 4711 is used.\n"
-              << "--version                                Displays the current version.\n";
+
+    std::cout << "Usage: " << programName << " [options]\n" << optionsText;
 }
 
 void PrintBuildinfo()
@@ -94,6 +128,90 @@ void PrintVersion()
     std::cout << "DNCDbg version " << BuildInfo::version << "\n";
 }
 
+[[noreturn]] void HandleHelp(ParseContext &)
+{
+    PrintHelp();
+    std::exit(EXIT_SUCCESS);
+}
+
+[[noreturn]] void HandleBuildinfo(ParseContext &)
+{
+    PrintBuildinfo();
+    std::exit(EXIT_SUCCESS);
+}
+
+[[noreturn]] void HandleVersion(ParseContext &)
+{
+    PrintVersion();
+    std::exit(EXIT_SUCCESS);
+}
+
+void HandleServer(ParseContext &context)
+{
+    context.serverMode = true;
+}
+
+void HandleInterpreterVsCode(ParseContext &)
+{
+    // The VS Code IDE adds this option silently, so it is not listed in the help text.
+    dncdbg::Config::SetRunningViaVsDbgUI(true);
+}
+
+void HandleLogProtocol(ParseContext &context, std::string_view arg)
+{
+    // The view points into argv, which remains valid for the program lifetime.
+    context.protocolLogFilePath = arg.substr(logProtocolPrefix.size());
+}
+
+void HandleLog(ParseContext &, std::string_view arg)
+{
+    // argv strings are null-terminated, so the suffix can be passed directly
+    // without allocating a temporary std::string.
+    dncdbg::Logger::OpenLogStream(arg.data() + logPrefix.size());
+}
+
+void HandleLogLevel(ParseContext &, std::string_view arg)
+{
+    // argv strings are null-terminated, so the suffix can be passed directly
+    // without allocating a temporary std::string.
+    dncdbg::Logger::SetLogLevel(arg.data() + logLevelPrefix.size());
+}
+
+void HandleServerPort(ParseContext &context, std::string_view arg)
+{
+    const std::string_view portText = arg.substr(serverPrefix.size());
+    uint32_t port = 0;
+    const auto result = std::from_chars(portText.data(), portText.data() + portText.size(), port);
+    if (result.ec != std::errc{} || result.ptr != portText.data() + portText.size())
+    {
+        std::cerr << "Error: failed to parse '" << portText << "' as a server port number.\n";
+        std::exit(EXIT_FAILURE);
+    }
+    if (port < minAllowedServerPort || port > maxAllowedServerPort)
+    {
+        std::cerr << "Error: server port " << port << " is out of range ("
+                  << minAllowedServerPort << "-" << maxAllowedServerPort << ").\n";
+        std::exit(EXIT_FAILURE);
+    }
+    context.serverPort = port;
+    context.serverMode = true;
+}
+
+constexpr std::array<EntireArgument, 5> entireArguments{{
+    {"--help", HandleHelp},
+    {"--buildinfo", HandleBuildinfo},
+    {"--version", HandleVersion},
+    {"--server", HandleServer},
+    {"--interpreter=vscode", HandleInterpreterVsCode}
+}};
+
+constexpr std::array<PartialArgument, 4> partialArguments{{
+    {logProtocolPrefix, HandleLogProtocol},
+    {logPrefix, HandleLog},
+    {logLevelPrefix, HandleLogLevel},
+    {serverPrefix, HandleServerPort}
+}};
+
 } // unnamed namespace
 
 int
@@ -102,6 +220,11 @@ int
 #endif
     main(int argc, char *argv[])
 {
+    // Use C++ stream buffers directly instead of synchronizing every operation
+    // with C stdio. The protocol code flushes its output stream explicitly, so
+    // no protocol data is lost.
+    std::ios_base::sync_with_stdio(false);
+
 #if defined(FEATURE_PAL) && !defined(__APPLE__)
     // std::mbrtowc(), std::towupper() and std::wcrtomb() (see ToUppercase()
     // in utils/utftoupper_unix.cpp) need a UTF-8-capable LC_CTYPE locale. Try
@@ -139,106 +262,55 @@ int
         return EXIT_FAILURE;
     }
 
-    // prevent std::cout flush triggered by read operation on std::cin
+    // Prevent std::cout from being flushed by read operations on std::cin
     std::cin.tie(nullptr);
 
-    std::string protocolLogFilePath;
-    bool serverMode = false;
-    constexpr uint32_t minAllowedServerPort = 1;
-    constexpr uint32_t maxAllowedServerPort = 65535;
-    uint32_t serverPort = dncdbg::Config::GetServerPort();
+    ParseContext context;
     try
     {
 #ifdef DEBUG_INTERNAL_TESTS
         RunInternalTests();
 #endif // DEBUG_INTERNAL_TESTS
 
-        // Converts all arguments, skip the program name (argv[0])
-        const std::vector<std::string> args(argv + 1, argv + argc);
-
-        std::unordered_map<std::string, std::function<void()>> entireArguments{
-            {"--help", [&] {
-                PrintHelp();
-                exit(EXIT_SUCCESS);
-            }},
-            {"--buildinfo", [&] {
-                PrintBuildinfo();
-                exit(EXIT_SUCCESS);
-            }},
-            {"--version", [&] {
-                PrintVersion();
-                exit(EXIT_SUCCESS);
-            }},
-            {"--server", [&] {
-                serverMode = true;
-            }},
-            {"--interpreter=vscode", [&] {
-                // Running under the VS Code IDE, which adds this option silently
-                dncdbg::Config::SetRunningViaVsDbgUI(true);
-            }}};
-
-        const std::vector<std::pair<std::string, std::function<void(const std::string &arg)>>> partialArguments{
-            {"--logProtocol=", [&](const std::string &arg) {
-                protocolLogFilePath = arg.substr(strlen("--logProtocol="));
-            }},
-            {"--log=", [&](const std::string &arg) {
-                dncdbg::Logger::OpenLogStream(arg.substr(strlen("--log=")).c_str());
-            }},
-            {"--loglevel=", [&](const std::string &arg) {
-                dncdbg::Logger::SetLogLevel(arg.substr(strlen("--loglevel=")).c_str());
-            }},
-            {"--server=", [&](const std::string &arg) {
-                const std::string portText = arg.substr(strlen("--server="));
-                uint32_t port = 0;
-                const auto result = std::from_chars(portText.data(), portText.data() + portText.size(), port);
-                if (result.ec != std::errc{} || result.ptr != portText.data() + portText.size())
-                {
-                    std::cerr << "Error: failed to parse '" << portText << "' as a server port number.\n";
-                    exit(EXIT_FAILURE);
-                }
-                if (port < minAllowedServerPort || port > maxAllowedServerPort)
-                {
-                    std::cerr << "Error: server port " << port << " is out of range ("
-                              << minAllowedServerPort << "-" << maxAllowedServerPort << ").\n";
-                    exit(EXIT_FAILURE);
-                }
-                serverPort = port;
-                serverMode = true;
-            }}
-        };
-
-        for (const std::string &arg : args)
+        for (int i = 1; i < argc; ++i)
         {
-            const auto findEntire = entireArguments.find(arg);
+            const std::string_view arg(argv[i]);
+            const auto findEntire = std::find_if(entireArguments.cbegin(), entireArguments.cend(),
+                [arg](const EntireArgument &entry)
+                {
+                    return arg == entry.name;
+                });
             if (findEntire != entireArguments.cend())
             {
-                findEntire->second();
+                findEntire->handler(context);
             }
             else
             {
                 const auto it = std::find_if(partialArguments.cbegin(), partialArguments.cend(),
-                    [&arg](const auto &entry)
+                    [arg](const PartialArgument &entry)
                     {
-                        // Note: starts_with() is C++20, use rfind() for compatibility
-                        return arg.rfind(entry.first, 0) == 0;
+                        // starts_with() requires C++20, so compare the leading characters instead.
+                        // substr() does not allocate and clamps the length to the argument size,
+                        // so short arguments are handled safely.
+                        return arg.substr(0, entry.prefix.size()) == entry.prefix;
                     });
                 if (it != partialArguments.cend())
                 {
-                    it->second(arg);
+                    it->handler(context, arg);
                 }
                 else
                 {
                     std::cerr << "Error: Unknown option " << arg << "\n";
-                    exit(EXIT_FAILURE);
+                    std::exit(EXIT_FAILURE);
                 }
             }
         }
 
         // Store the protocol server options in the configuration.
-        dncdbg::Config::SetServerMode(serverMode);
-        if (serverMode)
+        dncdbg::Config::SetServerMode(context.serverMode);
+        if (context.serverMode)
         {
-            dncdbg::Config::SetServerPort(serverPort);
+            dncdbg::Config::SetServerPort(context.serverPort);
         }
     }
     catch (const std::exception &e)
@@ -253,7 +325,7 @@ int
     }
 
     LOGI(log << "DNCDbg started");
-    // Note: there is no possibility to know which exception caused call to std::terminate
+    // Note: there is no way to know which exception caused the call to std::terminate
     std::set_terminate([] { LOGE(log << "DNCDbg is terminated due to call to std::terminate: see stderr..."); });
 
 #ifdef _WIN32
@@ -261,9 +333,9 @@ int
     _setmode(_fileno(stdout), _O_BINARY);
 #endif
 
-    if (!protocolLogFilePath.empty())
+    if (!context.protocolLogFilePath.empty())
     {
-        dncdbg::DAP::SetupProtocolLogging(protocolLogFilePath);
+        dncdbg::DAP::SetupProtocolLogging(std::string(context.protocolLogFilePath));
     }
 
     try
