@@ -8,13 +8,17 @@
 #include "debugger/breakpoints/internal_helpers.h"
 #include "debuginfo/debuginfo.h"
 #include "metadata/enumerations.h"
+#include "metadata/metadataname.h"
 #include "metadata/modules.h"
 #include "utils/hresult.h"
 #include "utils/torelease.h"
 #include "utils/utf.h"
+#include <cstddef>
 #include <fstream>
 #include <mutex>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #ifdef _MSC_VER
 #include <palclr.h>
@@ -41,7 +45,8 @@ ToRelease<ICorDebugFunctionBreakpoint> &GetFuncBreakpoint()
 mdMethodDef GetEntryPointTokenFromFile(const std::string &path)
 {
 #ifdef _WIN32
-    std::ifstream file(to_utf16(path).c_str(), std::ios::binary);
+    const auto pathUtf16 = to_utf16(path);
+    std::ifstream file(pathUtf16.c_str(), std::ios::binary);
 #else
     std::ifstream file(path, std::ios::binary);
 #endif // _WIN32
@@ -50,70 +55,97 @@ mdMethodDef GetEntryPointTokenFromFile(const std::string &path)
         return mdMethodDefNil;
     }
 
-    IMAGE_DOS_HEADER dosHeader;
-    IMAGE_NT_HEADERS32 ntHeaders;
-
-    if (!file.read(reinterpret_cast<char *>(&dosHeader), sizeof(dosHeader)) ||
-        !file.seekg(VAL32(dosHeader.e_lfanew), std::ios::beg) ||
-        !file.read(reinterpret_cast<char *>(&ntHeaders), sizeof(ntHeaders)))
+    IMAGE_DOS_HEADER dosHeader{};
+    if (!file.read(reinterpret_cast<char *>(&dosHeader), sizeof(dosHeader)))
     {
         return mdMethodDefNil;
     }
 
-    ULONG corRVA = 0;
-    if (ntHeaders.OptionalHeader.Magic == VAL16(IMAGE_NT_OPTIONAL_HDR32_MAGIC))
+    // Offsets are kept in std::streamoff, which is wide enough to add any 32-bit header value to a stream position
+    // without wrapping around. A negative e_lfanew is rejected before it is used as an offset.
+    const LONG rawPeOffset = VAL32(dosHeader.e_lfanew);
+    if (rawPeOffset < 0)
     {
-        corRVA = VAL32(ntHeaders.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_COMHEADER].VirtualAddress);
+        return mdMethodDefNil;
     }
-    else
+    const auto peOffset = static_cast<std::streamoff>(rawPeOffset);
+
+    // Read only the file header and the optional header magic. The rest of the optional header is not needed,
+    // so the full IMAGE_NT_HEADERS structure is never read.
+    IMAGE_FILE_HEADER fileHeader{};
+    WORD optionalHeaderMagic = 0;
+    if (!file.seekg(peOffset + static_cast<std::streamoff>(sizeof(DWORD)), std::ios::beg) ||
+        !file.read(reinterpret_cast<char *>(&fileHeader), sizeof(fileHeader)) ||
+        !file.read(reinterpret_cast<char *>(&optionalHeaderMagic), sizeof(optionalHeaderMagic)))
     {
-        IMAGE_NT_HEADERS64 ntHeaders64;
-        if (!file.seekg(VAL32(dosHeader.e_lfanew), std::ios::beg) ||
-            !file.read(reinterpret_cast<char *>(&ntHeaders64), sizeof(ntHeaders64)))
+        return mdMethodDefNil;
+    }
+
+    // Locate the COM descriptor data directory entry (the PE32 and PE32+ optional header layouts differ).
+    const std::streamoff optionalHeaderOffset =
+        peOffset + static_cast<std::streamoff>(sizeof(DWORD) + sizeof(IMAGE_FILE_HEADER));
+    const std::streamoff dataDirectoryOffset = (optionalHeaderMagic == VAL16(IMAGE_NT_OPTIONAL_HDR32_MAGIC)) ?
+        static_cast<std::streamoff>(offsetof(IMAGE_OPTIONAL_HEADER32, DataDirectory)) :
+        static_cast<std::streamoff>(offsetof(IMAGE_OPTIONAL_HEADER64, DataDirectory));
+    const std::streamoff comDataDirectoryOffset = dataDirectoryOffset +
+        (static_cast<std::streamoff>(IMAGE_DIRECTORY_ENTRY_COMHEADER) * static_cast<std::streamoff>(sizeof(IMAGE_DATA_DIRECTORY)));
+    const auto sizeOfOptionalHeader = static_cast<std::streamoff>(VAL16(fileHeader.SizeOfOptionalHeader));
+    if (comDataDirectoryOffset > sizeOfOptionalHeader ||
+        sizeOfOptionalHeader - comDataDirectoryOffset < static_cast<std::streamoff>(sizeof(ULONG)))
+    {
+        return mdMethodDefNil;
+    }
+
+    ULONG rawCorRVA = 0;
+    if (!file.seekg(optionalHeaderOffset + comDataDirectoryOffset, std::ios::beg) ||
+        !file.read(reinterpret_cast<char *>(&rawCorRVA), sizeof(rawCorRVA)))
+    {
+        return mdMethodDefNil;
+    }
+    const ULONG corRVA = VAL32(rawCorRVA);
+
+    if (!file.seekg(optionalHeaderOffset + sizeOfOptionalHeader, std::ios::beg))
+    {
+        return mdMethodDefNil;
+    }
+
+    const ULONG numberOfSections = VAL16(fileHeader.NumberOfSections);
+    if (numberOfSections == 0)
+    {
+        return mdMethodDefNil;
+    }
+
+    // Read the whole section table with a single stream call instead of one call per section.
+    // The table is allocated on the heap because it can hold up to 65535 entries (40 bytes each), which is too large for the stack.
+    std::vector<IMAGE_SECTION_HEADER> sectionHeaders(numberOfSections);
+    if (!file.read(reinterpret_cast<char *>(sectionHeaders.data()),
+                   static_cast<std::streamsize>(numberOfSections * sizeof(IMAGE_SECTION_HEADER))))
+    {
+        return mdMethodDefNil;
+    }
+
+    for (const auto &sectionHeader : sectionHeaders)
+    {
+        const ULONG sectionVirtualAddress = VAL32(sectionHeader.VirtualAddress);
+        const ULONG sectionRawDataSize = VAL32(sectionHeader.SizeOfRawData);
+        if (corRVA < sectionVirtualAddress || (corRVA - sectionVirtualAddress) >= sectionRawDataSize)
+        {
+            continue;
+        }
+
+        // The COR20 header is located at corRVA within the raw data of this section.
+        const std::streamoff corHeaderOffset =
+            static_cast<std::streamoff>(corRVA - sectionVirtualAddress) +
+            static_cast<std::streamoff>(VAL32(sectionHeader.PointerToRawData));
+        IMAGE_COR20_HEADER corHeader{};
+        if (!file.seekg(corHeaderOffset, std::ios::beg) ||
+            !file.read(reinterpret_cast<char *>(&corHeader), sizeof(corHeader)) ||
+            (VAL32(corHeader.Flags) & COMIMAGE_FLAGS_NATIVE_ENTRYPOINT) != 0U)
         {
             return mdMethodDefNil;
         }
-        corRVA = VAL32(ntHeaders64.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_COMHEADER].VirtualAddress);
-    }
 
-    static constexpr LONG lLONG_MAX = 2147483647;
-    LONG pos = VAL32(dosHeader.e_lfanew);
-    if (pos < 0 || static_cast<size_t>(lLONG_MAX - pos) < sizeof(ntHeaders.Signature) + sizeof(ntHeaders.FileHeader) + VAL16(ntHeaders.FileHeader.SizeOfOptionalHeader))
-    {
-        return mdMethodDefNil;
-    }
-    pos += static_cast<LONG>(sizeof(ntHeaders.Signature) + sizeof(ntHeaders.FileHeader) + VAL16(ntHeaders.FileHeader.SizeOfOptionalHeader));
-
-    if (!file.seekg(pos, std::ios::beg))
-    {
-        return mdMethodDefNil;
-    }
-
-    for (int i = 0; i < VAL16(ntHeaders.FileHeader.NumberOfSections); i++)
-    {
-        IMAGE_SECTION_HEADER sectionHeader;
-
-        if (!file.read(reinterpret_cast<char *>(&sectionHeader), sizeof(sectionHeader)))
-        {
-            return mdMethodDefNil;
-        }
-
-        if (corRVA >= VAL32(sectionHeader.VirtualAddress) &&
-            corRVA < VAL32(sectionHeader.VirtualAddress) + VAL32(sectionHeader.SizeOfRawData))
-        {
-            IMAGE_COR20_HEADER corHeader;
-            const ULONG offset = (corRVA - VAL32(sectionHeader.VirtualAddress)) + VAL32(sectionHeader.PointerToRawData);
-            if ((offset > static_cast<ULONG>(lLONG_MAX)) ||
-                !file.seekg(offset, std::ios::beg) ||
-                !file.read(reinterpret_cast<char *>(&corHeader), sizeof(corHeader)) ||
-
-                (VAL32(corHeader.Flags) & COMIMAGE_FLAGS_NATIVE_ENTRYPOINT) != 0U)
-            {
-                return mdMethodDefNil;
-            }
-
-            return VAL32(corHeader.EntryPointToken); // NOLINT(cppcoreguidelines-pro-type-union-access)
-        }
+        return static_cast<mdMethodDef>(VAL32(corHeader.EntryPointToken)); // NOLINT(cppcoreguidelines-pro-type-union-access)
     }
 
     return mdMethodDefNil;
@@ -146,51 +178,25 @@ HRESULT TrySetupAsyncEntryBreakpoint(ICorDebugModule *pModule, IMetaDataImport *
                 return S_OK;
             }
 
-            ULONG classNameLen = 0;
-            IfFailRet(pMDImport->GetTypeDefProps(typeDef, nullptr, 0, &classNameLen, nullptr, nullptr));
-
-            DWORD flags = 0;
-            WSTRING className(classNameLen, '\0');
-            IfFailRet(pMDImport->GetTypeDefProps(typeDef, className.data(), classNameLen, nullptr, &flags, nullptr));
-            // Remove the null terminator included in the length
-            if (!className.empty() && className.back() == '\0')
+            const auto readTypeName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
             {
-                className.pop_back();
-            }
-            if (className.find(W("<Main>d__")) != 0)
+                // The type flags are not needed, so they are not fetched.
+                return pMDImport->GetTypeDefProps(typeDef, buf, size, pNeeded, nullptr, nullptr);
+            };
+            std::string className;
+            IfFailRet(MetadataName::ReadUtf8(readTypeName, className));
+            // The compiler-generated state machine type name starts with "<Main>d__".
+            static constexpr std::string_view stateMachinePrefix = "<Main>d__";
+            if (std::string_view(className).substr(0, stateMachinePrefix.size()) != stateMachinePrefix)
             {
                 return S_OK;
             }
 
-            IfFailRet(MetadataEnumerations::ForEachMethod(pMDImport, typeDef,
+            IfFailRet(MetadataEnumerations::ForEachMethodWithName(pMDImport, W("MoveNext"), typeDef,
                 [&](mdMethodDef methodDef) -> HRESULT
                 {
-                    ULONG funcNameLen = 0;
-                    if (FAILED(pMDImport->GetMethodProps(methodDef, nullptr, nullptr, 0, &funcNameLen,
-                                                         nullptr, nullptr, nullptr, nullptr, nullptr)))
-                    {
-                        return S_OK;
-                    }
-
-                    WSTRING funcName(funcNameLen, '\0');
-                    if (FAILED(pMDImport->GetMethodProps(methodDef, nullptr, funcName.data(), funcNameLen, nullptr,
-                                                         nullptr, nullptr, nullptr, nullptr, nullptr)))
-                    {
-                        return S_OK;
-                    }
-
-                    // Remove the null terminator included in the length
-                    if (!funcName.empty() && funcName.back() == '\0')
-                    {
-                        funcName.pop_back();
-                    }
-
-                    if (funcName == W("MoveNext"))
-                    {
-                        resultToken = methodDef;
-                        return S_CAN_EXIT;
-                    }
-                    return S_OK;
+                    resultToken = methodDef;
+                    return S_CAN_EXIT;
                 }));
 
             // Stop the enumeration once the entry token is found.
@@ -217,7 +223,8 @@ HRESULT ManagedCallbackLoadModule(ICorDebugModule *pModule)
 {
     const std::scoped_lock lock(GetEntryMutex());
 
-    if (!Config::GetStopAtEntry() || (GetFuncBreakpoint() != nullptr))
+    ToRelease<ICorDebugFunctionBreakpoint> &trEntryBreakpoint = GetFuncBreakpoint();
+    if (!Config::GetStopAtEntry() || trEntryBreakpoint != nullptr)
     {
         return S_FALSE;
     }
@@ -236,23 +243,19 @@ HRESULT ManagedCallbackLoadModule(ICorDebugModule *pModule)
     {
         ToRelease<IMetaDataImport> trMDImport;
         IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
-        ULONG funcNameLen = 0;
-        IfFailRet(trMDImport->GetMethodProps(entryPointToken, nullptr, nullptr, 0, &funcNameLen,
-                                             nullptr, nullptr, nullptr, nullptr, nullptr));
         mdTypeDef mdMainClass = mdTypeDefNil;
-        WSTRING funcName(funcNameLen, '\0');
-        IfFailRet(trMDImport->GetMethodProps(entryPointToken, &mdMainClass, funcName.data(), funcNameLen, nullptr,
-                                             nullptr, nullptr, nullptr, nullptr, nullptr));
-        // Remove the null terminator included in the length
-        if (!funcName.empty() && funcName.back() == '\0')
+        const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
         {
-            funcName.pop_back();
-        }
+            return trMDImport->GetMethodProps(entryPointToken, &mdMainClass, buf, size, pNeeded,
+                                              nullptr, nullptr, nullptr, nullptr, nullptr);
+        };
+        std::string funcName;
+        IfFailRet(MetadataName::ReadUtf8(readMethodName, funcName));
         // The `Main` method is the entry point of a C# application. (Libraries and services do not require a Main method as an entry point.)
         // https://docs.microsoft.com/en-us/dotnet/csharp/programming-guide/main-and-command-args/
         // In case of an async method as the entry method, GetEntryPointTokenFromFile() should return the compiler-generated method `<Main>`, plus,
         // this should be a method without user code.
-        if (funcName == W("<Main>"))
+        if (funcName == "<Main>")
         {
             TrySetupAsyncEntryBreakpoint(pModule, trMDImport, mdMainClass, entryPointToken, entryPointOffset);
         }
@@ -265,7 +268,7 @@ HRESULT ManagedCallbackLoadModule(ICorDebugModule *pModule)
     IfFailRet(pModule->GetBaseAddress(&modAddress));
     ToRelease<ICorDebugFunctionBreakpoint> trFuncBreakpoint;
     IfFailRet(BreakpointHelpers::ActivateManagedBreakpoint(modAddress, entryPointToken, entryPointOffset, pModule, &trFuncBreakpoint));
-    GetFuncBreakpoint() = trFuncBreakpoint.Detach();
+    trEntryBreakpoint = trFuncBreakpoint.Detach();
 
     return S_OK;
 }
@@ -274,8 +277,8 @@ HRESULT CheckBreakpointHit(ICorDebugBreakpoint *pBreakpoint)
 {
     const std::scoped_lock lock(GetEntryMutex());
 
-    if (!Config::GetStopAtEntry() ||
-        GetFuncBreakpoint() == nullptr)
+    ToRelease<ICorDebugFunctionBreakpoint> &trEntryBreakpoint = GetFuncBreakpoint();
+    if (!Config::GetStopAtEntry() || trEntryBreakpoint == nullptr)
     {
         return S_FALSE;
     }
@@ -283,13 +286,13 @@ HRESULT CheckBreakpointHit(ICorDebugBreakpoint *pBreakpoint)
     HRESULT Status = S_OK;
     ToRelease<ICorDebugFunctionBreakpoint> trFunctionBreakpoint;
     IfFailRet(pBreakpoint->QueryInterface(IID_ICorDebugFunctionBreakpoint, reinterpret_cast<void **>(&trFunctionBreakpoint)));
-    IfFailRet(BreakpointHelpers::IsSameFunctionBreakpoint(trFunctionBreakpoint, GetFuncBreakpoint()));
+    IfFailRet(BreakpointHelpers::IsSameFunctionBreakpoint(trFunctionBreakpoint, trEntryBreakpoint));
     if (Status == S_FALSE)
     {
         return S_FALSE;
     }
 
-    BreakpointHelpers::DeactivateManagedBreakpoint(GetFuncBreakpoint());
+    BreakpointHelpers::DeactivateManagedBreakpoint(trEntryBreakpoint);
     return S_OK;
 }
 
