@@ -45,7 +45,7 @@ void SetLastStoppedIlOffset(ICorDebugThread *pThread)
     BreakBreakpoint::SetLastStoppedIlOffset(pThread);
 }
 
-HRESULT ManagedCallbackBreak(ICorDebugThread *pThread, const ThreadId &lastStoppedThreadId)
+HRESULT ManagedCallbackBreak(ICorDebugThread *pThread, ThreadId lastStoppedThreadId)
 {
     return BreakBreakpoint::ManagedCallbackBreak(pThread, lastStoppedThreadId);
 }
@@ -121,19 +121,21 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugThread *pThread, ICorDebugBreakpoint 
         return S_OK;
     }
 
-    // Don't stop at breakpoint in non-JMC code, if possible (error here is not fatal for debug process).
+    // Don't stop at a breakpoint in non-JMC code, if possible (error here is not fatal for the debug process).
     // We need this check here, since we can't guarantee this check in SkipBreakpoint().
-    ToRelease<ICorDebugFrame> trFrame;
-    ToRelease<ICorDebugFunction> trFunction;
-    ToRelease<ICorDebugFunction2> trFunction2;
-    BOOL JMCStatus = FALSE;
-    if (SUCCEEDED(pThread->GetActiveFrame(&trFrame)) && trFrame != nullptr &&
-        SUCCEEDED(trFrame->GetFunction(&trFunction)) &&
-        SUCCEEDED(trFunction->QueryInterface(IID_ICorDebugFunction2, reinterpret_cast<void **>(&trFunction2))) &&
-        SUCCEEDED(trFunction2->GetJMCStatus(&JMCStatus)) &&
-        JMCStatus == FALSE)
     {
-        return S_IGNORE; // breakpoint in non-user code, continue process execution
+        ToRelease<ICorDebugFrame> trFrame;
+        ToRelease<ICorDebugFunction> trFunction;
+        ToRelease<ICorDebugFunction2> trFunction2;
+        BOOL JMCStatus = FALSE;
+        if (SUCCEEDED(pThread->GetActiveFrame(&trFrame)) && trFrame != nullptr &&
+            SUCCEEDED(trFrame->GetFunction(&trFunction)) &&
+            SUCCEEDED(trFunction->QueryInterface(IID_ICorDebugFunction2, reinterpret_cast<void **>(&trFunction2))) &&
+            SUCCEEDED(trFunction2->GetJMCStatus(&JMCStatus)) &&
+            JMCStatus == FALSE)
+        {
+            return S_IGNORE; // breakpoint in non-user code, continue process execution
+        }
     }
 
     if (SUCCEEDED(Status = SourceBreakpoints::CheckBreakpointHit(pThread, pBreakpoint, hitBreakpointIds)) &&

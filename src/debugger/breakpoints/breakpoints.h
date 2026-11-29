@@ -46,7 +46,7 @@ size_t GetBreakpointsCount();
 // Good:
 //     IfFailRet(pThread->GetID(&threadId));
 //     return S_OK;
-HRESULT ManagedCallbackBreak(ICorDebugThread *pThread, const ThreadId &lastStoppedThreadId);
+HRESULT ManagedCallbackBreak(ICorDebugThread *pThread, ThreadId lastStoppedThreadId);
 HRESULT ManagedCallbackBreakpoint(ICorDebugThread *pThread, ICorDebugBreakpoint *pBreakpoint,
                                   std::vector<uint32_t> &hitBreakpointIds, bool &atEntry);
 HRESULT ManagedCallbackException(ICorDebugThread *pThread, ExceptionCallbackType eventType);
