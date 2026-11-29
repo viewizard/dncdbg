@@ -12,10 +12,12 @@
 #include "protocol/dap_events.h"
 #include "utils/hresult.h"
 #include "utils/torelease.h"
-#include "utils/utf.h"
-#include <list>
+#include <algorithm>
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
 #include <mutex>
-#include <sstream>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -26,26 +28,58 @@ namespace dncdbg::FunctionBreakpoints
 namespace
 {
 
+// Resolved location of a function breakpoint. The location identity (module address, method token and IL offset)
+// is stored next to the breakpoint object, so the breakpoint callback matches the hit breakpoint with integer
+// comparisons instead of multiple debugger API calls per resolved location.
+struct ResolvedFunctionBreakpoint
+{
+    ToRelease<ICorDebugFunctionBreakpoint> trFuncBreakpoint;
+    CORDB_ADDRESS nativeAddress{0};
+    CORDB_ADDRESS modAddress{0};
+    mdMethodDef methodToken{mdMethodDefNil};
+    uint32_t ilOffset{0};
+
+    ResolvedFunctionBreakpoint(ICorDebugFunctionBreakpoint *pFuncBreakpoint, CORDB_ADDRESS nativeAddress_,
+                               CORDB_ADDRESS modAddress_, mdMethodDef methodToken_, uint32_t ilOffset_) noexcept
+        : trFuncBreakpoint(pFuncBreakpoint),
+          nativeAddress(nativeAddress_),
+          modAddress(modAddress_),
+          methodToken(methodToken_),
+          ilOffset(ilOffset_)
+    {
+    }
+
+    [[nodiscard]] bool IsSameLocation(CORDB_ADDRESS modAddress_, mdMethodDef methodToken_, uint32_t ilOffset_) const noexcept
+    {
+        return modAddress == modAddress_ &&
+               methodToken == methodToken_ &&
+               ilOffset == ilOffset_;
+    }
+
+    ResolvedFunctionBreakpoint(ResolvedFunctionBreakpoint &&) = default;
+    ResolvedFunctionBreakpoint(const ResolvedFunctionBreakpoint &) = delete;
+    ResolvedFunctionBreakpoint &operator=(ResolvedFunctionBreakpoint &&) = default;
+    ResolvedFunctionBreakpoint &operator=(const ResolvedFunctionBreakpoint &) = delete;
+    ~ResolvedFunctionBreakpoint() = default;
+};
+
 struct ManagedFunctionBreakpoint
 {
     uint32_t id{0};
     std::string name;
+    // Parameter list filter, for example "(int)". Set once, when the breakpoint is created from the protocol data.
     std::string params;
     uint32_t hitCount{0};
     HitCondition hitCondition;
     std::string condition;
-    std::list<std::pair<ToRelease<ICorDebugFunctionBreakpoint>, CORDB_ADDRESS>> trFuncBreakpoints;
+    std::vector<ResolvedFunctionBreakpoint> resolvedBreakpoints;
 
     [[nodiscard]] bool IsVerified() const
     {
-        return !trFuncBreakpoints.empty();
+        return !resolvedBreakpoints.empty();
     }
 
-    void Reset()
-    {
-        hitCount = 0;
-        trFuncBreakpoints.clear();
-    }
+    void Reset();
 
     ManagedFunctionBreakpoint() = default;
     ~ManagedFunctionBreakpoint();
@@ -60,10 +94,25 @@ struct ManagedFunctionBreakpoint
 
 ManagedFunctionBreakpoint::~ManagedFunctionBreakpoint()
 {
-    for (auto &[trFuncBreakpoint, nativeAddress] : trFuncBreakpoints)
+    for (ResolvedFunctionBreakpoint &resolvedBreakpoint : resolvedBreakpoints)
     {
-        BreakpointHelpers::DeactivateManagedBreakpoint(trFuncBreakpoint);
+        BreakpointHelpers::DeactivateManagedBreakpoint(resolvedBreakpoint.trFuncBreakpoint);
     }
+}
+
+void ManagedFunctionBreakpoint::Reset()
+{
+    hitCount = 0;
+
+    // The breakpoints must be deactivated and removed from the shared registry, not just released.
+    for (ResolvedFunctionBreakpoint &resolvedBreakpoint : resolvedBreakpoints)
+    {
+        BreakpointHelpers::DeactivateManagedBreakpoint(resolvedBreakpoint.trFuncBreakpoint);
+    }
+
+    // Release the storage as well, since the breakpoints will be resolved from scratch in the next debug session.
+    resolvedBreakpoints.clear();
+    resolvedBreakpoints.shrink_to_fit();
 }
 
 void ManagedFunctionBreakpoint::ToBreakpoint(Breakpoint &breakpoint) const
@@ -84,6 +133,15 @@ std::unordered_map<std::string, ManagedFunctionBreakpoint> &GetFuncBreakpoints()
     return funcBreakpoints;
 }
 
+// Number of function breakpoints that filter on the parameter list. It is maintained together with the
+// breakpoints container (see SetFunctionBreakpoints()) and guarded by GetBreakpointsMutex().
+// Note, the parameter list filter is set once, when the breakpoint is created, and it never changes later.
+size_t &GetParamsFilteredBreakpointsCount()
+{
+    static size_t paramsFilteredBreakpointsCount{0};
+    return paramsFilteredBreakpointsCount;
+}
+
 using ResolvedFBP = std::vector<std::pair<ICorDebugModule *, mdMethodDef>>;
 using ResolveFunctionBreakpointCallback = FunctionRef<HRESULT(ICorDebugModule *, mdMethodDef &)>;
 
@@ -91,24 +149,22 @@ HRESULT AddFunctionBreakpoint(const ResolvedFBP &fbpResolved, ManagedFunctionBre
 {
     HRESULT Status = S_OK;
 
-    for (const auto &entry : fbpResolved)
+    // Note, there is no explicit reserve() call here: it would reallocate to the exact size on every module load,
+    // while the default growth policy keeps the amortized cost of appending constant.
+    for (const auto &[pModule, methodToken] : fbpResolved)
     {
-        const mdMethodDef &methodToken = entry.second;
-        ICorDebugModule *pModule = entry.first;
-
         IfFailRet(BreakpointHelpers::SkipBreakpoint(pModule, methodToken));
         if (Status == S_SKIP)
         {
-            return S_OK;
+            // The same name could be resolved into multiple methods, so a skipped (non-user code) method
+            // must not prevent breakpoints from being set for the other matches.
+            continue;
         }
-
-        ToRelease<ICorDebugFunction> trFunc;
-        IfFailRet(pModule->GetFunctionFromToken(methodToken, &trFunc));
 
         uint32_t ilOffset = 0;
         if (FAILED(DebugInfo::GetNextUserCodeILOffset(pModule, methodToken, 0, ilOffset)))
         {
-            return S_OK;
+            continue; // no user code in the method, try the remaining matches
         }
 
         CORDB_ADDRESS modAddress = 0;
@@ -117,13 +173,19 @@ HRESULT AddFunctionBreakpoint(const ResolvedFBP &fbpResolved, ManagedFunctionBre
         IfFailRet(BreakpointHelpers::ActivateManagedBreakpoint(modAddress, methodToken, ilOffset, pModule, &trFuncBreakpoint));
         CORDB_ADDRESS nativeAddress = 0;
         BreakpointHelpers::GetBreakpointNativeAddress(trFuncBreakpoint, nativeAddress);
-        fbp.trFuncBreakpoints.emplace_back(trFuncBreakpoint.Detach(), nativeAddress);
+        fbp.resolvedBreakpoints.emplace_back(trFuncBreakpoint.Detach(), nativeAddress, modAddress, methodToken, ilOffset);
     }
 
     return S_OK;
 }
 
-HRESULT ForEachMethod(ICorDebugModule *pModule, const FunctionRef<bool(const std::string &, mdMethodDef &)> &functor)
+// Enumerates all methods of the module in a single metadata pass. The callback receives the metadata import
+// interface, which is required to read the generic parameters, the declaring type token, the method name and the
+// method token. The declaring type display name is not composed here, since it is needed only for the types
+// that could contain the target function.
+using ForEachMethodCallback = FunctionRef<bool(IMetaDataImport2 *, mdTypeDef, std::string_view, mdMethodDef &)>;
+
+HRESULT ForEachMethod(ICorDebugModule *pModule, const ForEachMethodCallback &functor)
 {
     HRESULT Status = S_OK;
     ToRelease<IMetaDataImport> trMDImport;
@@ -131,12 +193,11 @@ HRESULT ForEachMethod(ICorDebugModule *pModule, const FunctionRef<bool(const std
     ToRelease<IMetaDataImport2> trMDImport2;
     IfFailRet(trMDImport->QueryInterface(IID_IMetaDataImport2, reinterpret_cast<void **>(&trMDImport2)));
 
+    std::string funcName;
+
     IfFailRet(MetadataEnumerations::ForEachTypeDef(trMDImport,
         [&](mdTypeDef typeDef) -> HRESULT
         {
-            std::string displayTypeName;
-            IfFailRet(MetadataHelpers::GetFQDisplayNameForToken(typeDef, trMDImport, displayTypeName, nullptr));
-
             IfFailRet(MetadataEnumerations::ForEachMethod(trMDImport, typeDef,
                 [&](mdMethodDef methodDef) -> HRESULT
                 {
@@ -145,50 +206,12 @@ HRESULT ForEachMethod(ICorDebugModule *pModule, const FunctionRef<bool(const std
                         return trMDImport->GetMethodProps(methodDef, nullptr, buf, size, pNeeded,
                                                           nullptr, nullptr, nullptr, nullptr, nullptr);
                     };
-                    std::string funcName;
                     if (FAILED(MetadataName::ReadUtf8(readMethodName, funcName)))
                     {
                         return S_OK;
                     }
 
-                    // Get the generic type parameters of the method.
-                    std::string genParams;
-
-                    MetadataEnumerations::ForEachGenericParam(trMDImport2, methodDef,
-                        [&](mdGenericParam genParam) -> HRESULT
-                        {
-                            ULONG genNameLen = 0;
-                            if (FAILED(trMDImport2->GetGenericParamProps(genParam, nullptr, nullptr, nullptr, nullptr, nullptr, 0, &genNameLen)))
-                            {
-                                return S_OK;
-                            }
-
-                            std::vector<WCHAR> szGenName(genNameLen, '\0');
-                            if (FAILED(trMDImport2->GetGenericParamProps(genParam, nullptr, nullptr, nullptr, nullptr,
-                                                                         szGenName.data(), genNameLen, nullptr)))
-                            {
-                                return S_OK;
-                            }
-
-                            // Append a comma after each element; the trailing comma is stripped later.
-                            genParams += to_utf8(szGenName.data());
-                            genParams += ',';
-                            return S_OK;
-                        });
-
-                    std::string fullName = displayTypeName;
-                    fullName += '.';
-                    fullName += funcName;
-                    if (!genParams.empty())
-                    {
-                        // Remove the trailing comma; it is no longer needed.
-                        genParams.pop_back();
-                        fullName += '<';
-                        fullName += genParams;
-                        fullName += '>';
-                    }
-
-                    if (!functor(fullName, methodDef))
+                    if (!functor(trMDImport2, typeDef, funcName, methodDef))
                     {
                         return E_FAIL;
                     }
@@ -201,28 +224,29 @@ HRESULT ForEachMethod(ICorDebugModule *pModule, const FunctionRef<bool(const std
     return S_OK;
 }
 
-std::vector<std::string> SplitOnTokens(const std::string &str, const char delim)
+std::vector<std::string_view> SplitOnTokens(std::string_view view, const char delim)
 {
-    std::vector<std::string> res;
-    size_t prev = 0;
+    std::vector<std::string_view> res;
+    res.reserve(static_cast<size_t>(std::count(view.cbegin(), view.cend(), delim)) + 1);
 
+    size_t prev = 0;
     while (true)
     {
-        const size_t pos = str.find(delim, prev);
-        if (pos == std::string::npos)
+        const size_t pos = view.find(delim, prev);
+        if (pos == std::string_view::npos)
         {
-            res.emplace_back(str, prev);
+            res.emplace_back(view.substr(prev));
             break;
         }
 
-        res.emplace_back(str, prev, pos - prev);
+        res.emplace_back(view.substr(prev, pos - prev));
         prev = pos + 1;
     }
 
     return res;
 }
 
-bool IsTargetFunction(const std::vector<std::string> &fullName, const std::vector<std::string> &targetName)
+bool IsTargetFunction(std::string_view fullName, const std::vector<std::string_view> &targetName)
 {
     // Function names are matched component by component: the requested target function name must match
     // the trailing components of the actual function name, either fully or partially. For example:
@@ -236,15 +260,22 @@ bool IsTargetFunction(const std::vector<std::string> &fullName, const std::vecto
     // Program.ClassA.MethodB
     // Program.ClassB.ClassA.MethodB
 
-    auto fullIt = fullName.rbegin();
+    size_t end = fullName.size();
     for (auto it = targetName.rbegin(); it != targetName.rend(); ++it)
     {
-        if (fullIt == fullName.rend() || *it != *fullIt)
+        if (end == 0)
+        {
+            return false; // no more components in the full name
+        }
+
+        const size_t dotPos = fullName.rfind('.', end - 1);
+        const size_t start = (dotPos == std::string_view::npos) ? 0 : dotPos + 1;
+        if (fullName.substr(start, end - start) != *it)
         {
             return false;
         }
 
-        ++fullIt;
+        end = (dotPos == std::string_view::npos) ? 0 : dotPos;
     }
 
     return true;
@@ -252,14 +283,74 @@ bool IsTargetFunction(const std::vector<std::string> &fullName, const std::vecto
 
 HRESULT ResolveMethodInModule(ICorDebugModule *pModule, const std::string &funcName, const ResolveFunctionBreakpointCallback &cb)
 {
-    std::vector<std::string> splitName = SplitOnTokens(funcName, '.');
+    const std::vector<std::string_view> splitName = SplitOnTokens(funcName, '.');
 
-    const auto functor = [&](const std::string &fullName, mdMethodDef &methodDef) -> bool
+    const std::string_view targetMethodName = splitName.back();
+
+    // The declaring type display name is composed lazily, once per type, since it is needed only for the
+    // types that contain a method whose name matches the target method name.
+    mdTypeDef displayTypeNameTypeDef = mdTypeDefNil;
+    std::string displayTypeName;
+
+    std::string fullName;
+    std::string genName;
+
+    const auto functor = [&](IMetaDataImport2 *pMDImport2, mdTypeDef typeDef, std::string_view methodName,
+                             mdMethodDef &methodDef) -> bool
         {
-            const std::vector<std::string> splitFullName = SplitOnTokens(fullName, '.');
+            const bool sameMethodName = targetMethodName.size() >= methodName.size() &&
+                                        targetMethodName.compare(0, methodName.size(), methodName) == 0 &&
+                                        (targetMethodName.size() == methodName.size() ||
+                                         targetMethodName.at(methodName.size()) == '<');
+            if (!sameMethodName)
+            {
+                return true; // Continue with the remaining functions.
+            }
+
+            if (displayTypeNameTypeDef != typeDef)
+            {
+                if (FAILED(MetadataHelpers::GetFQDisplayNameForToken(typeDef, pMDImport2, displayTypeName, nullptr)))
+                {
+                    return false; // Abort the operation.
+                }
+                displayTypeNameTypeDef = typeDef;
+            }
+
+            // Compose the fully-qualified name and append the generic type parameters, if any.
+            // Note, generic parameters are kept in the "<p1,p2>" form, the same as in the input name.
+            fullName.clear();
+            fullName.reserve(displayTypeName.size() + 1 + methodName.size());
+            fullName.append(displayTypeName);
+            fullName.push_back('.');
+            fullName.append(methodName);
+
+            bool haveGenericParams = false;
+            MetadataEnumerations::ForEachGenericParam(pMDImport2, methodDef,
+                [&](mdGenericParam genParam) -> HRESULT
+                {
+                    const auto readGenericParamName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+                    {
+                        return pMDImport2->GetGenericParamProps(genParam, nullptr, nullptr, nullptr, nullptr,
+                                                                buf, size, pNeeded);
+                    };
+                    if (FAILED(MetadataName::ReadUtf8(readGenericParamName, genName)))
+                    {
+                        return S_OK;
+                    }
+
+                    // The '<' is emitted only before the first generic parameter, and ',' separates the rest.
+                    fullName += haveGenericParams ? ',' : '<';
+                    haveGenericParams = true;
+                    fullName += genName;
+                    return S_OK;
+                });
+            if (haveGenericParams)
+            {
+                fullName.push_back('>');
+            }
 
             // The target function has been found.
-            if (IsTargetFunction(splitFullName, splitName))
+            if (IsTargetFunction(fullName, splitName))
             {
                 if (FAILED(cb(pModule, methodDef)))
                 {
@@ -291,7 +382,7 @@ HRESULT ResolveFunctionBreakpointInModule(ICorDebugModule *pModule, ManagedFunct
     IfFailRet(ResolveMethodInModule(pModule, fbp.name,
         [&](ICorDebugModule *pModule, mdMethodDef &methodToken) -> HRESULT
         {
-            fbpResolved.emplace_back(std::make_pair(pModule, methodToken));
+            fbpResolved.emplace_back(pModule, methodToken);
             return S_OK;
         }));
 
@@ -306,7 +397,7 @@ HRESULT ResolveFunctionBreakpoint(ManagedFunctionBreakpoint &fbp)
     IfFailRet(ResolveFunctionBreakpointInAny(fbp.name,
         [&](ICorDebugModule *pModule, mdMethodDef &methodToken) -> HRESULT
         {
-            fbpResolved.emplace_back(std::make_pair(pModule, methodToken));
+            fbpResolved.emplace_back(pModule, methodToken);
             return S_OK;
         }));
 
@@ -329,49 +420,71 @@ HRESULT CheckBreakpointHit(ICorDebugThread *pThread, ICorDebugBreakpoint *pBreak
     ToRelease<ICorDebugFunctionBreakpoint> trFunctionBreakpoint;
     IfFailRet(pBreakpoint->QueryInterface(IID_ICorDebugFunctionBreakpoint, reinterpret_cast<void **>(&trFunctionBreakpoint)));
 
-    ToRelease<ICorDebugFrame> trFrame;
-    IfFailRet(pThread->GetActiveFrame(&trFrame));
-    if (trFrame == nullptr)
+    uint32_t hitIlOffset = 0;
+    IfFailRet(trFunctionBreakpoint->GetOffset(&hitIlOffset));
+
+    ToRelease<ICorDebugFunction> trHitFunction;
+    IfFailRet(trFunctionBreakpoint->GetFunction(&trHitFunction));
+
+    mdMethodDef hitMethodToken = mdMethodDefNil;
+    IfFailRet(trHitFunction->GetToken(&hitMethodToken));
+
+    ToRelease<ICorDebugModule> trHitModule;
+    IfFailRet(trHitFunction->GetModule(&trHitModule));
+
+    CORDB_ADDRESS hitModAddress = 0;
+    IfFailRet(trHitModule->GetBaseAddress(&hitModAddress));
+
+    // The native address is required only when a resolved breakpoint reports a different one, so it is
+    // resolved lazily and only once per hit.
+    bool hitNativeAddressResolved = false;
+    bool hitNativeAddressAvailable = false;
+    CORDB_ADDRESS hitNativeAddress = 0;
+
+    // The parameter types are required only by breakpoints that filter on the parameter list, so the
+    // (relatively expensive) frame and argument enumeration is skipped when no such breakpoint exists.
+    // Note, since IsEnableByCondition() during eval execution could neuter the frame, all frame-related
+    // calculations must be done before entering the loop below.
+    std::string params;
+    if (GetParamsFilteredBreakpointsCount() != 0)
     {
-        return E_FAIL;
-    }
+        ToRelease<ICorDebugFrame> trFrame;
+        IfFailRet(pThread->GetActiveFrame(&trFrame));
+        if (trFrame == nullptr)
+        {
+            return E_FAIL;
+        }
 
-    ToRelease<ICorDebugILFrame> trILFrame;
-    IfFailRet(trFrame->QueryInterface(IID_ICorDebugILFrame, reinterpret_cast<void **>(&trILFrame)));
+        ToRelease<ICorDebugILFrame> trILFrame;
+        IfFailRet(trFrame->QueryInterface(IID_ICorDebugILFrame, reinterpret_cast<void **>(&trILFrame)));
 
-    ToRelease<ICorDebugValueEnum> trParamEnum;
-    IfFailRet(trILFrame->EnumerateArguments(&trParamEnum));
-    ULONG cParams = 0;
-    IfFailRet(trParamEnum->GetCount(&cParams));
+        ToRelease<ICorDebugValueEnum> trParamEnum;
+        IfFailRet(trILFrame->EnumerateArguments(&trParamEnum));
+        ULONG cParams = 0;
+        IfFailRet(trParamEnum->GetCount(&cParams));
 
-    std::ostringstream ssParams;
-    ssParams << "(";
-    if (cParams > 0)
-    {
+        params += '(';
+        std::string displayTypeName;
         for (ULONG i = 0; i < cParams; ++i)
         {
             ToRelease<ICorDebugValue> trValue;
             ULONG cArgsFetched = 0;
-            if (FAILED(trParamEnum->Next(1, &trValue, &cArgsFetched)))
+            if (FAILED(trParamEnum->Next(1, &trValue, &cArgsFetched)) || cArgsFetched == 0 || trValue == nullptr)
             {
-                continue;
+                break; // the enumerator is exhausted or failed
             }
 
-            std::string displayTypeName;
+            displayTypeName.clear();
             IfFailRet(MetadataHelpers::GetFQDisplayTypeName(trValue, displayTypeName));
             if (i > 0)
             {
-                ssParams << ",";
+                params += ',';
             }
-
-            ssParams << displayTypeName;
+            params += displayTypeName;
         }
+        params += ')';
     }
-    ssParams << ")";
-    const std::string params = ssParams.str();
 
-    // Note, since IsEnableByCondition() during eval execution could neuter the frame, all frame-related calculations
-    // must be done before entering this loop.
     for (auto &functionBreakpoints : GetFuncBreakpoints())
     {
         ManagedFunctionBreakpoint &fbp = functionBreakpoints.second;
@@ -381,22 +494,26 @@ HRESULT CheckBreakpointHit(ICorDebugThread *pThread, ICorDebugBreakpoint *pBreak
             continue;
         }
 
-        for (auto &[trFuncBreakpoint, nativeAddress] : fbp.trFuncBreakpoints)
+        for (ResolvedFunctionBreakpoint &resolvedBreakpoint : fbp.resolvedBreakpoints)
         {
-            if (FAILED(Status = BreakpointHelpers::IsSameFunctionBreakpoint(trFunctionBreakpoint, trFuncBreakpoint)) ||
-                Status == S_FALSE)
+            if (!resolvedBreakpoint.IsSameLocation(hitModAddress, hitMethodToken, hitIlOffset))
             {
                 continue;
             }
 
-            CORDB_ADDRESS currentNativeAddress = 0;
-            if (SUCCEEDED(BreakpointHelpers::GetBreakpointNativeAddress(trFunctionBreakpoint, currentNativeAddress)) &&
-                currentNativeAddress != nativeAddress)
+            if (!hitNativeAddressResolved)
             {
-                nativeAddress = currentNativeAddress;
+                hitNativeAddressResolved = true;
+                hitNativeAddressAvailable = SUCCEEDED(MetadataHelpers::GetNativeAddress(trHitFunction, hitIlOffset,
+                                                                                       hitNativeAddress));
+            }
+
+            if (hitNativeAddressAvailable && hitNativeAddress != resolvedBreakpoint.nativeAddress)
+            {
+                resolvedBreakpoint.nativeAddress = hitNativeAddress;
                 Breakpoint breakpoint;
                 fbp.ToBreakpoint(breakpoint);
-                breakpoint.instructionReference = MetadataHelpers::AddrToString(nativeAddress);
+                breakpoint.instructionReference = MetadataHelpers::AddrToString(resolvedBreakpoint.nativeAddress);
                 DAP::EmitBreakpointEvent({BreakpointEventReason::Changed, breakpoint});
             }
 
@@ -413,12 +530,16 @@ HRESULT CheckBreakpointHit(ICorDebugThread *pThread, ICorDebugBreakpoint *pBreak
                 {
                     Breakpoint breakpoint;
                     fbp.ToBreakpoint(breakpoint);
-                    breakpoint.instructionReference = MetadataHelpers::AddrToString(nativeAddress);
-                    std::ostringstream ss;
-                    ss << "Breakpoint error: The condition for a breakpoint failed to evaluate. The condition was '"
-                    << fbp.condition << "'. The error returned was '" << output << "'. - "
-                    << fbp.name << "(" << fbp.params << ")\n";
-                    breakpoint.message = ss.str();
+                    breakpoint.instructionReference = MetadataHelpers::AddrToString(resolvedBreakpoint.nativeAddress);
+                    breakpoint.message = "Breakpoint error: The condition for a breakpoint failed to evaluate. The condition was '";
+                    breakpoint.message += fbp.condition;
+                    breakpoint.message += "'. The error returned was '";
+                    breakpoint.message += output;
+                    breakpoint.message += "'. - ";
+                    breakpoint.message += fbp.name;
+                    breakpoint.message += '(';
+                    breakpoint.message += fbp.params;
+                    breakpoint.message += ")\n";
                     DAP::EmitOutputEvent({OutputCategory::StdErr, breakpoint.message});
                     DAP::EmitBreakpointEvent({BreakpointEventReason::Changed, breakpoint});
                     fbp.condition.clear();
@@ -447,9 +568,16 @@ HRESULT ManagedCallbackLoadModule(ICorDebugModule *pModule)
     {
         ManagedFunctionBreakpoint &fb = functionBreakpoints.second;
 
+        const size_t resolvedCountBefore = fb.resolvedBreakpoints.size();
+
         if (FAILED(ResolveFunctionBreakpointInModule(pModule, fb)))
         {
             continue;
+        }
+
+        if (fb.resolvedBreakpoints.size() == resolvedCountBefore)
+        {
+            continue; // the module has no matching functions for this breakpoint, nothing to report
         }
 
         Breakpoint breakpoint;
@@ -477,20 +605,18 @@ HRESULT ManagedCallbackUnloadModule(ICorDebugModule *pModule)
             continue;
         }
 
-        for (auto it = fb.trFuncBreakpoints.begin(); it != fb.trFuncBreakpoints.end();)
-        {
-            CORDB_ADDRESS brModAddress = 0;
-            if (FAILED(BreakpointHelpers::GetFunctionBreakpointModAddress(it->first, brModAddress)) ||
-                modAddress != brModAddress)
+        const auto removeIt = std::remove_if(fb.resolvedBreakpoints.begin(), fb.resolvedBreakpoints.end(),
+            [&](ResolvedFunctionBreakpoint &resolvedBreakpoint) -> bool
             {
-                ++it;
-            }
-            else
-            {
-                BreakpointHelpers::DeactivateManagedBreakpoint(it->first);
-                it = fb.trFuncBreakpoints.erase(it);
-            }
-        }
+                if (resolvedBreakpoint.modAddress != modAddress)
+                {
+                    return false;
+                }
+
+                BreakpointHelpers::DeactivateManagedBreakpoint(resolvedBreakpoint.trFuncBreakpoint);
+                return true;
+            });
+        fb.resolvedBreakpoints.erase(removeIt, fb.resolvedBreakpoints.end());
 
         if (!fb.IsVerified())
         {
@@ -512,27 +638,50 @@ HRESULT SetFunctionBreakpoints(bool haveProcess, const std::vector<FunctionBreak
 {
     const std::scoped_lock lock(GetBreakpointsMutex());
 
-    // Remove old breakpoints
-    std::unordered_set<std::string> funcBreakpointFuncs;
+    breakpoints.reserve(breakpoints.size() + functionBreakpoints.size());
+
+    std::vector<std::string> fullFuncNames;
+    fullFuncNames.reserve(functionBreakpoints.size());
     for (const auto &fb : functionBreakpoints)
     {
-        const std::string fullFuncName = fb.func + fb.params;
-        funcBreakpointFuncs.insert(fullFuncName);
+        std::string fullFuncName;
+        fullFuncName.reserve(fb.func.size() + fb.params.size());
+        fullFuncName += fb.func;
+        fullFuncName += fb.params;
+        fullFuncNames.emplace_back(std::move(fullFuncName));
     }
-    for (auto it = GetFuncBreakpoints().begin(); it != GetFuncBreakpoints().end();)
-    {
-        if (funcBreakpointFuncs.find(it->first) == funcBreakpointFuncs.cend())
-        {
-            Breakpoint breakpoint;
-            it->second.ToBreakpoint(breakpoint);
-            const BreakpointEvent event(BreakpointEventReason::Removed, breakpoint);
-            DAP::EmitBreakpointEvent(event);
 
-            it = GetFuncBreakpoints().erase(it);
-        }
-        else
+    // Remove old breakpoints
+    {
+        std::unordered_set<std::string_view> funcBreakpointFuncs;
+        funcBreakpointFuncs.reserve(fullFuncNames.size());
+        for (const std::string &fullFuncName : fullFuncNames)
         {
-            ++it;
+            funcBreakpointFuncs.emplace(fullFuncName);
+        }
+
+        auto &funcBreakpoints = GetFuncBreakpoints();
+        for (auto it = funcBreakpoints.begin(); it != funcBreakpoints.end();)
+        {
+            if (funcBreakpointFuncs.find(it->first) == funcBreakpointFuncs.cend())
+            {
+                Breakpoint breakpoint;
+                it->second.ToBreakpoint(breakpoint);
+                const BreakpointEvent event(BreakpointEventReason::Removed, breakpoint);
+                DAP::EmitBreakpointEvent(event);
+
+                if (!it->second.params.empty())
+                {
+                    assert(GetParamsFilteredBreakpointsCount() > 0);
+                    --GetParamsFilteredBreakpointsCount();
+                }
+
+                it = funcBreakpoints.erase(it);
+            }
+            else
+            {
+                ++it;
+            }
         }
     }
 
@@ -543,9 +692,10 @@ HRESULT SetFunctionBreakpoints(bool haveProcess, const std::vector<FunctionBreak
 
     // Note, DAP requires that "sourceBreakpoints" and "functionBreakpoints" must have the same indexes for the same breakpoints.
 
-    for (const auto &fb : functionBreakpoints)
+    for (size_t index = 0; index < functionBreakpoints.size(); ++index)
     {
-        const std::string fullFuncName = fb.func + fb.params;
+        const FunctionBreakpoint &fb = functionBreakpoints.at(index);
+        const std::string &fullFuncName = fullFuncNames.at(index);
         Breakpoint breakpoint;
 
         const auto b = GetFuncBreakpoints().find(fullFuncName);
@@ -565,7 +715,13 @@ HRESULT SetFunctionBreakpoints(bool haveProcess, const std::vector<FunctionBreak
             }
 
             fbp.ToBreakpoint(breakpoint);
-            GetFuncBreakpoints().insert(std::make_pair(fullFuncName, std::move(fbp)));
+
+            if (!fbp.params.empty())
+            {
+                ++GetParamsFilteredBreakpointsCount();
+            }
+
+            GetFuncBreakpoints().emplace(std::move(fullFuncNames.at(index)), std::move(fbp));
         }
         else
         {
@@ -592,7 +748,7 @@ HRESULT SetFunctionBreakpoints(bool haveProcess, const std::vector<FunctionBreak
             }
         }
 
-        breakpoints.push_back(breakpoint);
+        breakpoints.push_back(std::move(breakpoint));
     }
 
     return S_OK;
@@ -607,7 +763,7 @@ size_t GetBreakpointsCount()
 
     for (const auto &functionBreakpoints : GetFuncBreakpoints())
     {
-        count += functionBreakpoints.second.trFuncBreakpoints.size();
+        count += functionBreakpoints.second.resolvedBreakpoints.size();
     }
 
     return count;
@@ -619,6 +775,7 @@ void Initialize()
     const std::scoped_lock lock(GetBreakpointsMutex());
 
     GetFuncBreakpoints().clear();
+    GetParamsFilteredBreakpointsCount() = 0;
 }
 
 void Cleanup()
