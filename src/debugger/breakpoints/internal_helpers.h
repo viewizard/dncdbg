@@ -38,6 +38,16 @@ HRESULT ActivateManagedBreakpoint(CORDB_ADDRESS modAddress, uint32_t methodToken
                                   ICorDebugModule *pModule, ICorDebugFunctionBreakpoint **ppFuncBreakpoint);
 HRESULT DeactivateManagedBreakpoint(ToRelease<ICorDebugFunctionBreakpoint> &trFuncBreakpoint);
 
+constexpr std::size_t HashCombine(std::size_t seed, std::size_t value) noexcept
+{
+    // Combine two hash values (based on boost::hash_combine). The golden ratio constant provides a good
+    // bit distribution for hash combining, so the hash values stay evenly spread.
+    constexpr std::size_t hashGoldenRatio = 0x9e3779b9; // Approximately 2^32 / phi (phi ≈ 1.6180339887...).
+    constexpr std::size_t hashShiftBits = 6;
+
+    return seed ^ (value + hashGoldenRatio + (seed << hashShiftBits) + (seed >> hashShiftBits));
+}
+
 // Cleans up the BreakpointHelpers internal state. See Breakpoints::Cleanup().
 void Cleanup();
 

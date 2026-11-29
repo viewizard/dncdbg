@@ -5,6 +5,7 @@
 
 #include "debugger/breakpoints/breakpoints_exception.h"
 #include "config/config.h"
+#include "debugger/breakpoints/internal_helpers.h"
 #include "debugger/evaluation/evalhelpers/metadata.h"
 #include "debugger/evaluation/evalhelpers/value.h"
 #include "debugger/evaluation/walkers/walkers.h"
@@ -28,17 +29,6 @@ namespace dncdbg::ExceptionBreakpoints
 namespace
 {
 
-size_t HashCombine(size_t seed, size_t value) noexcept
-{
-    // Combine two hash values (based on boost::hash_combine).
-    // The golden ratio constant provides a good bit distribution for hash combining,
-    // so the hash values stay evenly spread.
-    static constexpr size_t hashGoldenRatio = 0x9e3779b9; // Approximately 2^32 / phi (phi ≈ 1.6180339887...).
-    static constexpr size_t hashShiftBits = 6;
-
-    return seed ^ (value + hashGoldenRatio + (seed << hashShiftBits) + (seed >> hashShiftBits));
-}
-
 size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcept
 {
     try
@@ -46,7 +36,7 @@ size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcep
         size_t hash = 0;
 
         // Hash categoryHint (enum value)
-        hash = HashCombine(hash, static_cast<size_t>(expb.categoryHint));
+        hash = BreakpointHelpers::HashCombine(hash, static_cast<size_t>(expb.categoryHint));
 
         // Hash all conditions in a deterministic order
         // Note: unordered_set iteration order is not guaranteed, so we need to sort
@@ -67,13 +57,13 @@ size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcep
         hash = std::accumulate(sortedConditions.cbegin(), sortedConditions.cend(), hash,
                                [&stringHasher](size_t h, const std::string *condition)
                                {
-                                   return HashCombine(h, stringHasher(*condition));
+                                   return BreakpointHelpers::HashCombine(h, stringHasher(*condition));
                                });
 
         // Hash all wildcard conditions in a deterministic order
         // Note: wildcardConditions preserves the token order of the condition string and
         // may contain duplicates, so it is sorted and deduplicated here for consistent
-        // hash values across different runs
+        // hash values across different runs.
         sortedConditions.clear();
         sortedConditions.reserve(expb.wildcardConditions.size());
         for (const auto &wildcardCondition : expb.wildcardConditions)
@@ -95,7 +85,7 @@ size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcep
         hash = std::accumulate(sortedConditions.cbegin(), sortedConditions.cend(), hash,
                                [&stringHasher](size_t h, const std::string *condition)
                                {
-                                   return HashCombine(h, stringHasher(*condition));
+                                   return BreakpointHelpers::HashCombine(h, stringHasher(*condition));
                                });
 
         return hash;
@@ -105,7 +95,7 @@ size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcep
         // If memory allocation fails, return a hash based only on categoryHint.
         // This maintains the noexcept guarantee while providing a deterministic fallback.
         size_t fallbackHash = 0;
-        fallbackHash = HashCombine(fallbackHash, static_cast<size_t>(expb.categoryHint));
+        fallbackHash = BreakpointHelpers::HashCombine(fallbackHash, static_cast<size_t>(expb.categoryHint));
         return fallbackHash;
     }
 }

@@ -27,14 +27,14 @@ struct BreakpointLocation
     uint32_t methodToken{0};
     uint32_t ilOffset{0};
 
-    BreakpointLocation(CORDB_ADDRESS modAddress_, uint32_t methodToken_, uint32_t ilOffset_)
+    BreakpointLocation(CORDB_ADDRESS modAddress_, uint32_t methodToken_, uint32_t ilOffset_) noexcept
         : modAddress(modAddress_),
           methodToken(methodToken_),
           ilOffset(ilOffset_)
     {
     }
 
-    bool operator==(const BreakpointLocation &other) const
+    bool operator==(const BreakpointLocation &other) const noexcept
     {
         return modAddress == other.modAddress &&
                methodToken == other.methodToken &&
@@ -44,13 +44,12 @@ struct BreakpointLocation
 
 struct BreakpointLocationHash
 {
-    std::size_t operator()(const BreakpointLocation &key) const
+    std::size_t operator()(const BreakpointLocation &key) const noexcept
     {
-        const std::size_t h1 = std::hash<CORDB_ADDRESS>{}(key.modAddress);
-        const std::size_t h2 = std::hash<uint32_t>{}(key.methodToken);
-        const std::size_t h3 = std::hash<uint32_t>{}(key.ilOffset);
-        // Combine hashes using XOR and bit shifting (similar to boost::hash_combine)
-        return h1 ^ (h2 << 1U) ^ (h3 << 2U);
+        std::size_t hash = HashCombine(0, std::hash<CORDB_ADDRESS>{}(key.modAddress));
+        hash = HashCombine(hash, std::hash<uint32_t>{}(key.methodToken));
+        hash = HashCombine(hash, std::hash<uint32_t>{}(key.ilOffset));
+        return hash;
     }
 };
 
@@ -59,7 +58,7 @@ struct BreakpointData
     ToRelease<ICorDebugFunctionBreakpoint> trBreakpoint;
     size_t refCount{0};
 
-    BreakpointData(ICorDebugFunctionBreakpoint *pBreakpoint, size_t initialCount)
+    BreakpointData(ICorDebugFunctionBreakpoint *pBreakpoint, size_t initialCount) noexcept
         : trBreakpoint(pBreakpoint),
           refCount(initialCount)
     {
