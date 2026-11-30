@@ -15,14 +15,16 @@
 #include "utils/hresult.h"
 #include "utils/torelease.h"
 #include "utils/utf.h"
-#include <unordered_set>
-#include <vector>
+#include <array>
+#include <string_view>
 
 namespace dncdbg::Steppers
 {
 
 namespace
 {
+
+using WSTRING_VIEW = std::basic_string_view<WCHAR>;
 
 StepType &GetInitialStepType()
 {
@@ -48,9 +50,11 @@ bool &GetFilteredPrevStep()
 
 HRESULT DisableAll(ICorDebugProcess *pProcess)
 {
-    HRESULT Status = S_OK;
-    IfFailRet(SimpleStepper::DisableAll(pProcess));
-    return AsyncStepper::DisableAll();
+    // Both steppers must be disabled even if one of them fails, because an armed async stepping breakpoint would affect
+    // the debugger after the step. The simple stepper failure takes precedence, if any.
+    const HRESULT simpleStatus = SimpleStepper::DisableAll(pProcess);
+    const HRESULT asyncStatus = AsyncStepper::DisableAll();
+    return FAILED(simpleStatus) ? simpleStatus : asyncStatus;
 }
 
 HRESULT DisableAll(ICorDebugAppDomain *pAppDomain)
@@ -75,6 +79,7 @@ HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType)
     ToRelease<ICorDebugProcess> trProcess;
     IfFailRet(pThread->GetProcess(&trProcess));
     DisableAll(trProcess);
+    trProcess.Free();
 
     ToRelease<ICorDebugFrame> trFrame;
     IfFailRet(pThread->GetActiveFrame(&trFrame));
@@ -85,13 +90,13 @@ HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType)
 
     IfFailRet(DebugInfo::GetSequencePointByFrame(trFrame, GetStepStartSP()));
 
-    IfFailRet(AsyncStepper::SetupStep(pThread, stepType));
+    Status = AsyncStepper::SetupStep(pThread, stepType);
     if (Status == S_USE_SIMPLE_STEPPER)
     {
         return SimpleStepper::SetupStep(pThread, stepType);
     }
 
-    return S_OK;
+    return Status;
 }
 
 HRESULT ManagedCallbackBreakpoint(ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThread)
@@ -110,9 +115,9 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugAppDomain *pAppDomain, ICorDebugThrea
 
 HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason reason)
 {
-    // From ECMA-335
-    static const std::unordered_set<WSTRING> g_operatorMethodNames
-    {
+    // From ECMA-335. Stored as non-owning views, so lookups do not allocate on the stepping hot path.
+    static constexpr std::array<WSTRING_VIEW, 47> g_operatorMethodNames
+    {{
     // Cast operators
         W("op_Implicit"),
         W("op_Explicit"),
@@ -163,11 +168,15 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
         W("op_BitwiseOrAssignment"),          // |=
         W("op_Comma"),                        // ,
         W("op_DivisionAssignment")            // /=
-    };
+    }};
+
+    // All operator method names start with this prefix, so a single comparison rejects any other method name
+    // before the operator name lookup.
+    static constexpr WSTRING_VIEW operatorMethodPrefix(W("op_"));
 
     HRESULT Status = S_OK;
 
-    const StepType &initialStepType = GetInitialStepType();
+    const StepType initialStepType = GetInitialStepType();
     bool &filteredPrevStep = GetFilteredPrevStep();
 
     ToRelease<ICorDebugFrame> trFrame;
@@ -179,46 +188,55 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
 
     ToRelease<ICorDebugFunction> trFunction;
     IfFailRet(trFrame->GetFunction(&trFunction));
+
     mdMethodDef methodDef = mdMethodDefNil;
     IfFailRet(trFunction->GetToken(&methodDef));
-    ToRelease<ICorDebugClass> trClass;
-    IfFailRet(trFunction->GetClass(&trClass));
-    mdTypeDef typeDef = mdTypeDefNil;
-    IfFailRet(trClass->GetToken(&typeDef));
+
+    // The module is required by the "next user code" scan below in any case, so resolve it once here and pass it
+    // to the DebugInfo helpers instead of letting them query it from the frame again.
     ToRelease<ICorDebugModule> trModule;
     IfFailRet(trFunction->GetModule(&trModule));
+    trFunction.Free();
+
+    const bool checkStepFiltering = Config::GetStepFiltering() && reason == CorDebugStepReason::STEP_CALL;
+    const bool justMyCode = Config::GetJustMyCode();
+
+    // Metadata is needed only for the step filtering and attribute checks, so the metadata interface and the method name
+    // are not queried for any other step completion.
+    static constexpr ULONG nameBufferSize = 32; // Includes the null terminator, fits the longest operator name (op_UnsignedRightShiftAssignment).
+    std::array<WCHAR, nameBufferSize> szMethodName{};
+    ULONG methodNameLength = 0; // Excludes the null terminator, 0 if the name doesn't fit the buffer.
+    mdTypeDef typeDef = mdTypeDefNil;
     ToRelease<IMetaDataImport> trMDImport;
-    IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
+    if (checkStepFiltering || !justMyCode)
+    {
+        IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
+
+        ULONG methodNameSize = 0; // Includes the null terminator.
+        IfFailRet(trMDImport->GetMethodProps(methodDef, &typeDef, szMethodName.data(), nameBufferSize, &methodNameSize,
+                                             nullptr, nullptr, nullptr, nullptr, nullptr));
+        if (methodNameSize > 0 && methodNameSize <= nameBufferSize)
+        {
+            methodNameLength = methodNameSize - 1;
+        }
+    }
 
     const auto methodShouldBeFiltered = [&]() -> bool
     {
-        // In case of stepping by method code lines or returning to the caller, don't check filtering (no need to):
-        // 1) the filtering check for this method was already "passed" or 2) execution was stopped at a breakpoint inside the method or its callee.
-        if (reason != CorDebugStepReason::STEP_CALL)
-        {
-            return false;
-        }
+        // Note, this lambda is called only for STEP_CALL completions (see checkStepFiltering above).
 
-        ULONG nameLen = 0;
-        if (FAILED(trMDImport->GetMethodProps(methodDef, nullptr, nullptr, 0, &nameLen,
-                                              nullptr, nullptr, nullptr, nullptr, nullptr)))
+        if (methodNameLength > operatorMethodPrefix.size())
         {
-            return false;
-        }
-
-        WSTRING szFunctionName(nameLen, '\0');
-        if (SUCCEEDED(trMDImport->GetMethodProps(methodDef, nullptr, szFunctionName.data(), nameLen, nullptr,
-                                                 nullptr, nullptr, nullptr, nullptr, nullptr)))
-        {
-            // Remove null terminator that was included in the length
-            if (!szFunctionName.empty() && szFunctionName.back() == '\0')
+            const WSTRING_VIEW methodNameView(szMethodName.data(), methodNameLength);
+            if (methodNameView.substr(0, operatorMethodPrefix.size()) == operatorMethodPrefix)
             {
-                szFunctionName.pop_back();
-            }
-
-            if (g_operatorMethodNames.find(szFunctionName) != g_operatorMethodNames.cend())
-            {
-                return true;
+                for (const WSTRING_VIEW &operatorName : g_operatorMethodNames)
+                {
+                    if (operatorName == methodNameView)
+                    {
+                        return true;
+                    }
+                }
             }
         }
 
@@ -244,7 +262,7 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
 
     // https://docs.microsoft.com/en-us/visualstudio/debugger/navigating-through-code-with-the-debugger?view=vs-2019#BKMK_Step_into_properties_and_operators_in_managed_code
     // The debugger steps over properties and operators in managed code by default. In most cases, this provides a better debugging experience.
-    if (Config::GetStepFiltering() && methodShouldBeFiltered())
+    if (checkStepFiltering && methodShouldBeFiltered())
     {
         IfFailRet(SimpleStepper::SetupStep(pThread, StepType::STEP_OUT));
         filteredPrevStep = true;
@@ -254,25 +272,39 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
     const bool prevFilteredPrevStep = filteredPrevStep;
     filteredPrevStep = false;
 
-    // Same behavior as MS vsdbg and MSVS C# debugger have - step only for code with PDB loaded (no matter JMC enabled or not by user).
+    ToRelease<ICorDebugILFrame> trILFrame;
+    IfFailRet(trFrame->QueryInterface(IID_ICorDebugILFrame, reinterpret_cast<void **>(&trILFrame)));
+    CorDebugMappingResult mappingResult = MAPPING_NO_INFO;
     uint32_t ipOffset = 0;
+    IfFailRet(trILFrame->GetIP(&ipOffset, &mappingResult));
+    trILFrame.Free();
+    if (mappingResult == MAPPING_UNMAPPED_ADDRESS ||
+        mappingResult == MAPPING_NO_INFO)
+    {
+        return E_FAIL;
+    }
+
+    // Same behavior as MS vsdbg and MSVS C# debugger have - step only for code with PDB loaded (no matter JMC enabled or not by user).
     uint32_t ilNextUserCodeOffset = 0;
-    if (SUCCEEDED(Status = DebugInfo::GetNextUserCodeILOffset(trFrame, ipOffset, ilNextUserCodeOffset)))
+    Status = DebugInfo::GetNextUserCodeILOffset(trModule, methodDef, ipOffset, ilNextUserCodeOffset);
+    if (SUCCEEDED(Status))
     {
         if (reason == CorDebugStepReason::STEP_NORMAL)
         {
             if (ipOffset != ilNextUserCodeOffset)
             {
-                // Step completed on some compiler generated (non-user) code inside user code (for example, `finally` block related code)
+                // Step completed on some compiler-generated (non-user) code inside user code (for example, `finally` block related code)
                 IfFailRet(SimpleStepper::SetupStep(pThread, initialStepType));
                 return S_IGNORE;
             }
             else
             {
                 // Step completed on the same location in source as it was started; this happens when some user code block has several
-                // SequencePoints for the same line (for example, `using` related code could mix user/compiler generated code for the same line).
+                // SequencePoints for the same line (for example, `using` related code could mix user/compiler-generated code for the same line).
+                CORDB_ADDRESS modAddress = 0;
+                IfFailRet(trModule->GetBaseAddress(&modAddress));
                 PDB::SequencePoint sp;
-                IfFailRet(DebugInfo::GetSequencePointByFrame(trFrame, sp));
+                IfFailRet(DebugInfo::GetSequencePointByILOffset(modAddress, methodDef, ipOffset, sp));
                 const PDB::SequencePoint &stepStartSP = GetStepStartSP();
                 if (sp.startLine == stepStartSP.startLine &&
                     sp.startColumn == stepStartSP.startColumn &&
@@ -285,7 +317,7 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
                 }
             }
         }
-        // Current IL offset less than IL offset of next close user code line (for example, step-in into async method)
+        // Current IL offset is less than the IL offset of the next user code line (for example, step-in into an async method)
         else if (reason == CorDebugStepReason::STEP_CALL && ipOffset < ilNextUserCodeOffset)
         {
             IfFailRet(SimpleStepper::SetupStep(pThread, StepType::STEP_OVER));
@@ -311,12 +343,12 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
     }
 
     // Care about attributes for "JMC disabled" case.
-    if (!Config::GetJustMyCode())
+    if (!justMyCode)
     {
-        static const std::vector<WSTRING> attrNames{DebuggerAttribute::GetHidden(), DebuggerAttribute::GetStepThrough()};
-
-        if (HasAttribute(trMDImport, typeDef, DebuggerAttribute::GetStepThrough()) ||
-            HasAttribute(trMDImport, methodDef, attrNames))
+        const WSTRING &stepThrough = DebuggerAttribute::GetStepThrough();
+        if (HasAttribute(trMDImport, typeDef, stepThrough) ||
+            HasAttribute(trMDImport, methodDef, DebuggerAttribute::GetHidden()) ||
+            HasAttribute(trMDImport, methodDef, stepThrough))
         {
             IfFailRet(SimpleStepper::SetupStep(pThread, StepType::STEP_IN));
             // In case step-in will return from the filtered method and no user code was called, step-in again.
