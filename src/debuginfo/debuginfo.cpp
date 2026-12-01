@@ -32,26 +32,15 @@ namespace dncdbg::DebugInfo
 namespace
 {
 
-constexpr uint8_t g_stamp_size = 4;
-constexpr uint8_t g_guid_size = 16;
-constexpr uint16_t g_dos_e_magic = 0x5A4D;
-constexpr uint32_t g_ntsig_magic = 0x00004550;
-constexpr uint16_t g_opt_header32_magic = 0x10B;
-constexpr uint16_t g_opt_header64_magic = 0x20B;
-constexpr uint16_t g_max_path_size = 4096;
-constexpr uint32_t g_rsds_magic = 0x53445352;
-constexpr uint8_t g_debug_type_codeview = 2;
-constexpr uint8_t g_section_name_size = 8;
-constexpr uint8_t g_max_sections_count = 96;
-constexpr uint8_t g_ignored_size = 58;
-constexpr uint8_t g_debug_type_embedded_pdb = 17;
-constexpr uint32_t g_mpdb_magic = 0x4244504D;
+constexpr uint8_t guidSize = 16;
+constexpr uint8_t sectionNameSize = 8;
+constexpr uint8_t ignoredSize = 58;
 
 #pragma pack(push, 1)
 struct MemoryDosHeader
 {
     uint16_t e_magic;
-    uint8_t ignored[g_ignored_size]; // NOLINT(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
+    uint8_t ignored[ignoredSize]; // NOLINT(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
     uint32_t e_lfanew;
 };
 
@@ -64,14 +53,14 @@ struct MemoryDataDirectory
 struct MemoryRsdsHeader
 {
     uint32_t signature;          // Magic "RSDS" (0x53445352)
-    uint8_t  guid[g_guid_size];  // The target PDB GUID  // NOLINT(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
+    uint8_t  guid[guidSize];    // The target PDB GUID  // NOLINT(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
     uint32_t age;                // The target PDB Age (for Portable PDB, it is always 1)
     // Followed immediately by a null-terminated UTF-8 string containing the PDB Path
 };
 
 struct MemorySectionHeader
 {
-    char name[g_section_name_size]; // NOLINT(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
+    char name[sectionNameSize]; // NOLINT(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
     uint32_t virtual_size;
     uint32_t virtual_address;       // RVA of section
     uint32_t size_of_raw_data;
@@ -148,6 +137,19 @@ DebugInfoMap &GetDebugInfoMap()
 HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::string &pathPdb, std::vector<uint8_t> &embeddedPDB)
 {
     HRESULT Status = S_OK;
+
+    static constexpr uint8_t stampSize = 4;
+    static constexpr uint16_t dosMagic = 0x5A4D;
+    static constexpr uint32_t ntSigMagic = 0x00004550;
+    static constexpr uint16_t optHeader32Magic = 0x10B;
+    static constexpr uint16_t optHeader64Magic = 0x20B;
+    static constexpr uint32_t rsdsMagic = 0x53445352;
+    static constexpr uint8_t debugTypeCodeView = 2;
+    static constexpr uint8_t debugTypeEmbeddedPdb = 17;
+    static constexpr uint32_t mpdbMagic = 0x4244504D;
+    static constexpr uint8_t maxSectionsCount = 96;
+    static constexpr uint16_t maxPathSize = 4096;
+
     BOOL isInMemory = FALSE;
     IfFailRet(pModule->IsInMemory(&isInMemory));
 
@@ -165,7 +167,7 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
 
     // Read and validate DOS header
     MemoryDosHeader dos{};
-    if (FAILED(readProcessMemory(moduleBaseAddress, &dos, sizeof(dos))) || dos.e_magic != g_dos_e_magic)
+    if (FAILED(readProcessMemory(moduleBaseAddress, &dos, sizeof(dos))) || dos.e_magic != dosMagic)
     {
         return E_FAIL;
     }
@@ -173,7 +175,7 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
     // Read and validate NT signature
     const CORDB_ADDRESS ntHeaderAddr = moduleBaseAddress + dos.e_lfanew;
     uint32_t ntSig = 0;
-    if (FAILED(readProcessMemory(ntHeaderAddr, &ntSig, sizeof(ntSig))) || ntSig != g_ntsig_magic)
+    if (FAILED(readProcessMemory(ntHeaderAddr, &ntSig, sizeof(ntSig))) || ntSig != ntSigMagic)
     {
         return E_FAIL;
     }
@@ -183,13 +185,13 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
     uint16_t magic = 0;
     IfFailRet(readProcessMemory(optionalHeaderAddr, &magic, sizeof(magic)));
 
-    if (magic != g_opt_header32_magic && magic != g_opt_header64_magic)
+    if (magic != optHeader32Magic && magic != optHeader64Magic)
     {
         return E_FAIL;
     }
 
     // Data Directory index 6 (IMAGE_DIRECTORY_ENTRY_DEBUG) offset differs between PE32 and PE32+
-    const uint32_t debugDirEntryOffset = (magic == g_opt_header32_magic) ? 144 : 160;
+    const uint32_t debugDirEntryOffset = (magic == optHeader32Magic) ? 144 : 160;
     const CORDB_ADDRESS debugDirEntryAddr = optionalHeaderAddr + debugDirEntryOffset;
 
     // Read debug directory data directory entry
@@ -216,7 +218,7 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
     auto decompressEmbeddedPdb = [&](CORDB_ADDRESS rawDataAddr, uint32_t sizeOfData) -> bool
     {
         MemoryMpdbHeader mpdb{};
-        if (FAILED(readProcessMemory(rawDataAddr, &mpdb, sizeof(mpdb))) || mpdb.signature != g_mpdb_magic)
+        if (FAILED(readProcessMemory(rawDataAddr, &mpdb, sizeof(mpdb))) || mpdb.signature != mpdbMagic)
         {
             return false;
         }
@@ -247,7 +249,7 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
 
         for (const auto &dir : dirs)
         {
-            if (dir.type == g_debug_type_embedded_pdb && dir.size_of_data > sizeof(MemoryMpdbHeader))
+            if (dir.type == debugTypeEmbeddedPdb && dir.size_of_data > sizeof(MemoryMpdbHeader))
             {
                 const CORDB_ADDRESS mpdbAddr = getRawAddr(dir);
                 if (mpdbAddr != 0 && decompressEmbeddedPdb(mpdbAddr, dir.size_of_data))
@@ -258,7 +260,7 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
                 continue;
             }
 
-            if (dir.type != g_debug_type_codeview || dir.size_of_data < sizeof(MemoryRsdsHeader))
+            if (dir.type != debugTypeCodeView || dir.size_of_data < sizeof(MemoryRsdsHeader))
             {
                 continue;
             }
@@ -270,17 +272,17 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
             }
 
             MemoryRsdsHeader rsds{};
-            if (FAILED(readProcessMemory(rsdsAddr, &rsds, sizeof(rsds))) || rsds.signature != g_rsds_magic || rsds.age != 1)
+            if (FAILED(readProcessMemory(rsdsAddr, &rsds, sizeof(rsds))) || rsds.signature != rsdsMagic || rsds.age != 1)
             {
                 continue;
             }
 
-            std::memcpy(pdbId.data(), static_cast<void *>(rsds.guid), g_guid_size);
-            static_assert(sizeof(dir.time_date_stamp) == g_stamp_size);
-            std::memcpy(pdbId.data() + g_guid_size, &dir.time_date_stamp, g_stamp_size);
+            std::memcpy(pdbId.data(), static_cast<void *>(rsds.guid), guidSize);
+            static_assert(sizeof(dir.time_date_stamp) == stampSize);
+            std::memcpy(pdbId.data() + guidSize, &dir.time_date_stamp, stampSize);
 
             const uint32_t pathLength = dir.size_of_data - sizeof(MemoryRsdsHeader);
-            if (pathLength == 0 || pathLength >= g_max_path_size)
+            if (pathLength == 0 || pathLength >= maxPathSize)
             {
                 continue;
             }
@@ -327,7 +329,7 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
         IfFailRet(readProcessMemory(fileHeaderAddr + 2, &numberOfSections, sizeof(numberOfSections)));
         IfFailRet(readProcessMemory(fileHeaderAddr + 16, &sizeOfOptionalHeader, sizeof(sizeOfOptionalHeader)));
 
-        if (numberOfSections == 0 || numberOfSections > g_max_sections_count)
+        if (numberOfSections == 0 || numberOfSections > maxSectionsCount)
         {
             return E_FAIL;
         }

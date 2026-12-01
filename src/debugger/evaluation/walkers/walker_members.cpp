@@ -77,15 +77,15 @@ void IncIndices(const std::vector<uint32_t> &dims, std::vector<uint32_t> &ind)
 
 std::string IndicesToStr(const std::vector<uint32_t> &ind, const std::vector<uint32_t> &base)
 {
-    const size_t ind_size = ind.size();
-    if (ind_size < 1 || base.size() != ind_size)
+    const size_t indSize = ind.size();
+    if (indSize < 1 || base.size() != indSize)
     {
         return {};
     }
 
     std::ostringstream ss;
     const char *sep = "";
-    for (size_t i = 0; i < ind_size; ++i)
+    for (size_t i = 0; i < indSize; ++i)
     {
         ss << sep;
         sep = ", ";
@@ -94,23 +94,16 @@ std::string IndicesToStr(const std::vector<uint32_t> &ind, const std::vector<uin
     return ss.str();
 }
 
-constexpr uint16_t g_dos_e_magic = 0x5A4D;
-constexpr uint32_t g_ntsig_magic = 0x00004550;
-constexpr uint16_t g_opt_header32_magic = 0x10B;
-constexpr uint16_t g_opt_header64_magic = 0x20B;
-constexpr uint8_t g_section_name_size = 8;
-constexpr uint8_t g_max_sections_count = 96;
-constexpr uint8_t g_ignored_size = 58;
-// 'RTR' signature of the ReadyToRun header (READYTORUN_SIGNATURE).
-constexpr uint32_t g_rtr_magic = 0x00525452;
+constexpr uint8_t sectionNameSize = 8;
+constexpr uint8_t ignoredSize = 58;
 // Size of the CLR (COR20) header in the PE image; see MemoryCor20Header below.
-constexpr uint8_t g_cor20_header_size = 72;
+constexpr uint8_t cor20HeaderSize = 72;
 
 #pragma pack(push, 1)
 struct MemoryDosHeader
 {
     uint16_t e_magic;
-    uint8_t ignored[g_ignored_size]; // NOLINT(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
+    uint8_t ignored[ignoredSize]; // NOLINT(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
     uint32_t e_lfanew;
 };
 
@@ -122,7 +115,7 @@ struct MemoryDataDirectory
 
 struct MemorySectionHeader
 {
-    char name[g_section_name_size]; // NOLINT(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
+    char name[sectionNameSize]; // NOLINT(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
     uint32_t virtual_size;
     uint32_t virtual_address;       // RVA of section
     uint32_t size_of_raw_data;
@@ -153,7 +146,7 @@ struct MemoryCor20Header
 };
 #pragma pack(pop)
 // The ManagedNativeHeader data directory occupies the last 8 bytes of the CLR header.
-static_assert(sizeof(MemoryCor20Header) == g_cor20_header_size);
+static_assert(sizeof(MemoryCor20Header) == cor20HeaderSize);
 
 // Detect whether the module is a plain IL image, i.e. not a ReadyToRun (R2R) one. The PE image
 // headers are read from the debuggee's memory (see GetModulePdbInfo() in debuginfo.cpp for the
@@ -167,6 +160,15 @@ static_assert(sizeof(MemoryCor20Header) == g_cor20_header_size);
 HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
 {
     HRESULT Status = S_OK;
+
+    // PE/CLR format constants used only by this function.
+    static constexpr uint16_t dosMagic = 0x5A4D;
+    static constexpr uint32_t ntSigMagic = 0x00004550;
+    static constexpr uint16_t optHeader32Magic = 0x10B;
+    static constexpr uint16_t optHeader64Magic = 0x20B;
+    static constexpr uint8_t maxSectionsCount = 96;
+    // 'RTR' signature of the ReadyToRun header (READYTORUN_SIGNATURE).
+    static constexpr uint32_t rtrMagic = 0x00525452;
 
     CORDB_ADDRESS moduleBaseAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&moduleBaseAddress));
@@ -204,7 +206,7 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
 
     // Read and validate DOS header
     MemoryDosHeader dos{};
-    if (FAILED(readProcessMemory(moduleBaseAddress, &dos, sizeof(dos))) || dos.e_magic != g_dos_e_magic)
+    if (FAILED(readProcessMemory(moduleBaseAddress, &dos, sizeof(dos))) || dos.e_magic != dosMagic)
     {
         return E_FAIL;
     }
@@ -212,7 +214,7 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
     // Read and validate NT signature
     const CORDB_ADDRESS ntHeaderAddr = moduleBaseAddress + dos.e_lfanew;
     uint32_t ntSig = 0;
-    if (FAILED(readProcessMemory(ntHeaderAddr, &ntSig, sizeof(ntSig))) || ntSig != g_ntsig_magic)
+    if (FAILED(readProcessMemory(ntHeaderAddr, &ntSig, sizeof(ntSig))) || ntSig != ntSigMagic)
     {
         return E_FAIL;
     }
@@ -222,13 +224,13 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
     uint16_t magic = 0;
     IfFailRet(readProcessMemory(optionalHeaderAddr, &magic, sizeof(magic)));
 
-    if (magic != g_opt_header32_magic && magic != g_opt_header64_magic)
+    if (magic != optHeader32Magic && magic != optHeader64Magic)
     {
         return E_FAIL;
     }
 
     // Data Directory index 14 (IMAGE_DIRECTORY_ENTRY_COMHEADER) offset differs between PE32 and PE32+
-    const uint32_t comDirEntryOffset = (magic == g_opt_header32_magic) ? 208 : 224;
+    const uint32_t comDirEntryOffset = (magic == optHeader32Magic) ? 208 : 224;
 
     // Read CLR (COR20) header data directory entry
     MemoryDataDirectory comDataDir{};
@@ -263,7 +265,7 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
         // is mapped in the other layout) is not mistaken for a ReadyToRun header.
         uint32_t signature = 0;
         if (FAILED(readProcessMemory(rvaToAddr(cor20.managed_native_header.virtual_address), &signature, sizeof(signature))) ||
-            signature != g_rtr_magic)
+            signature != rtrMagic)
         {
             return E_FAIL;
         }
@@ -291,7 +293,7 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
         IfFailRet(readProcessMemory(fileHeaderAddr + 2, &numberOfSections, sizeof(numberOfSections)));
         IfFailRet(readProcessMemory(fileHeaderAddr + 16, &sizeOfOptionalHeader, sizeof(sizeOfOptionalHeader)));
 
-        if (numberOfSections == 0 || numberOfSections > g_max_sections_count)
+        if (numberOfSections == 0 || numberOfSections > maxSectionsCount)
         {
             return E_FAIL;
         }
