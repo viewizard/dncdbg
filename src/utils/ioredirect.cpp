@@ -227,7 +227,7 @@ void IORedirect::ReaderWorker(StreamType type)
 
         // The buffer lives on the heap for the lifetime of the thread and is reused for
         // every chunk, so the thread stack frame stays small.
-        std::vector<char> buffer(ReadBufferSize);
+        std::vector<char> buffer(readBufferSize);
 
         while (!m_stopWorkers.load())
         {

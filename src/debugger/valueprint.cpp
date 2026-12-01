@@ -330,12 +330,12 @@ HRESULT PrintDecimalValue(ICorDebugValue *pValue, std::string &output)
     output.reserve(decimalMaxLength);
     uint96_to_string(v, output);
 
-    static constexpr uint32_t ScaleMask = 0x00FF0000UL;
-    static constexpr uint32_t ScaleShift = 16;
-    static constexpr uint32_t SignMask = 1UL << 31U;
+    static constexpr uint32_t scaleMask = 0x00FF0000UL;
+    static constexpr uint32_t scaleShift = 16;
+    static constexpr uint32_t signMask = 1UL << 31U;
 
-    const uint32_t scale = (decimal.flags & ScaleMask) >> ScaleShift;
-    const bool isNegative = ((decimal.flags & SignMask) != 0U);
+    const uint32_t scale = (decimal.flags & scaleMask) >> scaleShift;
+    const bool isNegative = ((decimal.flags & signMask) != 0U);
 
     const size_t len = output.length();
 

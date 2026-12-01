@@ -175,7 +175,7 @@ class RemoteServer
             }
 
             // A large remainder bypasses the internal buffer entirely.
-            if (count >= static_cast<std::streamsize>(BufferSize))
+            if (count >= static_cast<std::streamsize>(bufferSize))
             {
                 // Same as in underflow(): wait for the client instead of reporting EOF,
                 // since recv() on a connection that has not been accepted yet is meaningless.
@@ -183,7 +183,7 @@ class RemoteServer
                 {
                     return copied;
                 }
-                while (count >= static_cast<std::streamsize>(BufferSize))
+                while (count >= static_cast<std::streamsize>(bufferSize))
                 {
                     const int received = m_server->RecvFromClient(s + copied, static_cast<size_t>(count));
                     if (received <= 0)
@@ -222,7 +222,7 @@ class RemoteServer
             {
                 return false;
             }
-            const int received = m_server->RecvFromClient(m_buffer.data(), BufferSize);
+            const int received = m_server->RecvFromClient(m_buffer.data(), bufferSize);
             if (received <= 0)
             {
                 // Graceful disconnect, network error or shutdown: report EOF so
@@ -234,10 +234,10 @@ class RemoteServer
         }
 
         RemoteServer *m_server;
-        static constexpr size_t BufferSize = 4096;
+        static constexpr size_t bufferSize = 4096;
         // This buffer is only written by the protocol reader (DAP command loop). The output
         // buffer is only written by the protocol writers.
-        alignas(cacheLineSize) std::array<char, BufferSize> m_buffer{};
+        alignas(cacheLineSize) std::array<char, bufferSize> m_buffer{};
     };
 
     // Adapts the accepted client socket into a writable std::streambuf for
@@ -292,7 +292,7 @@ class RemoteServer
             {
                 // Preserve ordering: anything buffered goes out first.
                 FlushBuffered();
-                if (count >= static_cast<std::streamsize>(BufferSize))
+                if (count >= static_cast<std::streamsize>(bufferSize))
                 {
                     // No client is connected or the connection was lost: the data is
                     // dropped, but the stream stays healthy.
@@ -312,7 +312,7 @@ class RemoteServer
         void FlushBuffered()
         {
             // pptr() is never behind pbase(), and the pending size never exceeds
-            // BufferSize (4096), so it always fits in an int.
+            // bufferSize (4096), so it always fits in an int.
             const int pending = static_cast<int>(pptr() - pbase());
             if (pending == 0)
             {
@@ -324,9 +324,9 @@ class RemoteServer
         }
 
         RemoteServer *m_server;
-        static constexpr size_t BufferSize = 4096;
+        static constexpr size_t bufferSize = 4096;
         // See InputStreambuf: this buffer is only written by the protocol writers.
-        alignas(cacheLineSize) std::array<char, BufferSize> m_buffer{};
+        alignas(cacheLineSize) std::array<char, bufferSize> m_buffer{};
     };
 
     // ---------- Server internals ----------

@@ -128,14 +128,14 @@ class FrameLevel : public CustomScalarType<FrameLevel>
 
     using ScalarType = int;
 
-    static constexpr int MaxFrameLevel = SHRT_MAX;
+    static constexpr int maxFrameLevel = SHRT_MAX;
 
     FrameLevel() noexcept : m_level(-1)
     {
     }
 
     explicit FrameLevel(unsigned n) noexcept
-        : m_level{(assert(static_cast<int>(n) <= MaxFrameLevel), static_cast<int>(n))}
+        : m_level{(assert(static_cast<int>(n) <= maxFrameLevel), static_cast<int>(n))}
     {
     }
     explicit FrameLevel(int n) noexcept
@@ -164,7 +164,7 @@ class FrameId : public CustomScalarType<FrameId>
 
     using ScalarType = int;
 
-    static constexpr int32_t MaxFrameId = INT32_MAX;
+    static constexpr int32_t maxFrameId = INT32_MAX;
 
     FrameId() noexcept : m_id(-1)
     {

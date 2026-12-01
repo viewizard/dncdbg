@@ -204,8 +204,8 @@ HRESULT OpenPDB(const std::string &pdbPath, const PDB::Identity &pdbId, MemoryBu
         return E_FAIL;
     }
 
-    std::array<uint8_t, PDB::IDSize> rawPdbId{};
-    size_t size = PDB::IDSize;
+    std::array<uint8_t, PDB::identitySize> rawPdbId{};
+    size_t size = PDB::identitySize;
     if (!md_get_pdb_id(tmpHandle, &size, rawPdbId.data()))
     {
         md_destroy_handle(tmpHandle);

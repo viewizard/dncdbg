@@ -62,14 +62,14 @@ HRESULT SkipElementType(std::vector<int> &work, PCCOR_SIGNATURE &pSig, PCCOR_SIG
     HRESULT Status = S_OK;
     // Work items: positive value N means "skip N element types";
     // negative value -1 means "skip array shape data".
-    constexpr int SKIP_ARRAY_SHAPE = -1;
+    constexpr int skipArrayShape = -1;
     work.clear();
     work.push_back(1); // skip one element type
 
     while (!work.empty())
     {
         int &top = work.back();
-        if (top == SKIP_ARRAY_SHAPE)
+        if (top == skipArrayShape)
         {
             work.pop_back();
             ULONG rank = 0;
@@ -135,7 +135,7 @@ HRESULT SkipElementType(std::vector<int> &work, PCCOR_SIGNATURE &pSig, PCCOR_SIG
         // Multi-dimensional array — wraps one inner type, followed by array shape.
         case ELEMENT_TYPE_ARRAY:
             // Push array shape skip first (will be processed after inner type).
-            work.push_back(SKIP_ARRAY_SHAPE);
+            work.push_back(skipArrayShape);
             // Then push inner element type skip (will be processed first — LIFO).
             work.push_back(1);
             break;

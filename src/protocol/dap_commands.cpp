@@ -482,7 +482,7 @@ HRESULT ParseAndApplyLaunchSettings(const json &arguments, std::string &program,
             std::string resolvedPath;
             resolvedPath.reserve(cwd.size() + 1U + filePath.size());
             resolvedPath.append(cwd);
-            resolvedPath.push_back(FileSystem::PathSeparator);
+            resolvedPath.push_back(FileSystem::pathSeparator);
             resolvedPath.append(filePath);
             filePath = std::move(resolvedPath);
         }
@@ -499,10 +499,10 @@ HRESULT ParseAndApplyLaunchSettings(const json &arguments, std::string &program,
         filePath.append(cwd);
         if (!cwd.empty())
         {
-            filePath.push_back(FileSystem::PathSeparator);
+            filePath.push_back(FileSystem::pathSeparator);
         }
         filePath.append(propertiesDirName);
-        filePath.push_back(FileSystem::PathSeparator);
+        filePath.push_back(FileSystem::pathSeparator);
         filePath.append(launchSettingsFileName);
     }
 
@@ -1644,7 +1644,7 @@ constexpr std::array<CommandEntry, 32> gCommands{{
             std::vector<StackFrame> stackFrames;
             IfFailRet(ManagedDebugger::GetStackTrace(threadId,
                                                      FrameLevel{static_cast<unsigned>(
-                                                         std::min(startFrame, FrameLevel::MaxFrameLevel))},
+                                                         std::min(startFrame, FrameLevel::maxFrameLevel))},
                                                      static_cast<unsigned>(levels), stackFrames));
 
             responseBody.emplace("totalFrames", stackFrames.size()); // Read the size before stackFrames is moved from.

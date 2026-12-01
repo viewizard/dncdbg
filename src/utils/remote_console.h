@@ -133,7 +133,7 @@ class RemoteConsoleServer
     // Size of the buffer used for blocking recv() in the worker loop. The buffer itself
     // is allocated on the heap by the worker thread and reused for every chunk, so
     // the worker stack frame stays small.
-    static constexpr std::size_t ReadBufferSize = 4096;
+    static constexpr std::size_t readBufferSize = 4096;
 
     // The descriptors are shared between the caller's thread (Initialize(), Close(),
     // SendData()) and the worker thread, hence they are atomic. A descriptor is

@@ -31,28 +31,6 @@ std::atomic<LogLevel> Logger::m_logLevel{LogLevel::INF};
 
 namespace
 {
-// Timestamp seconds are masked to 23 bits (0x7fffff), which keeps the seconds part of the header
-// within seven decimal digits.
-constexpr uint32_t MAX_TIMESTAMP_SECONDS = 0x7fffff;
-
-// Milliseconds are always written with three digits, and process and thread identifiers with at least four
-// digits. Seconds have no minimum width.
-constexpr size_t SECONDS_MIN_DIGITS = 1;
-constexpr size_t MSEC_DIGITS = 3;
-constexpr size_t MIN_ID_DIGITS = 4;
-
-// Buffer sizes for the decimal representation of a 32-bit unsigned value and of an int (including the sign).
-constexpr size_t MAX_DECIMAL_DIGITS = static_cast<size_t>(std::numeric_limits<uint32_t>::digits10) + 1;
-constexpr size_t MAX_LINE_NUMBER_DIGITS = static_cast<size_t>(std::numeric_limits<int>::digits10) + 2;
-
-// The "<sec>.<msec> <L>(P<pid>, T<tid>): " header prefix consists of four decimal numbers and 11 fixed
-// characters ('.', ' ', the level symbol, '(', 'P', ',', ' ', 'T', ')', ':', ' ').
-constexpr size_t HEADER_PREFIX_NUMBER_COUNT = 4;
-constexpr size_t HEADER_PREFIX_SEPARATOR_COUNT = 11;
-constexpr size_t MAX_HEADER_PREFIX_LENGTH = (MAX_DECIMAL_DIGITS * HEADER_PREFIX_NUMBER_COUNT) + HEADER_PREFIX_SEPARATOR_COUNT;
-
-// Suffix written after the function name and before the user-provided message.
-constexpr std::string_view FUNC_SUFFIX("() > ");
 
 // Function returns thread identifier.
 unsigned get_tid()
@@ -196,6 +174,29 @@ void Logger::SetLogLevel(const char *level)
 //
 void Logger::LogPrint(LogLevel level, const char *file, int line, const char *func, const LoggerCallback &cb)
 {
+    // Timestamp seconds are masked to 23 bits (0x7fffff), which keeps the seconds part of the header
+    // within seven decimal digits.
+    static constexpr uint32_t maxTimestampSeconds = 0x7fffff;
+
+    // Milliseconds are always written with three digits, and process and thread identifiers with at least four
+    // digits. Seconds have no minimum width.
+    static constexpr size_t secondsMinDigits = 1;
+    static constexpr size_t msecDigits = 3;
+    static constexpr size_t minIdDigits = 4;
+
+    // Buffer sizes for the decimal representation of a 32-bit unsigned value and of an int (including the sign).
+    static constexpr size_t maxDecimalDigits = static_cast<size_t>(std::numeric_limits<uint32_t>::digits10) + 1;
+    static constexpr size_t maxLineNumberDigits = static_cast<size_t>(std::numeric_limits<int>::digits10) + 2;
+
+    // The "<sec>.<msec> <L>(P<pid>, T<tid>): " header prefix consists of four decimal numbers and 11 fixed
+    // characters ('.', ' ', the level symbol, '(', 'P', ',', ' ', 'T', ')', ':', ' ').
+    static constexpr size_t headerPrefixNumberCount = 4;
+    static constexpr size_t headerPrefixSeparatorCount = 11;
+    static constexpr size_t maxHeaderPrefixLength = (maxDecimalDigits * headerPrefixNumberCount) + headerPrefixSeparatorCount;
+
+    // Suffix written after the function name and before the user-provided message.
+    static constexpr std::string_view funcSuffix("() > ");
+
     if (!IsEnabled(level))
     {
         return;
@@ -209,13 +210,13 @@ void Logger::LogPrint(LogLevel level, const char *file, int line, const char *fu
     const auto nowSec = std::chrono::duration_cast<std::chrono::seconds>(now);
     const auto nowMsec = std::chrono::duration_cast<std::chrono::milliseconds>(now - nowSec);
 
-    std::array<char, MAX_HEADER_PREFIX_LENGTH> header{};
+    std::array<char, maxHeaderPrefixLength> header{};
     char *cursor = header.data();
 
     // Appends the decimal representation of the value, zero-padded to at least minWidth digits.
     const auto appendNumber = [&cursor](const uint32_t value, const size_t minWidth)
     {
-        std::array<char, MAX_DECIMAL_DIGITS> digits{};
+        std::array<char, maxDecimalDigits> digits{};
         const auto result = std::to_chars(digits.data(), digits.data() + digits.size(), value);
         const auto length = static_cast<size_t>(result.ptr - digits.data());
         const size_t padding = (length < minWidth) ? (minWidth - length) : 0;
@@ -225,10 +226,10 @@ void Logger::LogPrint(LogLevel level, const char *file, int line, const char *fu
         cursor += length;
     };
 
-    const auto sec = static_cast<uint32_t>(nowSec.count()) & MAX_TIMESTAMP_SECONDS;
-    appendNumber(sec, SECONDS_MIN_DIGITS);
+    const auto sec = static_cast<uint32_t>(nowSec.count()) & maxTimestampSeconds;
+    appendNumber(sec, secondsMinDigits);
     *cursor++ = '.';
-    appendNumber(static_cast<uint32_t>(nowMsec.count()), MSEC_DIGITS);
+    appendNumber(static_cast<uint32_t>(nowMsec.count()), msecDigits);
     *cursor++ = ' ';
 
     char levelSymb = 'I';
@@ -241,11 +242,11 @@ void Logger::LogPrint(LogLevel level, const char *file, int line, const char *fu
     *cursor++ = levelSymb;
     *cursor++ = '(';
     *cursor++ = 'P';
-    appendNumber(get_pid(), MIN_ID_DIGITS);
+    appendNumber(get_pid(), minIdDigits);
     *cursor++ = ',';
     *cursor++ = ' ';
     *cursor++ = 'T';
-    appendNumber(get_tid(), MIN_ID_DIGITS);
+    appendNumber(get_tid(), minIdDigits);
     *cursor++ = ')';
     *cursor++ = ':';
     *cursor++ = ' ';
@@ -256,13 +257,13 @@ void Logger::LogPrint(LogLevel level, const char *file, int line, const char *fu
     logStream.write(file, static_cast<std::streamsize>(std::strlen(file)));
     logStream.put(':');
 
-    std::array<char, MAX_LINE_NUMBER_DIGITS> lineText{};
+    std::array<char, maxLineNumberDigits> lineText{};
     const auto lineResult = std::to_chars(lineText.data(), lineText.data() + lineText.size(), line);
     logStream.write(lineText.data(), static_cast<std::streamsize>(lineResult.ptr - lineText.data()));
     logStream.put(' ');
 
     logStream.write(func, static_cast<std::streamsize>(std::strlen(func)));
-    logStream.write(FUNC_SUFFIX.data(), static_cast<std::streamsize>(FUNC_SUFFIX.size()));
+    logStream.write(funcSuffix.data(), static_cast<std::streamsize>(funcSuffix.size()));
 
     cb(logStream);
 

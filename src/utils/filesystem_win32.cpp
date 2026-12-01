@@ -15,9 +15,9 @@ namespace dncdbg
 // Function returns absolute path to currently running executable.
 std::string GetExeAbsPath()
 {
-    constexpr size_t MAX_LONGPATH = 1024;
-    std::array<char, MAX_LONGPATH + 1> hostPath{};
-    static const std::string result(hostPath.data(), ::GetModuleFileNameA(nullptr, hostPath.data(), MAX_LONGPATH));
+    static constexpr size_t maxLongPath = 1024;
+    std::array<char, maxLongPath + 1> hostPath{};
+    static const std::string result(hostPath.data(), ::GetModuleFileNameA(nullptr, hostPath.data(), maxLongPath));
     return result;
 }
 

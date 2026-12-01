@@ -47,7 +47,7 @@ class DbgShim
             throw std::runtime_error("Unable to detect exe path");
         }
 
-        const std::size_t dirSepIndex = libPath.find_last_of(FileSystem::PathSeparatorSymbols);
+        const std::size_t dirSepIndex = libPath.find_last_of(FileSystem::pathSeparatorSymbols);
         if (dirSepIndex == std::string::npos)
         {
             throw std::runtime_error("Unable to detect exe directory: " + libPath);

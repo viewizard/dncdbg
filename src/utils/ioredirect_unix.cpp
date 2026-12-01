@@ -85,7 +85,7 @@ int IORedirect::ReadPipe(PipeHandle handle, char *buffer, size_t size)
         return -1;
     }
 
-    // The request size is ReadBufferSize, so the result always fits into int.
+    // The request size is readBufferSize, so the result always fits into int.
     return static_cast<int>(result); // 0 means EOF
 }
 

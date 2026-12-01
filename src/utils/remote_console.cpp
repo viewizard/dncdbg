@@ -209,7 +209,7 @@ void RemoteConsoleServer::WorkerThreadMain()
 
         // The buffer lives on the heap and is reused for every chunk, so the worker
         // stack frame stays small.
-        std::vector<char> buffer(ReadBufferSize);
+        std::vector<char> buffer(readBufferSize);
 
         // Blocking read loop. Forward every chunk to the callback, which feeds it to the
         // debuggee's stdin.

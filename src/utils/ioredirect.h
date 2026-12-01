@@ -112,7 +112,7 @@ class IORedirect
     // Default buffer size for reading from stdout/stderr pipes. The buffer itself is
     // allocated on the heap by the worker thread, so it does not increase the size
     // of the thread stack frame.
-    static constexpr size_t ReadBufferSize = 16384;
+    static constexpr size_t readBufferSize = 16384;
 
     // Platform-specific pipe handle type and invalid value.
 #ifdef _WIN32
