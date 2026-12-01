@@ -20,11 +20,11 @@
 #include <algorithm>
 #include <cassert>
 #include <condition_variable>
-#include <list>
+#include <exception>
 #include <mutex>
-#include <string>
 #include <thread>
 #include <utility>
+#include <vector>
 
 namespace dncdbg::CallbacksQueue
 {
@@ -34,8 +34,10 @@ namespace
 
 // Note: we have one entry type for both managed and interop callbacks (stop events), since the queue
 // almost always contains a single entry, so there is no reason to complicate the code. Probably in
-// the future the Reason, EventType and ExcModule fields could be reused for interop events too.
-// Each event uses its own constructor; some fields are unused for a given event.
+// the future the Reason and EventType fields could be reused for interop events too.
+// Some fields are unused for a given event.
+// The entry is movable but not copyable, since it owns COM references. This allows it to be stored in
+// a contiguous container (std::vector) without a per-entry allocation.
 struct CallbackQueueEntry
 {
     CallbackQueueCall Call;
@@ -44,22 +46,19 @@ struct CallbackQueueEntry
     ToRelease<ICorDebugBreakpoint> trBreakpoint;
     CorDebugStepReason Reason = CorDebugStepReason::STEP_NORMAL; // Initial value in order to suppress static analyzer warnings.
     ExceptionCallbackType EventType = ExceptionCallbackType::FIRST_CHANCE; // Initial value in order to suppress static analyzer warnings.
-    std::string ExcModule;
 
     CallbackQueueEntry(CallbackQueueCall call,
                        ICorDebugAppDomain *pAppDomain,
                        ICorDebugThread *pThread,
                        ICorDebugBreakpoint *pBreakpoint,
                        CorDebugStepReason reason,
-                       ExceptionCallbackType eventType,
-                       std::string excModule = std::string())
+                       ExceptionCallbackType eventType)
         : Call(call),
           trAppDomain(pAppDomain),
           trThread(pThread),
           trBreakpoint(pBreakpoint),
           Reason(reason),
-          EventType(eventType),
-          ExcModule(std::move(excModule))
+          EventType(eventType)
     {
     }
 };
@@ -82,9 +81,9 @@ std::condition_variable &GetCallbacksCV()
     return callbacksCV;
 }
 
-std::list<CallbackQueueEntry> &GetCallbacksQueue()
+std::vector<CallbackQueueEntry> &GetCallbacksQueue()
 {
-    static std::list<CallbackQueueEntry> callbacksQueue;
+    static std::vector<CallbackQueueEntry> callbacksQueue;
     return callbacksQueue;
 }
 
@@ -92,6 +91,14 @@ bool &GetStopEventInProcess()
 {
     static bool stopEventInProcess{false};
     return stopEventInProcess;
+}
+
+// Set by Shutdown(): the worker leaves its loop as soon as it is notified. Note, a flag is used instead of
+// a sentinel queue entry, so stopping the worker doesn't need a queue entry to be constructed and destroyed.
+bool &GetFinishWorker()
+{
+    static bool finishWorker{false};
+    return finishWorker;
 }
 
 std::thread &GetCallbacksWorker()
@@ -104,7 +111,7 @@ bool CallbacksWorkerBreakpoint(ICorDebugAppDomain *pAppDomain, ICorDebugThread *
 {
     if (S_IGNORE == Steppers::ManagedCallbackBreakpoint(pAppDomain, pThread))
     {
-        // Steppers related break (for example, async stepping internal breakpoints),
+        // Steppers-related break (for example, async stepping internal breakpoints),
         // don't emit breakpoint stop event and continue execution.
         return false;
     }
@@ -113,7 +120,7 @@ bool CallbacksWorkerBreakpoint(ICorDebugAppDomain *pAppDomain, ICorDebugThread *
     std::vector<uint32_t> hitBreakpointIds;
     if (S_IGNORE == Breakpoints::ManagedCallbackBreakpoint(pThread, pBreakpoint, hitBreakpointIds, atEntry))
     {
-        // Breakpoints related break (for example, breakpoint's condition failed or stop in non-user code
+        // Breakpoints-related break (for example, breakpoint's condition failed or stop in non-user code
         // with enabled JMC), don't emit breakpoint stop event and continue execution.
         return false;
     }
@@ -133,7 +140,7 @@ bool CallbacksWorkerStepComplete(ICorDebugThread *pThread, CorDebugStepReason re
 {
     if (S_IGNORE == Steppers::ManagedCallbackStepComplete(pThread, reason))
     {
-        // Steppers related break (for example, filtering enabled and we need continue step),
+        // Steppers-related break (for example, filtering enabled and we need continue step),
         // don't emit stop event and continue execution.
         return false;
     }
@@ -150,7 +157,7 @@ bool CallbacksWorkerBreak(ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThre
 {
     if (S_IGNORE == Breakpoints::ManagedCallbackBreak(pThread, Threads::GetLastStoppedThreadId()))
     {
-        // Break related (for example, stop at `Debugger.Break()` in non-user code with enabled JMC),
+        // Break-related (for example, stop at `Debugger.Break()` in non-user code with enabled JMC),
         // don't emit break stop event and continue execution.
         return false;
     }
@@ -171,7 +178,7 @@ bool CallbacksWorkerException(ICorDebugAppDomain *pAppDomain, ICorDebugThread *p
 {
     if (S_IGNORE == Breakpoints::ManagedCallbackException(pThread, eventType))
     {
-        // Exception related break (for example, catch handler or filtered thrown exception),
+        // Exception-related break (for example, catch handler or filtered thrown exception),
         // don't emit stop event and continue execution.
         return false;
     }
@@ -190,57 +197,63 @@ void CallbacksWorker()
 {
     std::unique_lock lock(GetCallbacksMutex());
 
-    std::list<CallbackQueueEntry> &callbacksQueue = GetCallbacksQueue();
+    std::vector<CallbackQueueEntry> &callbacksQueue = GetCallbacksQueue();
+    std::condition_variable &callbacksCV = GetCallbacksCV();
     bool &stopEventInProcess = GetStopEventInProcess();
+    bool &finishWorker = GetFinishWorker();
 
     while (true)
     {
-        while (callbacksQueue.empty() || stopEventInProcess)
+        // Note, the mutex is unlocked during wait(), while the worker waits for a notify_one() call that
+        // follows an entry being added to the queue (see std::condition_variable documentation for more info).
+        callbacksCV.wait(lock, [&]
         {
-            // Note, during wait() (waiting for notify_one call with an entry added to the queue), the mutex
-            // will be unlocked (see std::condition_variable documentation for more info).
-            GetCallbacksCV().wait(lock);
-        }
+            return finishWorker || (!callbacksQueue.empty() && !stopEventInProcess);
+        });
 
-        auto &c = callbacksQueue.front();
-
-        switch (c.Call)
+        // Shutdown() request: there is nothing to dispatch.
+        if (finishWorker)
         {
-        case CallbackQueueCall::Breakpoint:
-            stopEventInProcess = CallbacksWorkerBreakpoint(c.trAppDomain, c.trThread, c.trBreakpoint);
-            break;
-        case CallbackQueueCall::StepComplete:
-            stopEventInProcess = CallbacksWorkerStepComplete(c.trThread, c.Reason);
-            break;
-        case CallbackQueueCall::Break:
-            stopEventInProcess = CallbacksWorkerBreak(c.trAppDomain, c.trThread);
-            break;
-        case CallbackQueueCall::Exception:
-            stopEventInProcess = CallbacksWorkerException(c.trAppDomain, c.trThread, c.EventType);
-            break;
-        case CallbackQueueCall::CreateProcess:
-            if (GetNotifyProcessCreatedCallback())
-            {
-                GetNotifyProcessCreatedCallback()();
-            }
-            stopEventInProcess = false;
-            break;
-        default:
-            // FinishWorker sentinel: stop the worker. Pop the entry so the queue stays empty
-            // for a possible re-initialization.
-            callbacksQueue.pop_front();
             return;
         }
 
-        ToRelease<ICorDebugAppDomain> trAppDomain(c.trAppDomain.Detach());
-        callbacksQueue.pop_front();
+        // Take the entry out of the queue before dispatching it: the entry keeps its COM references alive
+        // while it is processed, and the queue may be modified (even reallocated) by an entry added from a callback.
+        CallbackQueueEntry entry = std::move(callbacksQueue.front());
+        callbacksQueue.erase(callbacksQueue.begin());
+
+        switch (entry.Call)
+        {
+        case CallbackQueueCall::Breakpoint:
+            stopEventInProcess = CallbacksWorkerBreakpoint(entry.trAppDomain, entry.trThread, entry.trBreakpoint);
+            break;
+        case CallbackQueueCall::StepComplete:
+            stopEventInProcess = CallbacksWorkerStepComplete(entry.trThread, entry.Reason);
+            break;
+        case CallbackQueueCall::Break:
+            stopEventInProcess = CallbacksWorkerBreak(entry.trAppDomain, entry.trThread);
+            break;
+        case CallbackQueueCall::Exception:
+            stopEventInProcess = CallbacksWorkerException(entry.trAppDomain, entry.trThread, entry.EventType);
+            break;
+        case CallbackQueueCall::CreateProcess:
+        {
+            const std::function<void()> &notifyProcessCreatedCallback = GetNotifyProcessCreatedCallback();
+            if (notifyProcessCreatedCallback)
+            {
+                notifyProcessCreatedCallback();
+            }
+            stopEventInProcess = false;
+            break;
+        }
+        }
 
         // Continue process execution only if no stop event was emitted and the queue is empty.
         // This is safe against a fast Continue()/AddCallbackToQueue() call from a new callback, since the
-        // mutex is not unlocked here; it is unlocked only in wait(), when the worker is ready for notify_one.
-        if (callbacksQueue.empty() && !stopEventInProcess)
+        // mutex is not unlocked here; it is unlocked only in wait(), while the worker waits for notify_one().
+        if (callbacksQueue.empty() && !stopEventInProcess && (entry.trAppDomain != nullptr))
         {
-            trAppDomain->Continue(0);
+            entry.trAppDomain->Continue(0);
         }
     }
 }
@@ -257,6 +270,12 @@ bool HasQueuedCallbacks(ICorDebugProcess *pProcess)
 void Initialize(std::function<void()> notifyProcessCreatedCallback)
 {
     assert(!GetCallbacksWorker().joinable()); // Initialize must not be called while the worker is running.
+
+    // Reset the state, so the queue is ready for the new worker (see Shutdown()).
+    GetCallbacksQueue().clear();
+    GetStopEventInProcess() = false;
+    GetFinishWorker() = false;
+
     GetNotifyProcessCreatedCallback() = std::move(notifyProcessCreatedCallback);
     GetCallbacksWorker() = std::thread{CallbacksWorker};
 }
@@ -276,14 +295,18 @@ void Shutdown()
     {
         std::unique_lock lock(GetCallbacksMutex());
 
-        // Clear the queue and call notify_one with a FinishWorker request.
+        // Clear the queue and notify the worker about the finish request.
         GetCallbacksQueue().clear();
-        GetCallbacksQueue().emplace_front(CallbackQueueCall::FinishWorker, nullptr, nullptr, nullptr, STEP_NORMAL,
-                                          ExceptionCallbackType::FIRST_CHANCE);
         GetStopEventInProcess() = false; // force the worker to proceed even while stopped
-        GetCallbacksCV().notify_one();   // notify_one with lock
+        GetFinishWorker() = true;
+        GetCallbacksCV().notify_one(); // notify_one with lock
         lock.unlock();
-        GetCallbacksWorker().join();
+
+        std::thread &callbacksWorker = GetCallbacksWorker();
+        if (callbacksWorker.joinable())
+        {
+            callbacksWorker.join();
+        }
         GetNotifyProcessCreatedCallback() = {};
     }
     catch (...)
@@ -296,6 +319,11 @@ void Shutdown()
 
 HRESULT AddCallbackToQueue(ICorDebugAppDomain *pAppDomain, const FunctionRef<void()> &callback)
 {
+    if (pAppDomain == nullptr)
+    {
+        return E_INVALIDARG;
+    }
+
     if (EvalWaiter::IsEvalRunning())
     {
         pAppDomain->Continue(0);
@@ -304,10 +332,10 @@ HRESULT AddCallbackToQueue(ICorDebugAppDomain *pAppDomain, const FunctionRef<voi
 
     const std::scoped_lock lock(GetCallbacksMutex());
 
+    // callback() must add an entry to the queue.
     callback();
     assert(!GetCallbacksQueue().empty());
 
-    // Note, we don't check whether the queue is empty here, since callback() must add an entry to the queue.
     ToRelease<ICorDebugProcess> trProcess;
     if (SUCCEEDED(pAppDomain->GetProcess(&trProcess)) && HasQueuedCallbacks(trProcess))
     {
@@ -394,6 +422,11 @@ bool IsRunning()
 
 HRESULT Continue(ICorDebugProcess *pProcess, ThreadId threadId, bool singleThread, bool &allThreadsContinued)
 {
+    if (pProcess == nullptr)
+    {
+        return E_INVALIDARG;
+    }
+
     const std::scoped_lock lock(GetCallbacksMutex());
 
     bool &stopEventInProcess = GetStopEventInProcess();
@@ -444,6 +477,19 @@ HRESULT Continue(ICorDebugProcess *pProcess, ThreadId threadId, bool singleThrea
     // single-thread continue/step may have left some threads in THREAD_SUSPEND, so the
     // all-thread case (singleThread == false) restores them to THREAD_RUN.
     HRESULT Status = S_OK;
+
+    // The target thread must exist for a single-thread continue: otherwise every thread is left in
+    // THREAD_SUSPEND and the debuggee hangs without a chance to report a stop event.
+    if (singleThread)
+    {
+        ToRelease<ICorDebugThread> trTargetThread;
+        if (FAILED(Status = pProcess->GetThread(static_cast<int>(threadId), &trTargetThread)))
+        {
+            stopEventInProcess = true;
+            return Status;
+        }
+    }
+
     ToRelease<ICorDebugThreadEnum> trThreadEnum;
     if (FAILED(Status = pProcess->EnumerateThreads(&trThreadEnum)))
     {
@@ -485,8 +531,8 @@ HRESULT Continue(ICorDebugProcess *pProcess, ThreadId threadId, bool singleThrea
 // Stop process and set last stopped thread.
 HRESULT Pause(ICorDebugProcess *pProcess, ThreadId lastStoppedThread)
 {
-    // Must be real thread ID or ThreadId::AllThreads.
-    if (!lastStoppedThread)
+    if (!lastStoppedThread || // Must be real thread ID or ThreadId::AllThreads.
+        pProcess == nullptr)
     {
         return E_INVALIDARG;
     }
@@ -514,50 +560,55 @@ HRESULT Pause(ICorDebugProcess *pProcess, ThreadId lastStoppedThread)
     // In case of DAP, command provides "pause" thread id.
     const auto lastStoppedIt = std::find_if(threads.begin(), threads.end(),
                                             [&](const Thread &t) { return t.id == lastStoppedThread; });
-    if (lastStoppedIt != threads.end())
+    if (lastStoppedIt == threads.end())
     {
-        // Reorder threads so that the last stopped thread is checked first.
-        std::swap(threads.front(), *lastStoppedIt);
-
-        // Now get the stack trace for each thread and find a frame with a valid user source location.
-        for (const Thread &thread : threads)
-        {
-            std::vector<StackFrame> stackFrames;
-            ToRelease<ICorDebugThread> trThread;
-            if (FAILED(pProcess->GetThread(static_cast<int>(thread.id), &trThread)) ||
-                FAILED(GetStackFrames(trThread, thread.id, FrameLevel(0), 0, stackFrames)))
-            {
-                continue;
-            }
-
-            for (const StackFrame &stackFrame : stackFrames)
-            {
-                if (stackFrame.source.IsNull())
-                {
-                    continue;
-                }
-
-                Threads::SetLastStoppedThread(pProcess, thread.id);
-                return S_OK;
-            }
-        }
-
-        // DAP event must provide a thread (VS Code IDE counts on this), even if this thread doesn't have user code.
-        Threads::SetLastStoppedThread(pProcess, lastStoppedThread);
-        return S_OK;
+        // Fatal error during stop (command provides wrong thread id), just fail Pause request and don't stop process.
+        stopEventInProcess = false;
+        IfFailRet(pProcess->Continue(0));
+        return E_FAIL;
     }
 
-    // Fatal error during stop (command provides wrong thread id), just fail Pause request and don't stop process.
-    stopEventInProcess = false;
-    IfFailRet(pProcess->Continue(0));
-    return E_FAIL;
+    // Reorder threads so that the last stopped thread is checked first (skip the no-op self-swap).
+    if (lastStoppedIt != threads.begin())
+    {
+        std::swap(threads.front(), *lastStoppedIt);
+    }
+
+    // Now get the stack trace for each thread and find a frame with a valid user source location.
+    std::vector<StackFrame> stackFrames;
+    for (const Thread &thread : threads)
+    {
+        stackFrames.clear();
+
+        ToRelease<ICorDebugThread> trThread;
+        if (FAILED(pProcess->GetThread(static_cast<int>(thread.id), &trThread)) ||
+            FAILED(GetStackFrames(trThread, thread.id, FrameLevel(0), 0, stackFrames)))
+        {
+            continue;
+        }
+
+        const auto stackFrameIt = std::find_if(stackFrames.cbegin(), stackFrames.cend(),
+                                               [](const StackFrame &stackFrame)
+                                               {
+                                                   return !stackFrame.source.IsNull();
+                                               });
+        if (stackFrameIt != stackFrames.cend())
+        {
+            Threads::SetLastStoppedThread(pProcess, thread.id);
+            return S_OK;
+        }
+    }
+
+    // DAP event must provide a thread (VS Code IDE relies on this), even if this thread doesn't have user code.
+    Threads::SetLastStoppedThread(pProcess, lastStoppedThread);
+    return S_OK;
 }
 
 // Note: caller must hold the callbacks mutex
-void EmplaceBack(CallbackQueueCall Call, ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThread,
-                 ICorDebugBreakpoint *pBreakpoint, CorDebugStepReason Reason, ExceptionCallbackType EventType)
+void EmplaceBack(CallbackQueueCall call, ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThread,
+                 ICorDebugBreakpoint *pBreakpoint, CorDebugStepReason reason, ExceptionCallbackType eventType)
 {
-    GetCallbacksQueue().emplace_back(Call, pAppDomain, pThread, pBreakpoint, Reason, EventType);
+    GetCallbacksQueue().emplace_back(call, pAppDomain, pThread, pBreakpoint, reason, eventType);
 }
 
 } // namespace dncdbg::CallbacksQueue

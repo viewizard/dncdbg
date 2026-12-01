@@ -33,7 +33,6 @@ namespace dncdbg::CallbacksQueue
 
 enum class CallbackQueueCall : uint8_t
 {
-    FinishWorker = 0,
     Breakpoint,
     StepComplete,
     Break,
@@ -58,9 +57,12 @@ HRESULT Pause(ICorDebugProcess *pProcess, ThreadId lastStoppedThread);
 
 HRESULT ContinueProcess(ICorDebugProcess *pProcess);
 HRESULT ContinueAppDomain(ICorDebugAppDomain *pAppDomain);
+// Queues the callback for the worker thread. The callback is invoked synchronously (the caller holds the
+// callbacks mutex) and must add exactly one entry to the queue via EmplaceBack().
 HRESULT AddCallbackToQueue(ICorDebugAppDomain *pAppDomain, const FunctionRef<void()> &callback);
-void EmplaceBack(CallbackQueueCall Call, ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThread,
-                 ICorDebugBreakpoint *pBreakpoint, CorDebugStepReason Reason, ExceptionCallbackType EventType);
+// Adds an entry to the queue. Note, the caller must hold the callbacks mutex (see AddCallbackToQueue()).
+void EmplaceBack(CallbackQueueCall call, ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThread,
+                 ICorDebugBreakpoint *pBreakpoint, CorDebugStepReason reason, ExceptionCallbackType eventType);
 
 } // namespace dncdbg::CallbacksQueue
 
