@@ -13,7 +13,7 @@
 #endif
 
 #include "types/protocol.h"
-#include <functional>
+#include <vector>
 
 namespace dncdbg
 {

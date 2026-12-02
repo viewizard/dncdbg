@@ -51,6 +51,7 @@ Upcoming changes compared to the previous version.
 - Changed the child process I/O redirection: the stdout and stderr reader threads are now interruptible (a self-pipe on POSIX, events on Windows), so `Reset()`, `Exec()` and the destructor stop them even when the child process keeps its output pipes open.
 - Reduced logger overhead: log messages below the configured log level are skipped without evaluating their arguments, the log level is stored atomically, and the log line header is formatted without `std::ostream` manipulators.
 - Reused per-thread iconv descriptors in UTF-8 and UTF-16 conversions instead of opening a new descriptor on every call.
+- Reduced copies and allocations in the stack frame walk: the frame function is resolved once per frame, the display method name is reused for the stack frame, small IL-to-native maps are read into a stack buffer, and stack frames are created in place.
 
 #### Fixed
 - Fixed startup failure on systems with no locales generated at all (e.g. a minimal Ubuntu chroot): fall back to the "C.UTF-8" or "C" locale when the environment locale is unavailable instead of exiting.
@@ -73,6 +74,7 @@ Upcoming changes compared to the previous version.
 - Fixed a library handle leak in `DbgShim` when an entry point lookup fails, and `DbgShim` being silently left half-initialized with null entry points when the executable path contains no directory separator; it now throws instead.
 - Fixed the child process I/O redirection starting the child process even when the standard streams could not be redirected: the process is no longer launched in that case.
 - Fixed data races in the Linux process exit watcher (`waitpid` hook): the tracked PID, exit code and stop flag are now atomic, the watcher is woken up immediately on cleanup instead of waiting for the next poll, and the process exit is reported only once.
+- Fixed a crash in the exception call stack walk for frames that don't belong to any module.
 
 
 <br>

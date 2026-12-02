@@ -15,9 +15,15 @@
 #include "utils/function_ref.h"
 #include "utils/hresult.h"
 #include "utils/torelease.h"
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
-#include <list>
-#include <vector>
+#include <string>
+#include <string_view>
+#include <utility>
 
 namespace dncdbg
 {
@@ -70,68 +76,45 @@ bool AllowInternalFrame(ICorDebugInternalFrame *pInternalFrame, bool lastFrames)
 }
 
 // Frames of methods or types marked with StackTraceHiddenAttribute are omitted from the stack trace.
-bool IsStackTraceHiddenFrame(ICorDebugFrame *pFrame)
+// The frame function is passed by the caller, since the managed frames walk always resolves it.
+bool IsStackTraceHiddenFrame(ICorDebugFunction *pFunction)
 {
-    ToRelease<ICorDebugFunction> trFunction;
-    mdMethodDef methodToken = mdMethodDefNil;
-    if (FAILED(pFrame->GetFunction(&trFunction)) ||
-        FAILED(pFrame->GetFunctionToken(&methodToken)))
+    if (pFunction == nullptr)
     {
         return false;
     }
 
     ToRelease<ICorDebugModule> trModule;
     ToRelease<IMetaDataImport> trMDImport;
-    if (FAILED(trFunction->GetModule(&trModule)) ||
+    if (FAILED(pFunction->GetModule(&trModule)) ||
         FAILED(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport))))
     {
         return false;
     }
 
-    if (HasAttribute(trMDImport, methodToken, DebuggerAttribute::GetStackTraceHidden()))
+    const WSTRING &stackTraceHiddenAttribute = DebuggerAttribute::GetStackTraceHidden();
+
+    mdMethodDef methodToken = mdMethodDefNil;
+    if (SUCCEEDED(pFunction->GetToken(&methodToken)) &&
+        HasAttribute(trMDImport, methodToken, stackTraceHiddenAttribute))
     {
         return true;
     }
 
     ToRelease<ICorDebugClass> trClass;
     mdTypeDef typeToken = mdTypeDefNil;
-    return SUCCEEDED(trFunction->GetClass(&trClass)) &&
+    return SUCCEEDED(pFunction->GetClass(&trClass)) &&
            SUCCEEDED(trClass->GetToken(&typeToken)) &&
-           HasAttribute(trMDImport, typeToken, DebuggerAttribute::GetStackTraceHidden());
+           HasAttribute(trMDImport, typeToken, stackTraceHiddenAttribute);
 }
 
-HRESULT GetILOffsetFromNativeAddress(ICorDebugModule *pModule, mdMethodDef methodToken, CORDB_ADDRESS nativeAddress, uint32_t &ilOffset)
+// Returns the IL offset of the JIT IL-to-native map entry that corresponds to the given native offset.
+// Exact match wins, otherwise the closest preceding mapping boundary is used (the native address most likely points
+// inside an assembly instruction sequence).
+template <typename MappingContainer>
+uint32_t FindILOffsetByNativeOffset(const MappingContainer &mapping, uint32_t mapElementsCount, uint32_t nativeOffset)
 {
-    if (pModule == nullptr)
-    {
-        return E_INVALIDARG;
-    }
-
-    HRESULT Status = S_OK;
-    ToRelease<ICorDebugFunction> trFunction;
-    IfFailRet(pModule->GetFunctionFromToken(methodToken, &trFunction));
-    ToRelease<ICorDebugCode> trNativeCode;
-    IfFailRet(trFunction->GetNativeCode(&trNativeCode));
-    CORDB_ADDRESS nativeBaseAddress = 0;
-    IfFailRet(trNativeCode->GetAddress(&nativeBaseAddress));
-    if (nativeAddress < nativeBaseAddress)
-    {
-        return E_FAIL; // The address belongs to a different memory region
-    }
-    const auto nativeOffset = static_cast<uint32_t>(nativeAddress - nativeBaseAddress);
-
-    uint32_t mapElementsCount = 0;
-    IfFailRet(trNativeCode->GetILToNativeMapping(0, &mapElementsCount, nullptr));
-    if (mapElementsCount == 0)
-    {
-        return E_FAIL; // Mapping data is unavailable (e.g., lightweight/dynamic methods)
-    }
-
-    std::vector<COR_DEBUG_IL_TO_NATIVE_MAP> mapping(mapElementsCount);
-    IfFailRet(trNativeCode->GetILToNativeMapping(mapElementsCount, &mapElementsCount, mapping.data()));
-
-    // Search the JIT map to find the IL offset that corresponds to our native offset
-    ilOffset = 0;
+    uint32_t ilOffset = 0;
     uint32_t diff = std::numeric_limits<uint32_t>::max();
 
     for (uint32_t i = 0; i < mapElementsCount; ++i)
@@ -152,12 +135,10 @@ HRESULT GetILOffsetFromNativeAddress(ICorDebugModule *pModule, mdMethodDef metho
         // Exact match: the native address points precisely to the start of an instruction boundary
         if (entry.nativeStartOffset == nativeOffset)
         {
-            ilOffset = entry.ilOffset;
-            break;
+            return entry.ilOffset;
         }
 
-        // Closest match: the native address most likely points inside an assembly instruction sequence.
-        // We keep track of the closest preceding boundary (the 'left' bound of the instruction sequence).
+        // Closest match: we keep track of the closest preceding boundary (the 'left' bound of the instruction sequence).
         if (entry.nativeStartOffset <= nativeOffset &&
             diff > nativeOffset - entry.nativeStartOffset)
         {
@@ -166,10 +147,61 @@ HRESULT GetILOffsetFromNativeAddress(ICorDebugModule *pModule, mdMethodDef metho
         }
     }
 
+    return ilOffset;
+}
+
+HRESULT GetILOffsetFromNativeAddress(ICorDebugModule *pModule, mdMethodDef methodToken, CORDB_ADDRESS nativeAddress, uint32_t &ilOffset)
+{
+    if (pModule == nullptr)
+    {
+        return E_INVALIDARG;
+    }
+
+    HRESULT Status = S_OK;
+    ToRelease<ICorDebugFunction> trFunction;
+    IfFailRet(pModule->GetFunctionFromToken(methodToken, &trFunction));
+    ToRelease<ICorDebugCode> trNativeCode;
+    IfFailRet(trFunction->GetNativeCode(&trNativeCode));
+    trFunction.Free(); // Not required anymore, so don't keep the function alive during the mapping scan.
+
+    CORDB_ADDRESS nativeBaseAddress = 0;
+    IfFailRet(trNativeCode->GetAddress(&nativeBaseAddress));
+    if (nativeAddress < nativeBaseAddress)
+    {
+        return E_FAIL; // The address belongs to a different memory region
+    }
+    const auto nativeOffset = static_cast<uint32_t>(nativeAddress - nativeBaseAddress);
+
+    uint32_t mapElementsCount = 0;
+    IfFailRet(trNativeCode->GetILToNativeMapping(0, &mapElementsCount, nullptr));
+    if (mapElementsCount == 0)
+    {
+        return E_FAIL; // Mapping data is unavailable (e.g., lightweight/dynamic methods)
+    }
+
+    // The JIT map of most methods is compact, so the stack buffer covers them without a heap allocation.
+    // The buffer is kept small (384 bytes) to limit the stack usage. It is not zero-initialized,
+    // since GetILToNativeMapping() fills exactly the returned number of entries, which are the only ones read.
+    static constexpr uint32_t stackMappingElements = 32;
+    std::array<COR_DEBUG_IL_TO_NATIVE_MAP, stackMappingElements> stackMapping{};
+    std::vector<COR_DEBUG_IL_TO_NATIVE_MAP> heapMapping;
+
+    if (mapElementsCount > stackMappingElements)
+    {
+        heapMapping.resize(mapElementsCount);
+        IfFailRet(trNativeCode->GetILToNativeMapping(mapElementsCount, &mapElementsCount, heapMapping.data()));
+        ilOffset = FindILOffsetByNativeOffset(heapMapping, mapElementsCount, nativeOffset);
+    }
+    else
+    {
+        IfFailRet(trNativeCode->GetILToNativeMapping(mapElementsCount, &mapElementsCount, stackMapping.data()));
+        ilOffset = FindILOffsetByNativeOffset(stackMapping, mapElementsCount, nativeOffset);
+    }
+
     return S_OK;
 }
 
-const char *GetInternalTypeName(CorDebugInternalFrameType frameType)
+constexpr std::string_view GetInternalTypeName(CorDebugInternalFrameType frameType)
 {
     switch (frameType)
     {
@@ -201,16 +233,26 @@ const char *GetInternalTypeName(CorDebugInternalFrameType frameType)
     }
 }
 
-HRESULT GetFrameLocation(ICorDebugFrame *pFrame, ThreadId threadId, FrameLevel level, StackFrame &stackFrame)
+// Fills the location info of the given frame. The caller may pass the display method name, which it already resolved
+// (the frames walk does it for filtering), so the expensive method name resolution is not performed twice.
+HRESULT GetFrameLocation(ICorDebugFrame *pFrame, ThreadId threadId, FrameLevel level,
+                         const std::string *pDisplayMethodName, StackFrame &stackFrame)
 {
     HRESULT Status = S_OK;
 
-    std::string displayMethodName;
-    if (FAILED(EvalMetadataHelpers::GetFQDisplayRealCodeMethodName(pFrame, displayMethodName)))
+    // The fields are assigned in place, so the StackFrame object is not moved or copied as a whole.
+    stackFrame.id = FrameId(threadId, level);
+    if (pDisplayMethodName != nullptr)
     {
-        displayMethodName = "[Unnamed managed method in optimized code]";
+        stackFrame.name = *pDisplayMethodName;
     }
-    stackFrame = StackFrame(threadId, level, displayMethodName);
+    else
+    {
+        if (FAILED(EvalMetadataHelpers::GetFQDisplayRealCodeMethodName(pFrame, stackFrame.name)))
+        {
+            stackFrame.name = "[Unnamed managed method in optimized code]";
+        }
+    }
 
     ToRelease<ICorDebugFunction> trFunc;
     IfFailRet(pFrame->GetFunction(&trFunc));
@@ -248,28 +290,25 @@ HRESULT GetFrameLocation(ICorDebugFrame *pFrame, ThreadId threadId, FrameLevel l
 // Get the absolute native instruction pointer for the frame.
 // JIT-compiled frames implement both ICorDebugILFrame and ICorDebugNativeFrame; the native frame
 // provides an offset into the function's native code, which can be resolved to an absolute address.
-CORDB_ADDRESS GetFrameNativeIP(ICorDebugFrame *pFrame)
+// The function is passed by the caller, since the managed frames walk always resolves it.
+CORDB_ADDRESS GetFrameNativeIP(ICorDebugFrame *pFrame, ICorDebugFunction *pFunction)
 {
+    if (pFunction == nullptr)
+    {
+        return 0;
+    }
+
     ToRelease<ICorDebugNativeFrame> trNativeFrame;
-    if (FAILED(pFrame->QueryInterface(IID_ICorDebugNativeFrame, reinterpret_cast<void **>(&trNativeFrame))))
-    {
-        return 0;
-    }
-
     uint32_t nativeOffset = 0;
-    if (FAILED(trNativeFrame->GetIP(&nativeOffset)))
+    if (FAILED(pFrame->QueryInterface(IID_ICorDebugNativeFrame, reinterpret_cast<void **>(&trNativeFrame))) ||
+        FAILED(trNativeFrame->GetIP(&nativeOffset)))
     {
         return 0;
     }
-
-    ToRelease<ICorDebugFunction> trFunction;
-    if (FAILED(pFrame->GetFunction(&trFunction)) || trFunction == nullptr)
-    {
-        return 0;
-    }
+    trNativeFrame.Free(); // Not required anymore, so don't keep the native frame alive during the lookup.
 
     ToRelease<ICorDebugCode> trNativeCode;
-    if (FAILED(trFunction->GetNativeCode(&trNativeCode)) || trNativeCode == nullptr)
+    if (FAILED(pFunction->GetNativeCode(&trNativeCode)) || trNativeCode == nullptr)
     {
         return 0;
     }
@@ -326,7 +365,12 @@ HRESULT WalkFrames(ICorDebugThread *pThread, const WalkFramesCallback &cb)
         ULONG fetched = 0;
         while (SUCCEEDED(trExceptionObjectCallStackEnum->Next(1, &exceptionObjectStackFrame, &fetched)) && fetched == 1)
         {
-            exceptionObjectStackFrame.pModule->Release();
+            // The module is not set for frames that don't belong to any module, so the release must be guarded.
+            if (exceptionObjectStackFrame.pModule != nullptr)
+            {
+                exceptionObjectStackFrame.pModule->Release();
+                exceptionObjectStackFrame.pModule = nullptr;
+            }
 
             index++;
             if (exceptionObjectStackFrame.isLastForeignExceptionFrame == TRUE)
@@ -359,9 +403,8 @@ HRESULT WalkFrames(ICorDebugThread *pThread, const WalkFramesCallback &cb)
 
             CORDB_ADDRESS modAddress = 0;
             uint32_t ilOffset = 0;
-            PDB::SequencePoint sequencePoint;
-            std::string sourceFilePath;
-            if (FAILED(trModule->GetBaseAddress(&modAddress)) ||
+            if (trModule == nullptr ||
+                FAILED(trModule->GetBaseAddress(&modAddress)) ||
                 FAILED(GetILOffsetFromNativeAddress(trModule, exceptionObjectStackFrame.methodDef, exceptionObjectStackFrame.ip, ilOffset)))
             {
                 continue;
@@ -372,7 +415,11 @@ HRESULT WalkFrames(ICorDebugThread *pThread, const WalkFramesCallback &cb)
             {
                 displayMethodName = "[Unnamed managed method in optimized code]";
             }
+            // Everything below works with the module address only, so don't keep the module interface alive.
+            trModule.Free();
 
+            PDB::SequencePoint sequencePoint;
+            std::string sourceFilePath;
             std::string algorithm;
             std::string checksum;
             if (SUCCEEDED(DebugInfo::GetSequencePointByILOffset(modAddress, exceptionObjectStackFrame.methodDef, ilOffset, sequencePoint)) &&
@@ -416,7 +463,8 @@ HRESULT WalkFrames(ICorDebugThread *pThread, const WalkFramesCallback &cb)
     // followed by any regular frame belong to the root end of the stack trace and are reported
     // differently (see AllowInternalFrame()). Since the enumerator is forward-only, internal frames
     // are buffered until the next regular frame is known.
-    std::list<ToRelease<ICorDebugInternalFrame>> trPendingInternalFrames;
+    // Note: a vector is used here, since it keeps its allocated buffer across batches (clear() keeps the capacity).
+    std::vector<ToRelease<ICorDebugInternalFrame>> trPendingInternalFrames;
     ToRelease<ICorDebugFrameEnum> trFrameEnum;
 
     for (;;)
@@ -519,26 +567,41 @@ HRESULT WalkFrames(ICorDebugThread *pThread, const WalkFramesCallback &cb)
                 // Related to ICorDebugInternalFrame, ignore it.
                 continue;
             }
+            trILFrame.Free(); // Not required anymore, the frame function is used below instead.
 
-            // Hide state machine related frames for both JMC and non-JMC cases.
-            std::string displayMethodName;
+            // The frame function is required by the state machine check, the hidden attribute check and the native IP
+            // calculation, so it is resolved once here instead of being queried from the frame by each of them.
             ToRelease<ICorDebugFunction> trFunction;
-            if ((SUCCEEDED(trFrame->GetFunction(&trFunction)) && DebugInfo::IsStateMachineKickoffMethod(trFunction)) ||
-                (SUCCEEDED(EvalMetadataHelpers::GetFQDisplayRealCodeMethodName(trFrame, displayMethodName)) &&
-                 // Note: starts_with() is C++20, use rfind() for compatibility
-                 (displayMethodName.rfind("System.Runtime.CompilerServices.AsyncMethodBuilderCore", 0) == 0 ||
-                  displayMethodName.rfind("System.Runtime.CompilerServices.AsyncTaskMethodBuilder", 0) == 0)))
+            // Hide state machine related frames for both JMC and non-JMC cases.
+            if (SUCCEEDED(trFrame->GetFunction(&trFunction)) && DebugInfo::IsStateMachineKickoffMethod(trFunction))
             {
                 continue;
             }
 
-            // Hide frames marked with System.Diagnostics.StackTraceHiddenAttribute.
-            if (IsStackTraceHiddenFrame(trFrame))
+            // Hide frames marked with System.Diagnostics.StackTraceHiddenAttribute. This is checked before
+            // the method name resolution, since hidden frames are skipped and do not need the name.
+            if (IsStackTraceHiddenFrame(trFunction))
             {
                 continue;
             }
 
-            if (cb(FrameType::CLRManaged, trFrame, nullptr, nullptr, nullptr, GetFrameNativeIP(trFrame)) == S_CAN_EXIT)
+            // The resolved name is passed to the callback, since the stack frame creation requires it as well,
+            // and the name resolution is expensive.
+            std::string displayMethodName;
+            const std::string *pDisplayMethodName = nullptr;
+            if (SUCCEEDED(EvalMetadataHelpers::GetFQDisplayRealCodeMethodName(trFrame, displayMethodName)))
+            {
+                // Note: starts_with() is C++20, use rfind() for compatibility
+                if (displayMethodName.rfind("System.Runtime.CompilerServices.AsyncMethodBuilderCore", 0) == 0 ||
+                    displayMethodName.rfind("System.Runtime.CompilerServices.AsyncTaskMethodBuilder", 0) == 0)
+                {
+                    continue;
+                }
+                pDisplayMethodName = &displayMethodName;
+            }
+
+            if (cb(FrameType::CLRManaged, trFrame, nullptr, pDisplayMethodName, nullptr,
+                   GetFrameNativeIP(trFrame, trFunction)) == S_CAN_EXIT)
             {
                 return S_OK;
             }
@@ -582,16 +645,24 @@ HRESULT WalkFrames(ICorDebugThread *pThread, const WalkFramesCallback &cb)
 
 HRESULT GetFrameAt(ICorDebugThread *pThread, FrameLevel level, ICorDebugFrame **ppFrame)
 {
+    // Output is always defined, even if the frame is not found or the fast path below fails.
+    *ppFrame = nullptr;
+
     const auto foreignExceptionFrameDetected = [&]() -> bool
     {
-        HRESULT Status = S_OK;
         ToRelease<ICorDebugThread4> trThread4;
-        if (FAILED(pThread->QueryInterface(IID_ICorDebugThread4, reinterpret_cast<void **>(&trThread4))) ||
-            FAILED(Status = trThread4->HasUnhandledException()) ||
-            Status == S_FALSE)
+        if (FAILED(pThread->QueryInterface(IID_ICorDebugThread4, reinterpret_cast<void **>(&trThread4))))
         {
             return false;
         }
+
+        // Returns S_OK only if the exception has completed the first pass of exception handling without
+        // locating a catch clause, S_FALSE is returned for any other case.
+        if (trThread4->HasUnhandledException() != S_OK)
+        {
+            return false;
+        }
+        trThread4.Free();
 
         ToRelease<ICorDebugValue> trExceptionValueRef;
         if (FAILED(pThread->GetCurrentException(&trExceptionValueRef)) ||
@@ -607,18 +678,25 @@ HRESULT GetFrameAt(ICorDebugThread *pThread, FrameLevel level, ICorDebugFrame **
         {
             return false;
         }
+        trExceptionValueRef.Free();
+        trExceptionValue.Free();
 
-        CorDebugExceptionObjectStackFrame exceptionObjectStackFrame;
-        ULONG fetched = 0;
         ToRelease<ICorDebugExceptionObjectCallStackEnum> trExceptionObjectCallStackEnum;
         if (FAILED(trExceptionObjectValue->EnumerateExceptionCallStack(&trExceptionObjectCallStackEnum)))
         {
             return false;
         }
 
+        CorDebugExceptionObjectStackFrame exceptionObjectStackFrame;
+        ULONG fetched = 0;
         while (SUCCEEDED(trExceptionObjectCallStackEnum->Next(1, &exceptionObjectStackFrame, &fetched)) && fetched == 1)
         {
-            exceptionObjectStackFrame.pModule->Release();
+            // The module is not set for frames that don't belong to any module, so the release must be guarded.
+            if (exceptionObjectStackFrame.pModule != nullptr)
+            {
+                exceptionObjectStackFrame.pModule->Release();
+                exceptionObjectStackFrame.pModule = nullptr;
+            }
 
             if (exceptionObjectStackFrame.isLastForeignExceptionFrame == TRUE)
             {
@@ -630,11 +708,12 @@ HRESULT GetFrameAt(ICorDebugThread *pThread, FrameLevel level, ICorDebugFrame **
     };
 
     const bool justMyCode = Config::GetJustMyCode();
+    const int frameLevel = static_cast<int>(level);
 
     // Try to get frame 0 (the current active frame) in an efficient way, if possible.
     // Note: This optimization is only valid when JMC is disabled, because when JMC is enabled,
     // the active frame might be external code (non-user code) and should not be returned directly.
-    if (!justMyCode && static_cast<int>(level) == 0 && !foreignExceptionFrameDetected() &&
+    if (frameLevel == 0 && !justMyCode && !foreignExceptionFrameDetected() &&
         SUCCEEDED(pThread->GetActiveFrame(ppFrame)) && *ppFrame != nullptr)
     {
         return S_OK;
@@ -674,12 +753,12 @@ HRESULT GetFrameAt(ICorDebugThread *pThread, FrameLevel level, ICorDebugFrame **
 
             currentFrame++;
 
-            if (currentFrame < static_cast<int>(level))
+            if (currentFrame < frameLevel)
             {
                 return S_OK; // Return success to continue walking.
             }
             else if (currentFrame >= stackTraceLimit ||
-                     currentFrame > static_cast<int>(level) ||
+                     currentFrame > frameLevel ||
                      frameType != FrameType::CLRManaged)
             {
                 return S_CAN_EXIT; // Fast exit from the loop.
@@ -697,21 +776,31 @@ HRESULT GetStackFrames(ICorDebugThread *pThread, ThreadId threadId, FrameLevel s
                        std::vector<StackFrame> &stackFrames)
 {
     // CoreCLR native frame, which could be part of a transition to at least one user native frame.
-    static const std::string FrameCLRNativeText = "[CLR Native Frame]";
+    static constexpr std::string_view FrameCLRNativeText = "[CLR Native Frame]";
     // This frame usually indicates some failure during managed unwinding.
-    static const std::string FrameUnknownText = "[Unknown Frame]";
+    static constexpr std::string_view FrameUnknownText = "[Unknown Frame]";
     // Non-user code frame when Just My Code is enabled.
-    static const std::string ExternalCodeText = "[External Code]";
+    static constexpr std::string_view ExternalCodeText = "[External Code]";
     // Prefix for foreign exception stack frames (frames from a rethrown exception's original thread).
-    static const std::string ExceptionFramePrefix = "[Exception] ";
+    static constexpr std::string_view ExceptionFramePrefix = "[Exception] ";
     // Marks that the stack trace was truncated.
-    static const std::string TruncatedStackTrace = "[Truncated Stack Trace]";
+    static constexpr std::string_view TruncatedStackTrace = "[Truncated Stack Trace]";
 
     const int stackTraceLimit = static_cast<int>(Config::GetStackTraceLimit());
+    const int startFrameLevel = static_cast<int>(startFrame);
     bool stackTruncated = false;
     const bool justMyCode = Config::GetJustMyCode();
     int currentFrame = -1;
     bool prevFrameExternal = false;
+
+    // A bounded request reports at most `maxFrames` frames, and the truncation marker can add one more frame,
+    // so the storage can be reserved once.
+    if (maxFrames != 0)
+    {
+        const std::size_t framesToReserve =
+            std::min<std::size_t>(maxFrames, static_cast<std::size_t>(stackTraceLimit)) + 1;
+        stackFrames.reserve(stackFrames.size() + framesToReserve);
+    }
 
     WalkFrames(pThread,
         [&](FrameType frameType, ICorDebugFrame *pFrame, const PDB::SequencePoint *pSequencePoint,
@@ -735,8 +824,7 @@ HRESULT GetStackFrames(ICorDebugThread *pThread, ThreadId threadId, FrameLevel s
                     if (!prevFrameExternal)
                     {
                         currentFrame++;
-                        stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, ExternalCodeText);
-                        stackFrames.back().presentationHint = "subtle";
+                        stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, std::string(ExternalCodeText)).presentationHint = "subtle";
                         prevFrameExternal = true;
                     }
                     return S_OK; // Return success to continue walking.
@@ -745,11 +833,13 @@ HRESULT GetStackFrames(ICorDebugThread *pThread, ThreadId threadId, FrameLevel s
 
             currentFrame++;
 
-            if (currentFrame < static_cast<int>(startFrame))
+            if (currentFrame < startFrameLevel)
             {
                 return S_OK; // Return success to continue walking.
             }
-            if (maxFrames != 0 && currentFrame >= static_cast<int>(startFrame) + static_cast<int>(maxFrames))
+            // Note: currentFrame is not less than startFrameLevel here, so the unsigned difference is used to avoid
+            // both the signed/unsigned conversion of `maxFrames` and the overflow of the `startFrame + maxFrames` sum.
+            if (maxFrames != 0 && static_cast<unsigned>(currentFrame - startFrameLevel) >= maxFrames)
             {
                 return S_CAN_EXIT; // Fast exit from the loop.
             }
@@ -762,54 +852,59 @@ HRESULT GetStackFrames(ICorDebugThread *pThread, ThreadId threadId, FrameLevel s
             switch (frameType)
             {
             case FrameType::Unknown:
-                stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, FrameUnknownText);
-                stackFrames.back().presentationHint = "subtle";
+                stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, std::string(FrameUnknownText)).presentationHint = "subtle";
                 break;
             case FrameType::CLRNative:
-                stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, FrameCLRNativeText);
-                stackFrames.back().presentationHint = "subtle";
+                stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, std::string(FrameCLRNativeText)).presentationHint = "subtle";
                 break;
             case FrameType::CLRInternal:
             {
-                ToRelease<ICorDebugInternalFrame> trInternalFrame;
                 CorDebugInternalFrameType corFrameType = STUBFRAME_NONE;
+                ToRelease<ICorDebugInternalFrame> trInternalFrame;
                 if (SUCCEEDED(pFrame->QueryInterface(IID_ICorDebugInternalFrame, reinterpret_cast<void **>(&trInternalFrame))))
                 {
                     trInternalFrame->GetFrameType(&corFrameType);
                 }
-                std::string name = "[";
-                name += GetInternalTypeName(corFrameType);
-                name += ']';
-                stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, name);
-                stackFrames.back().presentationHint = "subtle";
+                const std::string_view internalTypeName = GetInternalTypeName(corFrameType);
+                std::string internalFrameName;
+                internalFrameName.reserve(internalTypeName.size() + 2); // '[' + name + ']'
+                internalFrameName.push_back('[');
+                internalFrameName += internalTypeName;
+                internalFrameName.push_back(']');
+                stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, std::move(internalFrameName)).presentationHint = "subtle";
                 break;
             }
             case FrameType::CLRManaged:
             {
-                StackFrame stackFrame;
-                GetFrameLocation(pFrame, threadId, FrameLevel{currentFrame}, stackFrame);
+                // The frame is created in place, so it is not copied into the vector. The display method name
+                // resolved by the frames walk is passed in, if it is available.
+                StackFrame &stackFrame = stackFrames.emplace_back();
+                GetFrameLocation(pFrame, threadId, FrameLevel{currentFrame}, pMethodName, stackFrame);
                 if (ip != 0)
                 {
                     stackFrame.instructionPointerReference = MetadataHelpers::AddrToString(ip);
                 }
                 stackFrame.presentationHint = "normal";
-                stackFrames.push_back(stackFrame);
                 break;
             }
             case FrameType::CLRManagedException:
             case FrameType::CLRManagedExceptionUser:
             {
-                stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, ExceptionFramePrefix + *pMethodName);
-                stackFrames.back().presentationHint = "normal";
+                std::string frameName;
+                frameName.reserve(ExceptionFramePrefix.size() + pMethodName->size());
+                frameName += ExceptionFramePrefix;
+                frameName += *pMethodName;
+                StackFrame &stackFrame = stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, std::move(frameName));
+                stackFrame.presentationHint = "normal";
                 if (frameType == FrameType::CLRManagedExceptionUser)
                 {
-                    stackFrames.back().source = *pSource;
-                    stackFrames.back().line = pSequencePoint->startLine;
-                    stackFrames.back().endLine = pSequencePoint->endLine;
+                    stackFrame.source = *pSource;
+                    stackFrame.line = pSequencePoint->startLine;
+                    stackFrame.endLine = pSequencePoint->endLine;
                 }
                 if (ip != 0)
                 {
-                    stackFrames.back().instructionPointerReference = MetadataHelpers::AddrToString(ip);
+                    stackFrame.instructionPointerReference = MetadataHelpers::AddrToString(ip);
                 }
                 break;
             }
@@ -820,8 +915,7 @@ HRESULT GetStackFrames(ICorDebugThread *pThread, ThreadId threadId, FrameLevel s
 
     if (stackTruncated)
     {
-        stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, TruncatedStackTrace);
-        stackFrames.back().presentationHint = "subtle";
+        stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, std::string(TruncatedStackTrace)).presentationHint = "subtle";
     }
 
     return S_OK;
