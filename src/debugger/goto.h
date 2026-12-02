@@ -27,6 +27,9 @@ struct TargetInternal
     uint32_t ilOffset{0};
 };
 
+// Resolve the goto targets for the requested source position.
+// `targets` receives the protocol level targets, `intTargets` receives the internal data required by Goto(),
+// `output` receives a human-readable reason when the source position could not be resolved.
 HRESULT GetTarget(const Source &source, int32_t line, int32_t column, std::vector<GotoTarget> &targets,
                   std::vector<TargetInternal> &intTargets, std::string &output);
 
