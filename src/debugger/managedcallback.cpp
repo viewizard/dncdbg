@@ -24,9 +24,8 @@
 #include "utils/logger.h"
 #include "utils/torelease.h"
 #include "utils/utf.h"
-#include <algorithm>
 #include <cassert>
-#include <vector>
+#include <string>
 
 #if (defined(__APPLE__) && defined(__MACH__))
 #include "utils/kqueue.h"
@@ -386,21 +385,16 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::LogMessage(ICorDebugAppDomain *pAppDo
     OutputEvent event(OutputCategory::StdOut, to_utf8(pMessage) + '\n');
 
     const ThreadId threadId(Threads::GetId(pThread));
-    std::vector<StackFrame> stackFrames;
-    if (threadId &&
-        SUCCEEDED(GetStackFrames(pThread, threadId, FrameLevel(0), 0, stackFrames)))
+    if (threadId)
     {
-        // Find first frame with source file data (code with PDB/user code).
-        const auto it = std::find_if(stackFrames.cbegin(), stackFrames.cend(),
-                                     [](const StackFrame &stackFrame)
-                                     {
-                                         return !stackFrame.source.IsNull();
-                                     });
-        if (it != stackFrames.cend())
+        // Find the first frame with source file data (code with PDB/user code). The frame walk stops
+        // as soon as such a frame is found, so only the frames up to it are resolved.
+        StackFrame stackFrame;
+        if (SUCCEEDED(GetFirstStackFrameWithSource(pThread, threadId, stackFrame)))
         {
-            event.source = it->source;
-            event.line = it->line;
-            event.column = it->column;
+            event.source = std::move(stackFrame.source);
+            event.line = stackFrame.line;
+            event.column = stackFrame.column;
         }
     }
 

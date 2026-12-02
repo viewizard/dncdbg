@@ -575,29 +575,19 @@ HRESULT Pause(ICorDebugProcess *pProcess, ThreadId lastStoppedThread)
         std::swap(threads.front(), *lastStoppedIt);
     }
 
-    // Now get the stack trace for each thread and find a frame with a valid user source location.
-    std::vector<StackFrame> stackFrames;
+    // Find the first frame with a valid user source location in each thread, starting with the last stopped thread.
     for (const Thread &thread : threads)
     {
-        stackFrames.clear();
-
         ToRelease<ICorDebugThread> trThread;
+        StackFrame stackFrame;
         if (FAILED(pProcess->GetThread(static_cast<int>(thread.id), &trThread)) ||
-            FAILED(GetStackFrames(trThread, thread.id, FrameLevel(0), 0, stackFrames)))
+            FAILED(GetFirstStackFrameWithSource(trThread, thread.id, stackFrame)))
         {
             continue;
         }
 
-        const auto stackFrameIt = std::find_if(stackFrames.cbegin(), stackFrames.cend(),
-                                               [](const StackFrame &stackFrame)
-                                               {
-                                                   return !stackFrame.source.IsNull();
-                                               });
-        if (stackFrameIt != stackFrames.cend())
-        {
-            Threads::SetLastStoppedThread(pProcess, thread.id);
-            return S_OK;
-        }
+        Threads::SetLastStoppedThread(pProcess, thread.id);
+        return S_OK;
     }
 
     // DAP event must provide a thread (VS Code IDE relies on this), even if this thread doesn't have user code.

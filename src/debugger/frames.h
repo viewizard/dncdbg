@@ -21,6 +21,7 @@ namespace dncdbg
 HRESULT GetFrameAt(ICorDebugThread *pThread, FrameLevel level, ICorDebugFrame **ppFrame);
 HRESULT GetStackFrames(ICorDebugThread *pThread, ThreadId threadId, FrameLevel startFrame, unsigned maxFrames,
                        std::vector<StackFrame> &stackFrames);
+HRESULT GetFirstStackFrameWithSource(ICorDebugThread *pThread, ThreadId threadId, StackFrame &stackFrame);
 
 } // namespace dncdbg
 

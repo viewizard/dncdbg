@@ -322,6 +322,72 @@ CORDB_ADDRESS GetFrameNativeIP(ICorDebugFrame *pFrame, ICorDebugFunction *pFunct
     return nativeBaseAddress + nativeOffset;
 }
 
+// Returns true if the managed frame belongs to user code, i.e. its function has Just My Code enabled.
+bool IsUserCodeFrame(ICorDebugFrame *pFrame)
+{
+    ToRelease<ICorDebugFunction> trFunction;
+    ToRelease<ICorDebugFunction2> trFunction2;
+    BOOL JMCStatus = FALSE;
+    return SUCCEEDED(pFrame->GetFunction(&trFunction)) &&
+           SUCCEEDED(trFunction->QueryInterface(IID_ICorDebugFunction2, reinterpret_cast<void **>(&trFunction2))) &&
+           SUCCEEDED(trFunction2->GetJMCStatus(&JMCStatus)) &&
+           JMCStatus == TRUE;
+}
+
+// Builds the name of a foreign exception stack frame (a frame from the original thread of a rethrown exception).
+std::string GetExceptionFrameName(const std::string &methodName)
+{
+    // Prefix for foreign exception stack frames.
+    static constexpr std::string_view ExceptionFramePrefix = "[Exception] ";
+
+    std::string frameName;
+    frameName.reserve(ExceptionFramePrefix.size() + methodName.size());
+    frameName += ExceptionFramePrefix;
+    frameName += methodName;
+    return frameName;
+}
+
+// Result of numbering a frame, see FrameNumbering::Next().
+enum class FrameNumberingResult : uint8_t
+{
+    Frame,             // Regular frame, it is numbered as FrameNumbering::currentFrame.
+    CollapsedExternal, // The first non-user frame of a run, it is numbered as FrameNumbering::currentFrame.
+    SkippedExternal    // Non-user frame that belongs to an already collapsed run, it is not numbered.
+};
+
+// Numbers the frames of a stack trace. When Just My Code is enabled, a run of consecutive non-user frames is collapsed
+// into a single "[External Code]" frame, which takes the number of the first frame of the run.
+struct FrameNumbering
+{
+    bool justMyCode = false;
+    int currentFrame = -1;
+    bool prevFrameExternal = false;
+
+    FrameNumberingResult Next(FrameType frameType, ICorDebugFrame *pFrame)
+    {
+        if (justMyCode && frameType != FrameType::CLRManagedExceptionUser)
+        {
+            if (frameType == FrameType::CLRManaged && IsUserCodeFrame(pFrame))
+            {
+                prevFrameExternal = false;
+            }
+            else if (prevFrameExternal)
+            {
+                return FrameNumberingResult::SkippedExternal;
+            }
+            else
+            {
+                prevFrameExternal = true;
+                currentFrame++;
+                return FrameNumberingResult::CollapsedExternal;
+            }
+        }
+
+        currentFrame++;
+        return FrameNumberingResult::Frame;
+    }
+};
+
 using WalkFramesCallback = FunctionRef<HRESULT(FrameType, ICorDebugFrame *, const PDB::SequencePoint *,
                                                const std::string *, const Source *, CORDB_ADDRESS)>;
 
@@ -463,7 +529,7 @@ HRESULT WalkFrames(ICorDebugThread *pThread, const WalkFramesCallback &cb)
     // followed by any regular frame belong to the root end of the stack trace and are reported
     // differently (see AllowInternalFrame()). Since the enumerator is forward-only, internal frames
     // are buffered until the next regular frame is known.
-    // Note: a vector is used here, since it keeps its allocated buffer across batches (clear() keeps the capacity).
+    // Note: a vector is used here, since clear() keeps its allocated buffer for the next regular frame.
     std::vector<ToRelease<ICorDebugInternalFrame>> trPendingInternalFrames;
     ToRelease<ICorDebugFrameEnum> trFrameEnum;
 
@@ -720,39 +786,18 @@ HRESULT GetFrameAt(ICorDebugThread *pThread, FrameLevel level, ICorDebugFrame **
     }
 
     const int stackTraceLimit = static_cast<int>(Config::GetStackTraceLimit());
-    int currentFrame = -1;
-    bool prevFrameExternal = false;
+    FrameNumbering numbering{justMyCode};
 
     WalkFrames(pThread,
         [&](FrameType frameType, ICorDebugFrame *pFrame, const PDB::SequencePoint *,
             const std::string *, const Source *, CORDB_ADDRESS) -> HRESULT
         {
-            if (justMyCode && frameType != FrameType::CLRManagedExceptionUser)
+            if (numbering.Next(frameType, pFrame) != FrameNumberingResult::Frame)
             {
-                ToRelease<ICorDebugFunction> trFunction;
-                ToRelease<ICorDebugFunction2> trFunction2;
-                BOOL JMCStatus = FALSE;
-                if (frameType == FrameType::CLRManaged &&
-                    SUCCEEDED(pFrame->GetFunction(&trFunction)) &&
-                    SUCCEEDED(trFunction->QueryInterface(IID_ICorDebugFunction2, reinterpret_cast<void **>(&trFunction2))) &&
-                    SUCCEEDED(trFunction2->GetJMCStatus(&JMCStatus)) &&
-                    JMCStatus == TRUE)
-                {
-                    prevFrameExternal = false;
-                }
-                else
-                {
-                    if (!prevFrameExternal)
-                    {
-                        currentFrame++;
-                        prevFrameExternal = true;
-                    }
-                    return S_OK; // Return success to continue walking.
-                }
+                return S_OK; // Return success to continue walking.
             }
 
-            currentFrame++;
-
+            const int currentFrame = numbering.currentFrame;
             if (currentFrame < frameLevel)
             {
                 return S_OK; // Return success to continue walking.
@@ -781,17 +826,13 @@ HRESULT GetStackFrames(ICorDebugThread *pThread, ThreadId threadId, FrameLevel s
     static constexpr std::string_view FrameUnknownText = "[Unknown Frame]";
     // Non-user code frame when Just My Code is enabled.
     static constexpr std::string_view ExternalCodeText = "[External Code]";
-    // Prefix for foreign exception stack frames (frames from a rethrown exception's original thread).
-    static constexpr std::string_view ExceptionFramePrefix = "[Exception] ";
     // Marks that the stack trace was truncated.
     static constexpr std::string_view TruncatedStackTrace = "[Truncated Stack Trace]";
 
     const int stackTraceLimit = static_cast<int>(Config::GetStackTraceLimit());
     const int startFrameLevel = static_cast<int>(startFrame);
     bool stackTruncated = false;
-    const bool justMyCode = Config::GetJustMyCode();
-    int currentFrame = -1;
-    bool prevFrameExternal = false;
+    FrameNumbering numbering{Config::GetJustMyCode()};
 
     // A bounded request reports at most `maxFrames` frames, and the truncation marker can add one more frame,
     // so the storage can be reserved once.
@@ -806,33 +847,13 @@ HRESULT GetStackFrames(ICorDebugThread *pThread, ThreadId threadId, FrameLevel s
         [&](FrameType frameType, ICorDebugFrame *pFrame, const PDB::SequencePoint *pSequencePoint,
             const std::string *pMethodName, const Source *pSource, CORDB_ADDRESS ip) -> HRESULT
         {
-            if (justMyCode && frameType != FrameType::CLRManagedExceptionUser)
+            const FrameNumberingResult numberingResult = numbering.Next(frameType, pFrame);
+            if (numberingResult == FrameNumberingResult::SkippedExternal)
             {
-                ToRelease<ICorDebugFunction> trFunction;
-                ToRelease<ICorDebugFunction2> trFunction2;
-                BOOL JMCStatus = FALSE;
-                if (frameType == FrameType::CLRManaged &&
-                    SUCCEEDED(pFrame->GetFunction(&trFunction)) &&
-                    SUCCEEDED(trFunction->QueryInterface(IID_ICorDebugFunction2, reinterpret_cast<void **>(&trFunction2))) &&
-                    SUCCEEDED(trFunction2->GetJMCStatus(&JMCStatus)) &&
-                    JMCStatus == TRUE)
-                {
-                    prevFrameExternal = false;
-                }
-                else
-                {
-                    if (!prevFrameExternal)
-                    {
-                        currentFrame++;
-                        stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, std::string(ExternalCodeText)).presentationHint = "subtle";
-                        prevFrameExternal = true;
-                    }
-                    return S_OK; // Return success to continue walking.
-                }
+                return S_OK; // Return success to continue walking.
             }
 
-            currentFrame++;
-
+            const int currentFrame = numbering.currentFrame;
             if (currentFrame < startFrameLevel)
             {
                 return S_OK; // Return success to continue walking.
@@ -847,6 +868,12 @@ HRESULT GetStackFrames(ICorDebugThread *pThread, ThreadId threadId, FrameLevel s
             {
                 stackTruncated = true;
                 return S_CAN_EXIT; // Fast exit from the loop.
+            }
+
+            if (numberingResult == FrameNumberingResult::CollapsedExternal)
+            {
+                stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, std::string(ExternalCodeText)).presentationHint = "subtle";
+                return S_OK; // Return success to continue walking.
             }
 
             switch (frameType)
@@ -890,11 +917,7 @@ HRESULT GetStackFrames(ICorDebugThread *pThread, ThreadId threadId, FrameLevel s
             case FrameType::CLRManagedException:
             case FrameType::CLRManagedExceptionUser:
             {
-                std::string frameName;
-                frameName.reserve(ExceptionFramePrefix.size() + pMethodName->size());
-                frameName += ExceptionFramePrefix;
-                frameName += *pMethodName;
-                StackFrame &stackFrame = stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, std::move(frameName));
+                StackFrame &stackFrame = stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, GetExceptionFrameName(*pMethodName));
                 stackFrame.presentationHint = "normal";
                 if (frameType == FrameType::CLRManagedExceptionUser)
                 {
@@ -915,10 +938,86 @@ HRESULT GetStackFrames(ICorDebugThread *pThread, ThreadId threadId, FrameLevel s
 
     if (stackTruncated)
     {
-        stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, std::string(TruncatedStackTrace)).presentationHint = "subtle";
+        stackFrames.emplace_back(threadId, FrameLevel{numbering.currentFrame}, std::string(TruncatedStackTrace)).presentationHint = "subtle";
     }
 
     return S_OK;
+}
+
+HRESULT GetFirstStackFrameWithSource(ICorDebugThread *pThread, ThreadId threadId, StackFrame &stackFrame)
+{
+    // The frames are numbered and limited in the same way as in GetStackFrames(), so the returned frame
+    // is the first frame with source data that GetStackFrames() reports. The walk stops as soon as such
+    // a frame is found, so the rest of the stack is not resolved.
+    const int stackTraceLimit = static_cast<int>(Config::GetStackTraceLimit());
+    FrameNumbering numbering{Config::GetJustMyCode()};
+    bool found = false;
+
+    WalkFrames(pThread,
+        [&](FrameType frameType, ICorDebugFrame *pFrame, const PDB::SequencePoint *pSequencePoint,
+            const std::string *pMethodName, const Source *pSource, CORDB_ADDRESS ip) -> HRESULT
+        {
+            // Frames collapsed into "[External Code]" have no source data, so they are skipped here.
+            if (numbering.Next(frameType, pFrame) != FrameNumberingResult::Frame)
+            {
+                return S_OK; // Return success to continue walking.
+            }
+
+            if (numbering.currentFrame >= stackTraceLimit)
+            {
+                return S_CAN_EXIT; // Fast exit from the loop, the stack trace limit is reached.
+            }
+
+            switch (frameType)
+            {
+            case FrameType::CLRManaged:
+            {
+                StackFrame candidate;
+                GetFrameLocation(pFrame, threadId, FrameLevel{numbering.currentFrame}, pMethodName, candidate);
+                if (candidate.source.IsNull())
+                {
+                    return S_OK; // Return success to continue walking.
+                }
+
+                if (ip != 0)
+                {
+                    candidate.instructionPointerReference = MetadataHelpers::AddrToString(ip);
+                }
+                candidate.presentationHint = "normal";
+                stackFrame = std::move(candidate);
+                found = true;
+                return S_CAN_EXIT; // Fast exit from the loop.
+            }
+            case FrameType::CLRManagedExceptionUser:
+            {
+                if (pSource == nullptr || pSource->IsNull())
+                {
+                    return S_OK; // Return success to continue walking.
+                }
+
+                stackFrame = StackFrame(threadId, FrameLevel{numbering.currentFrame}, GetExceptionFrameName(*pMethodName));
+                stackFrame.presentationHint = "normal";
+                stackFrame.source = *pSource;
+                stackFrame.line = pSequencePoint->startLine;
+                stackFrame.endLine = pSequencePoint->endLine;
+                if (ip != 0)
+                {
+                    stackFrame.instructionPointerReference = MetadataHelpers::AddrToString(ip);
+                }
+                found = true;
+                return S_CAN_EXIT; // Fast exit from the loop.
+            }
+            case FrameType::CLRManagedException:
+            case FrameType::CLRNative:
+            case FrameType::CLRInternal:
+            case FrameType::Unknown:
+                return S_OK; // These frames have no source data, return success to continue walking.
+            }
+
+            return S_OK; // Return success to continue walking.
+        });
+
+    return found ? S_OK : E_FAIL;
 }
 
 } // namespace dncdbg
