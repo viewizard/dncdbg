@@ -75,6 +75,7 @@ Upcoming changes compared to the previous version.
 - Fixed the child process I/O redirection starting the child process even when the standard streams could not be redirected: the process is no longer launched in that case.
 - Fixed data races in the Linux process exit watcher (`waitpid` hook): the tracked PID, exit code and stop flag are now atomic, the watcher is woken up immediately on cleanup instead of waiting for the next poll, and the process exit is reported only once.
 - Fixed a crash in the exception call stack walk for frames that don't belong to any module.
+- Fixed a crash on MDA notifications without a thread by using the controller instead.
 
 
 <br>

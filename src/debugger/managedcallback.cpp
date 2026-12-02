@@ -26,6 +26,7 @@
 #include "utils/utf.h"
 #include <cassert>
 #include <string>
+#include <utility>
 
 #if (defined(__APPLE__) && defined(__MACH__))
 #include "utils/kqueue.h"
@@ -115,7 +116,8 @@ int GetProcessExitCode([[maybe_unused]] ICorDebugProcess *pProcess) // NOLINT(mi
 
 ULONG ManagedCallback::GetRefCount() const noexcept
 {
-    return m_refCount.load();
+    // Note, acquire ordering pairs with the release part of Release().
+    return m_refCount.load(std::memory_order_acquire);
 }
 
 // IUnknown
@@ -155,12 +157,16 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::QueryInterface(REFIID riid, void **pp
 
 ULONG STDMETHODCALLTYPE ManagedCallback::AddRef()
 {
-    return ++m_refCount;
+    // Note, a relaxed increment is enough here, as in other reference counting implementations:
+    // the caller already holds a valid reference, so the increment does not need to order other memory accesses.
+    return m_refCount.fetch_add(1, std::memory_order_relaxed) + 1;
 }
 
 ULONG STDMETHODCALLTYPE ManagedCallback::Release()
 {
-    const ULONG refCount = m_refCount.fetch_sub(1);
+    // Note, the release part publishes the writes made through this reference, and the acquire part makes
+    // them visible to the thread that drops the last reference.
+    const ULONG refCount = m_refCount.fetch_sub(1, std::memory_order_acq_rel);
     assert(refCount > 0);
 
     // Note, we don't provide "delete" call for object itself for our fake "COM".
@@ -509,11 +515,27 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::FunctionRemapComplete(ICorDebugAppDom
     return CallbacksQueue::ContinueAppDomain(pAppDomain);
 }
 
-HRESULT STDMETHODCALLTYPE ManagedCallback::MDANotification(ICorDebugController */*pController*/, ICorDebugThread *pThread,
+HRESULT STDMETHODCALLTYPE ManagedCallback::MDANotification(ICorDebugController *pController, ICorDebugThread *pThread,
                                                            ICorDebugMDA */*pMDA*/)
 {
+    // Note, the thread is null if the MDA was fired on a native thread or on a managed thread that has not
+    // entered managed code yet, so the controller is used instead. The controller is either a process
+    // or an application domain object.
     ToRelease<ICorDebugProcess> trProcess;
-    pThread->GetProcess(&trProcess);
+    if (pThread != nullptr)
+    {
+        pThread->GetProcess(&trProcess);
+    }
+    else if (pController != nullptr &&
+             FAILED(pController->QueryInterface(IID_ICorDebugProcess, reinterpret_cast<void **>(&trProcess))))
+    {
+        ToRelease<ICorDebugAppDomain> trAppDomain;
+        if (SUCCEEDED(pController->QueryInterface(IID_ICorDebugAppDomain, reinterpret_cast<void **>(&trAppDomain))))
+        {
+            return CallbacksQueue::ContinueAppDomain(trAppDomain);
+        }
+    }
+
     return CallbacksQueue::ContinueProcess(trProcess);
 }
 

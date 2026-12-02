@@ -14,6 +14,7 @@
 
 #include <atomic>
 #include <functional>
+#include <utility>
 
 namespace dncdbg
 {
@@ -105,9 +106,10 @@ class ManagedCallback final : public ICorDebugManagedCallback, public ICorDebugM
 
   private:
 
-    // Note, std::atomic is enough for the fake "COM" reference counting; the default sequential
-    // consistency matches the InterlockedIncrement()/InterlockedDecrement() semantics used by
-    // real COM implementations.
+    // Note, std::atomic is enough for the fake "COM" reference counting. AddRef() uses a relaxed
+    // increment and Release() uses an acquire-release decrement (see managedcallback.cpp). This gives
+    // the ordering that reference counting needs, which is weaker than the full barrier of
+    // InterlockedIncrement()/InterlockedDecrement().
     std::atomic<ULONG> m_refCount{0};
     std::function<void()> m_notifyProcessExitedCallback;
 };
