@@ -17,11 +17,15 @@
 #include "utils/print.h"
 #include "utils/torelease.h"
 #include "utils/utf.h"
+#include <algorithm>
 #include <array>
 #include <cassert>
-#include <iomanip>
-#include <map>
-#include <sstream>
+#include <charconv>
+#include <cstdint>
+#include <cstring>
+#include <string_view>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace dncdbg
@@ -29,6 +33,18 @@ namespace dncdbg
 
 namespace
 {
+
+// Reads a value of type T from a raw data buffer. The buffer may be unaligned (metadata constant blobs
+// and ICorDebugValue data), so std::memcpy() is used instead of reinterpret_cast. Compilers turn it
+// into a plain load for the native size.
+template <typename T>
+[[nodiscard]] T ReadValue(const void *data)
+{
+    static_assert(std::is_trivially_copyable_v<T>, "ReadValue() requires a trivially copyable type");
+    T value{};
+    std::memcpy(&value, data, sizeof(value));
+    return value;
+}
 
 HRESULT PrintDebuggerDisplayAttribute(ICorDebugThread *pThread, ICorDebugValue *pInputValue, std::string &output)
 {
@@ -130,28 +146,28 @@ HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *enumValue, std::
         {
         case ELEMENT_TYPE_CHAR:
         case ELEMENT_TYPE_I1:
-            return static_cast<uint64_t>(*reinterpret_cast<const int8_t *>(data));
+            return static_cast<uint64_t>(ReadValue<int8_t>(data));
         case ELEMENT_TYPE_U1:
-            return static_cast<uint64_t>(*reinterpret_cast<const uint8_t *>(data));
+            return static_cast<uint64_t>(ReadValue<uint8_t>(data));
         case ELEMENT_TYPE_I2:
-            return static_cast<uint64_t>(*reinterpret_cast<const int16_t *>(data));
+            return static_cast<uint64_t>(ReadValue<int16_t>(data));
         case ELEMENT_TYPE_U2:
-            return static_cast<uint64_t>(*reinterpret_cast<const uint16_t *>(data));
+            return static_cast<uint64_t>(ReadValue<uint16_t>(data));
         case ELEMENT_TYPE_I4:
-            return static_cast<uint64_t>(*reinterpret_cast<const int32_t *>(data));
+            return static_cast<uint64_t>(ReadValue<int32_t>(data));
         case ELEMENT_TYPE_U4:
-            return static_cast<uint64_t>(*reinterpret_cast<const uint32_t *>(data));
+            return static_cast<uint64_t>(ReadValue<uint32_t>(data));
         case ELEMENT_TYPE_I8:
-            return static_cast<uint64_t>(*reinterpret_cast<const int64_t *>(data));
+            return static_cast<uint64_t>(ReadValue<int64_t>(data));
         case ELEMENT_TYPE_U8:
-            return static_cast<uint64_t>(*reinterpret_cast<const uint64_t *>(data));
+            return static_cast<uint64_t>(ReadValue<uint64_t>(data));
         case ELEMENT_TYPE_I:
-            return static_cast<uint64_t>(*reinterpret_cast<const intptr_t *>(data));
+            return static_cast<uint64_t>(ReadValue<intptr_t>(data));
         case ELEMENT_TYPE_U:
-            return static_cast<uint64_t>(*reinterpret_cast<const uintptr_t *>(data));
+            return static_cast<uint64_t>(ReadValue<uintptr_t>(data));
         case ELEMENT_TYPE_R4:
         case ELEMENT_TYPE_R8:
-        // Technically the floating-point ones are options in the CLI, but not in the CLS or C#, so these are NYI
+        // Technically the floating-point ones are optional in the CLI, but not in the CLS or C#, so these are NYI
         default:
             return 0;
         }
@@ -160,12 +176,12 @@ HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *enumValue, std::
     // An enum can have any integral numeric type explicitly specified. The enumValue type is the same as enumUnderlyingType.
     const uint64_t curValue = getValue(enumValue);
 
-    // Care about the Flags attribute (https://docs.microsoft.com/en-us/dotnet/api/system.flagsattribute),
+    // Check the Flags attribute (https://docs.microsoft.com/en-us/dotnet/api/system.flagsattribute),
     // which "Indicates that an enumeration can be treated as a bit field; that is, a set of flags".
     const bool foundFlagsAttr = HasAttribute(trMDImport, currentTypeDef, W("System.FlagsAttribute"));
 
     uint64_t remainingValue = curValue;
-    std::map<uint64_t, std::string> OrderedFlags;
+    std::vector<std::pair<uint64_t, std::string>> orderedFlags;
     bool exactMatchFound = false;
     IfFailRet(MetadataEnumerations::ForEachField(trMDImport, currentTypeDef,
         [&](mdFieldDef fieldDef) -> HRESULT
@@ -184,8 +200,8 @@ HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *enumValue, std::
                 return S_OK; // Return success to continue walking.
             }
 
-            const DWORD enumValueRequiredAttributes = fdPublic | fdStatic | fdLiteral | fdHasDefault; // NOLINT(bugprone-signed-bitwise)
-            if ((fieldAttr & enumValueRequiredAttributes) != enumValueRequiredAttributes)
+            static constexpr DWORD enumValueRequiredAttributes = fdPublic | fdStatic | fdLiteral | fdHasDefault; // NOLINT(bugprone-signed-bitwise)
+            if ((fieldAttr & enumValueRequiredAttributes) != enumValueRequiredAttributes || pRawValue == nullptr)
             {
                 return S_OK; // Return success to continue walking.
             }
@@ -205,10 +221,9 @@ HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *enumValue, std::
                     return S_OK; // Return success to continue walking.
                 }
 
-                if (currentConstValue == remainingValue ||
-                    (currentConstValue & remainingValue) == currentConstValue)
+                if ((currentConstValue & remainingValue) == currentConstValue)
                 {
-                    OrderedFlags.emplace(currentConstValue, std::move(fieldName));
+                    orderedFlags.emplace_back(currentConstValue, std::move(fieldName));
                     remainingValue &= ~currentConstValue;
                 }
             }
@@ -221,143 +236,138 @@ HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *enumValue, std::
     }
 
     // Don't lose data; provide the number as-is instead.
-    if (!OrderedFlags.empty() && (remainingValue == 0U))
+    if (!orderedFlags.empty() && (remainingValue == 0U))
     {
-        std::ostringstream ss;
-        for (const auto &Flag : OrderedFlags)
-        {
-            if (ss.tellp() > 0)
-            {
-                ss << " | ";
-            }
+        std::sort(orderedFlags.begin(), orderedFlags.end(),
+                  [](const auto &lhs, const auto &rhs) { return lhs.first < rhs.first; });
 
-            ss << Flag.second;
+        output.clear();
+        const char *sep = "";
+        for (const auto &flag : orderedFlags)
+        {
+            output += sep;
+            sep = " | ";
+            output += flag.second;
         }
-        output = ss.str();
     }
     else
     {
-        output = IntegerToString(curValue);
+        output.clear();
+        AppendInteger(output, curValue);
     }
 
     return S_OK;
 }
 
-inline uint64_t Make_64(uint32_t h, uint32_t l)
+constexpr uint64_t Make64(uint32_t high, uint32_t low)
 {
-    static constexpr uint32_t fourBytesShift = 32;
-    uint64_t v = h;
-    v <<= fourBytesShift;
-    v |= l;
-    return v;
+    constexpr uint32_t fourBytesShift = 32;
+    return (static_cast<uint64_t>(high) << fourBytesShift) | low;
 }
 
-inline uint32_t Lo_32(uint64_t v)
+constexpr uint32_t Lo32(uint64_t value)
 {
-    return static_cast<uint32_t>(v);
+    return static_cast<uint32_t>(value);
 }
 
-bool uint96_is_zero(const std::array<uint32_t, 3> &v)
-{
-    return v.at(0) == 0 && v.at(1) == 0 && v.at(2) == 0;
-}
-
-void udivrem96(std::array<uint32_t, 3> &dividend, uint32_t divisor, uint32_t &remainder)
+// Divides the 96-bit value in place by `divisor` and stores the remainder in `remainder`.
+// Returns true if the quotient is zero.
+bool UDivRem96(std::array<uint32_t, 3> &dividend, uint32_t divisor, uint32_t &remainder)
 {
     remainder = 0;
-    for (int i = 2; i >= 0; i--)
+    bool quotientIsZero = true;
+    for (size_t i = dividend.size(); i != 0;)
     {
-        const uint64_t partialDividend = Make_64(remainder, dividend.at(i));
-        if (partialDividend == 0)
-        {
-            dividend.at(i) = 0;
-            remainder = 0;
-        }
-        else if (partialDividend < divisor)
-        {
-            dividend.at(i) = 0;
-            remainder = Lo_32(partialDividend);
-        }
-        else if (partialDividend == divisor)
-        {
-            dividend.at(i) = 1;
-            remainder = 0;
-        }
-        else
-        {
-            dividend.at(i) = Lo_32(partialDividend / divisor);
-            remainder = Lo_32(partialDividend - (static_cast<uint64_t>(dividend.at(i)) * divisor));
-        }
+        --i;
+        const uint64_t partialDividend = Make64(remainder, dividend.at(i));
+        const uint64_t quotient = partialDividend / divisor;
+        dividend.at(i) = Lo32(quotient);
+        remainder = Lo32(partialDividend - quotient * divisor);
+        quotientIsZero = quotientIsZero && (quotient == 0);
     }
+    return quotientIsZero;
 }
 
-void uint96_to_string(std::array<uint32_t, 3> &v, std::string &output)
+// Number of decimal digits in the largest 96-bit unsigned value (2^96 - 1).
+constexpr size_t maxDecimalDigits = 29;
+
+// Writes the decimal digits of the value right-aligned into `digits`. Returns the index of the first digit.
+size_t Uint96ToDigits(std::array<uint32_t, 3> &magnitude, std::array<char, maxDecimalDigits> &digits)
 {
     static constexpr uint32_t divisor = 10;
-    static constexpr std::array<char, 10> digits{'0','1','2','3','4','5','6','7','8','9'};
-    do
+    static constexpr std::array digitChars{'0', '1', '2', '3', '4', '5', '6', '7', '8', '9'};
+
+    size_t pos = digits.size();
+    while (true)
     {
-        uint32_t rem = 0;
-        udivrem96(v, divisor, rem);
-        output.insert(0, 1, digits.at(rem));
+        uint32_t digit = 0;
+        const bool quotientIsZero = UDivRem96(magnitude, divisor, digit);
+        assert(pos > 0);
+        digits.at(--pos) = digitChars.at(digit);
+        if (quotientIsZero)
+        {
+            break;
+        }
     }
-    while (!uint96_is_zero(v));
+    return pos;
 }
 
-HRESULT PrintDecimalValue(ICorDebugValue *pValue, std::string &output)
+// Layout of System.Decimal as it is returned by ICorDebugGenericValue::GetValue().
+struct DecimalParts
 {
-    HRESULT Status = S_OK;
+    uint32_t flags = 0;
+    uint32_t hi = 0;
+    uint32_t lo = 0;
+    uint32_t mid = 0;
+};
 
-    struct
-    {
-        uint32_t flags = 0;
-        uint32_t hi = 0;
-        uint32_t lo = 0;
-        uint32_t mid = 0;
-    } decimal;
+// Formats the System.Decimal value from the raw data buffer that has already been read by PrintValue().
+void PrintDecimalValue(const void *data, std::string &output)
+{
+    const auto decimal = ReadValue<DecimalParts>(data);
 
-    ToRelease<ICorDebugGenericValue> trGenericValue;
-    IfFailRet(pValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
-    IfFailRet(trGenericValue->GetValue(static_cast<void *>(&decimal)));
-
-    std::array<uint32_t, 3> v{decimal.lo, decimal.mid, decimal.hi};
+    std::array<uint32_t, 3> magnitude{decimal.lo, decimal.mid, decimal.hi};
 
     // Maximum length of a decimal string representation.
     // Calculated as: 1 (minus sign) + 1 (leading zero) + 1 (decimal separator) + 28 (max fractional digits).
     // Example of worst-case scenario: "-0.0000000000000000000000000001" (exactly 31 characters).
     static constexpr size_t decimalMaxLength = 31;
-    output.clear();
-    output.reserve(decimalMaxLength);
-    uint96_to_string(v, output);
 
-    static constexpr uint32_t scaleMask = 0x00FF0000UL;
+    // The digits are generated from the least significant one, so they are right-aligned in the buffer.
+    std::array<char, maxDecimalDigits> digits{};
+    const size_t digitsBegin = Uint96ToDigits(magnitude, digits);
+    const size_t digitsCount = digits.size() - digitsBegin;
+
+    static constexpr uint32_t scaleMask = 0x00FF0000U;
     static constexpr uint32_t scaleShift = 16;
-    static constexpr uint32_t signMask = 1UL << 31U;
+    static constexpr uint32_t signMask = 1U << 31U;
 
-    const uint32_t scale = (decimal.flags & scaleMask) >> scaleShift;
+    const auto scale = static_cast<size_t>((decimal.flags & scaleMask) >> scaleShift);
     const bool isNegative = ((decimal.flags & signMask) != 0U);
 
-    const size_t len = output.length();
-
-    if (len > scale)
+    output.clear();
+    output.reserve(decimalMaxLength);
+    if (isNegative)
     {
+        output.push_back('-');
+    }
+
+    if (scale < digitsCount)
+    {
+        const size_t integerDigitsCount = digitsCount - scale;
+        output.append(digits.data() + digitsBegin, integerDigitsCount);
         if (scale != 0)
         {
-            output.insert(len - scale, 1, '.');
+            output.push_back('.');
+            output.append(digits.data() + digitsBegin + integerDigitsCount, scale);
         }
     }
     else
     {
-        output.insert(0, "0.");
-        output.insert(2, scale - len, '0');
+        output.append("0.");
+        output.append(scale - digitsCount, '0');
+        output.append(digits.data() + digitsBegin, digitsCount);
     }
-
-    if (isNegative)
-    {
-        output.insert(0, 1, '-');
-    }
-
-    return S_OK;
 }
 
 HRESULT PrintArrayValue(ICorDebugValue *pValue, std::string &output)
@@ -377,9 +387,6 @@ HRESULT PrintArrayValue(ICorDebugValue *pValue, std::string &output)
         displayElemType = "<error>";
     }
 
-    std::ostringstream ss;
-    ss << '{' << displayElemType << '[';
-
     ToRelease<ICorDebugArrayValue> trArrayValue;
     IfFailRet(pValue->QueryInterface(IID_ICorDebugArrayValue, reinterpret_cast<void **>(&trArrayValue)));
 
@@ -390,98 +397,134 @@ HRESULT PrintArrayValue(ICorDebugValue *pValue, std::string &output)
         return E_UNEXPECTED;
     }
 
-    std::vector<uint32_t> dims(nRank, 0);
-    trArrayValue->GetDimensions(nRank, dims.data());
+    const auto rank = static_cast<size_t>(nRank);
+    std::vector<uint32_t> dims(rank, 0U);
+    IfFailRet(trArrayValue->GetDimensions(nRank, dims.data()));
 
-    std::vector<uint32_t> base(nRank, 0);
-    BOOL hasBaseIndicies = FALSE;
-    if (SUCCEEDED(trArrayValue->HasBaseIndicies(&hasBaseIndicies)) && (hasBaseIndicies == TRUE))
+    std::vector<uint32_t> base;
+    BOOL hasBaseIndices = FALSE;
+    if (SUCCEEDED(trArrayValue->HasBaseIndicies(&hasBaseIndices)) && (hasBaseIndices == TRUE))
     {
+        base.resize(rank, 0U);
         IfFailRet(trArrayValue->GetBaseIndicies(nRank, base.data()));
     }
 
+    output.clear();
+    output.push_back('{');
+    output += displayElemType;
+    output.push_back('[');
+
     const char *sep = "";
-    for (size_t i = 0; i < dims.size(); ++i)
+    for (size_t i = 0; i < rank; ++i)
     {
-        ss << sep;
+        output += sep;
         sep = ", ";
 
-        if (base.at(i) > 0)
+        const uint32_t baseIndex = base.empty() ? 0U : base.at(i);
+        if (baseIndex != 0U)
         {
-            ss << base.at(i) << ".." << (base.at(i) + dims.at(i) - 1);
+            AppendInteger(output, baseIndex);
+            output += "..";
+            AppendInteger(output, baseIndex + dims.at(i) - 1);
         }
         else
         {
-            ss << dims.at(i);
+            AppendInteger(output, dims.at(i));
         }
     }
 
-    ss << ']' << displayArrayType << '}';
-    output = ss.str();
+    output.push_back(']');
+    output += displayArrayType;
+    output.push_back('}');
     return S_OK;
 }
 
-void EscapeString(std::string &s, char q = '"')
+// Returns the character that follows the backslash of the escape sequence for `c`, or '\0' if `c` is output as is.
+// The quote character is escaped only when it is the quote of the surrounding literal.
+constexpr char GetEscapeChar(char c, char quote)
 {
-    for (std::size_t i = 0; i < s.size(); ++i)
+    switch (c)
     {
-        int count = 0;
-        const char c = s.at(i);
-        switch (c)
+    case '\\':
+        return '\\';
+    case '\0':
+        return '0';
+    case '\a':
+        return 'a';
+    case '\b':
+        return 'b';
+    case '\f':
+        return 'f';
+    case '\n':
+        return 'n';
+    case '\r':
+        return 'r';
+    case '\t':
+        return 't';
+    case '\v':
+        return 'v';
+    case '\'':
+    case '"':
+        return (c == quote) ? c : '\0';
+    default:
+        return '\0';
+    }
+}
+
+void AppendEscapedString(std::string &output, std::string_view text, char quote)
+{
+    // Runs of characters that need no escaping are appended in bulk; only the escaped characters split a run.
+    size_t plainBegin = 0;
+    for (size_t i = 0; i < text.size(); ++i)
+    {
+        const char escapeChar = GetEscapeChar(text.at(i), quote);
+        if (escapeChar == '\0')
         {
-        case '\'':
-        case '"':
-            count = c != q ? 0 : 1;
-            s.insert(i, count, '\\');
-            break;
-        case '\\':
-            count = 1;
-            s.insert(i, count, '\\');
-            break;
-        case '\0':
-            count = 1;
-            s.insert(i, count, '\\');
-            s.at(i + count) = '0';
-            break;
-        case '\a':
-            count = 1;
-            s.insert(i, count, '\\');
-            s.at(i + count) = 'a';
-            break;
-        case '\b':
-            count = 1;
-            s.insert(i, count, '\\');
-            s.at(i + count) = 'b';
-            break;
-        case '\f':
-            count = 1;
-            s.insert(i, count, '\\');
-            s.at(i + count) = 'f';
-            break;
-        case '\n':
-            count = 1;
-            s.insert(i, count, '\\');
-            s.at(i + count) = 'n';
-            break;
-        case '\r':
-            count = 1;
-            s.insert(i, count, '\\');
-            s.at(i + count) = 'r';
-            break;
-        case '\t':
-            count = 1;
-            s.insert(i, count, '\\');
-            s.at(i + count) = 't';
-            break;
-        case '\v':
-            count = 1;
-            s.insert(i, count, '\\');
-            s.at(i + count) = 'v';
-            break;
-        default:
-            break;
+            continue;
         }
-        i += count;
+
+        output.append(text.data() + plainBegin, i - plainBegin);
+        output.push_back('\\');
+        output.push_back(escapeChar);
+        plainBegin = i + 1;
+    }
+    output.append(text.data() + plainBegin, text.size() - plainBegin);
+}
+
+void AppendHexInteger(std::string &output, uint64_t value, size_t minDigits)
+{
+    static constexpr int hexBase = 16;
+    static constexpr size_t maxHexDigits = sizeof(uint64_t) * 2;
+
+    assert(minDigits <= maxHexDigits);
+
+    // std::to_chars() writes the lowercase hexadecimal representation (at least one digit) into a stack buffer.
+    std::array<char, maxHexDigits> digits{};
+    const auto conv = std::to_chars(digits.data(), digits.data() + digits.size(), value, hexBase);
+    const auto count = static_cast<size_t>(conv.ptr - digits.data());
+
+    if (count < minDigits)
+    {
+        output.append(minDigits - count, '0');
+    }
+    output.append(digits.data(), count);
+}
+
+// Formats an integer into `output`, replacing its previous content: as a zero-padded hexadecimal number
+// with the "0x" prefix when `displayNumCount` is not zero, otherwise as a decimal number.
+// The hexadecimal representation is the unsigned bit pattern of the value.
+template <typename T>
+void FormatIntegerValue(std::string &output, T value, size_t displayNumCount)
+{
+    output.clear();
+    if (displayNumCount != 0)
+    {
+        output.append("0x");
+        AppendHexInteger(output, static_cast<uint64_t>(static_cast<std::make_unsigned_t<T>>(value)), displayNumCount);
+    }
+    else
+    {
+        AppendInteger(output, value);
     }
 }
 
@@ -536,18 +579,17 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
             IfFailRet(PrintStringValue(trValue, rawStr));
 
             // Same behavior as MS vsdbg and the MSVS C# debugger - add character escaping in strings.
-            EscapeString(rawStr, '"');
-
-            std::ostringstream ss;
-            if ((specifier & FormatSpecifier::StringWithNoQuotes) == FormatSpecifier::StringWithNoQuotes)
+            output.clear();
+            const bool withQuotes = (specifier & FormatSpecifier::StringWithNoQuotes) != FormatSpecifier::StringWithNoQuotes;
+            if (withQuotes)
             {
-                ss << rawStr;
+                output.push_back('"');
             }
-            else
+            AppendEscapedString(output, rawStr, '"');
+            if (withQuotes)
             {
-                ss << '"' << rawStr << '"';
+                output.push_back('"');
             }
-            output = ss.str();
             return S_OK;
         }
 
@@ -562,17 +604,28 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
         {
             return E_INVALIDARG;
         }
-        std::vector<uint8_t> genericValue(cbSize, 0);
+
+        // Values of primitive types, System.Decimal and System.Guid fit into the stack buffer, so the common case needs no heap allocation.
+        // Bigger values (structs) are read into a heap buffer of the exact size.
+        static constexpr uint32_t inlineValueSize = 16;
+        std::array<uint8_t, inlineValueSize> inlineValue{};
+        std::vector<uint8_t> heapValue;
+        uint8_t *valueData = inlineValue.data();
+        if (cbSize > inlineValueSize)
+        {
+            heapValue.resize(cbSize);
+            valueData = heapValue.data();
+        }
 
         ToRelease<ICorDebugGenericValue> trGenericValue;
         IfFailRet(trValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
-        IfFailRet(trGenericValue->GetValue(static_cast<void *>(genericValue.data())));
+        IfFailRet(trGenericValue->GetValue(static_cast<void *>(valueData)));
 
-        std::ostringstream ss;
-
+        // The number of hexadecimal digits an integer value is zero-padded to. Zero means the value
+        // is printed in decimal, so the hexadecimal format specifier does not apply to it.
+        size_t displayNumCount = 0;
         if ((specifier & FormatSpecifier::HexadecimalInteger) == FormatSpecifier::HexadecimalInteger)
         {
-            int displayNumCount = 0;
             switch (corElemType)
             {
             case ELEMENT_TYPE_I1:
@@ -603,21 +656,18 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
             default:
                 break;
             }
-
-            if (displayNumCount != 0)
-            {
-                ss << "0x" << std::setfill('0') << std::hex << std::setw(displayNumCount);
-            }
         }
 
         switch (corElemType)
         {
         default:
-            ss << "(Unhandled CorElementType: 0x" << std::hex << corElemType << ")";
+            output = "(Unhandled CorElementType: 0x";
+            AppendHexInteger(output, static_cast<uint64_t>(corElemType), 0);
+            output.push_back(')');
             break;
 
         case ELEMENT_TYPE_PTR:
-            ss << "<pointer>";
+            output = "<pointer>";
             break;
 
         case ELEMENT_TYPE_FNPTR:
@@ -628,7 +678,9 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
             {
                 trReferenceValue->GetValue(&addr);
             }
-            ss << "<function pointer 0x" << std::hex << addr << ">";
+            output = "<function pointer 0x";
+            AppendHexInteger(output, static_cast<uint64_t>(addr), 0);
+            output.push_back('>');
             break;
         }
 
@@ -639,13 +691,12 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
             MetadataHelpers::GetFQMDTypeNameByICorValue(trValue, metadataTypeName);
             if (metadataTypeName == "System.Decimal")
             {
-                std::string val;
-                PrintDecimalValue(trValue, val);
-                ss << val;
+                assert(cbSize == sizeof(DecimalParts));
+                PrintDecimalValue(valueData, output);
             }
             else if (metadataTypeName == "System.Void")
             {
-                ss << "Expression has been evaluated and has no value";
+                output = "Expression has been evaluated and has no value";
             }
             else if (metadataTypeName == "System.Nullable`1") // System.Nullable<T>
             {
@@ -661,27 +712,31 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
                 }
                 else
                 {
-                    ss << "null";
+                    output = "null";
                 }
             }
             else if (metadataTypeName == "System.Guid")
             {
-                GUID guid{};
-                if (cbSize == sizeof(GUID) &&
-                    SUCCEEDED(trGenericValue->GetValue(static_cast<void *>(&guid))))
+                if (cbSize == sizeof(GUID))
                 {
-                    ss << '{' << PrintGUID(guid) << '}';
+                    // The value has already been read into the buffer above, so there is no need to request it again.
+                    const auto guid = ReadValue<GUID>(valueData);
+                    output = '{';
+                    output += PrintGUID(guid);
+                    output.push_back('}');
                 }
                 else
                 {
                     std::string valueToString;
                     if (SUCCEEDED(EvalExec::CallOverriddenToString(pThread, trCurrentValue, specifier, valueToString)))
                     {
-                        ss << '{' << valueToString << '}';
+                        output = '{';
+                        output += valueToString;
+                        output.push_back('}');
                     }
                     else
                     {
-                        ss << "{System.Guid}";
+                        output = "{System.Guid}";
                     }
                 }
             }
@@ -702,10 +757,10 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
 
                 if (EvalValueHelpers::IsEnumeration(trValue))
                 {
-                    return PrintEnumValue(trValue, genericValue.data(), output);
+                    return PrintEnumValue(trValue, valueData, output);
                 }
 
-                ss << '{';
+                output = '{';
                 std::string valueToString;
                 if (metadataTypeName != "System.Exception" &&
                     metadataTypeName != "System.Object" &&
@@ -713,120 +768,115 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
                     SUCCEEDED(EvalExec::CallOverriddenToString(pThread, trCurrentValue, specifier, valueToString)))
                 {
                     // Escape the ToString() result the same way as string values.
-                    EscapeString(valueToString, '"');
-                    ss << valueToString;
+                    AppendEscapedString(output, valueToString, '"');
                 }
                 else
                 {
                     std::string displayTypeName;
                     MetadataHelpers::GetFQDisplayTypeName(trValue, displayTypeName);
 
-                    ss << displayTypeName;
+                    output += displayTypeName;
                 }
-                ss << '}';
+                output.push_back('}');
             }
             break;
         }
 
         case ELEMENT_TYPE_BOOLEAN:
-            assert(genericValue.size() == 1);
-            ss << (genericValue.at(0) == 0 ? "false" : "true");
+            assert(cbSize == sizeof(uint8_t));
+            output = (ReadValue<uint8_t>(valueData) == 0 ? "false" : "true");
             break;
 
         case ELEMENT_TYPE_CHAR:
         {
-            const WSTRING wstr{*reinterpret_cast<WCHAR *>(genericValue.data()) , '\0'};
-            std::string printableVal = to_utf8(wstr.c_str());
+            assert(cbSize == sizeof(WCHAR));
+            const auto wcharValue = ReadValue<WCHAR>(valueData);
+            const std::array<WCHAR, 2> wstr{wcharValue, '\0'};
+            const std::string printableVal = to_utf8(wstr.data());
 
-            // Same behavior as MS vsdbg and MSVS C# debugger have - add character escaping for chars.
-            EscapeString(printableVal, '\'');
+            // Same behavior as MS vsdbg and the MSVS C# debugger - add character escaping for chars.
             if ((specifier & FormatSpecifier::HexadecimalInteger) == FormatSpecifier::HexadecimalInteger)
             {
-                static constexpr int displayWcharCount = 4;
-                ss << "0x" << std::setfill('0') << std::hex << std::setw(displayWcharCount) << static_cast<unsigned int>(wstr.at(0));
+                static constexpr size_t displayWcharCount = sizeof(WCHAR) * 2;
+                output = "0x";
+                AppendHexInteger(output, static_cast<uint64_t>(wcharValue), displayWcharCount);
             }
             else
             {
-                ss << static_cast<unsigned int>(wstr.at(0));
+                output.clear();
+                AppendInteger(output, static_cast<uint32_t>(wcharValue));
             }
-            ss << " '" << printableVal << "'";
+            output += " '";
+            AppendEscapedString(output, printableVal, '\'');
+            output.push_back('\'');
             break;
         }
 
         case ELEMENT_TYPE_I1:
-            assert(genericValue.size() == 1);
-            if ((specifier & FormatSpecifier::HexadecimalInteger) == FormatSpecifier::HexadecimalInteger)
-            {
-                static constexpr uint32_t oneByteMask = 0xFF;
-                ss << static_cast<int32_t>(static_cast<uint32_t>(*reinterpret_cast<int8_t *>(genericValue.data())) & oneByteMask);
-            }
-            else
-            {
-                ss << static_cast<int32_t>(*reinterpret_cast<int8_t *>(genericValue.data()));
-            }
+            assert(cbSize == sizeof(int8_t));
+            FormatIntegerValue(output, ReadValue<int8_t>(valueData), displayNumCount);
             break;
 
         case ELEMENT_TYPE_U1:
-            assert(genericValue.size() == 1);
-            ss << static_cast<uint32_t>(genericValue.at(0));
+            assert(cbSize == sizeof(uint8_t));
+            FormatIntegerValue(output, ReadValue<uint8_t>(valueData), displayNumCount);
             break;
 
         case ELEMENT_TYPE_I2:
-            assert(genericValue.size() == 2);
-            ss << *reinterpret_cast<int16_t *>(genericValue.data());
+            assert(cbSize == sizeof(int16_t));
+            FormatIntegerValue(output, ReadValue<int16_t>(valueData), displayNumCount);
             break;
 
         case ELEMENT_TYPE_U2:
-            assert(genericValue.size() == 2);
-            ss << *reinterpret_cast<uint16_t *>(genericValue.data());
+            assert(cbSize == sizeof(uint16_t));
+            FormatIntegerValue(output, ReadValue<uint16_t>(valueData), displayNumCount);
             break;
 
         case ELEMENT_TYPE_I4:
-            assert(genericValue.size() == 4);
-            ss << *reinterpret_cast<int32_t *>(genericValue.data());
+            assert(cbSize == sizeof(int32_t));
+            FormatIntegerValue(output, ReadValue<int32_t>(valueData), displayNumCount);
             break;
 
         case ELEMENT_TYPE_U4:
-            assert(genericValue.size() == 4);
-            ss << *reinterpret_cast<uint32_t *>(genericValue.data());
+            assert(cbSize == sizeof(uint32_t));
+            FormatIntegerValue(output, ReadValue<uint32_t>(valueData), displayNumCount);
             break;
 
         case ELEMENT_TYPE_I:
-            assert(genericValue.size() == sizeof(intptr_t));
-            ss << *reinterpret_cast<intptr_t *>(genericValue.data());
+            assert(cbSize == sizeof(intptr_t));
+            FormatIntegerValue(output, ReadValue<intptr_t>(valueData), displayNumCount);
             break;
 
         case ELEMENT_TYPE_U:
-            assert(genericValue.size() == sizeof(uintptr_t));
-            ss << *reinterpret_cast<uintptr_t *>(genericValue.data());
+            assert(cbSize == sizeof(uintptr_t));
+            FormatIntegerValue(output, ReadValue<uintptr_t>(valueData), displayNumCount);
             break;
 
         case ELEMENT_TYPE_I8:
-            assert(genericValue.size() == 8);
-            ss << *reinterpret_cast<int64_t *>(genericValue.data());
+            assert(cbSize == sizeof(int64_t));
+            FormatIntegerValue(output, ReadValue<int64_t>(valueData), displayNumCount);
             break;
 
         case ELEMENT_TYPE_U8:
-            assert(genericValue.size() == 8);
-            ss << *reinterpret_cast<uint64_t *>(genericValue.data());
+            assert(cbSize == sizeof(uint64_t));
+            FormatIntegerValue(output, ReadValue<uint64_t>(valueData), displayNumCount);
             break;
 
         case ELEMENT_TYPE_R4:
-            assert(genericValue.size() == 4);
-            ss << PrintFloat(*reinterpret_cast<float *>(genericValue.data()));
+            assert(cbSize == sizeof(float));
+            output = PrintFloat(ReadValue<float>(valueData));
             break;
 
         case ELEMENT_TYPE_R8:
-            assert(genericValue.size() == 8);
-            ss << PrintDouble(*reinterpret_cast<double *>(genericValue.data()));
+            assert(cbSize == sizeof(double));
+            output = PrintDouble(ReadValue<double>(valueData));
             break;
 
         case ELEMENT_TYPE_OBJECT:
-            ss << "object";
+            output = "object";
             break;
         }
 
-        output = ss.str();
         return S_OK;
     }
 }
