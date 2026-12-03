@@ -30,6 +30,7 @@
 #include "utils/ioredirect.h"
 #include "utils/logger.h"
 #include "utils/platform.h"
+#include "utils/print.h"
 #include "utils/remote_console.h"
 #include "utils/rwlock.h"
 #include "utils/torelease.h"
@@ -40,15 +41,13 @@
 #include <cctype>
 #include <chrono>
 #include <condition_variable>
+#include <cstring>
 #include <functional>
 #include <limits>
-#include <iomanip>
-#include <map>
 #include <memory>
 #include <mutex>
-#include <sstream>
 #include <string_view>
-#include <vector>
+#include <utility>
 
 #if (defined(__APPLE__) && defined(__MACH__))
 #include "utils/kqueue.h"
@@ -82,31 +81,6 @@ enum class ProcessAttachedState : uint8_t
     Unattached
 };
 
-HRESULT GetSystemEnvironmentAsMap(std::map<std::string, std::string> &outMap)
-{
-    char *const *const pEnv = GetSystemEnvironment();
-
-    if (pEnv == nullptr)
-    {
-        return E_FAIL;
-    }
-
-    size_t counter = 0;
-    while (pEnv[counter] != nullptr)
-    {
-        const std::string env = pEnv[counter];
-        const size_t pos = env.find('=');
-        if (pos != std::string::npos && pos != 0)
-        {
-            outMap.emplace(env.substr(0, pos), env.substr(pos + 1));
-        }
-
-        ++counter;
-    }
-
-    return S_OK;
-}
-
 bool IsDirExists(const char *const path)
 {
     struct stat info{};
@@ -125,59 +99,95 @@ bool EqualCaseInsensitive(std::string_view lhs, std::string_view rhs)
            });
 }
 
+// Returns true if the system environment block contains the `key` variable. The block is a list of
+// null-terminated "name=value" strings.
+bool HasSystemEnvVariable(char *const *const pEnv, std::string_view key)
+{
+    for (size_t envIndex = 0; pEnv[envIndex] != nullptr; ++envIndex)
+    {
+        const std::string_view entry{pEnv[envIndex]};
+        if (entry.size() > key.size() &&
+            entry.at(key.size()) == '=' &&
+            entry.compare(0, key.size(), key) == 0)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 // Normalize the DOTNET_DiagnosticPorts value to prevent the diagnostic port suspend usage during the debuggee
 // process creation (it provokes a `configurationDone` command time out). The value may hold several port specs
 // separated by ';', each port spec is a comma-separated list "<TARGET>[,<SUSPEND_POLICY>[,<SHARED_MEMORY>]]":
 // "/diag/port.sock,suspend"   -> "/diag/port.sock,nosuspend"
 // "/diag/port.sock"           -> "/diag/port.sock,nosuspend"
 // "/diag/port.sock,nosuspend" -> keep as is
-std::string AdjustDiagnosticPortsValue(const std::string &value)
+std::string AdjustDiagnosticPortsValue(std::string_view value)
 {
     static constexpr char portsSeparator{';'};
     static constexpr char fieldsSeparator{','};
     static constexpr std::string_view suspend{"suspend"};
     static constexpr std::string_view nosuspend{"nosuspend"};
 
+    // Reserve the worst case size up front, so the result is built without reallocations: every port spec
+    // may get the suspend policy appended, and every "suspend" field may grow to "nosuspend".
+    const auto portSpecCount = static_cast<size_t>(std::count(value.cbegin(), value.cend(), portsSeparator)) + 1;
+    const auto fieldCount = static_cast<size_t>(std::count(value.cbegin(), value.cend(), fieldsSeparator)) + 1;
     std::string result;
-    std::istringstream portsStream{value};
-    std::string port;
-    while (std::getline(portsStream, port, portsSeparator))
+    result.reserve(value.size() + portSpecCount * (nosuspend.size() + 1) + fieldCount * (nosuspend.size() - suspend.size()));
+
+    // Tokens are split the same way std::getline() splits them, so a trailing separator does not produce an empty token.
+    // Separators are emitted only between the tokens, never before the first one.
+    size_t portBegin = 0;
+    while (portBegin < value.size())
     {
-        if (!result.empty())
+        const size_t portEnd = value.find(portsSeparator, portBegin);
+        const std::string_view port = value.substr(portBegin, portEnd - portBegin);
+
+        if (portBegin != 0)
         {
             result.push_back(portsSeparator);
         }
 
-        bool portSpecFound{false};
-        bool suspendPolicyFound{false};
-        std::istringstream portSpecStream{port};
-        std::string field;
-        while (std::getline(portSpecStream, field, fieldsSeparator))
+        // An empty port spec has no fields, so there is nothing to adjust.
+        if (!port.empty())
         {
-            if (portSpecFound)
+            bool suspendPolicyFound{false};
+            size_t fieldBegin = 0;
+            while (fieldBegin < port.size())
+            {
+                const size_t fieldEnd = port.find(fieldsSeparator, fieldBegin);
+                std::string_view field = port.substr(fieldBegin, fieldEnd - fieldBegin);
+
+                if (fieldBegin != 0)
+                {
+                    result.push_back(fieldsSeparator);
+                }
+
+                if (EqualCaseInsensitive(field, suspend))
+                {
+                    field = nosuspend;
+                    suspendPolicyFound = true;
+                }
+                else if (EqualCaseInsensitive(field, nosuspend))
+                {
+                    suspendPolicyFound = true;
+                }
+                result += field;
+
+                fieldBegin = (fieldEnd == std::string_view::npos) ? port.size() : fieldEnd + 1;
+            }
+
+            // The port spec does not define the suspend policy explicitly, so add it.
+            if (!suspendPolicyFound)
             {
                 result.push_back(fieldsSeparator);
+                result += nosuspend;
             }
-            portSpecFound = true;
-
-            if (EqualCaseInsensitive(field, suspend))
-            {
-                field.assign(nosuspend);
-                suspendPolicyFound = true;
-            }
-            else if (EqualCaseInsensitive(field, nosuspend))
-            {
-                suspendPolicyFound = true;
-            }
-            result += field;
         }
 
-        // The port spec does not define the suspend policy explicitly, add it.
-        if (portSpecFound && !suspendPolicyFound)
-        {
-            result.push_back(fieldsSeparator);
-            result += nosuspend;
-        }
+        portBegin = (portEnd == std::string_view::npos) ? value.size() : portEnd + 1;
     }
 
     return result;
@@ -187,10 +197,18 @@ void PrepareSystemEnvironmentArg(const std::map<std::string, std::string> &env, 
 {
     // Prevent diagnostic port suspend usage during debuggee process creation, since the diagnostic part suspends
     // the debuggee process at an early launch stage and causes a `configurationDone` command timeout.
-    static const std::string diagnosticPortSuspendEnv{"DOTNET_DefaultDiagnosticPortSuspend"};
-    static const std::string diagnosticPortsEnv{"DOTNET_DiagnosticPorts"};
+    // The names are string literals, so data() is null-terminated and can be passed to the C environment
+    // functions directly, without a temporary std::string.
+    static constexpr std::string_view diagnosticPortSuspendEnv{"DOTNET_DefaultDiagnosticPortSuspend"};
+    static constexpr std::string_view diagnosticPortsEnv{"DOTNET_DiagnosticPorts"};
+    // The '=' separator and the terminating null character of each environment entry.
+    static constexpr size_t entryOverheadSize{2};
 
-    const auto appendEnvVariable = [&outEnv](const std::string &key, const std::string &value)
+    // We need to append the environment values while keeping the current process environment block.
+    char *const *const pEnv = GetSystemEnvironment();
+    const bool systemEnvAvailable = (pEnv != nullptr);
+
+    const auto appendEnvVariable = [&outEnv](std::string_view key, std::string_view value)
     {
         outEnv.insert(outEnv.end(), key.cbegin(), key.cend());
         outEnv.push_back('=');
@@ -198,73 +216,122 @@ void PrepareSystemEnvironmentArg(const std::map<std::string, std::string> &env, 
         outEnv.push_back('\0');
     };
 
-    // We need to append the environment values while keeping the current process environment block.
-    // It works equally for all platforms in coreclr CreateProcessW(), but is not critical for Linux.
-    std::map<std::string, std::string> envMap;
-    const bool systemEnvAvailable = SUCCEEDED(GetSystemEnvironmentAsMap(envMap));
+    // The environment block size is estimated up front, so the buffer is allocated once. The adjusted
+    // DOTNET_DiagnosticPorts value may exceed its estimate, in which case the buffer grows as needed.
+    // The order of the variables in the block is not significant.
+    size_t envBlockSize = 1; // The block is terminated by an extra null character.
     if (systemEnvAvailable)
     {
-        // Override the system value (PATHs appending needs a complex implementation)
-        for (const auto &pair : env)
+        for (size_t envIndex = 0; pEnv[envIndex] != nullptr; ++envIndex)
         {
-            const auto findEnv = envMap.find(pair.first);
-            if (findEnv != envMap.cend())
+            envBlockSize += std::strlen(pEnv[envIndex]) + 1;
+        }
+    }
+    for (const auto &pair : env)
+    {
+        envBlockSize += pair.first.size() + pair.second.size() + entryOverheadSize;
+    }
+    outEnv.reserve(envBlockSize);
+
+    // The process environment is changed only after both blocks are read (see below), because setenv() and
+    // unsetenv() may reallocate or shift the entries of the system block that is being iterated.
+    bool diagnosticPortSuspendSkipped{false};
+    bool diagnosticPortsSet{false};
+    std::string adjustedDiagnosticPortsValue;
+
+    const auto appendAdjustedEnvEntry = [&](std::string_view key, std::string_view value)
+    {
+        if (key == diagnosticPortSuspendEnv)
+        {
+            diagnosticPortSuspendSkipped = true;
+
+            DAP::EmitOutputEvent(OutputEvent(OutputCategory::StdOut,
+                "Environment variable " + std::string{key} + " skipped.\n"));
+            return;
+        }
+
+        if (key == diagnosticPortsEnv)
+        {
+            adjustedDiagnosticPortsValue = AdjustDiagnosticPortsValue(value);
+            if (std::string_view{adjustedDiagnosticPortsValue} != value)
             {
-                findEnv->second = pair.second;
+                DAP::EmitOutputEvent(OutputEvent(OutputCategory::StdOut,
+                    "Environment variable DOTNET_DiagnosticPorts value adjusted to '" + adjustedDiagnosticPortsValue + "'.\n"));
+            }
+
+            diagnosticPortsSet = true;
+            appendEnvVariable(key, adjustedDiagnosticPortsValue);
+            return;
+        }
+
+        appendEnvVariable(key, value);
+    };
+
+    if (systemEnvAvailable)
+    {
+        for (size_t envIndex = 0; pEnv[envIndex] != nullptr; ++envIndex)
+        {
+            const std::string_view entry{pEnv[envIndex]};
+            const size_t separatorPos = entry.find('=');
+            if (separatorPos == std::string_view::npos || separatorPos == 0)
+            {
+                continue;
+            }
+
+            const std::string_view key = entry.substr(0, separatorPos);
+
+            // Override the system value, since appending to PATH-like variables would need a complex implementation.
+            // The client environment is usually small, so a linear scan is cheaper than building a lookup table.
+            const auto overrideIt = std::find_if(env.cbegin(), env.cend(),
+                                                 [key](const std::pair<const std::string, std::string> &pair)
+                                                 {
+                                                     return pair.first == key;
+                                                 });
+            if (overrideIt != env.cend())
+            {
+                appendAdjustedEnvEntry(key, overrideIt->second);
             }
             else
             {
-                envMap.emplace(pair);
+                appendAdjustedEnvEntry(key, entry.substr(separatorPos + 1));
             }
         }
     }
-    else
-    {
-        envMap = env;
-    }
 
-    for (const auto &pair : envMap)
+    // Append the variables provided by the client that are not part of the system environment block.
+    // The ones present in the system block are already appended above, with the client values.
+    for (const auto &pair : env)
     {
-        if (pair.first == diagnosticPortSuspendEnv)
+        if (systemEnvAvailable && HasSystemEnvVariable(pEnv, pair.first))
         {
-            if (systemEnvAvailable)
-            {
-#ifdef _WIN32
-                _putenv_s(diagnosticPortSuspendEnv.c_str(), "");
-#else
-                unsetenv(diagnosticPortSuspendEnv.c_str());
-#endif
-            }
-
-            DAP::EmitOutputEvent(OutputEvent(OutputCategory::StdOut,
-                "Environment variable " + diagnosticPortSuspendEnv + " skipped.\n"));
             continue;
         }
 
-        if (pair.first == diagnosticPortsEnv)
+        appendAdjustedEnvEntry(pair.first, pair.second);
+    }
+
+    // Now that both blocks are read, apply the diagnostic port changes to the process environment.
+    if (systemEnvAvailable)
+    {
+        if (diagnosticPortSuspendSkipped)
         {
-            const std::string adjustedValue{AdjustDiagnosticPortsValue(pair.second)};
-            if (adjustedValue != pair.second)
-            {
-                DAP::EmitOutputEvent(OutputEvent(OutputCategory::StdOut,
-                    "Environment variable DOTNET_DiagnosticPorts value adjusted to '" + adjustedValue + "'.\n"));
-            }
-
-            if (systemEnvAvailable)
-            {
 #ifdef _WIN32
-                _putenv_s(diagnosticPortsEnv.c_str(), adjustedValue.c_str());
+            _putenv_s(diagnosticPortSuspendEnv.data(), "");
 #else
-                setenv(diagnosticPortsEnv.c_str(), adjustedValue.c_str(), 1);
+            unsetenv(diagnosticPortSuspendEnv.data());
 #endif
-            }
-
-            appendEnvVariable(pair.first, adjustedValue);
-            continue;
         }
 
-        appendEnvVariable(pair.first, pair.second);
+        if (diagnosticPortsSet)
+        {
+#ifdef _WIN32
+            _putenv_s(diagnosticPortsEnv.data(), adjustedDiagnosticPortsValue.c_str());
+#else
+            setenv(diagnosticPortsEnv.data(), adjustedDiagnosticPortsValue.c_str(), 1);
+#endif
+        }
     }
+
     outEnv.push_back('\0');
 }
 
@@ -541,18 +608,20 @@ void StartupCallback(IUnknown *pUnknown, void */*parameter*/, HRESULT hr)
 {
     if (FAILED(hr))
     {
-        std::ostringstream ss;
-        ss << "Error: 0x" << std::setw(hexErrWidth) << std::setfill('0') << std::hex << hr;
+        std::string message{"Error: "};
+        message += FormatHexErrorCode(hr);
+
         if (CORDBG_E_DEBUG_COMPONENT_MISSING == hr)
         {
-            ss << " component that is necessary for CLR debugging cannot be located.";
+            message += " component that is necessary for CLR debugging cannot be located.";
         }
         else if (CORDBG_E_INCOMPATIBLE_PROTOCOL == hr)
         {
-            ss << " mscordbi or mscordaccore libs are not the same version as the target CoreCLR.";
+            message += " mscordbi or mscordaccore libs are not the same version as the target CoreCLR.";
         }
-        ss << '\n';
-        DAP::EmitOutputEvent({OutputCategory::StdErr, ss.str()});
+        message += '\n';
+
+        DAP::EmitOutputEvent({OutputCategory::StdErr, std::move(message)});
         GetStartupCallbackHR() = hr;
         return;
     }
@@ -610,8 +679,23 @@ HRESULT LaunchProcess(const std::string &fileExec, const std::vector<std::string
     // Reset the startup callback error from a previous launch attempt, if any.
     GetStartupCallbackHR() = S_OK;
 
-    std::ostringstream ss;
-    ss << "\"" << fileExec << "\"";
+    // The command line is built in a single allocation, so its worst case size is counted up front. The executable
+    // path is wrapped in quotes, and every argument adds at most maxArgExtraSize characters: a separating space,
+    // an opening quote and the `\"` suffix of an argument with a trailing backslash.
+    static constexpr size_t quotePairSize{2};
+    static constexpr size_t maxArgExtraSize{6};
+    size_t cmdLineSize = fileExec.size() + quotePairSize;
+    for (const std::string &arg : execArgs)
+    {
+        cmdLineSize += arg.size() + maxArgExtraSize;
+    }
+
+    std::string cmdLine;
+    cmdLine.reserve(cmdLineSize);
+    cmdLine.push_back('"');
+    cmdLine += fileExec;
+    cmdLine.push_back('"');
+
     for (const std::string &arg : execArgs)
     {
         if (arg.empty())
@@ -626,19 +710,24 @@ HRESULT LaunchProcess(const std::string &fileExec, const std::vector<std::string
         // `D:\path\to to\dir\"` which corrupts the next argument parsing.
         if (arg.back() == '\\' && arg.find(' ') == std::string::npos)
         {
-            ss << " " << arg;
+            cmdLine.push_back(' ');
+            cmdLine += arg;
         }
         else if (arg.back() == '\\')
         {
 #ifdef _WIN32
-            ss << " \"" << arg << R"(\")";
+            cmdLine.append(" \"");
+            cmdLine += arg;
+            cmdLine.append(R"(\")");
 #else
             LOGE(log << "Arguments with spaces and a trailing backslash are not supported by dbgshim: " << arg);
 #endif
         }
         else
         {
-            ss << " \"" << arg << "\"";
+            cmdLine.append(" \"");
+            cmdLine += arg;
+            cmdLine.push_back('"');
         }
     }
 
@@ -648,19 +737,23 @@ HRESULT LaunchProcess(const std::string &fileExec, const std::vector<std::string
     PrepareSystemEnvironmentArg(GetEnv(), outEnv);
 
     // cwd in launch.json set working directory for debugger https://code.visualstudio.com/docs/python/debugging#_cwd
-    if (!GetCwd().empty() &&
-        (!IsDirExists(GetCwd().c_str()) || !SetWorkDir(GetCwd())))
+    std::string &cwd = GetCwd();
+    if (!cwd.empty() &&
+        (!IsDirExists(cwd.c_str()) || !SetWorkDir(cwd)))
     {
-        GetCwd().clear();
+        cwd.clear();
     }
+
+    WSTRING wCmdLine{to_utf16(cmdLine)};
+    WSTRING wCwd{to_utf16(cwd)};
 
     GetIORedirect().Exec([&]
         {
             Status = GetDbgShim().GetCreateProcessForLaunch()(
-                const_cast<WCHAR *>(to_utf16(ss.str()).c_str()), // NOLINT(cppcoreguidelines-pro-type-const-cast)
+                wCmdLine.data(),
                 TRUE, // Suspend process
                 outEnv.empty() ? nullptr : outEnv.data(),
-                GetCwd().empty() ? nullptr : reinterpret_cast<const WCHAR *>(to_utf16(GetCwd()).c_str()),
+                wCwd.empty() ? nullptr : wCwd.data(),
                 &GetProcessId(), &resumeHandle);
         });
 
@@ -787,7 +880,7 @@ HRESULT DetachFromProcess()
         Status = GetTrProcess()->Detach();
         if (FAILED(Status))
         {
-            LOGE(log << "Process detach failed: 0x" << std::setw(hexErrWidth) << std::setfill('0') << std::hex << Status);
+            LOGE(log << "Process detach failed: " << FormatHexErrorCode(Status));
         }
 
         GetProcessAttachedState() = ProcessAttachedState::Unattached; // Since we free process object anyway, reset process attached state.
@@ -831,12 +924,12 @@ HRESULT TerminateProcess()
             // Since the process is already terminated, treat the request as succeeded.
             if (Status == CORDBG_E_PROCESS_TERMINATED)
             {
-                LOGW(log << "Process already terminated: 0x" << std::setw(hexErrWidth) << std::setfill('0') << std::hex << Status);
+                LOGW(log << "Process already terminated: " << FormatHexErrorCode(Status));
                 Status = S_OK;
             }
             else
             {
-                LOGE(log << "Process terminate failed: 0x" << std::setw(hexErrWidth) << std::setfill('0') << std::hex << Status);
+                LOGE(log << "Process terminate failed: " << FormatHexErrorCode(Status));
             }
 
             GetProcessAttachedState() = ProcessAttachedState::Unattached; // Since we free process object anyway, reset process attached state.
@@ -1143,7 +1236,7 @@ HRESULT StepCommand(ThreadId threadId, StepType stepType, bool singleThread)
     if (FAILED(Status = CallbacksQueue::Continue(GetTrProcess(), threadId, singleThread, allThreadsContinued)))
     {
         Steppers::DisableAll(GetTrProcess());
-        LOGE(log << "Continue failed: 0x" << std::setw(hexErrWidth) << std::setfill('0') << std::hex << Status);
+        LOGE(log << "Continue failed: " << FormatHexErrorCode(Status));
     }
     else
     {
@@ -1176,7 +1269,7 @@ HRESULT Continue(ThreadId threadId, bool singleThread, bool &allThreadsContinued
     // when the process failed to resume.
     if (FAILED(Status = CallbacksQueue::Continue(GetTrProcess(), threadId, singleThread, allThreadsContinued)))
     {
-        LOGE(log << "Continue failed: 0x" << std::setw(hexErrWidth) << std::setfill('0') << std::hex << Status);
+        LOGE(log << "Continue failed: " << FormatHexErrorCode(Status));
     }
     else
     {
