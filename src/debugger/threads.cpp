@@ -12,10 +12,10 @@
 #include "utils/rwlock.h"
 #include "utils/torelease.h"
 #include <algorithm>
+#include <atomic>
 #include <cassert>
-#include <iterator>
-#include <map>
 #include <string_view>
+#include <utility>
 
 namespace dncdbg::Threads
 {
@@ -26,15 +26,54 @@ namespace
 // The name reported when a thread has no name (also used as the fallback for unknown threads).
 constexpr std::string_view noThreadName = "<No name>";
 
-std::string GetThreadNameInternal(ICorDebugThread *pThread)
+// The name reported for the first user thread added during startup, when the thread has no name.
+constexpr std::string_view mainThreadName = "Main Thread";
+
+// A thread ID paired with its user thread name. The threads are kept sorted by ID in a flat container: the thread
+// count is small, so contiguous storage is faster (binary search, no per-thread node allocation) and smaller than
+// a node-based container. clear() keeps the allocated buffer for the next debug session.
+using UserThread = std::pair<ThreadId, std::string>;
+using UserThreads = std::vector<UserThread>;
+
+struct State
 {
-    std::string threadName{noThreadName};
+    // Guards the user threads, the main thread ID and the process attached flag.
+    RWLock userThreadsRWLock;
+    UserThreads userThreads;
+    ThreadId mainThread{ThreadId::Invalid};
+    bool processAttached{false};
+
+    // The last stopped thread ID is read by the debugger callbacks and the DAP requests, so it is kept
+    // as a lock-free value instead of being guarded by a mutex (ThreadId::AllThreads is used for an unknown thread).
+    std::atomic<ThreadId> lastStoppedThreadId{ThreadId::AllThreads};
+};
+
+State &GetState()
+{
+    static State state;
+    return state;
+}
+
+// Returns the position of the thread with the given ID, or the position where the thread should be inserted.
+template <typename UserThreadsType>
+[[nodiscard]] auto LowerBound(UserThreadsType &userThreads, ThreadId threadId)
+{
+    return std::lower_bound(userThreads.begin(), userThreads.end(), threadId,
+                            [](const UserThread &userThread, ThreadId id)
+                            {
+                                return userThread.first < id;
+                            });
+}
+
+void GetThreadNameInternal(ICorDebugThread *pThread, std::string &threadName)
+{
+    threadName = noThreadName;
 
     ToRelease<ICorDebugValue> trThreadObject;
     if (pThread == nullptr ||
         FAILED(pThread->GetObject(&trThreadObject)))
     {
-        return threadName;
+        return;
     }
 
     HRESULT Status = S_OK;
@@ -62,69 +101,29 @@ std::string GetThreadNameInternal(ICorDebugThread *pThread)
 
             return S_CAN_EXIT; // Fast exit from the loop.
         });
-
-    return threadName;
-}
-
-RWLock &GetUserThreadsRWLock()
-{
-    static RWLock userThreadsRWLock;
-    return userThreadsRWLock;
-}
-
-std::map<ThreadId, std::string> &GetUserThreads()
-{
-    static std::map<ThreadId, std::string> userThreads;
-    return userThreads;
-}
-
-ThreadId &GetMainThread()
-{
-    static ThreadId mainThread;
-    return mainThread;
-}
-
-std::mutex &GetLastStoppedThreadMutex()
-{
-    static std::mutex lastStoppedMutex;
-    return lastStoppedMutex;
-}
-
-ThreadId &GetLastStoppedThreadIdState()
-{
-    static ThreadId lastStoppedThreadId{ThreadId::AllThreads};
-    return lastStoppedThreadId;
-}
-
-bool &GetProcessAttached()
-{
-    static bool processAttached{false};
-    return processAttached;
 }
 
 } // unnamed namespace
 
 ThreadId GetId(ICorDebugThread *pThread)
 {
+    if (pThread == nullptr)
+    {
+        return ThreadId::Invalid;
+    }
+
     DWORD threadId = 0; // invalid value for Win32
     const HRESULT res = pThread->GetID(&threadId);
-    return SUCCEEDED(res) && threadId != 0 ? ThreadId{threadId} : ThreadId{};
+    return SUCCEEDED(res) && threadId != 0 ? ThreadId{threadId} : ThreadId::Invalid;
 }
 
 void SetLastStoppedThread(ICorDebugThread *pThread)
 {
     Breakpoints::SetLastStoppedIlOffset(pThread);
 
-    const std::scoped_lock lock(GetLastStoppedThreadMutex());
-
-    if (pThread != nullptr)
-    {
-        GetLastStoppedThreadIdState() = GetId(pThread);
-    }
-    else
-    {
-        GetLastStoppedThreadIdState() = ThreadId::AllThreads;
-    }
+    // Note, an unknown thread (a null thread or a failed thread ID request) is reported as all threads.
+    const ThreadId threadId = GetId(pThread);
+    GetState().lastStoppedThreadId.store(threadId ? threadId : ThreadId::AllThreads, std::memory_order_release);
 }
 
 void SetLastStoppedThread(ICorDebugProcess *pProcess, ThreadId threadId)
@@ -135,6 +134,7 @@ void SetLastStoppedThread(ICorDebugProcess *pProcess, ThreadId threadId)
     ToRelease<ICorDebugThread> trThread;
     if (threadId != ThreadId::AllThreads && pProcess != nullptr)
     {
+        // A failure here means the thread is already gone, so the last stopped thread becomes unknown.
         pProcess->GetThread(static_cast<int>(threadId), &trThread);
     }
 
@@ -148,96 +148,130 @@ void InvalidateLastStoppedThread()
 
 ThreadId GetLastStoppedThreadId()
 {
-    const std::scoped_lock lock(GetLastStoppedThreadMutex());
-    return GetLastStoppedThreadIdState();
+    return GetState().lastStoppedThreadId.load(std::memory_order_acquire);
 }
 
 void Add(ICorDebugThread *pThread, ThreadId threadId)
 {
-    const WriteLock w_lock(GetUserThreadsRWLock());
-
-    const std::string threadName = GetThreadNameInternal(pThread);
-
-    // The first user thread added during startup is the Main thread.
-    if (!GetProcessAttached() && !GetMainThread())
+    if (!threadId)
     {
-        GetMainThread() = threadId;
-        if (threadName == noThreadName)
+        return; // The thread ID is unavailable, so the thread can't be tracked.
+    }
+
+    State &state = GetState();
+
+    // Fast path for an already tracked thread: its name is kept, so the expensive name lookup is skipped.
+    // Only the main thread assignment (the first thread during startup) can still change, so the fast path is
+    // taken only when that assignment is not pending.
+    {
+        const ReadLock r_lock(state.userThreadsRWLock);
+        const UserThreads &userThreads = state.userThreads;
+        const auto it = LowerBound(userThreads, threadId);
+        if (it != userThreads.end() && it->first == threadId && (state.processAttached || state.mainThread))
         {
-            GetUserThreads().emplace(threadId, "Main Thread");
             return;
         }
     }
 
-    GetUserThreads().emplace(threadId, threadName);
+    // The thread name is resolved before taking the lock, since the walk over the thread object's members
+    // is the most expensive part of the thread registration.
+    std::string threadName;
+    GetThreadNameInternal(pThread, threadName);
+
+    const WriteLock w_lock(state.userThreadsRWLock);
+
+    // The first user thread added during startup is the main thread.
+    if (!state.processAttached && !state.mainThread)
+    {
+        state.mainThread = threadId;
+        if (threadName == noThreadName)
+        {
+            threadName = mainThreadName;
+        }
+    }
+
+    UserThreads &userThreads = state.userThreads;
+    const auto it = LowerBound(userThreads, threadId);
+    if (it == userThreads.end() || it->first != threadId)
+    {
+        // Note, an already tracked thread keeps its name (the same behavior as std::map::emplace()).
+        userThreads.emplace(it, threadId, std::move(threadName));
+    }
 }
 
-void SetProcessAttached(bool state)
+void SetProcessAttached(bool attached)
 {
-    const WriteLock w_lock(GetUserThreadsRWLock());
-    GetProcessAttached() = state;
+    State &state = GetState();
+    const WriteLock w_lock(state.userThreadsRWLock);
+    state.processAttached = attached;
 }
 
 void ChangeName(ICorDebugThread *pThread)
 {
-    if (pThread == nullptr)
+    const ThreadId threadId = GetId(pThread);
+    if (!threadId)
     {
         return;
     }
 
-    const WriteLock w_lock(GetUserThreadsRWLock());
+    // The thread name is resolved before taking the lock (see Add()).
+    std::string threadName;
+    GetThreadNameInternal(pThread, threadName);
 
-    const std::string threadName = GetThreadNameInternal(pThread);
-    const ThreadId threadId(Threads::GetId(pThread));
+    State &state = GetState();
+    const WriteLock w_lock(state.userThreadsRWLock);
 
-    auto &userThreads = GetUserThreads();
-    assert(userThreads.find(threadId) != userThreads.cend());
-    userThreads.at(threadId) = threadName;
+    UserThreads &userThreads = state.userThreads;
+    const auto it = LowerBound(userThreads, threadId);
+    assert(it != userThreads.end() && it->first == threadId);
+    if (it != userThreads.end() && it->first == threadId)
+    {
+        it->second = std::move(threadName);
+    }
 }
 
 void Remove(ThreadId threadId)
 {
-    const WriteLock w_lock(GetUserThreadsRWLock());
+    State &state = GetState();
+    const WriteLock w_lock(state.userThreadsRWLock);
 
-    auto &userThreads = GetUserThreads();
-    const auto it = userThreads.find(threadId);
-    if (it == userThreads.cend())
+    UserThreads &userThreads = state.userThreads;
+    const auto it = LowerBound(userThreads, threadId);
+    if (it != userThreads.end() && it->first == threadId)
     {
-        return;
+        userThreads.erase(it);
     }
-
-    userThreads.erase(it);
 }
 
 HRESULT GetThreads(std::vector<Thread> &threads)
 {
-    const ReadLock r_lock(GetUserThreadsRWLock());
+    State &state = GetState();
+    const ReadLock r_lock(state.userThreadsRWLock);
 
-    const auto &userThreads = GetUserThreads();
-    threads.reserve(userThreads.size());
-    std::transform(userThreads.cbegin(), userThreads.cend(),
-                   std::back_inserter(threads), [](const auto &userThread)
-                   {
-                       return Thread(userThread.first, userThread.second);
-                   });
+    const UserThreads &userThreads = state.userThreads;
+    threads.reserve(threads.size() + userThreads.size());
+    for (const UserThread &userThread : userThreads)
+    {
+        threads.emplace_back(userThread.first, userThread.second);
+    }
 
     return S_OK;
 }
 
 std::string GetThreadName(ICorDebugThread *pThread)
 {
-    if (pThread == nullptr)
+    const ThreadId threadId = GetId(pThread);
+    if (!threadId)
     {
-        return std::string{noThreadName};
+        return std::string{noThreadName}; // Unknown thread (a null thread or a failed thread ID request).
     }
 
-    const ReadLock r_lock(GetUserThreadsRWLock());
+    State &state = GetState();
+    const ReadLock r_lock(state.userThreadsRWLock);
 
-    const ThreadId threadId(Threads::GetId(pThread));
-
-    const auto &userThreads = GetUserThreads();
-    const auto it = userThreads.find(threadId);
-    if (it != userThreads.cend())
+    const UserThreads &userThreads = state.userThreads;
+    const auto it = LowerBound(userThreads, threadId);
+    if (it != userThreads.end() && it->first == threadId)
     {
         return it->second;
     }
@@ -248,18 +282,19 @@ std::string GetThreadName(ICorDebugThread *pThread)
 // Cleans up the Threads internal state. See CleanupDebugSession() in manageddebugger.cpp.
 void Cleanup()
 {
-    {
-        const WriteLock w_lock(GetUserThreadsRWLock());
-
-        GetUserThreads().clear();
-        GetMainThread() = ThreadId{};
-        // Note, GetProcessAttached() is not reset here: it is set by ManagedDebugger::Attach()/Launch() for each debug session.
-    }
+    State &state = GetState();
 
     {
-        const std::scoped_lock lock(GetLastStoppedThreadMutex());
-        GetLastStoppedThreadIdState() = ThreadId::AllThreads;
+        const WriteLock w_lock(state.userThreadsRWLock);
+
+        // Note, clear() keeps the allocated buffer for the next debug session.
+        state.userThreads.clear();
+        state.mainThread = ThreadId::Invalid;
+        // Note, state.processAttached is not reset here: it is set by ManagedDebugger::Attach()/Launch()
+        // for each debug session.
     }
+
+    state.lastStoppedThreadId.store(ThreadId::AllThreads, std::memory_order_release);
 }
 
 } // namespace dncdbg::Threads

@@ -76,6 +76,7 @@ Upcoming changes compared to the previous version.
 - Fixed data races in the Linux process exit watcher (`waitpid` hook): the tracked PID, exit code and stop flag are now atomic, the watcher is woken up immediately on cleanup instead of waiting for the next poll, and the process exit is reported only once.
 - Fixed a crash in the exception call stack walk for frames that don't belong to any module.
 - Fixed a crash on MDA notifications without a thread by using the controller instead.
+- Fixed the last stopped thread ID being left invalid when the stopped thread's ID could not be retrieved; it is now reported as all threads.
 
 
 <br>

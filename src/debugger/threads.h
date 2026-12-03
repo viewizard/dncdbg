@@ -20,20 +20,20 @@
 namespace dncdbg::Threads
 {
 
-ThreadId GetId(ICorDebugThread *pThread);
+[[nodiscard]] ThreadId GetId(ICorDebugThread *pThread);
 
 void SetLastStoppedThread(ICorDebugThread *pThread);
 void SetLastStoppedThread(ICorDebugProcess *pProcess, ThreadId threadId);
 void InvalidateLastStoppedThread();
-ThreadId GetLastStoppedThreadId();
+[[nodiscard]] ThreadId GetLastStoppedThreadId();
 
 void Add(ICorDebugThread *pThread, ThreadId threadId);
-void SetProcessAttached(bool state);
+void SetProcessAttached(bool attached);
 void ChangeName(ICorDebugThread *pThread);
 void Remove(ThreadId threadId);
 HRESULT GetThreads(std::vector<Thread> &threads);
 // Returns the user thread name, or "<No name>" if the thread is unknown.
-std::string GetThreadName(ICorDebugThread *pThread);
+[[nodiscard]] std::string GetThreadName(ICorDebugThread *pThread);
 
 // Cleans up the Threads internal state. See CleanupDebugSession() in manageddebugger.cpp.
 void Cleanup();
