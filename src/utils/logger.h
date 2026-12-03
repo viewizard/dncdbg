@@ -16,8 +16,6 @@
 namespace dncdbg
 {
 
-constexpr uint32_t hexErrWidth = 8;
-
 enum class LogLevel : uint8_t
 {
     DBG,     // DEBUG

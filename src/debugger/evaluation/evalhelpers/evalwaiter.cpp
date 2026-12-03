@@ -7,12 +7,12 @@
 #include "config/config.h"
 #include "utils/hresult.h"
 #include "utils/logger.h"
+#include "utils/print.h"
 #include "utils/torelease.h"
 #include "utils/utf.h"
 #include <cassert>
 #include <chrono>
 #include <future>
-#include <iomanip>
 #include <memory>
 #include <mutex>
 #include <utility>
@@ -132,12 +132,12 @@ std::future<std::unique_ptr<EvalResultData>> RunEval(HRESULT &Status,
     // so try to set up the eval only if all is OK right before we run the process.
     if (FAILED(Status = cbSetupEval(pEval)))
     {
-        LOGE(log << "Setup eval failed, 0x" << std::setw(hexErrWidth) << std::setfill('0') << std::hex << Status);
+        LOGE(log << "Setup eval failed, " << FormatHexErrorCode(Status));
         GetEvalResult().reset(nullptr);
     }
     else if (FAILED(Status = pProcess->Continue(0)))
     {
-        LOGE(log << "Continue() failed, 0x" << std::setw(hexErrWidth) << std::setfill('0') << std::hex << Status);
+        LOGE(log << "Continue() failed, " << FormatHexErrorCode(Status));
         GetEvalResult().reset(nullptr);
     }
 
@@ -354,7 +354,7 @@ HRESULT ManagedCallbackCustomNotification(ICorDebugThread *pThread)
         (FAILED(Status = pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2))) ||
          FAILED(Status = trEval2->RudeAbort())))
     {
-        LOGE(log << "Can't abort evaluation in custom notification callback, 0x" << std::setw(hexErrWidth) << std::setfill('0') << std::hex << Status);
+        LOGE(log << "Can't abort evaluation in custom notification callback, " << FormatHexErrorCode(Status));
         return Status;
     }
 

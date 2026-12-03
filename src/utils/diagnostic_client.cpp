@@ -5,10 +5,10 @@
 #include "utils/diagnostic_client.h"
 #include "utils/diagnostic_ipc.h"
 #include "utils/logger.h"
+#include "utils/print.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <iomanip>
 #include <string>
 
 #ifdef FEATURE_PAL
@@ -137,11 +137,8 @@ HRESULT ResumeRuntime(uint32_t pid)
 
         // Return the server HRESULT verbatim.
         const auto serverStatus = static_cast<HRESULT>(DecodeInt32LE(payload.data()));
-        // Cast to uint32_t so a negative HRESULT prints as its 8-digit unsigned
-        // hex form instead of being sign-extended.
-        LOGE(log << "DiagnosticIpc: ResumeRuntime failed for PID " << pid << ", server HRESULT: 0x"
-                 << std::setw(hexErrWidth) << std::setfill('0') << std::hex
-                 << static_cast<uint32_t>(serverStatus));
+        LOGE(log << "DiagnosticIpc: ResumeRuntime failed for PID " << pid << ", server HRESULT: "
+                 << FormatHexErrorCode(serverStatus));
         return serverStatus;
     }
 

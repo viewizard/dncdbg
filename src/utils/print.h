@@ -19,6 +19,9 @@ std::string PrintGUID(const GUID &guid);
 std::string PrintFloat(float value);
 std::string PrintDouble(double value);
 
+// Format an HRESULT as a zero-padded hexadecimal string, e.g. "0x80070057".
+std::string FormatHexErrorCode(HRESULT status);
+
 } // namespace dncdbg
 
 #endif // UTILS_PRINT_H

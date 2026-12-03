@@ -82,9 +82,6 @@ std::atomic<bool> &GetInitialized();
 std::atomic<bool> &GetConfigurationDone();
 std::atomic<bool> &GetProcessSetupComplete();
 
-// Format an HRESULT as a zero-padded hexadecimal string, e.g. "0x80070057".
-std::string FormatHexErrorCode(HRESULT status);
-
 } // namespace dncdbg::DAP
 
 #endif // PROTOCOL_INTERNAL_HELPERS_H

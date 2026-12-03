@@ -12,6 +12,7 @@
 #include <limits>
 #include <sstream>
 #include <string_view>
+#include <system_error>
 
 namespace dncdbg
 {
@@ -201,6 +202,32 @@ std::string PrintFloat(float value)
 std::string PrintDouble(double value)
 {
     return PrintFloatingPointValue(value);
+}
+
+std::string FormatHexErrorCode(HRESULT status)
+{
+    // An HRESULT is 32 bits wide, so it is always printed as 8 lowercase hexadecimal digits.
+    static constexpr std::string_view hexDigits = "0123456789abcdef";
+    static constexpr size_t hexDigitCount = 8;
+    static constexpr size_t prefixSize = 2;
+    static constexpr uint32_t bitsPerDigit = 4;
+    static constexpr uint32_t digitMask = 0xF;
+
+    // Build the string in a stack buffer. The result is short enough for the small string
+    // optimization, so the returned std::string does not allocate.
+    std::array<char, prefixSize + hexDigitCount> text{};
+    text.at(0) = '0';
+    text.at(1) = 'x';
+
+    // Fill the digits from the most significant one, so leading zeros are produced without padding.
+    const auto value = static_cast<uint32_t>(status);
+    for (size_t i = 0; i < hexDigitCount; ++i)
+    {
+        const auto shift = static_cast<uint32_t>(hexDigitCount - 1 - i) * bitsPerDigit;
+        text.at(prefixSize + i) = hexDigits.at((value >> shift) & digitMask);
+    }
+
+    return {text.data(), text.size()};
 }
 
 } // namespace dncdbg

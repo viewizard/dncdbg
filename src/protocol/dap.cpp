@@ -11,6 +11,7 @@
 #include "protocol/internal_helpers.h"
 #include "types/protocol.h"
 #include "utils/logger.h"
+#include "utils/print.h"
 #include "utils/remote_server.h"
 #include <json/json.hpp>
 #include <algorithm>
@@ -25,7 +26,6 @@
 #include <iostream>
 #include <mutex>
 #include <stdexcept>
-#include <string>
 #include <string_view>
 #include <thread>
 #include <utility>

@@ -5,20 +5,12 @@
 
 #include "protocol/internal_helpers.h"
 #include "config/config.h"
-#include "utils/logger.h"
 #include "utils/remote_server.h"
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <cassert>
 #include <charconv>
-#include <cstddef>
-#include <cstdint>
 #include <fstream>
 #include <iostream>
 #include <mutex>
 #include <ostream>
-#include <string>
 #include <utility>
 
 // for convenience
@@ -260,33 +252,6 @@ std::atomic<bool> &GetProcessSetupComplete()
 {
     static std::atomic<bool> processSetupComplete{false};
     return processSetupComplete;
-}
-
-// Format an HRESULT as a zero-padded hexadecimal string, e.g. "0x80070057".
-std::string FormatHexErrorCode(HRESULT status)
-{
-    constexpr auto hexDigitCount = static_cast<std::size_t>(hexErrWidth);
-    static constexpr int hexBase = 16;
-    // Build the whole string in a single stack buffer. The result is short enough for the small
-    // string optimization, so no heap allocation is needed.
-    std::array<char, 2 + hexDigitCount> text{};
-    text.at(0) = '0';
-    text.at(1) = 'x';
-    char *const digitsBegin = text.data() + 2;
-    const auto toCharsResult = std::to_chars(digitsBegin, text.data() + text.size(),
-                                             static_cast<uint32_t>(status), hexBase);
-    assert(toCharsResult.ec == std::errc{}); // a 32-bit value always fits into 8 hex digits
-
-    const auto writtenDigitCount = static_cast<std::size_t>(toCharsResult.ptr - digitsBegin);
-    if (writtenDigitCount < hexDigitCount)
-    {
-        // Right-align the digits and pad the left side with leading zeros.
-        const std::size_t paddingCount = hexDigitCount - writtenDigitCount;
-        std::copy_backward(digitsBegin, digitsBegin + writtenDigitCount, digitsBegin + hexDigitCount);
-        std::fill_n(digitsBegin, paddingCount, '0');
-    }
-
-    return {text.data(), text.size()};
 }
 
 } // namespace dncdbg::DAP

@@ -12,10 +12,8 @@
 #include "expressionparser/parser.h"
 #include "utils/hresult.h"
 #include "utils/logger.h"
+#include "utils/print.h"
 #include <functional>
-#include <iomanip>
-#include <list>
-#include <string>
 #include <unordered_map>
 
 namespace dncdbg::EvalStackMachine
@@ -101,7 +99,7 @@ HRESULT Run(const EvalData &ed, const std::string &expression, std::list<EvalSta
     case CORDBG_E_ILLEGAL_IN_OPTIMIZED_CODE:
     case CORDBG_E_ILLEGAL_AT_GC_UNSAFE_POINT:
         output = "This expression causes side effects and will not be evaluated.";
-        LOGE(log << "Eval error: 0x" << std::setw(hexErrWidth) << std::setfill('0') << std::hex << Status);
+        LOGE(log << "Eval error: " << FormatHexErrorCode(Status));
         break;
     case COR_E_TIMEOUT:
         output = "Evaluation timed out.";
