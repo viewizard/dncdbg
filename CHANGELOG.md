@@ -77,6 +77,8 @@ Upcoming changes compared to the previous version.
 - Fixed a crash in the exception call stack walk for frames that don't belong to any module.
 - Fixed a crash on MDA notifications without a thread by using the controller instead.
 - Fixed the last stopped thread ID being left invalid when the stopped thread's ID could not be retrieved; it is now reported as all threads.
+- Fixed the SetVariable Request reporting `Variable name not found.` for an existing variable whose printed value is an empty string: the lookup result is no longer derived from the output buffer.
+- Fixed the variables request failing entirely when the display name of an inherited member's owner type cannot be resolved; the member is now reported without the owner type suffix, the same as for an empty owner type name.
 
 
 <br>
