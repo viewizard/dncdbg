@@ -10,6 +10,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debuginfo/sourcefilemap_test.cpp
     third-party/base64_test.cpp
     third-party/json_test.cpp
+    third-party/miniz_test.cpp
     utils/utftoupper_test.cpp
 )
 
@@ -48,6 +49,7 @@ if(APPLE)
 endif()
 
 target_link_libraries(dncdbg_unittests PRIVATE
+    miniz
     GTest::gtest_main
 )
 
