@@ -7,6 +7,7 @@
 set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/utils/logger.cpp
     utils/utftoupper_test.cpp
+    third-party/base64_test.cpp
 )
 
 # Exactly one platform implementation of ToUppercase() is compiled in.
@@ -22,6 +23,7 @@ add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
 
 target_include_directories(dncdbg_unittests PRIVATE
     ${PROJECT_SOURCE_DIR}/src
+    ${PROJECT_SOURCE_DIR}/third-party
 )
 
 if(WIN32)

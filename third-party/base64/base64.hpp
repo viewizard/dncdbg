@@ -513,6 +513,10 @@ inline OutputBuffer encode_into(InputIterator begin, InputIterator end) {
                 std::is_same_v<output_value_type, signed char> ||
                 std::is_same_v<output_value_type, unsigned char> ||
                 std::is_same_v<output_value_type, std::byte>);
+  // Do not dereference begin for an empty range (begin may equal end).
+  if (begin == end) {
+    return OutputBuffer();
+  }
   const size_t binarytextsize = end - begin;
   const size_t encodedsize = (binarytextsize / 3 + (binarytextsize % 3 > 0))
                              << 2;
@@ -691,6 +695,10 @@ inline OutputBuffer decode_into(InputIterator begin, InputIterator end) {
                 std::is_same_v<input_value_type, signed char> ||
                 std::is_same_v<input_value_type, unsigned char> ||
                 std::is_same_v<input_value_type, std::byte>);
+  // Do not dereference begin for an empty range (begin may equal end).
+  if (begin == end) {
+    return OutputBuffer();
+  }
   std::string_view data(reinterpret_cast<const char*>(&*begin), end - begin);
   return decode_into<OutputBuffer>(data);
 }
