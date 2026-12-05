@@ -7,10 +7,12 @@
 set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debuginfo/sourcefilemap.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/logger.cpp
+    ${PROJECT_SOURCE_DIR}/src/utils/utf.cpp
     debuginfo/sourcefilemap_test.cpp
     third-party/base64_test.cpp
     third-party/json_test.cpp
     third-party/miniz_test.cpp
+    utils/utf_test.cpp
     utils/utftoupper_test.cpp
 )
 
@@ -41,6 +43,22 @@ if(WIN32)
     # (src/CMakeLists.txt sets this only for its own targets).
     target_compile_options(dncdbg_unittests PRIVATE /execution-charset:utf-8)
 elseif(APPLE)
+    # utils/utf.h includes <pal_mstypes.h> (FEATURE_PAL). Same PAL include directories as src/CMakeLists.txt.
+    target_include_directories(dncdbg_unittests SYSTEM PRIVATE
+        ${PROJECT_SOURCE_DIR}/third-party/diagnostics/src/shared/pal/inc
+        ${PROJECT_SOURCE_DIR}/third-party/diagnostics/src/shared/pal/inc/rt
+        ${PROJECT_SOURCE_DIR}/third-party/diagnostics/src/shared/pal/prebuilt/inc
+        ${PROJECT_SOURCE_DIR}/third-party/diagnostics/src/shared/inc
+        ${PROJECT_SOURCE_DIR}/third-party/diagnostics/src/shared/debug/inc
+        ${PROJECT_SOURCE_DIR}/third-party/diagnostics/src/shared/native
+    )
+
+    # utils/utf.cpp uses iconv. Same linkage as the dncdbg target in src/CMakeLists.txt.
+    find_package(Iconv REQUIRED)
+    # See src/CMakeLists.txt: the SDK include directory from Iconv::Iconv breaks libc++ headers.
+    set_target_properties(Iconv::Iconv PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "")
+    target_link_libraries(dncdbg_unittests PRIVATE Iconv::Iconv)
+
     target_sources(dncdbg_unittests PRIVATE
         ${PROJECT_SOURCE_DIR}/src/utils/kqueue.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_macos.mm
@@ -52,6 +70,20 @@ elseif(APPLE)
         ${CORE_FOUNDATION_FRAMEWORK}
     )
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # utils/utf.h includes <pal_mstypes.h> (FEATURE_PAL). Same PAL include directories as src/CMakeLists.txt.
+    target_include_directories(dncdbg_unittests SYSTEM PRIVATE
+        ${PROJECT_SOURCE_DIR}/third-party/diagnostics/src/shared/pal/inc
+        ${PROJECT_SOURCE_DIR}/third-party/diagnostics/src/shared/pal/inc/rt
+        ${PROJECT_SOURCE_DIR}/third-party/diagnostics/src/shared/pal/prebuilt/inc
+        ${PROJECT_SOURCE_DIR}/third-party/diagnostics/src/shared/inc
+        ${PROJECT_SOURCE_DIR}/third-party/diagnostics/src/shared/debug/inc
+        ${PROJECT_SOURCE_DIR}/third-party/diagnostics/src/shared/native
+    )
+
+    # utils/utf.cpp uses iconv. Same linkage as the dncdbg target in src/CMakeLists.txt.
+    find_package(Iconv REQUIRED)
+    target_link_libraries(dncdbg_unittests PRIVATE Iconv::Iconv)
+
     target_sources(dncdbg_unittests PRIVATE
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/waitpid.cpp
