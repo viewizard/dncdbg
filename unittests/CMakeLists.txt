@@ -31,10 +31,13 @@ target_link_libraries(dncdbg_unittests PRIVATE
 if(WIN32)
     # Windows is built with MSVC only (clang is not supported on Windows).
     target_sources(dncdbg_unittests PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_console.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_console_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/winexit.cpp
+        utils/remote_console_win32_test.cpp
         utils/remote_server_win32_test.cpp
         utils/winexit_test.cpp
     )
@@ -67,10 +70,13 @@ elseif(APPLE)
 
     target_sources(dncdbg_unittests PRIVATE
         ${PROJECT_SOURCE_DIR}/src/utils/kqueue.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_console.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_console_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_macos.mm
         utils/kqueue_test.cpp
+        utils/remote_console_unix_test.cpp
         utils/remote_server_unix_test.cpp
     )
 
@@ -94,10 +100,13 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(dncdbg_unittests PRIVATE Iconv::Iconv)
 
     target_sources(dncdbg_unittests PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_console.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_console_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/waitpid.cpp
+        utils/remote_console_unix_test.cpp
         utils/remote_server_unix_test.cpp
         utils/waitpid_test.cpp
     )
