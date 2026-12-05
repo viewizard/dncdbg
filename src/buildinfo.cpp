@@ -37,7 +37,7 @@
 namespace BuildInfo
 {
 // NOLINTBEGIN(bugprone-throwing-static-initialization,cert-err58-cpp)
-const std::string_view version = "1.3.0";
+const std::string_view version = "1.4.0";
 const std::string_view buildType = STRINGIFY(BUILD_TYPE);
 
 const std::string_view dncdbgVcsInfo = STRINGIFY(DNCDBG_VCS_INFO);

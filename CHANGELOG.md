@@ -1,5 +1,4 @@
-## [Unreleased]
-Upcoming changes compared to the previous version.
+## Version 1.4.0
 
 #### DAP
 - Added `linesStartAt1`, `columnsStartAt1` and `supportsMemoryReferences` support in Initialize Request.
@@ -79,7 +78,6 @@ Upcoming changes compared to the previous version.
 - Fixed the last stopped thread ID being left invalid when the stopped thread's ID could not be retrieved; it is now reported as all threads.
 - Fixed the SetVariable Request reporting `Variable name not found.` for an existing variable whose printed value is an empty string: the lookup result is no longer derived from the output buffer.
 - Fixed the variables request failing entirely when the display name of an inherited member's owner type cannot be resolved; the member is now reported without the owner type suffix, the same as for an empty owner type name.
-
 
 <br>
 <br>
