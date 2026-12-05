@@ -5,7 +5,6 @@
 #ifdef DEBUG_INTERNAL_TESTS
 
 #include "debuginfo/sourcefilemap.h"
-#include "utils/utftoupper.h"
 #include <base64/base64.hpp>
 #include <json/json.hpp>
 #include <cassert>
@@ -44,14 +43,6 @@ void RunInternalTests() // NOLINT(misc-use-internal-linkage)
 
         std::map<std::string, std::string> sourceFileMapEmpty;
         dncdbg::SourceFileMap::SetSourceFileMap(std::move(sourceFileMapEmpty));
-    }
-
-    // Test UTF-8 to uppercase
-    {
-        const std::string testString = dncdbg::ToUppercase("привет, hello, auf wiedersehen, grüße, καλημέρα");
-        assert(testString == std::string("ПРИВЕТ, HELLO, AUF WIEDERSEHEN, GRÜSSE, ΚΑΛΗΜΈΡΑ") ||
-               testString == std::string("ПРИВЕТ, HELLO, AUF WIEDERSEHEN, GRÜßE, ΚΑΛΗΜΈΡΑ") ||
-               testString == std::string("ПРИВЕТ, HELLO, AUF WIEDERSEHEN, GRÜẞE, ΚΑΛΗΜΈΡΑ"));
     }
 
     // Test base64 encoding and decoding

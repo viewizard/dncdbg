@@ -20,17 +20,15 @@ C:\Users\localuser\dncdbg\build> cmake .. -G "Visual Studio 18 2026"
 Option `-G` specifies which instance of Visual Studio should build the project.
 Note that the minimum requirement to build the debugger is **Visual Studio 2022**.
 
-If you want to run tests after a successful build, then you should add the following option:
-`-DCMAKE_INSTALL_PREFIX="$PWD.Path\..\bin"`
+If you want to run tests after a successful build, then you should add the following option: `-DCMAKE_INSTALL_PREFIX="$PWD.Path\..\bin"`
 
-Add your build type (`Release` or `Debug`), for example:
-`-DCMAKE_BUILD_TYPE=Release`
+Add your build type (`Release` or `Debug`), for example: `-DCMAKE_BUILD_TYPE=Release`
 
-To build with Address Sanitizer, add the option
-`-DASAN=1`
+To build with Address Sanitizer, add the option `-DASAN=1`
 
-To build with case-sensitive file name collision, add the option
-`-DCASE_SENSITIVE_FILENAME_COLLISION=1`
+To build and run unit tests, add the option `-DDNCDBG_UNIT_TESTS=ON`
+
+To build with case-sensitive file name collision, add the option `-DCASE_SENSITIVE_FILENAME_COLLISION=1`
 
 To compile and install, use the following command:
 

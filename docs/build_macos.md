@@ -33,25 +33,21 @@ user@build$ CC=clang CXX=clang++ cmake ..
 ```
 **Note:** If you have multiple versions of LLVM/Clang installed (e.g., via Homebrew), CMake will use the system-default AppleClang unless you provide a specific path.
 
-In order to run tests after a successful build, you need to add the option
-`-DCMAKE_INSTALL_PREFIX=$PWD/../bin`
+In order to run tests after a successful build, you need to add the option `-DCMAKE_INSTALL_PREFIX=$PWD/../bin`
 
-Add your build type (`Release` or `Debug`), for example:
-`-DCMAKE_BUILD_TYPE=Release`
+Add your build type (`Release` or `Debug`), for example: `-DCMAKE_BUILD_TYPE=Release`
 
 Optionally, you can specify the target architecture manually using `arm64` or `x86_64`. If not provided, the build system will automatically use your host architecture. Note that universal binaries are not recommended because the debugger requires a matching .NET SDK for the specific architecture. Example: `-DCMAKE_OSX_ARCHITECTURES=arm64`
 
-To build with Address Sanitizer, add the option
-`-DASAN=1`
+To build with Address Sanitizer, add the option `-DASAN=1`
 
-To build with Undefined Behavior Sanitizer, add the option
-`-DUBSAN=1`
+To build with Undefined Behavior Sanitizer, add the option `-DUBSAN=1`
 
-To build with case-sensitive file name collision, add the option
-`-DCASE_SENSITIVE_FILENAME_COLLISION=1`
+To build and run unit tests, add the option `-DDNCDBG_UNIT_TESTS=ON`
 
-In case you have long hang related to VBCSCompiler process don't exit at the end of the build after all binaries are installed, disable shared compilation:
-`UseSharedCompilation=false UseRearNodes=false`
+To build with case-sensitive file name collision, add the option `-DCASE_SENSITIVE_FILENAME_COLLISION=1`
+
+In case you have a long hang because the VBCSCompiler process doesn't exit at the end of the build after all binaries are installed, disable shared compilation: `UseSharedCompilation=false UseRearNodes=false`
 
 After configuration has finished, you can then build debugger:
 

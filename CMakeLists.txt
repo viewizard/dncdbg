@@ -322,3 +322,28 @@ add_subdirectory(third-party/miniz)
 add_subdirectory(third-party/tree-sitter)
 add_subdirectory(third-party/tree-sitter-c-sharp)
 add_subdirectory(src)
+
+#-----------------------------------------
+# Unit tests (GoogleTest, opt-in)
+#-----------------------------------------
+# Enable with: cmake -DDNCDBG_UNIT_TESTS=ON ...
+option(DNCDBG_UNIT_TESTS "Build GoogleTest unit tests" OFF)
+if(DNCDBG_UNIT_TESTS)
+    # Only the GoogleTest library is needed: skip GoogleMock and installation.
+    set(BUILD_GMOCK OFF)
+    set(INSTALL_GTEST OFF)
+    if(MSVC)
+        # The directory-scope compile options from third-party/diagnostics/eng/native/
+        # configurecompiler.cmake already contain /source-charset:utf-8, and googletest
+        # adds -utf-8 itself. MSVC rejects both together (D8016), so hide the inherited
+        # options while configuring googletest and restore them afterwards.
+        get_directory_property(DNCDBG_SAVED_COMPILE_OPTIONS COMPILE_OPTIONS)
+        set_directory_properties(PROPERTIES COMPILE_OPTIONS "")
+    endif()
+    add_subdirectory(third-party/googletest)
+    if(MSVC)
+        set_directory_properties(PROPERTIES COMPILE_OPTIONS "${DNCDBG_SAVED_COMPILE_OPTIONS}")
+    endif()
+    enable_testing()
+    add_subdirectory(unittests)
+endif()

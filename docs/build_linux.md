@@ -25,25 +25,21 @@ user@dncdbg$ cd build
 user@build$ CC=clang CXX=clang++ cmake ..
 ```
 
-In order to run tests after a successful build, you need to add the option
-`-DCMAKE_INSTALL_PREFIX=$PWD/../bin`
+In order to run tests after a successful build, you need to add the option `-DCMAKE_INSTALL_PREFIX=$PWD/../bin`
 
-Add your build type (`Release` or `Debug`), for example:
-`-DCMAKE_BUILD_TYPE=Release`
+Add your build type (`Release` or `Debug`), for example: `-DCMAKE_BUILD_TYPE=Release`
 
-To build with Address Sanitizer, add the option
-`-DASAN=1`
+To build with Address Sanitizer, add the option `-DASAN=1`
 
-To build with Undefined Behavior Sanitizer, add the option
-`-DUBSAN=1`
+To build with Undefined Behavior Sanitizer, add the option `-DUBSAN=1`
 
 To build with clang-tidy (note, the `clang-tidy` package must be installed), add the option `-DCLANG_TIDY=1`
 
-To build with cppcheck (note, the `cppcheck` package must be installed), add the option
-`-DCPPCHECK=1`
+To build with cppcheck (note, the `cppcheck` package must be installed), add the option `-DCPPCHECK=1`
 
-To build with case-sensitive file name collision, add the option
-`-DCASE_SENSITIVE_FILENAME_COLLISION=1`
+To build and run unit tests, add the option `-DDNCDBG_UNIT_TESTS=ON`
+
+To build with case-sensitive file name collision, add the option `-DCASE_SENSITIVE_FILENAME_COLLISION=1`
 
 After configuration has finished, you can then build debugger:
 
