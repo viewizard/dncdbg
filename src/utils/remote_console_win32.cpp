@@ -79,12 +79,12 @@ bool RemoteConsoleServer::CreateListener(uint32_t port)
         return false;
     }
 
-    const BOOL reuse = TRUE;
-    if (::setsockopt(s, SOL_SOCKET, SO_REUSEADDR,
-                     reinterpret_cast<const char *>(&reuse), sizeof(reuse)) == SOCKET_ERROR)
+    const BOOL exclusive = TRUE;
+    if (::setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE,
+                     reinterpret_cast<const char *>(&exclusive), sizeof(exclusive)) == SOCKET_ERROR)
     {
         // Non-fatal: continue.
-        LOGW(log << "RemoteConsoleServer: setsockopt(SO_REUSEADDR) failed, err=" << WSAGetLastError());
+        LOGW(log << "RemoteConsoleServer: setsockopt(SO_EXCLUSIVEADDRUSE) failed, err=" << WSAGetLastError());
     }
 
     sockaddr_in addr{};
