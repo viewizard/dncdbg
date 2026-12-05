@@ -1,3 +1,12 @@
+## [Unreleased]
+Upcoming changes compared to the previous version.
+
+#### Added
+- Added trimmed [googletest](https://github.com/google/googletest) sources v1.18.0.
+
+<br>
+<br>
+
 ## Version 1.4.0
 
 #### DAP

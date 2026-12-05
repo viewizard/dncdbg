@@ -49,6 +49,15 @@ The licenses below apply only to the corresponding third-party components. The p
 - **Copyright:** © 2013–2026 Niels Lohmann
 - **License text:** [`third-party/json/LICENSE.MIT`](third-party/json/LICENSE.MIT)
 
+## GoogleTest
+
+- **Project:** [GoogleTest](https://github.com/google/googletest)
+- **Included version:** `1.18.0` (includes GoogleMock)
+- **Included in:** [`third-party/googletest`](third-party/googletest/)
+- **License:** BSD 3-Clause License
+- **Copyright:** © 2008 Google Inc.
+- **License text:** [`third-party/googletest/LICENSE`](third-party/googletest/LICENSE)
+
 ## miniz
 
 - **Project:** [miniz](https://github.com/richgel999/miniz)
