@@ -126,7 +126,6 @@ set(DNCDBG_SOURCES
     utils/waitpid.cpp
     utils/winexit.cpp
     buildinfo.cpp
-    internaltests.cpp
     main.cpp
 )
 

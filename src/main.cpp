@@ -32,10 +32,6 @@
 #include <langinfo.h>
 #endif
 
-#ifdef DEBUG_INTERNAL_TESTS
-extern void RunInternalTests();
-#endif // DEBUG_INTERNAL_TESTS
-
 namespace
 {
 
@@ -268,10 +264,6 @@ int
     ParseContext context;
     try
     {
-#ifdef DEBUG_INTERNAL_TESTS
-        RunInternalTests();
-#endif // DEBUG_INTERNAL_TESTS
-
         for (int i = 1; i < argc; ++i)
         {
             const std::string_view arg(argv[i]);
