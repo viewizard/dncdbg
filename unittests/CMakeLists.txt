@@ -31,10 +31,16 @@ target_link_libraries(dncdbg_unittests PRIVATE
 if(WIN32)
     # Windows is built with MSVC only (clang is not supported on Windows).
     target_sources(dncdbg_unittests PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_server_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/winexit.cpp
+        utils/remote_server_win32_test.cpp
         utils/winexit_test.cpp
     )
+
+    # remote_server_win32.cpp uses Winsock (same library as the dncdbg target in src/CMakeLists.txt).
+    target_link_libraries(dncdbg_unittests PRIVATE ws2_32)
 
     # Fix issue with std::numeric_limits<T>::max() and std::max()
     target_compile_definitions(dncdbg_unittests PRIVATE NOMINMAX)
@@ -61,8 +67,11 @@ elseif(APPLE)
 
     target_sources(dncdbg_unittests PRIVATE
         ${PROJECT_SOURCE_DIR}/src/utils/kqueue.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_server_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_macos.mm
         utils/kqueue_test.cpp
+        utils/remote_server_unix_test.cpp
     )
 
     find_library(CORE_FOUNDATION_FRAMEWORK CoreFoundation REQUIRED)
@@ -85,8 +94,11 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(dncdbg_unittests PRIVATE Iconv::Iconv)
 
     target_sources(dncdbg_unittests PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_server_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/waitpid.cpp
+        utils/remote_server_unix_test.cpp
         utils/waitpid_test.cpp
     )
 
