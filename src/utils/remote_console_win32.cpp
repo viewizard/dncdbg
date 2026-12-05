@@ -12,6 +12,9 @@
 namespace dncdbg
 {
 
+// Receive timeout of the accepted client socket (see AcceptOne() and RecvBlocking()).
+constexpr DWORD kRecvPollIntervalMs = 100;
+
 // Static member definitions for WSA reference counting.
 std::mutex RemoteConsoleServer::s_wsaMutex;
 int RemoteConsoleServer::s_wsaRefCount = 0;
@@ -144,6 +147,15 @@ bool RemoteConsoleServer::AcceptOne()
         LOGW(log << "RemoteConsoleServer: setsockopt(TCP_NODELAY) failed, err=" << WSAGetLastError());
     }
 
+    // shutdown() is not guaranteed to wake a recv() that is already blocked on Windows, so the
+    // receive timeout makes recv() return periodically and RecvBlocking() re-checks the stop flag.
+    const DWORD recvTimeoutMs = kRecvPollIntervalMs;
+    if (::setsockopt(c, SOL_SOCKET, SO_RCVTIMEO,
+                     reinterpret_cast<const char *>(&recvTimeoutMs), sizeof(recvTimeoutMs)) == SOCKET_ERROR)
+    {
+        LOGW(log << "RemoteConsoleServer: setsockopt(SO_RCVTIMEO) failed, err=" << WSAGetLastError());
+    }
+
     m_client.store(c);
     return true;
 }
@@ -214,12 +226,22 @@ int RemoteConsoleServer::RecvBlocking(gsl::span<char> buffer)
     // recv() takes an int length, so the request is clamped to that range (as in SendAll()).
     constexpr size_t maxChunk = static_cast<size_t>(std::numeric_limits<int>::max());
     const int chunkSize = static_cast<int>(buffer.size() < maxChunk ? buffer.size() : maxChunk);
-    const int n = ::recv(client, buffer.data(), chunkSize, 0);
+    // A timeout only means that no data arrived within kRecvPollIntervalMs: keep waiting unless
+    // shutdown was requested. Any other error or a disconnect is reported to the caller.
+    int n = 0;
+    int err = 0;
+    do
+    {
+        n = ::recv(client, buffer.data(), chunkSize, 0);
+        err = (n == SOCKET_ERROR) ? WSAGetLastError() : 0;
+    }
+    while (n == SOCKET_ERROR && err == WSAETIMEDOUT && !m_stopRequested.load());
+
     if (n == SOCKET_ERROR)
     {
         if (!m_stopRequested.load())
         {
-            LOGE(log << "RemoteConsoleServer: recv() failed, err=" << WSAGetLastError());
+            LOGE(log << "RemoteConsoleServer: recv() failed, err=" << err);
         }
         return -1;
     }
