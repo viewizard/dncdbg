@@ -14,19 +14,6 @@ set(DNCDBG_UNIT_TEST_SOURCES
     utils/utftoupper_test.cpp
 )
 
-# Exactly one platform implementation of ToUppercase() is compiled in.
-if(WIN32)
-    list(APPEND DNCDBG_UNIT_TEST_SOURCES
-        ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_win32.cpp
-        ${PROJECT_SOURCE_DIR}/src/utils/winexit.cpp
-        utils/winexit_test.cpp
-    )
-elseif(APPLE)
-    list(APPEND DNCDBG_UNIT_TEST_SOURCES ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_macos.mm)
-else()
-    list(APPEND DNCDBG_UNIT_TEST_SOURCES ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_unix.cpp)
-endif()
-
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
 
 target_include_directories(dncdbg_unittests PRIVATE
@@ -34,28 +21,47 @@ target_include_directories(dncdbg_unittests PRIVATE
     ${PROJECT_SOURCE_DIR}/third-party
 )
 
-if(WIN32)
-    # Fix issue with std::numeric_limits<T>::max() and std::max()
-    target_compile_definitions(dncdbg_unittests PRIVATE NOMINMAX)
-endif()
-
-if(MSVC)
-    # The test sources contain non-ASCII string literals. Compile them as UTF-8
-    # (src/CMakeLists.txt sets this only for its own targets).
-    target_compile_options(dncdbg_unittests PRIVATE $<$<COMPILE_LANGUAGE:C,CXX>:/execution-charset:utf-8>)
-endif()
-
-if(APPLE)
-    find_library(CORE_FOUNDATION_FRAMEWORK CoreFoundation REQUIRED)
-    target_link_libraries(dncdbg_unittests PRIVATE
-        ${CORE_FOUNDATION_FRAMEWORK}
-    )
-endif()
-
 target_link_libraries(dncdbg_unittests PRIVATE
     miniz
     GTest::gtest_main
 )
+
+if(WIN32)
+    # Windows is built with MSVC only (clang is not supported on Windows).
+    target_sources(dncdbg_unittests PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_win32.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/winexit.cpp
+        utils/winexit_test.cpp
+    )
+
+    # Fix issue with std::numeric_limits<T>::max() and std::max()
+    target_compile_definitions(dncdbg_unittests PRIVATE NOMINMAX)
+
+    # The test sources contain non-ASCII string literals. Compile them as UTF-8
+    # (src/CMakeLists.txt sets this only for its own targets).
+    target_compile_options(dncdbg_unittests PRIVATE /execution-charset:utf-8)
+elseif(APPLE)
+    target_sources(dncdbg_unittests PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_macos.mm
+    )
+
+    find_library(CORE_FOUNDATION_FRAMEWORK CoreFoundation REQUIRED)
+    target_link_libraries(dncdbg_unittests PRIVATE
+        ${CORE_FOUNDATION_FRAMEWORK}
+    )
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_sources(dncdbg_unittests PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_unix.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/waitpid.cpp
+        utils/waitpid_test.cpp
+    )
+
+    # Same libraries as the dncdbg target: waitpid.cpp uses dlsym() and std::thread.
+    target_link_libraries(dncdbg_unittests PRIVATE
+        dl
+        pthread
+    )
+endif()
 
 add_test(NAME dncdbg_unittests COMMAND dncdbg_unittests)
 
