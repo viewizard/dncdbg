@@ -5,9 +5,11 @@
 # The sources under test are compiled directly into the test executable, so
 # they are listed here the same way as in src/CMakeLists.txt.
 set(DNCDBG_UNIT_TEST_SOURCES
+    ${PROJECT_SOURCE_DIR}/src/debuginfo/sourcefilemap.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/logger.cpp
-    utils/utftoupper_test.cpp
+    debuginfo/sourcefilemap_test.cpp
     third-party/base64_test.cpp
+    utils/utftoupper_test.cpp
 )
 
 # Exactly one platform implementation of ToUppercase() is compiled in.
