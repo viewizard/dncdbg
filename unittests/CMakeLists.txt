@@ -16,7 +16,11 @@ set(DNCDBG_UNIT_TEST_SOURCES
 
 # Exactly one platform implementation of ToUppercase() is compiled in.
 if(WIN32)
-    list(APPEND DNCDBG_UNIT_TEST_SOURCES ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_win32.cpp)
+    list(APPEND DNCDBG_UNIT_TEST_SOURCES
+        ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_win32.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/winexit.cpp
+        utils/winexit_test.cpp
+    )
 elseif(APPLE)
     list(APPEND DNCDBG_UNIT_TEST_SOURCES ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_macos.mm)
 else()
