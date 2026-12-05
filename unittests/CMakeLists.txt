@@ -42,7 +42,9 @@ if(WIN32)
     target_compile_options(dncdbg_unittests PRIVATE /execution-charset:utf-8)
 elseif(APPLE)
     target_sources(dncdbg_unittests PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/utils/kqueue.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_macos.mm
+        utils/kqueue_test.cpp
     )
 
     find_library(CORE_FOUNDATION_FRAMEWORK CoreFoundation REQUIRED)
