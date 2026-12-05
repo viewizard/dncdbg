@@ -4,6 +4,9 @@ Upcoming changes compared to the previous version.
 #### Added
 - Added trimmed [googletest](https://github.com/google/googletest) sources v1.18.0.
 
+#### Fixed
+- Fixed Windows `--server` hang when closing while waiting for client input.
+
 <br>
 <br>
 
