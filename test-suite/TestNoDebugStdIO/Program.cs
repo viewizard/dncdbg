@@ -43,6 +43,7 @@ class Program
                 if (isWindows)
                     endLine = "\r\n";
 
+                System.Threading.Thread.Sleep(500);
                 Context Context = (Context)context;
                 Context.FailedOutputEventCheck(@"__FILE__:__LINE__", "stderr", "test stdout" + endLine, getNewEvents: true);
                 Context.FailedOutputEventCheck(@"__FILE__:__LINE__", "stdout", "test stderr" + endLine, getNewEvents: true);
