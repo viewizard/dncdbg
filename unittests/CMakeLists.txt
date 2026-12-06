@@ -7,11 +7,13 @@
 set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debuginfo/sourcefilemap.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/logger.cpp
+    ${PROJECT_SOURCE_DIR}/src/utils/print.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/utf.cpp
     debuginfo/sourcefilemap_test.cpp
     third-party/base64_test.cpp
     third-party/json_test.cpp
     third-party/miniz_test.cpp
+    utils/print_test.cpp
     utils/utf_test.cpp
     utils/utftoupper_test.cpp
 )
