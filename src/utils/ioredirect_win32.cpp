@@ -466,14 +466,11 @@ void IORedirect::RestoreStdFiles(SavedStdFiles &saved)
     fflush(stdout);
     fflush(stderr);
 
-    // Restore Win32 standard handles.
-    SetStdHandle(STD_INPUT_HANDLE, saved.origStdin);
-    SetStdHandle(STD_OUTPUT_HANDLE, saved.origStdout);
-    SetStdHandle(STD_ERROR_HANDLE, saved.origStderr);
-
-    // Restore the C runtime file descriptors. _dup2() closes the descriptors that
-    // stdin, stdout and stderr currently use, which releases the pipe duplicates.
-    // The saved copies are closed once they have been duplicated back.
+    // Restore the C runtime file descriptors first. _dup2() closes the descriptors that
+    // stdin, stdout and stderr currently use, which releases the pipe duplicates. The saved
+    // copies are closed once they have been duplicated back.
+    // _dup2() also rebinds the Win32 standard handles to the CRT descriptors, so the Win32
+    // handles are restored afterwards and end up holding the original handle values.
     const int stdinFd = _fileno(stdin);
     const int stdoutFd = _fileno(stdout);
     const int stderrFd = _fileno(stderr);
@@ -505,6 +502,11 @@ void IORedirect::RestoreStdFiles(SavedStdFiles &saved)
         _close(saved.origStderrFd);
         saved.origStderrFd = -1;
     }
+
+    // Restore Win32 standard handles.
+    SetStdHandle(STD_INPUT_HANDLE, saved.origStdin);
+    SetStdHandle(STD_OUTPUT_HANDLE, saved.origStdout);
+    SetStdHandle(STD_ERROR_HANDLE, saved.origStderr);
 }
 
 } // namespace dncdbg
