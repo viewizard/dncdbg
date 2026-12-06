@@ -6,6 +6,7 @@
 # they are listed here the same way as in src/CMakeLists.txt.
 set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debuginfo/sourcefilemap.cpp
+    ${PROJECT_SOURCE_DIR}/src/utils/ioredirect.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/logger.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/print.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/utf.cpp
@@ -13,6 +14,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     third-party/base64_test.cpp
     third-party/json_test.cpp
     third-party/miniz_test.cpp
+    utils/ioredirect_test.cpp
     utils/logger_test.cpp
     utils/memorybuffer_test.cpp
     utils/print_test.cpp
@@ -41,9 +43,11 @@ if(WIN32)
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/platform_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server_win32.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/ioredirect_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/memorybuffer_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/winexit.cpp
+        utils/ioredirect_win32_test.cpp
         utils/logger_win32_test.cpp
         utils/memorybuffer_win32_test.cpp
         utils/platform_win32_test.cpp
@@ -79,6 +83,7 @@ elseif(APPLE)
     target_link_libraries(dncdbg_unittests PRIVATE Iconv::Iconv)
 
     target_sources(dncdbg_unittests PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/utils/ioredirect_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/kqueue.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/memorybuffer_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/platform_unix.cpp
@@ -87,6 +92,7 @@ elseif(APPLE)
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_macos.mm
+        utils/ioredirect_unix_test.cpp
         utils/kqueue_test.cpp
         utils/logger_unix_test.cpp
         utils/memorybuffer_unix_test.cpp
@@ -115,6 +121,7 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(dncdbg_unittests PRIVATE Iconv::Iconv)
 
     target_sources(dncdbg_unittests PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/utils/ioredirect_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_console.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_console_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
@@ -123,6 +130,7 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/waitpid.cpp
+        utils/ioredirect_unix_test.cpp
         utils/logger_unix_test.cpp
         utils/memorybuffer_unix_test.cpp
         utils/platform_unix_test.cpp

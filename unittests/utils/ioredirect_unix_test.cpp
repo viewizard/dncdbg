@@ -1,0 +1,436 @@
+// Copyright (c) 2026 Mikhail Kurinnoi
+// Distributed under the MIT License.
+// See the LICENSE file in the project root for more information.
+
+// IORedirect behavior of the POSIX implementation (macOS and Linux). The tests start real child processes
+// (/bin/sh) inside Exec(), so the pipes are checked the way the debugger uses them.
+#if defined(__APPLE__) || defined(__linux__)
+
+#include "utils/ioredirect.h"
+#include "ioredirect_test_util.h"
+#include <gtest/gtest.h>
+#include <sys/resource.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#include <algorithm>
+#include <array>
+#include <cerrno>
+#include <chrono>
+#include <atomic>
+#include <csignal>
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <system_error>
+#include <thread>
+
+namespace
+{
+
+using dncdbg::IORedirect;
+using ioredirect_test::AsBytes;
+using ioredirect_test::kOutputTimeout;
+using ioredirect_test::kResetTimeout;
+using ioredirect_test::OutputRecorder;
+using ioredirect_test::RecordOutput;
+using ioredirect_test::StreamType;
+using ioredirect_test::WaitUntil;
+using ioredirect_test::WriteStdoutBytes;
+
+constexpr std::chrono::milliseconds kChildExitTimeout{10000};
+// Must match the size of the worker read buffer in IORedirect (readBufferSize).
+constexpr std::size_t kMaxReadChunkSize = 16384;
+
+// Returns the elapsed time of the call, so that tests can check that a call does not block.
+template <typename Callable>
+std::chrono::milliseconds ElapsedTime(Callable callable)
+{
+    const auto start = std::chrono::steady_clock::now();
+    callable();
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
+}
+
+// Starts `/bin/sh -c <script>`. Must be called from the function passed to IORedirect::Exec(), where the
+// standard streams refer to the pipes, so the child inherits them. The argument vector is prepared before
+// fork(), because only async-signal-safe calls are allowed in the child.
+pid_t StartShell(const char *script)
+{
+    const char *shell = "/bin/sh";
+    std::array<char *, 4> argv{const_cast<char *>(shell), const_cast<char *>("-c"), const_cast<char *>(script),
+                               nullptr};
+
+    const pid_t pid = ::fork();
+    if (pid == -1)
+    {
+        throw std::system_error(errno, std::system_category(), "fork() failed");
+    }
+    if (pid == 0)
+    {
+        ::execv(shell, argv.data());
+        ::_exit(127); // Reached only if exec failed.
+    }
+    return pid;
+}
+
+// Owns a child process started by StartShell(). A child that is still running is killed and reaped on
+// destruction, so a failing test does not leave processes behind.
+class ShellChild
+{
+  public:
+
+    explicit ShellChild(pid_t pid) noexcept
+        : pid_(pid)
+    {
+    }
+
+    ShellChild(const ShellChild &) = delete;
+    ShellChild &operator=(const ShellChild &) = delete;
+    ShellChild(ShellChild &&) = delete;
+    ShellChild &operator=(ShellChild &&) = delete;
+
+    ~ShellChild()
+    {
+        if (pid_ != -1)
+        {
+            ::kill(pid_, SIGKILL);
+            int status = 0;
+            while (::waitpid(pid_, &status, 0) == -1 && errno == EINTR)
+            {
+            }
+        }
+    }
+
+    // Kills the child without reaping it, so the destructor still performs the wait.
+    void Kill() const noexcept
+    {
+        if (pid_ != -1)
+        {
+            ::kill(pid_, SIGKILL);
+        }
+    }
+
+    // Waits until the child has exited and stores its wait status. Returns false on timeout.
+    bool WaitForExit(int &status, std::chrono::milliseconds timeout)
+    {
+        pid_t result = 0;
+        const bool exited = WaitUntil(
+            [this, &status, &result] {
+                do
+                {
+                    result = ::waitpid(pid_, &status, WNOHANG);
+                } while (result == -1 && errno == EINTR);
+                return result != 0;
+            },
+            timeout);
+
+        if (exited && result == pid_)
+        {
+            pid_ = -1; // Reaped: the destructor must not touch the PID any more.
+            return true;
+        }
+        return false;
+    }
+
+  private:
+
+    pid_t pid_;
+};
+
+// Runs `script` as a child of a new redirection session.
+ShellChild ExecShell(IORedirect &redirect, const char *script)
+{
+    pid_t pid = -1;
+    redirect.Exec([&pid, script] { pid = StartShell(script); });
+    return ShellChild(pid);
+}
+
+// Lowers the soft limit of open file descriptors and restores the previous limit on destruction.
+class ScopedFdLimit
+{
+  public:
+
+    explicit ScopedFdLimit(rlim_t softLimit)
+    {
+        if (::getrlimit(RLIMIT_NOFILE, &saved_) != 0)
+        {
+            throw std::system_error(errno, std::system_category(), "getrlimit() failed");
+        }
+
+        rlimit lowered = saved_;
+        lowered.rlim_cur = softLimit;
+        if (::setrlimit(RLIMIT_NOFILE, &lowered) != 0)
+        {
+            throw std::system_error(errno, std::system_category(), "setrlimit() failed");
+        }
+    }
+
+    ~ScopedFdLimit()
+    {
+        static_cast<void>(::setrlimit(RLIMIT_NOFILE, &saved_));
+    }
+
+    ScopedFdLimit(const ScopedFdLimit &) = delete;
+    ScopedFdLimit &operator=(const ScopedFdLimit &) = delete;
+    ScopedFdLimit(ScopedFdLimit &&) = delete;
+    ScopedFdLimit &operator=(ScopedFdLimit &&) = delete;
+
+  private:
+
+    rlimit saved_{};
+};
+
+class IORedirectUnixTest : public ::testing::Test
+{
+  protected:
+
+    void SetUp() override
+    {
+        recorder_ = std::make_shared<OutputRecorder>();
+    }
+
+    std::shared_ptr<OutputRecorder> recorder_;
+};
+
+// ---------------------------------------------------------------------------
+// Child process output.
+// ---------------------------------------------------------------------------
+
+TEST_F(IORedirectUnixTest, ChildStdoutIsDeliveredToStdoutCallback)
+{
+    IORedirect redirect(RecordOutput(recorder_));
+    ShellChild child = ExecShell(redirect, "printf hello");
+
+    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 5, kOutputTimeout));
+    int status = 0;
+    ASSERT_TRUE(child.WaitForExit(status, kChildExitTimeout));
+    ASSERT_TRUE(WIFEXITED(status));
+    EXPECT_EQ(WEXITSTATUS(status), 0);
+    EXPECT_EQ(recorder_->Stdout(), "hello");
+    EXPECT_TRUE(recorder_->Stderr().empty());
+}
+
+TEST_F(IORedirectUnixTest, ChildStderrIsDeliveredToStderrCallback)
+{
+    IORedirect redirect(RecordOutput(recorder_));
+    ShellChild child = ExecShell(redirect, "printf oops 1>&2");
+
+    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stderr, 4, kOutputTimeout));
+    int status = 0;
+    ASSERT_TRUE(child.WaitForExit(status, kChildExitTimeout));
+    EXPECT_EQ(recorder_->Stderr(), "oops");
+    EXPECT_TRUE(recorder_->Stdout().empty());
+}
+
+TEST_F(IORedirectUnixTest, ChildStdoutAndStderrAreKeptSeparate)
+{
+    IORedirect redirect(RecordOutput(recorder_));
+    ShellChild child = ExecShell(redirect, "printf out; printf err 1>&2");
+
+    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 3, kOutputTimeout));
+    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stderr, 3, kOutputTimeout));
+    int status = 0;
+    ASSERT_TRUE(child.WaitForExit(status, kChildExitTimeout));
+    EXPECT_EQ(recorder_->Stdout(), "out");
+    EXPECT_EQ(recorder_->Stderr(), "err");
+}
+
+TEST_F(IORedirectUnixTest, ChildInheritsPipeEndsAsStandardStreams)
+{
+    IORedirect redirect(RecordOutput(recorder_));
+    // The child reports success on stdout only if all three standard descriptors are pipes.
+    ShellChild child = ExecShell(redirect, "[ -p /dev/fd/0 ] && [ -p /dev/fd/1 ] && [ -p /dev/fd/2 ] && printf pipes");
+
+    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 5, kOutputTimeout));
+    int status = 0;
+    ASSERT_TRUE(child.WaitForExit(status, kChildExitTimeout));
+    EXPECT_EQ(recorder_->Stdout(), "pipes");
+}
+
+// ---------------------------------------------------------------------------
+// Child process input.
+// ---------------------------------------------------------------------------
+
+TEST_F(IORedirectUnixTest, WriteStdinIsReadByChildAndCloseStdinSignalsEof)
+{
+    IORedirect redirect(RecordOutput(recorder_));
+    ShellChild child = ExecShell(redirect, "exec cat");
+
+    const std::string input = "line one\nline two\n";
+    EXPECT_EQ(redirect.WriteStdin(AsBytes(input)), static_cast<int>(input.size()));
+    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, input.size(), kOutputTimeout));
+    redirect.CloseStdin();
+
+    // cat exits only after it reads EOF, so this also checks that the parent's copy of the stdin
+    // write end did not leak into the child.
+    int status = 0;
+    ASSERT_TRUE(child.WaitForExit(status, kChildExitTimeout));
+    ASSERT_TRUE(WIFEXITED(status));
+    EXPECT_EQ(WEXITSTATUS(status), 0);
+    EXPECT_EQ(recorder_->Stdout(), input);
+}
+
+TEST_F(IORedirectUnixTest, WriteStdinAfterChildExitReturnsError)
+{
+    IORedirect redirect(RecordOutput(recorder_));
+    ShellChild child = ExecShell(redirect, "exit 0");
+
+    int status = 0;
+    ASSERT_TRUE(child.WaitForExit(status, kChildExitTimeout));
+
+    // The read end is gone, so the write fails with EPIPE (SIGPIPE is ignored by the implementation).
+    EXPECT_EQ(redirect.WriteStdin(AsBytes("data")), -1);
+}
+
+TEST_F(IORedirectUnixTest, LargeStdinIsEchoedWithoutDeadlock)
+{
+    IORedirect redirect(RecordOutput(recorder_));
+    ShellChild child = ExecShell(redirect, "exec cat");
+
+    // 256 KiB is larger than the pipe buffer, so WriteStdin() blocks until cat reads the data. The echoed
+    // output must be drained concurrently, otherwise both sides would wait forever.
+    std::string input(256 * 1024, '\0');
+    for (std::size_t i = 0; i < input.size(); ++i)
+    {
+        input[i] = static_cast<char>('a' + (i % 26));
+    }
+
+    EXPECT_EQ(redirect.WriteStdin(AsBytes(input)), static_cast<int>(input.size()));
+    redirect.CloseStdin();
+
+    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, input.size(), kOutputTimeout));
+    int status = 0;
+    ASSERT_TRUE(child.WaitForExit(status, kChildExitTimeout));
+    EXPECT_TRUE(recorder_->Stdout() == input) << "echoed data differs from the data written to stdin";
+}
+
+// ---------------------------------------------------------------------------
+// Large output, exit status and Reset().
+// ---------------------------------------------------------------------------
+
+TEST_F(IORedirectUnixTest, LargeOutputIsDeliveredInChunksWithoutLoss)
+{
+    constexpr std::size_t kSize = 300000;
+    IORedirect redirect(RecordOutput(recorder_));
+    ShellChild child = ExecShell(redirect, "head -c 300000 /dev/zero | tr '\\0' x");
+
+    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, kSize, kOutputTimeout));
+    int status = 0;
+    ASSERT_TRUE(child.WaitForExit(status, kChildExitTimeout));
+
+    const std::string output = recorder_->Stdout();
+    EXPECT_EQ(output.size(), kSize);
+    EXPECT_TRUE(std::all_of(output.begin(), output.end(), [](char c) { return c == 'x'; }));
+    // The data does not fit into one read, so it must arrive in several chunks, none larger than the buffer.
+    EXPECT_GT(recorder_->CallbackCount(), 1U);
+    EXPECT_LE(recorder_->MaxChunkSize(), kMaxReadChunkSize);
+}
+
+TEST_F(IORedirectUnixTest, ChildExitStatusIsReturnedAndResetIsPrompt)
+{
+    IORedirect redirect(RecordOutput(recorder_));
+    ShellChild child = ExecShell(redirect, "exit 42");
+
+    int status = 0;
+    ASSERT_TRUE(child.WaitForExit(status, kChildExitTimeout));
+    ASSERT_TRUE(WIFEXITED(status));
+    EXPECT_EQ(WEXITSTATUS(status), 42);
+
+    // The child has exited, so its pipe ends are closed and the workers finish at EOF.
+    const auto elapsed = ElapsedTime([&redirect] { redirect.Reset(); });
+    EXPECT_LT(elapsed, kResetTimeout);
+}
+
+TEST_F(IORedirectUnixTest, ResetDoesNotWaitForChildHoldingPipesOpen)
+{
+    IORedirect redirect(RecordOutput(recorder_));
+    // The child keeps running with its stdout/stderr open, so the workers would block in read() forever
+    // without the wakeup. Reset() must still return promptly.
+    ShellChild child = ExecShell(redirect, "exec sleep 600");
+
+    const auto elapsed = ElapsedTime([&redirect] { redirect.Reset(); });
+
+    EXPECT_LT(elapsed, kResetTimeout);
+}
+
+TEST_F(IORedirectUnixTest, ExecReplacesSessionWhoseChildHoldsPipesOpen)
+{
+    IORedirect redirect(RecordOutput(recorder_));
+    ShellChild blocked = ExecShell(redirect, "exec sleep 600");
+
+    // The second Exec() must finish the first session without waiting for the blocked child.
+    const auto elapsed = ElapsedTime([&redirect] { redirect.Exec([] { WriteStdoutBytes("next"); }); });
+    EXPECT_LT(elapsed, kResetTimeout);
+
+    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 4, kOutputTimeout));
+    EXPECT_EQ(recorder_->Stdout(), "next");
+}
+
+TEST_F(IORedirectUnixTest, DestructorDoesNotWaitForChildHoldingPipesOpen)
+{
+    // The child outlives the IORedirect object. Its PID is wrapped in ShellChild right after the scope,
+    // so the child is killed and reaped when the test ends.
+    pid_t pid = -1;
+    {
+        IORedirect redirect(RecordOutput(recorder_));
+        redirect.Exec([&pid] { pid = StartShell("exec sleep 600"); });
+    }
+    ShellChild child(pid);
+
+    // Reaching this point means the destructor returned: nothing waits for the child.
+    int status = 0;
+    EXPECT_FALSE(child.WaitForExit(status, std::chrono::milliseconds{1}));
+}
+
+// ---------------------------------------------------------------------------
+// Failure paths.
+// ---------------------------------------------------------------------------
+
+TEST_F(IORedirectUnixTest, ExecDoesNotCallFunctionWhenPipesCannotBeCreated)
+{
+    // With no free descriptor left, pipe() fails, so the session cannot start and func must not run.
+    // Descriptors 0-2 are already open, so a soft limit of 3 leaves no free descriptor for the new pipes.
+    IORedirect redirect(RecordOutput(recorder_));
+    bool called = false;
+
+    {
+        const ScopedFdLimit limit(3);
+        redirect.Exec([&called] { called = true; });
+    }
+
+    EXPECT_FALSE(called);
+    // The object is still usable after the failed session.
+    EXPECT_EQ(redirect.WriteStdin(AsBytes("data")), 0);
+}
+
+// ---------------------------------------------------------------------------
+// Blocked stdin writes.
+// ---------------------------------------------------------------------------
+
+TEST_F(IORedirectUnixTest, ResetDoesNotWaitForStdinWriteBlockedByChild)
+{
+    IORedirect redirect(RecordOutput(recorder_));
+    // The child never reads its stdin, so the write below blocks once the pipe buffer is full.
+    ShellChild child = ExecShell(redirect, "exec sleep 600");
+
+    const std::string input(1024 * 1024, 'x');
+    std::thread writer([&redirect, &input] { static_cast<void>(redirect.WriteStdin(AsBytes(input))); });
+    // The write cannot be observed while it is blocked, so a short pause lets the writer fill the pipe.
+    std::this_thread::sleep_for(std::chrono::milliseconds{200});
+
+    std::atomic<bool> resetDone{false};
+    std::thread resetter([&redirect, &resetDone] {
+        redirect.Reset();
+        resetDone = true;
+    });
+    const bool finished = WaitUntil([&resetDone] { return resetDone.load(); }, kResetTimeout);
+    EXPECT_TRUE(finished) << "Reset() is blocked by a stdin write that waits for the child";
+
+    // Killing the child closes its stdin read end, so the blocked write fails and the threads can finish.
+    child.Kill();
+    writer.join();
+    resetter.join();
+}
+
+} // namespace
+
+#endif // defined(__APPLE__) || defined(__linux__)
