@@ -9,6 +9,7 @@ Upcoming changes compared to the previous version.
 - Fixed Windows debugger ports being shared with other processes by using exclusive socket binding.
 - Fixed Windows remote console hang when closing while a client is connected and idle.
 - Fixed log messages being affected by stream formatting left by a previous message (for example, `std::hex`, `std::setw`, `std::setfill` or `std::setprecision`), since the log stream is shared by all messages.
+- Fixed the debugger hanging on stdin write or session reset (`Reset()`, `Exec()` or destruction of `IORedirect`) when the child process does not read its stdin: the stdin write is now interruptible on macOS and Linux.
 
 <br>
 <br>

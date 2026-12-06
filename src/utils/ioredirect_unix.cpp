@@ -89,7 +89,69 @@ int IORedirect::ReadPipe(PipeHandle handle, char *buffer, size_t size)
     return static_cast<int>(result); // 0 means EOF
 }
 
-// Write to a pipe. Returns number of bytes written, -1 on error.
+// Make the debugger-side write end of the stdin pipe non-blocking, so that write() never blocks
+// and every wait goes through WaitWritable(). The child-side ends are not changed.
+bool IORedirect::SetNonBlocking(PipeHandle handle)
+{
+    const int flags = ::fcntl(handle, F_GETFL); // NOLINT(cppcoreguidelines-pro-type-vararg)
+    if (flags < 0)
+    {
+        LOGE(log << "IORedirect::SetNonBlocking: fcntl(F_GETFL) failed, errno=" << errno);
+        return false;
+    }
+
+    if (::fcntl(handle, F_SETFL, flags | O_NONBLOCK) < 0) // NOLINT(cppcoreguidelines-pro-type-vararg)
+    {
+        LOGE(log << "IORedirect::SetNonBlocking: fcntl(F_SETFL) failed, errno=" << errno);
+        return false;
+    }
+
+    return true;
+}
+
+// Wait until the pipe accepts data or the wakeup is signaled. Returns true if the pipe is writable.
+// A write to a full pipe blocks until the child reads, so the wait must be interruptible: otherwise a child
+// that never reads its stdin would keep WriteStdin() (and the mutex it holds) blocked forever.
+bool IORedirect::WaitWritable(PipeHandle handle)
+{
+    std::array<pollfd, 2> fds{};
+    fds.at(0).fd = handle;
+    fds.at(0).events = POLLOUT;
+    fds.at(1).fd = m_wakeupRead;
+    fds.at(1).events = POLLIN;
+
+    const auto count = static_cast<nfds_t>(fds.size());
+    constexpr int noTimeout = -1; // Block until the pipe is writable or the wakeup is signaled.
+
+    while (!m_stopWorkers.load())
+    {
+        const int result = ::poll(fds.data(), count, noTimeout);
+        if (result < 0)
+        {
+            if (errno == EINTR)
+            {
+                continue;
+            }
+            LOGE(log << "IORedirect::WaitWritable: poll() failed, errno=" << errno);
+            return false;
+        }
+
+        if (fds.at(1).revents != 0)
+        {
+            return false; // Reset() signaled the stop.
+        }
+
+        if (fds.at(0).revents != 0)
+        {
+            // Writable, or an error/hangup (POLLERR/POLLHUP): write() reports which one it is.
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// Write to a pipe. Returns number of bytes written, -1 on error or when the session is being stopped.
 int IORedirect::WritePipe(PipeHandle handle, const char *buffer, size_t size)
 {
     size_t totalWritten = 0;
@@ -97,6 +159,11 @@ int IORedirect::WritePipe(PipeHandle handle, const char *buffer, size_t size)
     // Write all data, handling partial writes.
     while (totalWritten < size)
     {
+        if (!WaitWritable(handle))
+        {
+            return -1; // The session is being stopped, or the wait failed.
+        }
+
         const ssize_t result = ::write(handle, buffer + totalWritten, size - totalWritten);
         if (result < 0)
         {

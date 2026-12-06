@@ -186,7 +186,7 @@ class IORedirect
     static void ClosePipe(PipeHandle &handle);
 
     // Write to a pipe. Returns number of bytes written, -1 on error.
-    static int WritePipe(PipeHandle handle, const char *buffer, size_t size);
+    int WritePipe(PipeHandle handle, const char *buffer, size_t size);
 
     // Set whether a pipe handle is inheritable by child processes.
     static bool SetInheritable(PipeHandle handle, bool inheritable);
@@ -212,6 +212,13 @@ class IORedirect
     // Wait until the pipe is readable or the wakeup is signaled. Returns true if
     // data is available. Never blocks after Reset() has signaled the wakeup.
     bool WaitReadable(PipeHandle handle);
+
+    // Wait until the pipe is writable or the wakeup is signaled. Returns true if data can be written.
+    // Never blocks after Reset() has signaled the wakeup.
+    bool WaitWritable(PipeHandle handle);
+
+    // Make a pipe handle non-blocking, so that writes never block the calling thread.
+    static bool SetNonBlocking(PipeHandle handle);
 
     // Read from a pipe. Returns number of bytes read, 0 on EOF, -1 on error.
     int ReadPipe(PipeHandle handle, char *buffer, size_t size);

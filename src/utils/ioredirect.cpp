@@ -134,6 +134,16 @@ void IORedirect::Exec(FunctionRef<void()> func)
         return;
     }
 
+#ifdef FEATURE_PAL
+    // A blocked write to stdin must be interruptible by Reset(), so the debugger-side end is non-blocking.
+    if (!SetNonBlocking(m_stdinWrite))
+    {
+        LOGE(log << "IORedirect: failed to make the stdin pipe non-blocking");
+        Reset();
+        return;
+    }
+#endif // FEATURE_PAL
+
     // Redirect the standard streams of this process to the child-side pipe ends,
     // so the child process inherits them.
     SavedStdFiles saved = RedirectStdFiles(m_stdinRead, m_stdoutWrite, m_stderrWrite);
