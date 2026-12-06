@@ -14,6 +14,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     third-party/base64_test.cpp
     third-party/json_test.cpp
     third-party/miniz_test.cpp
+    utils/int_to_string_test.cpp
     utils/ioredirect_test.cpp
     utils/logger_test.cpp
     utils/memorybuffer_test.cpp
