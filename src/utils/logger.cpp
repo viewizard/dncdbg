@@ -197,6 +197,9 @@ void Logger::LogPrint(LogLevel level, const char *file, int line, const char *fu
     // Suffix written after the function name and before the user-provided message.
     static constexpr std::string_view funcSuffix("() > ");
 
+    // Default precision of a newly opened std::ofstream, restored before each message.
+    static constexpr std::streamsize defaultPrecision = 6;
+
     if (!IsEnabled(level))
     {
         return;
@@ -264,6 +267,11 @@ void Logger::LogPrint(LogLevel level, const char *file, int line, const char *fu
 
     logStream.write(func, static_cast<std::streamsize>(std::strlen(func)));
     logStream.write(funcSuffix.data(), static_cast<std::streamsize>(funcSuffix.size()));
+
+    logStream.flags(std::ios_base::skipws | std::ios_base::dec);
+    logStream.width(0);
+    logStream.fill(' ');
+    logStream.precision(defaultPrecision);
 
     cb(logStream);
 
