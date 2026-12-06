@@ -981,6 +981,6 @@ TEST_F(RemoteConsoleTest, CloseConcurrentWithSendDataDoesNotHang)
     EXPECT_FALSE(server.SendData(AsSpan("after")));
 }
 
-}  // namespace
+} // namespace
 
-#endif  // defined(__APPLE__) || defined(__linux__)
+#endif // defined(__APPLE__) || defined(__linux__)

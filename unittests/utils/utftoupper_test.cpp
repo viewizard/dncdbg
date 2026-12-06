@@ -17,6 +17,7 @@ namespace
 class ToUppercaseTest : public ::testing::Test
 {
   protected:
+
     void SetUp() override
     {
 #if defined(FEATURE_PAL) && !defined(__APPLE__)
@@ -41,6 +42,7 @@ class ToUppercaseTest : public ::testing::Test
 
 #if defined(FEATURE_PAL) && !defined(__APPLE__)
   private:
+
     std::string previousLocale;
 #endif
 };

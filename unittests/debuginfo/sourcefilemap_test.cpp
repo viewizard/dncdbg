@@ -14,6 +14,7 @@ namespace
 class SourceFileMapTest : public ::testing::Test
 {
   protected:
+
     void SetUp() override
     {
         dncdbg::SourceFileMap::SetSourceFileMap({});

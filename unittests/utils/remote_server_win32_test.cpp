@@ -763,4 +763,3 @@ TEST_F(RemoteServerTest, RequestResponseRoundTripUsesHeaderAndBodyFraming)
 } // namespace
 
 #endif // _WIN32
-

@@ -90,6 +90,7 @@ std::wstring GetCurrentExecutablePath()
 class ChildProcess
 {
   public:
+
     explicit ChildProcess(const std::wstring &mode)
     {
         std::wstring commandLine = L"\"" + GetCurrentExecutablePath() + L"\" " + std::wstring(kChildSwitch) + mode;
@@ -151,6 +152,7 @@ class ChildProcess
     }
 
   private:
+
     PROCESS_INFORMATION processInfo_{};
 };
 
@@ -159,6 +161,7 @@ class ChildProcess
 class ExitRecorder
 {
   public:
+
     void Record(int exitCode)
     {
         {
@@ -181,6 +184,7 @@ class ExitRecorder
     }
 
   private:
+
     mutable std::mutex mutex_;
     std::condition_variable condition_;
     std::vector<int> exitCodes_;
@@ -194,6 +198,7 @@ std::function<void(int)> RecordTo(const std::shared_ptr<ExitRecorder> &recorder)
 class WinExitTest : public ::testing::Test
 {
   protected:
+
     void TearDown() override
     {
         // Stop tracking before the children are destroyed, so that no callback runs afterwards.
@@ -208,6 +213,7 @@ class WinExitTest : public ::testing::Test
     }
 
   private:
+
     std::vector<std::unique_ptr<ChildProcess>> children_;
 };
 
