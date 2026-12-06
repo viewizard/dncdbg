@@ -21,7 +21,7 @@ namespace dncdbg
 template <typename T>
 void AppendInteger(std::string &out, T value)
 {
-    static_assert(std::is_integral_v<T>, "AppendInteger() requires an integral type");
+    static_assert(std::is_integral_v<T> && !std::is_same_v<T, bool>, "AppendInteger() requires an integral type other than bool");
     constexpr std::size_t maxChars = static_cast<std::size_t>(std::numeric_limits<T>::digits10) + 2;
     std::array<char, maxChars> buffer{};
     const auto conv = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value);
