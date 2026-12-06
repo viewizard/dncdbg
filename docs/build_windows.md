@@ -26,7 +26,7 @@ Add your build type (`Release` or `Debug`), for example: `-DCMAKE_BUILD_TYPE=Rel
 
 To build with Address Sanitizer, add the option `-DASAN=1`
 
-To build and run unit tests, add the option `-DDNCDBG_UNIT_TESTS=ON`
+To build unit tests, add the option `-DDNCDBG_UNIT_TESTS=ON`
 
 To build with case-sensitive file name collision, add the option `-DCASE_SENSITIVE_FILENAME_COLLISION=1`
 

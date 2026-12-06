@@ -119,19 +119,3 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 add_test(NAME dncdbg_unittests COMMAND dncdbg_unittests)
-
-# Run the unit tests automatically as part of the default (ALL) build. The
-# executable is run directly rather than through ctest: ctest started inside a
-# make build connects to make's jobserver and breaks parallel (-jN) builds.
-# If any test fails, the test executable returns a non-zero exit code and the
-# build fails.
-add_custom_target(dncdbg_unittests_run ALL
-    COMMAND dncdbg_unittests
-    COMMENT "Running dncdbg unit tests..."
-    VERBATIM
-)
-add_dependencies(dncdbg_unittests_run dncdbg_unittests)
-
-# Run the tests only after the main project is built, not in the middle of the
-# build. The dependencies make the target wait for these targets to finish.
-add_dependencies(dncdbg_unittests_run dncdbg dbgshim)

@@ -37,7 +37,7 @@ To build with clang-tidy (note, the `clang-tidy` package must be installed), add
 
 To build with cppcheck (note, the `cppcheck` package must be installed), add the option `-DCPPCHECK=1`
 
-To build and run unit tests, add the option `-DDNCDBG_UNIT_TESTS=ON`
+To build unit tests, add the option `-DDNCDBG_UNIT_TESTS=ON`
 
 To build with case-sensitive file name collision, add the option `-DCASE_SENSITIVE_FILENAME_COLLISION=1`
 
