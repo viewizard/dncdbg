@@ -1094,13 +1094,13 @@ HRESULT StartDebugSession()
 
     switch (GetStartMethod())
     {
-    case StartMethod::Launch:
-        return LaunchProcess(GetExecPath(), GetExecArgs());
-    case StartMethod::Attach:
-        return AttachToProcess();
-    default:
-        assert(false);
-        return E_FAIL;
+        case StartMethod::Launch:
+            return LaunchProcess(GetExecPath(), GetExecArgs());
+        case StartMethod::Attach:
+            return AttachToProcess();
+        default:
+            assert(false);
+            return E_FAIL;
     }
 }
 
@@ -1109,31 +1109,31 @@ HRESULT Disconnect(DisconnectAction action)
     bool terminate = false;
     switch (action)
     {
-    case DisconnectAction::Default:
-        switch (GetStartMethod())
-        {
-        case StartMethod::Launch:
+        case DisconnectAction::Default:
+            switch (GetStartMethod())
+            {
+                case StartMethod::Launch:
+                    terminate = true;
+                    break;
+                case StartMethod::Attach:
+                    terminate = false;
+                    break;
+                case StartMethod::None: // The debugger was initialized, but no process was launched or attached.
+                    return S_OK;
+                default:
+                    assert(false);
+                    return E_FAIL;
+            }
+            break;
+        case DisconnectAction::Terminate:
             terminate = true;
             break;
-        case StartMethod::Attach:
+        case DisconnectAction::Detach:
             terminate = false;
             break;
-        case StartMethod::None: // The debugger was initialized, but no process was launched or attached.
-            return S_OK;
         default:
             assert(false);
             return E_FAIL;
-        }
-        break;
-    case DisconnectAction::Terminate:
-        terminate = true;
-        break;
-    case DisconnectAction::Detach:
-        terminate = false;
-        break;
-    default:
-        assert(false);
-        return E_FAIL;
     }
 
     if (GetNoDebug())

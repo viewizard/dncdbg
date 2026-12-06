@@ -225,28 +225,28 @@ void CallbacksWorker()
 
         switch (entry.Call)
         {
-        case CallbackQueueCall::Breakpoint:
-            stopEventInProcess = CallbacksWorkerBreakpoint(entry.trAppDomain, entry.trThread, entry.trBreakpoint);
-            break;
-        case CallbackQueueCall::StepComplete:
-            stopEventInProcess = CallbacksWorkerStepComplete(entry.trThread, entry.Reason);
-            break;
-        case CallbackQueueCall::Break:
-            stopEventInProcess = CallbacksWorkerBreak(entry.trAppDomain, entry.trThread);
-            break;
-        case CallbackQueueCall::Exception:
-            stopEventInProcess = CallbacksWorkerException(entry.trAppDomain, entry.trThread, entry.EventType);
-            break;
-        case CallbackQueueCall::CreateProcess:
-        {
-            const std::function<void()> &notifyProcessCreatedCallback = GetNotifyProcessCreatedCallback();
-            if (notifyProcessCreatedCallback)
+            case CallbackQueueCall::Breakpoint:
+                stopEventInProcess = CallbacksWorkerBreakpoint(entry.trAppDomain, entry.trThread, entry.trBreakpoint);
+                break;
+            case CallbackQueueCall::StepComplete:
+                stopEventInProcess = CallbacksWorkerStepComplete(entry.trThread, entry.Reason);
+                break;
+            case CallbackQueueCall::Break:
+                stopEventInProcess = CallbacksWorkerBreak(entry.trAppDomain, entry.trThread);
+                break;
+            case CallbackQueueCall::Exception:
+                stopEventInProcess = CallbacksWorkerException(entry.trAppDomain, entry.trThread, entry.EventType);
+                break;
+            case CallbackQueueCall::CreateProcess:
             {
-                notifyProcessCreatedCallback();
+                const std::function<void()> &notifyProcessCreatedCallback = GetNotifyProcessCreatedCallback();
+                if (notifyProcessCreatedCallback)
+                {
+                    notifyProcessCreatedCallback();
+                }
+                stopEventInProcess = false;
+                break;
             }
-            stopEventInProcess = false;
-            break;
-        }
         }
 
         // Continue process execution only if no stop event was emitted and the queue is empty.

@@ -160,15 +160,15 @@ void to_json(json &j, const Module &m)
 
     switch (m.symbolStatus)
     {
-    case SymbolStatus::Skipped:
-        j.emplace("symbolStatus", "Skipped loading symbols.");
-        break;
-    case SymbolStatus::Loaded:
-        j.emplace("symbolStatus", "Symbols loaded.");
-        break;
-    case SymbolStatus::NotFound:
-        j.emplace("symbolStatus", "Symbols not found.");
-        break;
+        case SymbolStatus::Skipped:
+            j.emplace("symbolStatus", "Skipped loading symbols.");
+            break;
+        case SymbolStatus::Loaded:
+            j.emplace("symbolStatus", "Symbols loaded.");
+            break;
+        case SymbolStatus::NotFound:
+            j.emplace("symbolStatus", "Symbols not found.");
+            break;
     }
 }
 

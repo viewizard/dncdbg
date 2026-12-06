@@ -27,15 +27,15 @@ void EmitProcessEvent(DWORD processId, const std::string &name, StartMethod star
 
     switch (startMethod)
     {
-    case StartMethod::Attach:
-        body.emplace("startMethod", "attach");
-        break;
-    case StartMethod::Launch:
-        body.emplace("startMethod", "launch");
-        break;
-    default:
-        assert(false);
-        break;
+        case StartMethod::Attach:
+            body.emplace("startMethod", "attach");
+            break;
+        case StartMethod::Launch:
+            body.emplace("startMethod", "launch");
+            break;
+        default:
+            assert(false);
+            break;
     }
 
     EmitEvent("process", std::move(body));
@@ -47,24 +47,24 @@ void EmitStoppedEvent(const StoppedEvent &event)
 
     switch (event.reason)
     {
-    case StoppedEventReason::Step:
-        body.emplace("reason", "step");
-        break;
-    case StoppedEventReason::Breakpoint:
-        body.emplace("reason", "breakpoint");
-        break;
-    case StoppedEventReason::Exception:
-        body.emplace("reason", "exception");
-        break;
-    case StoppedEventReason::Pause:
-        body.emplace("reason", "pause");
-        break;
-    case StoppedEventReason::Entry:
-        body.emplace("reason", "entry");
-        break;
-    case StoppedEventReason::Goto:
-        body.emplace("reason", "goto");
-        break;
+        case StoppedEventReason::Step:
+            body.emplace("reason", "step");
+            break;
+        case StoppedEventReason::Breakpoint:
+            body.emplace("reason", "breakpoint");
+            break;
+        case StoppedEventReason::Exception:
+            body.emplace("reason", "exception");
+            break;
+        case StoppedEventReason::Pause:
+            body.emplace("reason", "pause");
+            break;
+        case StoppedEventReason::Entry:
+            body.emplace("reason", "entry");
+            break;
+        case StoppedEventReason::Goto:
+            body.emplace("reason", "goto");
+            break;
     }
 
     // Note, `description` not in use at this moment, provide `reason` only.
@@ -116,15 +116,15 @@ void EmitThreadEvent(const ThreadEvent &event)
 
     switch (event.reason)
     {
-    case ThreadEventReason::Started:
-        body.emplace("reason", "started");
-        break;
-    case ThreadEventReason::Exited:
-        body.emplace("reason", "exited");
-        break;
-    default:
-        assert(false);
-        return;
+        case ThreadEventReason::Started:
+            body.emplace("reason", "started");
+            break;
+        case ThreadEventReason::Exited:
+            body.emplace("reason", "exited");
+            break;
+        default:
+            assert(false);
+            return;
     }
 
     body.emplace("threadId", static_cast<int>(event.threadId));
@@ -138,15 +138,15 @@ void EmitModuleEvent(const ModuleEvent &event)
 
     switch (event.reason)
     {
-    case ModuleEventReason::New:
-        body.emplace("reason", "new");
-        break;
-    case ModuleEventReason::Changed:
-        body.emplace("reason", "changed");
-        break;
-    case ModuleEventReason::Removed:
-        body.emplace("reason", "removed");
-        break;
+        case ModuleEventReason::New:
+            body.emplace("reason", "new");
+            break;
+        case ModuleEventReason::Changed:
+            body.emplace("reason", "changed");
+            break;
+        case ModuleEventReason::Removed:
+            body.emplace("reason", "removed");
+            break;
     }
 
     body.emplace("module", event.module);
@@ -160,15 +160,15 @@ void EmitLoadedSourceEvent(const LoadedSourceEvent &event)
 
     switch (event.reason)
     {
-    case LoadedSourceEventReason::New:
-        body.emplace("reason", "new");
-        break;
-    case LoadedSourceEventReason::Changed:
-        body.emplace("reason", "changed");
-        break;
-    case LoadedSourceEventReason::Removed:
-        body.emplace("reason", "removed");
-        break;
+        case LoadedSourceEventReason::New:
+            body.emplace("reason", "new");
+            break;
+        case LoadedSourceEventReason::Changed:
+            body.emplace("reason", "changed");
+            break;
+        case LoadedSourceEventReason::Removed:
+            body.emplace("reason", "removed");
+            break;
     }
 
     body.emplace("source", event.source);
@@ -211,15 +211,15 @@ void EmitBreakpointEvent(const BreakpointEvent &event)
 
     switch (event.reason)
     {
-    case BreakpointEventReason::New:
-        body.emplace("reason", "new");
-        break;
-    case BreakpointEventReason::Changed:
-        body.emplace("reason", "changed");
-        break;
-    case BreakpointEventReason::Removed:
-        body.emplace("reason", "removed");
-        break;
+        case BreakpointEventReason::New:
+            body.emplace("reason", "new");
+            break;
+        case BreakpointEventReason::Changed:
+            body.emplace("reason", "changed");
+            break;
+        case BreakpointEventReason::Removed:
+            body.emplace("reason", "removed");
+            break;
     }
 
     body.emplace("breakpoint", event.breakpoint);

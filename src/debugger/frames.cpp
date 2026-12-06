@@ -56,22 +56,22 @@ bool AllowInternalFrame(ICorDebugInternalFrame *pInternalFrame, bool lastFrames)
 
     switch (corFrameType)
     {
-    case STUBFRAME_APPDOMAIN_TRANSITION:
-    case STUBFRAME_LIGHTWEIGHT_FUNCTION:
-    case STUBFRAME_FUNC_EVAL:
-    case STUBFRAME_INTERNALCALL:
-    case STUBFRAME_CLASS_INIT:
-    case STUBFRAME_SECURITY:
-    case STUBFRAME_JIT_COMPILATION:
-        return true;
-    case STUBFRAME_EXCEPTION: // no need to add an `[Exception]` frame at the top of the stack trace
-    case STUBFRAME_M2U: // hide managed-to-native transitions in the middle of the stack trace
-    case STUBFRAME_U2M: // hide native-to-managed transitions in the middle of the stack trace
-    case STUBFRAME_NONE:
-        return false;
-    default:
-        assert(false);
-        return false;
+        case STUBFRAME_APPDOMAIN_TRANSITION:
+        case STUBFRAME_LIGHTWEIGHT_FUNCTION:
+        case STUBFRAME_FUNC_EVAL:
+        case STUBFRAME_INTERNALCALL:
+        case STUBFRAME_CLASS_INIT:
+        case STUBFRAME_SECURITY:
+        case STUBFRAME_JIT_COMPILATION:
+            return true;
+        case STUBFRAME_EXCEPTION: // no need to add an `[Exception]` frame at the top of the stack trace
+        case STUBFRAME_M2U: // hide managed-to-native transitions in the middle of the stack trace
+        case STUBFRAME_U2M: // hide native-to-managed transitions in the middle of the stack trace
+        case STUBFRAME_NONE:
+            return false;
+        default:
+            assert(false);
+            return false;
     }
 }
 
@@ -205,31 +205,31 @@ constexpr std::string_view GetInternalTypeName(CorDebugInternalFrameType frameTy
 {
     switch (frameType)
     {
-    case STUBFRAME_M2U:
-        return "Managed to Native Transition";
-    case STUBFRAME_U2M:
-        return "Native to Managed Transition";
-    case STUBFRAME_APPDOMAIN_TRANSITION:
-        return "Appdomain Transition";
-    case STUBFRAME_LIGHTWEIGHT_FUNCTION:
-        return "Lightweight function";
-    case STUBFRAME_FUNC_EVAL:
-        return "Func Eval";
-    case STUBFRAME_INTERNALCALL:
-        return "Internal Call";
-    case STUBFRAME_CLASS_INIT:
-        return "Class Init";
-    case STUBFRAME_EXCEPTION:
-        return "Exception";
-    case STUBFRAME_SECURITY:
-        return "Security";
-    case STUBFRAME_JIT_COMPILATION:
-        return "JIT Compilation";
-    case STUBFRAME_NONE:
-        return "Unknown";
-    default:
-        assert(false);
-        return "Unknown";
+        case STUBFRAME_M2U:
+            return "Managed to Native Transition";
+        case STUBFRAME_U2M:
+            return "Native to Managed Transition";
+        case STUBFRAME_APPDOMAIN_TRANSITION:
+            return "Appdomain Transition";
+        case STUBFRAME_LIGHTWEIGHT_FUNCTION:
+            return "Lightweight function";
+        case STUBFRAME_FUNC_EVAL:
+            return "Func Eval";
+        case STUBFRAME_INTERNALCALL:
+            return "Internal Call";
+        case STUBFRAME_CLASS_INIT:
+            return "Class Init";
+        case STUBFRAME_EXCEPTION:
+            return "Exception";
+        case STUBFRAME_SECURITY:
+            return "Security";
+        case STUBFRAME_JIT_COMPILATION:
+            return "JIT Compilation";
+        case STUBFRAME_NONE:
+            return "Unknown";
+        default:
+            assert(false);
+            return "Unknown";
     }
 }
 
@@ -878,59 +878,59 @@ HRESULT GetStackFrames(ICorDebugThread *pThread, ThreadId threadId, FrameLevel s
 
             switch (frameType)
             {
-            case FrameType::Unknown:
-                stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, std::string(FrameUnknownText)).presentationHint = "subtle";
-                break;
-            case FrameType::CLRNative:
-                stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, std::string(FrameCLRNativeText)).presentationHint = "subtle";
-                break;
-            case FrameType::CLRInternal:
-            {
-                CorDebugInternalFrameType corFrameType = STUBFRAME_NONE;
-                ToRelease<ICorDebugInternalFrame> trInternalFrame;
-                if (SUCCEEDED(pFrame->QueryInterface(IID_ICorDebugInternalFrame, reinterpret_cast<void **>(&trInternalFrame))))
+                case FrameType::Unknown:
+                    stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, std::string(FrameUnknownText)).presentationHint = "subtle";
+                    break;
+                case FrameType::CLRNative:
+                    stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, std::string(FrameCLRNativeText)).presentationHint = "subtle";
+                    break;
+                case FrameType::CLRInternal:
                 {
-                    trInternalFrame->GetFrameType(&corFrameType);
+                    CorDebugInternalFrameType corFrameType = STUBFRAME_NONE;
+                    ToRelease<ICorDebugInternalFrame> trInternalFrame;
+                    if (SUCCEEDED(pFrame->QueryInterface(IID_ICorDebugInternalFrame, reinterpret_cast<void **>(&trInternalFrame))))
+                    {
+                        trInternalFrame->GetFrameType(&corFrameType);
+                    }
+                    const std::string_view internalTypeName = GetInternalTypeName(corFrameType);
+                    std::string internalFrameName;
+                    internalFrameName.reserve(internalTypeName.size() + 2); // '[' + name + ']'
+                    internalFrameName.push_back('[');
+                    internalFrameName += internalTypeName;
+                    internalFrameName.push_back(']');
+                    stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, std::move(internalFrameName)).presentationHint = "subtle";
+                    break;
                 }
-                const std::string_view internalTypeName = GetInternalTypeName(corFrameType);
-                std::string internalFrameName;
-                internalFrameName.reserve(internalTypeName.size() + 2); // '[' + name + ']'
-                internalFrameName.push_back('[');
-                internalFrameName += internalTypeName;
-                internalFrameName.push_back(']');
-                stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, std::move(internalFrameName)).presentationHint = "subtle";
-                break;
-            }
-            case FrameType::CLRManaged:
-            {
-                // The frame is created in place, so it is not copied into the vector. The display method name
-                // resolved by the frames walk is passed in, if it is available.
-                StackFrame &stackFrame = stackFrames.emplace_back();
-                GetFrameLocation(pFrame, threadId, FrameLevel{currentFrame}, pMethodName, stackFrame);
-                if (ip != 0)
+                case FrameType::CLRManaged:
                 {
-                    stackFrame.instructionPointerReference = MetadataHelpers::AddrToString(ip);
+                    // The frame is created in place, so it is not copied into the vector. The display method name
+                    // resolved by the frames walk is passed in, if it is available.
+                    StackFrame &stackFrame = stackFrames.emplace_back();
+                    GetFrameLocation(pFrame, threadId, FrameLevel{currentFrame}, pMethodName, stackFrame);
+                    if (ip != 0)
+                    {
+                        stackFrame.instructionPointerReference = MetadataHelpers::AddrToString(ip);
+                    }
+                    stackFrame.presentationHint = "normal";
+                    break;
                 }
-                stackFrame.presentationHint = "normal";
-                break;
-            }
-            case FrameType::CLRManagedException:
-            case FrameType::CLRManagedExceptionUser:
-            {
-                StackFrame &stackFrame = stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, GetExceptionFrameName(*pMethodName));
-                stackFrame.presentationHint = "normal";
-                if (frameType == FrameType::CLRManagedExceptionUser)
+                case FrameType::CLRManagedException:
+                case FrameType::CLRManagedExceptionUser:
                 {
-                    stackFrame.source = *pSource;
-                    stackFrame.line = pSequencePoint->startLine;
-                    stackFrame.endLine = pSequencePoint->endLine;
+                    StackFrame &stackFrame = stackFrames.emplace_back(threadId, FrameLevel{currentFrame}, GetExceptionFrameName(*pMethodName));
+                    stackFrame.presentationHint = "normal";
+                    if (frameType == FrameType::CLRManagedExceptionUser)
+                    {
+                        stackFrame.source = *pSource;
+                        stackFrame.line = pSequencePoint->startLine;
+                        stackFrame.endLine = pSequencePoint->endLine;
+                    }
+                    if (ip != 0)
+                    {
+                        stackFrame.instructionPointerReference = MetadataHelpers::AddrToString(ip);
+                    }
+                    break;
                 }
-                if (ip != 0)
-                {
-                    stackFrame.instructionPointerReference = MetadataHelpers::AddrToString(ip);
-                }
-                break;
-            }
             }
 
             return S_OK; // Return success to continue walking.
@@ -970,48 +970,48 @@ HRESULT GetFirstStackFrameWithSource(ICorDebugThread *pThread, ThreadId threadId
 
             switch (frameType)
             {
-            case FrameType::CLRManaged:
-            {
-                StackFrame candidate;
-                GetFrameLocation(pFrame, threadId, FrameLevel{numbering.currentFrame}, pMethodName, candidate);
-                if (candidate.source.IsNull())
+                case FrameType::CLRManaged:
                 {
-                    return S_OK; // Return success to continue walking.
-                }
+                    StackFrame candidate;
+                    GetFrameLocation(pFrame, threadId, FrameLevel{numbering.currentFrame}, pMethodName, candidate);
+                    if (candidate.source.IsNull())
+                    {
+                        return S_OK; // Return success to continue walking.
+                    }
 
-                if (ip != 0)
-                {
-                    candidate.instructionPointerReference = MetadataHelpers::AddrToString(ip);
+                    if (ip != 0)
+                    {
+                        candidate.instructionPointerReference = MetadataHelpers::AddrToString(ip);
+                    }
+                    candidate.presentationHint = "normal";
+                    stackFrame = std::move(candidate);
+                    found = true;
+                    return S_CAN_EXIT; // Fast exit from the loop.
                 }
-                candidate.presentationHint = "normal";
-                stackFrame = std::move(candidate);
-                found = true;
-                return S_CAN_EXIT; // Fast exit from the loop.
-            }
-            case FrameType::CLRManagedExceptionUser:
-            {
-                if (pSource == nullptr || pSource->IsNull())
+                case FrameType::CLRManagedExceptionUser:
                 {
-                    return S_OK; // Return success to continue walking.
-                }
+                    if (pSource == nullptr || pSource->IsNull())
+                    {
+                        return S_OK; // Return success to continue walking.
+                    }
 
-                stackFrame = StackFrame(threadId, FrameLevel{numbering.currentFrame}, GetExceptionFrameName(*pMethodName));
-                stackFrame.presentationHint = "normal";
-                stackFrame.source = *pSource;
-                stackFrame.line = pSequencePoint->startLine;
-                stackFrame.endLine = pSequencePoint->endLine;
-                if (ip != 0)
-                {
-                    stackFrame.instructionPointerReference = MetadataHelpers::AddrToString(ip);
+                    stackFrame = StackFrame(threadId, FrameLevel{numbering.currentFrame}, GetExceptionFrameName(*pMethodName));
+                    stackFrame.presentationHint = "normal";
+                    stackFrame.source = *pSource;
+                    stackFrame.line = pSequencePoint->startLine;
+                    stackFrame.endLine = pSequencePoint->endLine;
+                    if (ip != 0)
+                    {
+                        stackFrame.instructionPointerReference = MetadataHelpers::AddrToString(ip);
+                    }
+                    found = true;
+                    return S_CAN_EXIT; // Fast exit from the loop.
                 }
-                found = true;
-                return S_CAN_EXIT; // Fast exit from the loop.
-            }
-            case FrameType::CLRManagedException:
-            case FrameType::CLRNative:
-            case FrameType::CLRInternal:
-            case FrameType::Unknown:
-                return S_OK; // These frames have no source data, return success to continue walking.
+                case FrameType::CLRManagedException:
+                case FrameType::CLRNative:
+                case FrameType::CLRInternal:
+                case FrameType::Unknown:
+                    return S_OK; // These frames have no source data, return success to continue walking.
             }
 
             return S_OK; // Return success to continue walking.

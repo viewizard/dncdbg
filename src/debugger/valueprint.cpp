@@ -144,32 +144,32 @@ HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *enumValue, std::
     {
         switch (enumUnderlyingType)
         {
-        case ELEMENT_TYPE_CHAR:
-        case ELEMENT_TYPE_I1:
-            return static_cast<uint64_t>(ReadValue<int8_t>(data));
-        case ELEMENT_TYPE_U1:
-            return static_cast<uint64_t>(ReadValue<uint8_t>(data));
-        case ELEMENT_TYPE_I2:
-            return static_cast<uint64_t>(ReadValue<int16_t>(data));
-        case ELEMENT_TYPE_U2:
-            return static_cast<uint64_t>(ReadValue<uint16_t>(data));
-        case ELEMENT_TYPE_I4:
-            return static_cast<uint64_t>(ReadValue<int32_t>(data));
-        case ELEMENT_TYPE_U4:
-            return static_cast<uint64_t>(ReadValue<uint32_t>(data));
-        case ELEMENT_TYPE_I8:
-            return static_cast<uint64_t>(ReadValue<int64_t>(data));
-        case ELEMENT_TYPE_U8:
-            return static_cast<uint64_t>(ReadValue<uint64_t>(data));
-        case ELEMENT_TYPE_I:
-            return static_cast<uint64_t>(ReadValue<intptr_t>(data));
-        case ELEMENT_TYPE_U:
-            return static_cast<uint64_t>(ReadValue<uintptr_t>(data));
-        case ELEMENT_TYPE_R4:
-        case ELEMENT_TYPE_R8:
-        // Technically the floating-point ones are optional in the CLI, but not in the CLS or C#, so these are NYI
-        default:
-            return 0;
+            case ELEMENT_TYPE_CHAR:
+            case ELEMENT_TYPE_I1:
+                return static_cast<uint64_t>(ReadValue<int8_t>(data));
+            case ELEMENT_TYPE_U1:
+                return static_cast<uint64_t>(ReadValue<uint8_t>(data));
+            case ELEMENT_TYPE_I2:
+                return static_cast<uint64_t>(ReadValue<int16_t>(data));
+            case ELEMENT_TYPE_U2:
+                return static_cast<uint64_t>(ReadValue<uint16_t>(data));
+            case ELEMENT_TYPE_I4:
+                return static_cast<uint64_t>(ReadValue<int32_t>(data));
+            case ELEMENT_TYPE_U4:
+                return static_cast<uint64_t>(ReadValue<uint32_t>(data));
+            case ELEMENT_TYPE_I8:
+                return static_cast<uint64_t>(ReadValue<int64_t>(data));
+            case ELEMENT_TYPE_U8:
+                return static_cast<uint64_t>(ReadValue<uint64_t>(data));
+            case ELEMENT_TYPE_I:
+                return static_cast<uint64_t>(ReadValue<intptr_t>(data));
+            case ELEMENT_TYPE_U:
+                return static_cast<uint64_t>(ReadValue<uintptr_t>(data));
+            case ELEMENT_TYPE_R4:
+            case ELEMENT_TYPE_R8:
+            // Technically the floating-point ones are optional in the CLI, but not in the CLS or C#, so these are NYI
+            default:
+                return 0;
         }
     };
 
@@ -445,29 +445,29 @@ constexpr char GetEscapeChar(char c, char quote)
 {
     switch (c)
     {
-    case '\\':
-        return '\\';
-    case '\0':
-        return '0';
-    case '\a':
-        return 'a';
-    case '\b':
-        return 'b';
-    case '\f':
-        return 'f';
-    case '\n':
-        return 'n';
-    case '\r':
-        return 'r';
-    case '\t':
-        return 't';
-    case '\v':
-        return 'v';
-    case '\'':
-    case '"':
-        return (c == quote) ? c : '\0';
-    default:
-        return '\0';
+        case '\\':
+            return '\\';
+        case '\0':
+            return '0';
+        case '\a':
+            return 'a';
+        case '\b':
+            return 'b';
+        case '\f':
+            return 'f';
+        case '\n':
+            return 'n';
+        case '\r':
+            return 'r';
+        case '\t':
+            return 't';
+        case '\v':
+            return 'v';
+        case '\'':
+        case '"':
+            return (c == quote) ? c : '\0';
+        default:
+            return '\0';
     }
 }
 
@@ -628,253 +628,253 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
         {
             switch (corElemType)
             {
-            case ELEMENT_TYPE_I1:
-            case ELEMENT_TYPE_U1:
-                displayNumCount = sizeof(uint8_t) * 2;
-                break;
+                case ELEMENT_TYPE_I1:
+                case ELEMENT_TYPE_U1:
+                    displayNumCount = sizeof(uint8_t) * 2;
+                    break;
 
-            case ELEMENT_TYPE_I2:
-            case ELEMENT_TYPE_U2:
-                displayNumCount = sizeof(uint16_t) * 2;
-                break;
+                case ELEMENT_TYPE_I2:
+                case ELEMENT_TYPE_U2:
+                    displayNumCount = sizeof(uint16_t) * 2;
+                    break;
 
-            case ELEMENT_TYPE_I4:
-            case ELEMENT_TYPE_U4:
-                displayNumCount = sizeof(uint32_t) * 2;
-                break;
+                case ELEMENT_TYPE_I4:
+                case ELEMENT_TYPE_U4:
+                    displayNumCount = sizeof(uint32_t) * 2;
+                    break;
 
-            case ELEMENT_TYPE_I:
-            case ELEMENT_TYPE_U:
-                displayNumCount = sizeof(uintptr_t) * 2;
-                break;
+                case ELEMENT_TYPE_I:
+                case ELEMENT_TYPE_U:
+                    displayNumCount = sizeof(uintptr_t) * 2;
+                    break;
 
-            case ELEMENT_TYPE_I8:
-            case ELEMENT_TYPE_U8:
-                displayNumCount = sizeof(uint64_t) * 2;
-                break;
+                case ELEMENT_TYPE_I8:
+                case ELEMENT_TYPE_U8:
+                    displayNumCount = sizeof(uint64_t) * 2;
+                    break;
 
-            default:
-                break;
+                default:
+                    break;
             }
         }
 
         switch (corElemType)
         {
-        default:
-            output = "(Unhandled CorElementType: 0x";
-            AppendHexInteger(output, static_cast<uint64_t>(corElemType), 0);
-            output.push_back(')');
-            break;
+            default:
+                output = "(Unhandled CorElementType: 0x";
+                AppendHexInteger(output, static_cast<uint64_t>(corElemType), 0);
+                output.push_back(')');
+                break;
 
-        case ELEMENT_TYPE_PTR:
-            output = "<pointer>";
-            break;
+            case ELEMENT_TYPE_PTR:
+                output = "<pointer>";
+                break;
 
-        case ELEMENT_TYPE_FNPTR:
-        {
-            CORDB_ADDRESS addr = 0;
-            ToRelease<ICorDebugReferenceValue> trReferenceValue;
-            if (SUCCEEDED(trValue->QueryInterface(IID_ICorDebugReferenceValue, reinterpret_cast<void **>(&trReferenceValue))))
+            case ELEMENT_TYPE_FNPTR:
             {
-                trReferenceValue->GetValue(&addr);
-            }
-            output = "<function pointer 0x";
-            AppendHexInteger(output, static_cast<uint64_t>(addr), 0);
-            output.push_back('>');
-            break;
-        }
-
-        case ELEMENT_TYPE_VALUETYPE:
-        case ELEMENT_TYPE_CLASS:
-        {
-            std::string metadataTypeName;
-            MetadataHelpers::GetFQMDTypeNameByICorValue(trValue, metadataTypeName);
-            if (metadataTypeName == "System.Decimal")
-            {
-                assert(cbSize == sizeof(DecimalParts));
-                PrintDecimalValue(valueData, output);
-            }
-            else if (metadataTypeName == "System.Void")
-            {
-                output = "Expression has been evaluated and has no value";
-            }
-            else if (metadataTypeName == "System.Nullable`1") // System.Nullable<T>
-            {
-                ToRelease<ICorDebugValue> trValueValue;
-                bool hasValue = false;
-                IfFailRet(EvalValueHelpers::GetNullableValue(trValue, &trValueValue, hasValue));
-
-                if (hasValue)
+                CORDB_ADDRESS addr = 0;
+                ToRelease<ICorDebugReferenceValue> trReferenceValue;
+                if (SUCCEEDED(trValue->QueryInterface(IID_ICorDebugReferenceValue, reinterpret_cast<void **>(&trReferenceValue))))
                 {
-                    // Iterative handling: set trCurrentValue to the inner value and continue the loop
-                    trCurrentValue = trValueValue.Detach();
-                    continue;
+                    trReferenceValue->GetValue(&addr);
                 }
-                else
-                {
-                    output = "null";
-                }
+                output = "<function pointer 0x";
+                AppendHexInteger(output, static_cast<uint64_t>(addr), 0);
+                output.push_back('>');
+                break;
             }
-            else if (metadataTypeName == "System.Guid")
+
+            case ELEMENT_TYPE_VALUETYPE:
+            case ELEMENT_TYPE_CLASS:
             {
-                if (cbSize == sizeof(GUID))
+                std::string metadataTypeName;
+                MetadataHelpers::GetFQMDTypeNameByICorValue(trValue, metadataTypeName);
+                if (metadataTypeName == "System.Decimal")
                 {
-                    // The value has already been read into the buffer above, so there is no need to request it again.
-                    const auto guid = ReadValue<GUID>(valueData);
-                    output = '{';
-                    output += PrintGUID(guid);
-                    output.push_back('}');
+                    assert(cbSize == sizeof(DecimalParts));
+                    PrintDecimalValue(valueData, output);
                 }
-                else
+                else if (metadataTypeName == "System.Void")
                 {
-                    std::string valueToString;
-                    if (SUCCEEDED(EvalExec::CallOverriddenToString(pThread, trCurrentValue, specifier, valueToString)))
+                    output = "Expression has been evaluated and has no value";
+                }
+                else if (metadataTypeName == "System.Nullable`1") // System.Nullable<T>
+                {
+                    ToRelease<ICorDebugValue> trValueValue;
+                    bool hasValue = false;
+                    IfFailRet(EvalValueHelpers::GetNullableValue(trValue, &trValueValue, hasValue));
+
+                    if (hasValue)
                     {
+                        // Iterative handling: set trCurrentValue to the inner value and continue the loop
+                        trCurrentValue = trValueValue.Detach();
+                        continue;
+                    }
+                    else
+                    {
+                        output = "null";
+                    }
+                }
+                else if (metadataTypeName == "System.Guid")
+                {
+                    if (cbSize == sizeof(GUID))
+                    {
+                        // The value has already been read into the buffer above, so there is no need to request it again.
+                        const auto guid = ReadValue<GUID>(valueData);
                         output = '{';
-                        output += valueToString;
+                        output += PrintGUID(guid);
                         output.push_back('}');
                     }
                     else
                     {
-                        output = "{System.Guid}";
+                        std::string valueToString;
+                        if (SUCCEEDED(EvalExec::CallOverriddenToString(pThread, trCurrentValue, specifier, valueToString)))
+                        {
+                            output = '{';
+                            output += valueToString;
+                            output.push_back('}');
+                        }
+                        else
+                        {
+                            output = "{System.Guid}";
+                        }
                     }
                 }
-            }
-            else if (metadataTypeName == "System.Collections.Generic.DebugViewDictionaryItem`2")
-            {
-                ToRelease<ICorDebugValue> trItemValue;
-                IfFailRet(EvalValueHelpers::GetDictionaryItemValue(pThread, trValue, specifier, &trItemValue));
-                // Iterative handling: set trCurrentValue to the inner value and continue the loop
-                trCurrentValue = trItemValue.Detach();
-                continue;
-            }
-            else
-            {
-                if (SUCCEEDED(PrintDebuggerDisplayAttribute(pThread, trCurrentValue, output)))
+                else if (metadataTypeName == "System.Collections.Generic.DebugViewDictionaryItem`2")
                 {
-                    return S_OK;
-                }
-
-                if (EvalValueHelpers::IsEnumeration(trValue))
-                {
-                    return PrintEnumValue(trValue, valueData, output);
-                }
-
-                output = '{';
-                std::string valueToString;
-                if (metadataTypeName != "System.Exception" &&
-                    metadataTypeName != "System.Object" &&
-                    metadataTypeName != "System.ValueType" &&
-                    SUCCEEDED(EvalExec::CallOverriddenToString(pThread, trCurrentValue, specifier, valueToString)))
-                {
-                    // Escape the ToString() result the same way as string values.
-                    AppendEscapedString(output, valueToString, '"');
+                    ToRelease<ICorDebugValue> trItemValue;
+                    IfFailRet(EvalValueHelpers::GetDictionaryItemValue(pThread, trValue, specifier, &trItemValue));
+                    // Iterative handling: set trCurrentValue to the inner value and continue the loop
+                    trCurrentValue = trItemValue.Detach();
+                    continue;
                 }
                 else
                 {
-                    std::string displayTypeName;
-                    MetadataHelpers::GetFQDisplayTypeName(trValue, displayTypeName);
+                    if (SUCCEEDED(PrintDebuggerDisplayAttribute(pThread, trCurrentValue, output)))
+                    {
+                        return S_OK;
+                    }
 
-                    output += displayTypeName;
+                    if (EvalValueHelpers::IsEnumeration(trValue))
+                    {
+                        return PrintEnumValue(trValue, valueData, output);
+                    }
+
+                    output = '{';
+                    std::string valueToString;
+                    if (metadataTypeName != "System.Exception" &&
+                        metadataTypeName != "System.Object" &&
+                        metadataTypeName != "System.ValueType" &&
+                        SUCCEEDED(EvalExec::CallOverriddenToString(pThread, trCurrentValue, specifier, valueToString)))
+                    {
+                        // Escape the ToString() result the same way as string values.
+                        AppendEscapedString(output, valueToString, '"');
+                    }
+                    else
+                    {
+                        std::string displayTypeName;
+                        MetadataHelpers::GetFQDisplayTypeName(trValue, displayTypeName);
+
+                        output += displayTypeName;
+                    }
+                    output.push_back('}');
                 }
-                output.push_back('}');
+                break;
             }
-            break;
-        }
 
-        case ELEMENT_TYPE_BOOLEAN:
-            assert(cbSize == sizeof(uint8_t));
-            output = (ReadValue<uint8_t>(valueData) == 0 ? "false" : "true");
-            break;
+            case ELEMENT_TYPE_BOOLEAN:
+                assert(cbSize == sizeof(uint8_t));
+                output = (ReadValue<uint8_t>(valueData) == 0 ? "false" : "true");
+                break;
 
-        case ELEMENT_TYPE_CHAR:
-        {
-            assert(cbSize == sizeof(WCHAR));
-            const auto wcharValue = ReadValue<WCHAR>(valueData);
-            const std::array<WCHAR, 2> wstr{wcharValue, '\0'};
-            const std::string printableVal = to_utf8(wstr.data());
-
-            // Same behavior as MS vsdbg and the MSVS C# debugger - add character escaping for chars.
-            if ((specifier & FormatSpecifier::HexadecimalInteger) == FormatSpecifier::HexadecimalInteger)
+            case ELEMENT_TYPE_CHAR:
             {
-                static constexpr size_t displayWcharCount = sizeof(WCHAR) * 2;
-                output = "0x";
-                AppendHexInteger(output, static_cast<uint64_t>(wcharValue), displayWcharCount);
+                assert(cbSize == sizeof(WCHAR));
+                const auto wcharValue = ReadValue<WCHAR>(valueData);
+                const std::array<WCHAR, 2> wstr{wcharValue, '\0'};
+                const std::string printableVal = to_utf8(wstr.data());
+
+                // Same behavior as MS vsdbg and the MSVS C# debugger - add character escaping for chars.
+                if ((specifier & FormatSpecifier::HexadecimalInteger) == FormatSpecifier::HexadecimalInteger)
+                {
+                    static constexpr size_t displayWcharCount = sizeof(WCHAR) * 2;
+                    output = "0x";
+                    AppendHexInteger(output, static_cast<uint64_t>(wcharValue), displayWcharCount);
+                }
+                else
+                {
+                    output.clear();
+                    AppendInteger(output, static_cast<uint32_t>(wcharValue));
+                }
+                output += " '";
+                AppendEscapedString(output, printableVal, '\'');
+                output.push_back('\'');
+                break;
             }
-            else
-            {
-                output.clear();
-                AppendInteger(output, static_cast<uint32_t>(wcharValue));
-            }
-            output += " '";
-            AppendEscapedString(output, printableVal, '\'');
-            output.push_back('\'');
-            break;
-        }
 
-        case ELEMENT_TYPE_I1:
-            assert(cbSize == sizeof(int8_t));
-            FormatIntegerValue(output, ReadValue<int8_t>(valueData), displayNumCount);
-            break;
+            case ELEMENT_TYPE_I1:
+                assert(cbSize == sizeof(int8_t));
+                FormatIntegerValue(output, ReadValue<int8_t>(valueData), displayNumCount);
+                break;
 
-        case ELEMENT_TYPE_U1:
-            assert(cbSize == sizeof(uint8_t));
-            FormatIntegerValue(output, ReadValue<uint8_t>(valueData), displayNumCount);
-            break;
+            case ELEMENT_TYPE_U1:
+                assert(cbSize == sizeof(uint8_t));
+                FormatIntegerValue(output, ReadValue<uint8_t>(valueData), displayNumCount);
+                break;
 
-        case ELEMENT_TYPE_I2:
-            assert(cbSize == sizeof(int16_t));
-            FormatIntegerValue(output, ReadValue<int16_t>(valueData), displayNumCount);
-            break;
+            case ELEMENT_TYPE_I2:
+                assert(cbSize == sizeof(int16_t));
+                FormatIntegerValue(output, ReadValue<int16_t>(valueData), displayNumCount);
+                break;
 
-        case ELEMENT_TYPE_U2:
-            assert(cbSize == sizeof(uint16_t));
-            FormatIntegerValue(output, ReadValue<uint16_t>(valueData), displayNumCount);
-            break;
+            case ELEMENT_TYPE_U2:
+                assert(cbSize == sizeof(uint16_t));
+                FormatIntegerValue(output, ReadValue<uint16_t>(valueData), displayNumCount);
+                break;
 
-        case ELEMENT_TYPE_I4:
-            assert(cbSize == sizeof(int32_t));
-            FormatIntegerValue(output, ReadValue<int32_t>(valueData), displayNumCount);
-            break;
+            case ELEMENT_TYPE_I4:
+                assert(cbSize == sizeof(int32_t));
+                FormatIntegerValue(output, ReadValue<int32_t>(valueData), displayNumCount);
+                break;
 
-        case ELEMENT_TYPE_U4:
-            assert(cbSize == sizeof(uint32_t));
-            FormatIntegerValue(output, ReadValue<uint32_t>(valueData), displayNumCount);
-            break;
+            case ELEMENT_TYPE_U4:
+                assert(cbSize == sizeof(uint32_t));
+                FormatIntegerValue(output, ReadValue<uint32_t>(valueData), displayNumCount);
+                break;
 
-        case ELEMENT_TYPE_I:
-            assert(cbSize == sizeof(intptr_t));
-            FormatIntegerValue(output, ReadValue<intptr_t>(valueData), displayNumCount);
-            break;
+            case ELEMENT_TYPE_I:
+                assert(cbSize == sizeof(intptr_t));
+                FormatIntegerValue(output, ReadValue<intptr_t>(valueData), displayNumCount);
+                break;
 
-        case ELEMENT_TYPE_U:
-            assert(cbSize == sizeof(uintptr_t));
-            FormatIntegerValue(output, ReadValue<uintptr_t>(valueData), displayNumCount);
-            break;
+            case ELEMENT_TYPE_U:
+                assert(cbSize == sizeof(uintptr_t));
+                FormatIntegerValue(output, ReadValue<uintptr_t>(valueData), displayNumCount);
+                break;
 
-        case ELEMENT_TYPE_I8:
-            assert(cbSize == sizeof(int64_t));
-            FormatIntegerValue(output, ReadValue<int64_t>(valueData), displayNumCount);
-            break;
+            case ELEMENT_TYPE_I8:
+                assert(cbSize == sizeof(int64_t));
+                FormatIntegerValue(output, ReadValue<int64_t>(valueData), displayNumCount);
+                break;
 
-        case ELEMENT_TYPE_U8:
-            assert(cbSize == sizeof(uint64_t));
-            FormatIntegerValue(output, ReadValue<uint64_t>(valueData), displayNumCount);
-            break;
+            case ELEMENT_TYPE_U8:
+                assert(cbSize == sizeof(uint64_t));
+                FormatIntegerValue(output, ReadValue<uint64_t>(valueData), displayNumCount);
+                break;
 
-        case ELEMENT_TYPE_R4:
-            assert(cbSize == sizeof(float));
-            output = PrintFloat(ReadValue<float>(valueData));
-            break;
+            case ELEMENT_TYPE_R4:
+                assert(cbSize == sizeof(float));
+                output = PrintFloat(ReadValue<float>(valueData));
+                break;
 
-        case ELEMENT_TYPE_R8:
-            assert(cbSize == sizeof(double));
-            output = PrintDouble(ReadValue<double>(valueData));
-            break;
+            case ELEMENT_TYPE_R8:
+                assert(cbSize == sizeof(double));
+                output = PrintDouble(ReadValue<double>(valueData));
+                break;
 
-        case ELEMENT_TYPE_OBJECT:
-            output = "object";
-            break;
+            case ELEMENT_TYPE_OBJECT:
+                output = "object";
+                break;
         }
 
         return S_OK;

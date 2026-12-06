@@ -113,35 +113,35 @@ void GetExceptionShortDescription(ExceptionBreakMode breakMode, const std::strin
 
     switch (breakMode)
     {
-    case ExceptionBreakMode::THROW:
-        result.reserve(thrownPrefix.size() + excType.size() + thrownInfix.size() + excModule.size());
-        result.append(thrownPrefix);
-        result.append(excType);
-        result.append(thrownInfix);
-        result.append(excModule);
-        break;
+        case ExceptionBreakMode::THROW:
+            result.reserve(thrownPrefix.size() + excType.size() + thrownInfix.size() + excModule.size());
+            result.append(thrownPrefix);
+            result.append(excType);
+            result.append(thrownInfix);
+            result.append(excModule);
+            break;
 
-    case ExceptionBreakMode::USER_UNHANDLED:
-        result.reserve(userUnhandledPrefix.size() + excType.size() + occurredInfix.size() +
-                       excModule.size() + userUnhandledSuffix.size());
-        result.append(userUnhandledPrefix);
-        result.append(excType);
-        result.append(occurredInfix);
-        result.append(excModule);
-        result.append(userUnhandledSuffix);
-        break;
+        case ExceptionBreakMode::USER_UNHANDLED:
+            result.reserve(userUnhandledPrefix.size() + excType.size() + occurredInfix.size() +
+                           excModule.size() + userUnhandledSuffix.size());
+            result.append(userUnhandledPrefix);
+            result.append(excType);
+            result.append(occurredInfix);
+            result.append(excModule);
+            result.append(userUnhandledSuffix);
+            break;
 
-    case ExceptionBreakMode::UNHANDLED:
-        result.reserve(unhandledPrefix.size() + excType.size() + occurredInfix.size() + excModule.size());
-        result.append(unhandledPrefix);
-        result.append(excType);
-        result.append(occurredInfix);
-        result.append(excModule);
-        break;
+        case ExceptionBreakMode::UNHANDLED:
+            result.reserve(unhandledPrefix.size() + excType.size() + occurredInfix.size() + excModule.size());
+            result.append(unhandledPrefix);
+            result.append(excType);
+            result.append(occurredInfix);
+            result.append(excModule);
+            break;
 
-    default:
-        assert(false);
-        break;
+        default:
+            assert(false);
+            break;
     }
 }
 
@@ -149,22 +149,22 @@ void GetExceptionBreakModeName(ExceptionBreakMode breakMode, std::string &result
 {
     switch (breakMode)
     {
-    case ExceptionBreakMode::THROW:
-        result = "always";
-        break;
+        case ExceptionBreakMode::THROW:
+            result = "always";
+            break;
 
-    case ExceptionBreakMode::USER_UNHANDLED:
-        result = "userUnhandled";
-        break;
+        case ExceptionBreakMode::USER_UNHANDLED:
+            result = "userUnhandled";
+            break;
 
-    case ExceptionBreakMode::UNHANDLED:
-        result = "unhandled";
-        break;
+        case ExceptionBreakMode::UNHANDLED:
+            result = "unhandled";
+            break;
 
-    default:
-        assert(false);
-        result = "";
-        break;
+        default:
+            assert(false);
+            result = "";
+            break;
     }
 }
 

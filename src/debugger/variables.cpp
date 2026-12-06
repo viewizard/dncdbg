@@ -543,28 +543,28 @@ HRESULT SetChild(const VariableReference &ref, ICorDebugThread *pThread, const s
 
     switch (elemType)
     {
-    case ELEMENT_TYPE_VOID:
-    case ELEMENT_TYPE_BOOLEAN:
-    case ELEMENT_TYPE_CHAR:
-    case ELEMENT_TYPE_I1:
-    case ELEMENT_TYPE_U1:
-    case ELEMENT_TYPE_I2:
-    case ELEMENT_TYPE_U2:
-    case ELEMENT_TYPE_I4:
-    case ELEMENT_TYPE_U4:
-    case ELEMENT_TYPE_I8:
-    case ELEMENT_TYPE_U8:
-    case ELEMENT_TYPE_R4:
-    case ELEMENT_TYPE_R8:
-    case ELEMENT_TYPE_I:
-    case ELEMENT_TYPE_U:
-    case ELEMENT_TYPE_FNPTR:
-        return false;
-    case ELEMENT_TYPE_STRING:
-        // Note, string members are reported only when container members are walked.
-        return (specifier & FormatSpecifier::WalkContainerMembers) != FormatSpecifier::None;
-    default:
-        return true;
+        case ELEMENT_TYPE_VOID:
+        case ELEMENT_TYPE_BOOLEAN:
+        case ELEMENT_TYPE_CHAR:
+        case ELEMENT_TYPE_I1:
+        case ELEMENT_TYPE_U1:
+        case ELEMENT_TYPE_I2:
+        case ELEMENT_TYPE_U2:
+        case ELEMENT_TYPE_I4:
+        case ELEMENT_TYPE_U4:
+        case ELEMENT_TYPE_I8:
+        case ELEMENT_TYPE_U8:
+        case ELEMENT_TYPE_R4:
+        case ELEMENT_TYPE_R8:
+        case ELEMENT_TYPE_I:
+        case ELEMENT_TYPE_U:
+        case ELEMENT_TYPE_FNPTR:
+            return false;
+        case ELEMENT_TYPE_STRING:
+            // Note, string members are reported only when container members are walked.
+            return (specifier & FormatSpecifier::WalkContainerMembers) != FormatSpecifier::None;
+        default:
+            return true;
     }
 }
 

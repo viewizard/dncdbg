@@ -172,148 +172,148 @@ HRESULT ResolveSingleType(ICorDebugType *pType, std::string &elementTypeName, st
 
         switch (elemType)
         {
-        // List of unsupported CorElementTypes:
-        // ELEMENT_TYPE_END            = 0x0,
-        // ELEMENT_TYPE_VAR            = 0x13,     // a class type variable VAR <U1>
-        // ELEMENT_TYPE_GENERICINST    = 0x15,     // GENERICINST <generic type> <argCnt> <arg1> ... <argn>
-        // ELEMENT_TYPE_TYPEDBYREF     = 0x16,     // TYPEDREF  (it takes no args) a typed reference to some other type
-        // ELEMENT_TYPE_MVAR           = 0x1e,     // a method type variable MVAR <U1>
-        // ELEMENT_TYPE_CMOD_REQD      = 0x1F,     // required C modifier : E_T_CMOD_REQD <mdTypeRef/mdTypeDef>
-        // ELEMENT_TYPE_CMOD_OPT       = 0x20,     // optional C modifier : E_T_CMOD_OPT <mdTypeRef/mdTypeDef>
-        // ELEMENT_TYPE_INTERNAL       = 0x21,     // INTERNAL <typehandle>
-        // ELEMENT_TYPE_MAX            = 0x22,     // first invalid element type
-        // ELEMENT_TYPE_MODIFIER       = 0x40,
-        // ELEMENT_TYPE_SENTINEL       = 0x01 | ELEMENT_TYPE_MODIFIER, // sentinel for varargs
-        // ELEMENT_TYPE_PINNED         = 0x05 | ELEMENT_TYPE_MODIFIER,
-        // ELEMENT_TYPE_R4_HFA         = 0x06 | ELEMENT_TYPE_MODIFIER, // used only internally for R4 HFA types
-        // ELEMENT_TYPE_R8_HFA         = 0x07 | ELEMENT_TYPE_MODIFIER, // used only internally for R8 HFA types
-        default:
-        {
-            elementTypeName = MakeUnhandledElementTypeName(elemType);
-            return S_OK;
-        }
-
-        case ELEMENT_TYPE_VALUETYPE:
-        case ELEMENT_TYPE_CLASS:
-        {
-            // Defaults in case we fail...
-            elementTypeName = (elemType == ELEMENT_TYPE_VALUETYPE) ? "struct" : "class";
-
-            mdTypeDef typeDef = mdTypeDefNil;
-            ToRelease<ICorDebugClass> trClass;
-            if (SUCCEEDED(trCurrentType->GetClass(&trClass)) &&
-                SUCCEEDED(trClass->GetToken(&typeDef)))
+            // List of unsupported CorElementTypes:
+            // ELEMENT_TYPE_END            = 0x0,
+            // ELEMENT_TYPE_VAR            = 0x13,     // a class type variable VAR <U1>
+            // ELEMENT_TYPE_GENERICINST    = 0x15,     // GENERICINST <generic type> <argCnt> <arg1> ... <argn>
+            // ELEMENT_TYPE_TYPEDBYREF     = 0x16,     // TYPEDREF  (it takes no args) a typed reference to some other type
+            // ELEMENT_TYPE_MVAR           = 0x1e,     // a method type variable MVAR <U1>
+            // ELEMENT_TYPE_CMOD_REQD      = 0x1F,     // required C modifier : E_T_CMOD_REQD <mdTypeRef/mdTypeDef>
+            // ELEMENT_TYPE_CMOD_OPT       = 0x20,     // optional C modifier : E_T_CMOD_OPT <mdTypeRef/mdTypeDef>
+            // ELEMENT_TYPE_INTERNAL       = 0x21,     // INTERNAL <typehandle>
+            // ELEMENT_TYPE_MAX            = 0x22,     // first invalid element type
+            // ELEMENT_TYPE_MODIFIER       = 0x40,
+            // ELEMENT_TYPE_SENTINEL       = 0x01 | ELEMENT_TYPE_MODIFIER, // sentinel for varargs
+            // ELEMENT_TYPE_PINNED         = 0x05 | ELEMENT_TYPE_MODIFIER,
+            // ELEMENT_TYPE_R4_HFA         = 0x06 | ELEMENT_TYPE_MODIFIER, // used only internally for R4 HFA types
+            // ELEMENT_TYPE_R8_HFA         = 0x07 | ELEMENT_TYPE_MODIFIER, // used only internally for R8 HFA types
+            default:
             {
-                ToRelease<ICorDebugModule> trModule;
-                IfFailRet(trClass->GetModule(&trModule));
-                ToRelease<IMetaDataImport> trMDImport;
-                IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
+                elementTypeName = MakeUnhandledElementTypeName(elemType);
+                return S_OK;
+            }
 
-                // Collect generic type parameters without resolving them to strings.
-                // The caller will resolve each parameter and replace the placeholders.
+            case ELEMENT_TYPE_VALUETYPE:
+            case ELEMENT_TYPE_CLASS:
+            {
+                // Defaults in case we fail...
+                elementTypeName = (elemType == ELEMENT_TYPE_VALUETYPE) ? "struct" : "class";
+
+                mdTypeDef typeDef = mdTypeDefNil;
+                ToRelease<ICorDebugClass> trClass;
+                if (SUCCEEDED(trCurrentType->GetClass(&trClass)) &&
+                    SUCCEEDED(trClass->GetToken(&typeDef)))
                 {
-                    ToRelease<ICorDebugTypeEnum> trTypeEnum;
-                    if (SUCCEEDED(trCurrentType->EnumerateTypeParameters(&trTypeEnum)))
+                    ToRelease<ICorDebugModule> trModule;
+                    IfFailRet(trClass->GetModule(&trModule));
+                    ToRelease<IMetaDataImport> trMDImport;
+                    IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
+
+                    // Collect generic type parameters without resolving them to strings.
+                    // The caller will resolve each parameter and replace the placeholders.
                     {
-                        ULONG fetched = 0;
-                        ToRelease<ICorDebugType> trTypeParam;
-                        while (SUCCEEDED(trTypeEnum->Next(1, &trTypeParam, &fetched)) && fetched == 1)
+                        ToRelease<ICorDebugTypeEnum> trTypeEnum;
+                        if (SUCCEEDED(trCurrentType->EnumerateTypeParameters(&trTypeEnum)))
                         {
-                            outTypeParams.emplace_back(trTypeParam.Detach());
+                            ULONG fetched = 0;
+                            ToRelease<ICorDebugType> trTypeParam;
+                            while (SUCCEEDED(trTypeEnum->Next(1, &trTypeParam, &fetched)) && fetched == 1)
+                            {
+                                outTypeParams.emplace_back(trTypeParam.Detach());
+                            }
+                        }
+                    }
+
+                    // Build placeholder args list for GetFQDisplayNameForToken/AppendConsumedGenericArgs.
+                    // Each placeholder "\x01{N}" is replaced with the resolved type string by the caller.
+                    std::vector<std::string> placeholderArgs;
+                    placeholderArgs.reserve(outTypeParams.size());
+                    for (std::size_t i = 0; i < outTypeParams.size(); ++i)
+                    {
+                        placeholderArgs.emplace_back("\x01{");
+                        AppendInteger(placeholderArgs.back(), i);
+                        placeholderArgs.back() += '}';
+                    }
+
+                    std::string displayTypeName;
+                    gsl::span<std::string> placeholderView(placeholderArgs);
+                    if (SUCCEEDED(GetFQDisplayNameForToken(typeDef, trMDImport, displayTypeName, &placeholderView)))
+                    {
+                        static constexpr std::string_view nullablePattern = "System.Nullable<";
+                        const std::size_t closePos = displayTypeName.rfind('>');
+                        if (displayTypeName.rfind(nullablePattern, 0) == 0 && closePos != std::string::npos)
+                        {
+                            elementTypeName.assign(displayTypeName, nullablePattern.size(), closePos - nullablePattern.size());
+                            elementTypeName += '?';
+                        }
+                        else
+                        {
+                            elementTypeName = std::move(displayTypeName);
                         }
                     }
                 }
+                break;
+            }
 
-                // Build placeholder args list for GetFQDisplayNameForToken/AppendConsumedGenericArgs.
-                // Each placeholder "\x01{N}" is replaced with the resolved type string by the caller.
-                std::vector<std::string> placeholderArgs;
-                placeholderArgs.reserve(outTypeParams.size());
-                for (std::size_t i = 0; i < outTypeParams.size(); ++i)
+            case ELEMENT_TYPE_VOID:
+            case ELEMENT_TYPE_BOOLEAN:
+            case ELEMENT_TYPE_CHAR:
+            case ELEMENT_TYPE_I1:
+            case ELEMENT_TYPE_U1:
+            case ELEMENT_TYPE_I2:
+            case ELEMENT_TYPE_U2:
+            case ELEMENT_TYPE_I4:
+            case ELEMENT_TYPE_U4:
+            case ELEMENT_TYPE_I8:
+            case ELEMENT_TYPE_U8:
+            case ELEMENT_TYPE_R4:
+            case ELEMENT_TYPE_R8:
+            case ELEMENT_TYPE_OBJECT:
+            case ELEMENT_TYPE_STRING:
+            case ELEMENT_TYPE_I:
+            case ELEMENT_TYPE_U:
+                Status = GetBuiltInTypeName(elemType, elementTypeName);
+                assert(SUCCEEDED(Status));
+                break;
+
+            case ELEMENT_TYPE_SZARRAY:
+                arrayType += "[]";
+                if (processNestedType())
                 {
-                    placeholderArgs.emplace_back("\x01{");
-                    AppendInteger(placeholderArgs.back(), i);
-                    placeholderArgs.back() += '}';
+                    continue;
                 }
-
-                std::string displayTypeName;
-                gsl::span<std::string> placeholderView(placeholderArgs);
-                if (SUCCEEDED(GetFQDisplayNameForToken(typeDef, trMDImport, displayTypeName, &placeholderView)))
+                break;
+            case ELEMENT_TYPE_ARRAY:
+            {
+                uint32_t rank = 0;
+                trCurrentType->GetRank(&rank);
+                AppendArrayRankSuffix(arrayType, rank);
+                if (processNestedType())
                 {
-                    static constexpr std::string_view nullablePattern = "System.Nullable<";
-                    const std::size_t closePos = displayTypeName.rfind('>');
-                    if (displayTypeName.rfind(nullablePattern, 0) == 0 && closePos != std::string::npos)
-                    {
-                        elementTypeName.assign(displayTypeName, nullablePattern.size(), closePos - nullablePattern.size());
-                        elementTypeName += '?';
-                    }
-                    else
-                    {
-                        elementTypeName = std::move(displayTypeName);
-                    }
+                    continue;
                 }
+                break;
             }
-            break;
-        }
-
-        case ELEMENT_TYPE_VOID:
-        case ELEMENT_TYPE_BOOLEAN:
-        case ELEMENT_TYPE_CHAR:
-        case ELEMENT_TYPE_I1:
-        case ELEMENT_TYPE_U1:
-        case ELEMENT_TYPE_I2:
-        case ELEMENT_TYPE_U2:
-        case ELEMENT_TYPE_I4:
-        case ELEMENT_TYPE_U4:
-        case ELEMENT_TYPE_I8:
-        case ELEMENT_TYPE_U8:
-        case ELEMENT_TYPE_R4:
-        case ELEMENT_TYPE_R8:
-        case ELEMENT_TYPE_OBJECT:
-        case ELEMENT_TYPE_STRING:
-        case ELEMENT_TYPE_I:
-        case ELEMENT_TYPE_U:
-            Status = GetBuiltInTypeName(elemType, elementTypeName);
-            assert(SUCCEEDED(Status));
-            break;
-
-        case ELEMENT_TYPE_SZARRAY:
-            arrayType += "[]";
-            if (processNestedType())
-            {
-                continue;
-            }
-            break;
-        case ELEMENT_TYPE_ARRAY:
-        {
-            uint32_t rank = 0;
-            trCurrentType->GetRank(&rank);
-            AppendArrayRankSuffix(arrayType, rank);
-            if (processNestedType())
-            {
-                continue;
-            }
-            break;
-        }
-        case ELEMENT_TYPE_BYREF:
-            // BYREF (in, out, ref) doesn't add a visible suffix currently.
-            if (processNestedType())
-            {
-                continue;
-            }
-            break;
-        case ELEMENT_TYPE_PTR:
-            arrayType += '*';
-            if (processNestedType())
-            {
-                continue;
-            }
-            break;
-        case ELEMENT_TYPE_FNPTR:
-            elementTypeName = "*(...)";
-            break;
-        case ELEMENT_TYPE_TYPEDBYREF:
-            elementTypeName = "typedbyref";
-            break;
+            case ELEMENT_TYPE_BYREF:
+                // BYREF (in, out, ref) doesn't add a visible suffix currently.
+                if (processNestedType())
+                {
+                    continue;
+                }
+                break;
+            case ELEMENT_TYPE_PTR:
+                arrayType += '*';
+                if (processNestedType())
+                {
+                    continue;
+                }
+                break;
+            case ELEMENT_TYPE_FNPTR:
+                elementTypeName = "*(...)";
+                break;
+            case ELEMENT_TYPE_TYPEDBYREF:
+                elementTypeName = "typedbyref";
+                break;
         }
 
         // Base type resolved, exit the loop.
@@ -356,66 +356,66 @@ HRESULT ResolveMDSingleType(ICorDebugType *pType, std::string &elementTypeName, 
 
         switch (elemType)
         {
-        default:
-        {
-            elementTypeName = MakeUnhandledElementTypeName(elemType);
-            return S_OK;
-        }
-
-        case ELEMENT_TYPE_VALUETYPE:
-        case ELEMENT_TYPE_CLASS:
-        {
-            ToRelease<ICorDebugClass> trClass;
-            IfFailRet(trCurrentType->GetClass(&trClass));
-            ToRelease<ICorDebugModule> trModule;
-            IfFailRet(trClass->GetModule(&trModule));
-            ToRelease<IMetaDataImport> trMDImport;
-            IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
-            mdToken token = mdTokenNil;
-            IfFailRet(trClass->GetToken(&token));
-            IfFailRet(GetFQMDTypeNameByToken(token, trMDImport, elementTypeName));
-            break;
-        }
-
-        case ELEMENT_TYPE_VOID:
-        case ELEMENT_TYPE_BOOLEAN:
-        case ELEMENT_TYPE_CHAR:
-        case ELEMENT_TYPE_I1:
-        case ELEMENT_TYPE_U1:
-        case ELEMENT_TYPE_I2:
-        case ELEMENT_TYPE_U2:
-        case ELEMENT_TYPE_I4:
-        case ELEMENT_TYPE_U4:
-        case ELEMENT_TYPE_I8:
-        case ELEMENT_TYPE_U8:
-        case ELEMENT_TYPE_R4:
-        case ELEMENT_TYPE_R8:
-        case ELEMENT_TYPE_OBJECT:
-        case ELEMENT_TYPE_STRING:
-        case ELEMENT_TYPE_I:
-        case ELEMENT_TYPE_U:
-            Status = GetBuiltInTypeName(elemType, elementTypeName);
-            assert(SUCCEEDED(Status));
-            break;
-
-        case ELEMENT_TYPE_SZARRAY:
-            arrayType += "[]";
-            if (processNestedType())
+            default:
             {
-                continue;
+                elementTypeName = MakeUnhandledElementTypeName(elemType);
+                return S_OK;
             }
-            break;
-        case ELEMENT_TYPE_ARRAY:
-        {
-            uint32_t rank = 0;
-            trCurrentType->GetRank(&rank);
-            AppendArrayRankSuffix(arrayType, rank);
-            if (processNestedType())
+
+            case ELEMENT_TYPE_VALUETYPE:
+            case ELEMENT_TYPE_CLASS:
             {
-                continue;
+                ToRelease<ICorDebugClass> trClass;
+                IfFailRet(trCurrentType->GetClass(&trClass));
+                ToRelease<ICorDebugModule> trModule;
+                IfFailRet(trClass->GetModule(&trModule));
+                ToRelease<IMetaDataImport> trMDImport;
+                IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
+                mdToken token = mdTokenNil;
+                IfFailRet(trClass->GetToken(&token));
+                IfFailRet(GetFQMDTypeNameByToken(token, trMDImport, elementTypeName));
+                break;
             }
-            break;
-        }
+
+            case ELEMENT_TYPE_VOID:
+            case ELEMENT_TYPE_BOOLEAN:
+            case ELEMENT_TYPE_CHAR:
+            case ELEMENT_TYPE_I1:
+            case ELEMENT_TYPE_U1:
+            case ELEMENT_TYPE_I2:
+            case ELEMENT_TYPE_U2:
+            case ELEMENT_TYPE_I4:
+            case ELEMENT_TYPE_U4:
+            case ELEMENT_TYPE_I8:
+            case ELEMENT_TYPE_U8:
+            case ELEMENT_TYPE_R4:
+            case ELEMENT_TYPE_R8:
+            case ELEMENT_TYPE_OBJECT:
+            case ELEMENT_TYPE_STRING:
+            case ELEMENT_TYPE_I:
+            case ELEMENT_TYPE_U:
+                Status = GetBuiltInTypeName(elemType, elementTypeName);
+                assert(SUCCEEDED(Status));
+                break;
+
+            case ELEMENT_TYPE_SZARRAY:
+                arrayType += "[]";
+                if (processNestedType())
+                {
+                    continue;
+                }
+                break;
+            case ELEMENT_TYPE_ARRAY:
+            {
+                uint32_t rank = 0;
+                trCurrentType->GetRank(&rank);
+                AppendArrayRankSuffix(arrayType, rank);
+                if (processNestedType())
+                {
+                    continue;
+                }
+                break;
+            }
         }
 
         // Base type resolved, exit the loop.
@@ -1257,45 +1257,45 @@ std::vector<std::string> ConvertDisplayToMetadataName(std::string_view displayNa
         const char c = displayName.at(i);
         switch (c)
         {
-        case ',':
-            // A comma at the top generic level (depth 1) and outside of any
-            // array brackets separates generic type arguments.
-            if (paramDepth == 1 && arrayDepth == 0)
-            {
-                genericTypes.emplace_back();
-                continue;
-            }
-            break;
-        case '[':
-            arrayDepth++;
-            break;
-        case ']':
-            if (arrayDepth > 0)
-            {
-                arrayDepth--;
-            }
-            break;
-        case '<':
-            paramDepth++;
-            if (paramDepth == 1)
-            {
-                continue; // Skip the opening '<' of the outermost generic.
-            }
-            break;
-        case '>':
-            // Guard against underflow on malformed/unbalanced input so a
-            // stray '>' cannot desynchronize the depth tracking.
-            if (paramDepth > 0)
-            {
-                paramDepth--;
-            }
-            if (paramDepth == 0)
-            {
-                continue; // Skip the closing '>' of the outermost generic.
-            }
-            break;
-        default:
-            break;
+            case ',':
+                // A comma at the top generic level (depth 1) and outside of any
+                // array brackets separates generic type arguments.
+                if (paramDepth == 1 && arrayDepth == 0)
+                {
+                    genericTypes.emplace_back();
+                    continue;
+                }
+                break;
+            case '[':
+                arrayDepth++;
+                break;
+            case ']':
+                if (arrayDepth > 0)
+                {
+                    arrayDepth--;
+                }
+                break;
+            case '<':
+                paramDepth++;
+                if (paramDepth == 1)
+                {
+                    continue; // Skip the opening '<' of the outermost generic.
+                }
+                break;
+            case '>':
+                // Guard against underflow on malformed/unbalanced input so a
+                // stray '>' cannot desynchronize the depth tracking.
+                if (paramDepth > 0)
+                {
+                    paramDepth--;
+                }
+                if (paramDepth == 0)
+                {
+                    continue; // Skip the closing '>' of the outermost generic.
+                }
+                break;
+            default:
+                break;
         }
         genericTypes.back() += c;
     }
@@ -1400,59 +1400,59 @@ std::vector<std::string> SplitFQDisplayTypeName(std::string_view displayTypeName
 
         switch (c)
         {
-        case '.':
-            // A dot at the top level separates namespace/class components.
-            // Dots inside generic args are part of an argument's own
-            // qualified name and are preserved.
-            if (paramDepth == 0)
-            {
-                identifiers.emplace_back();
-                continue;
-            }
-            break;
-        case '[':
-            // An opening bracket at the top level starts a new array rank.
-            // Brackets inside generic args belong to an argument's array
-            // type (e.g. "List<int[]>") and are preserved verbatim.
-            if (pRanks != nullptr && paramDepth == 0)
-            {
-                pRanks->push_back(1);
-                continue;
-            }
-            break;
-        case ']':
-            // A closing bracket at the top level ends the current rank.
-            if (paramDepth == 0)
-            {
-                continue;
-            }
-            break;
-        case ',':
-            // A comma at the top level is a rank dimension separator for
-            // multi-dimensional arrays (e.g. "int[,,]"). Commas inside
-            // generic args separate type arguments and are preserved.
-            if (paramDepth == 0)
-            {
-                if (pRanks != nullptr && !(*pRanks).empty())
+            case '.':
+                // A dot at the top level separates namespace/class components.
+                // Dots inside generic args are part of an argument's own
+                // qualified name and are preserved.
+                if (paramDepth == 0)
                 {
-                    (*pRanks).back()++;
+                    identifiers.emplace_back();
+                    continue;
                 }
-                continue;
-            }
-            break;
-        case '<':
-            paramDepth++;
-            break;
-        case '>':
-            // Guard against underflow on malformed/unbalanced input so a
-            // stray '>' cannot desynchronize the depth tracking.
-            if (paramDepth > 0)
-            {
-                paramDepth--;
-            }
-            break;
-        default:
-            break;
+                break;
+            case '[':
+                // An opening bracket at the top level starts a new array rank.
+                // Brackets inside generic args belong to an argument's array
+                // type (e.g. "List<int[]>") and are preserved verbatim.
+                if (pRanks != nullptr && paramDepth == 0)
+                {
+                    pRanks->push_back(1);
+                    continue;
+                }
+                break;
+            case ']':
+                // A closing bracket at the top level ends the current rank.
+                if (paramDepth == 0)
+                {
+                    continue;
+                }
+                break;
+            case ',':
+                // A comma at the top level is a rank dimension separator for
+                // multi-dimensional arrays (e.g. "int[,,]"). Commas inside
+                // generic args separate type arguments and are preserved.
+                if (paramDepth == 0)
+                {
+                    if (pRanks != nullptr && !(*pRanks).empty())
+                    {
+                        (*pRanks).back()++;
+                    }
+                    continue;
+                }
+                break;
+            case '<':
+                paramDepth++;
+                break;
+            case '>':
+                // Guard against underflow on malformed/unbalanced input so a
+                // stray '>' cannot desynchronize the depth tracking.
+                if (paramDepth > 0)
+                {
+                    paramDepth--;
+                }
+                break;
+            default:
+                break;
         }
         identifiers.back() += c;
     }
@@ -1525,25 +1525,25 @@ HRESULT GetBuiltInTypeName(CorElementType elemType, std::string &typeName)
 {
     switch (elemType)
     {
-    case ELEMENT_TYPE_VOID:    typeName = "void";    break;
-    case ELEMENT_TYPE_BOOLEAN: typeName = "bool";    break;
-    case ELEMENT_TYPE_CHAR:    typeName = "char";    break;
-    case ELEMENT_TYPE_I1:      typeName = "sbyte";   break;
-    case ELEMENT_TYPE_U1:      typeName = "byte";    break;
-    case ELEMENT_TYPE_I2:      typeName = "short";   break;
-    case ELEMENT_TYPE_U2:      typeName = "ushort";  break;
-    case ELEMENT_TYPE_I4:      typeName = "int";     break;
-    case ELEMENT_TYPE_U4:      typeName = "uint";    break;
-    case ELEMENT_TYPE_I8:      typeName = "long";    break;
-    case ELEMENT_TYPE_U8:      typeName = "ulong";   break;
-    case ELEMENT_TYPE_R4:      typeName = "float";   break;
-    case ELEMENT_TYPE_R8:      typeName = "double";  break;
-    case ELEMENT_TYPE_U:       typeName = "nuint";   break;
-    case ELEMENT_TYPE_I:       typeName = "nint";    break;
-    case ELEMENT_TYPE_STRING:  typeName = "string";  break;
-    case ELEMENT_TYPE_OBJECT:  typeName = "object";  break;
-    default:
-        return E_FAIL;
+        case ELEMENT_TYPE_VOID:    typeName = "void";    break;
+        case ELEMENT_TYPE_BOOLEAN: typeName = "bool";    break;
+        case ELEMENT_TYPE_CHAR:    typeName = "char";    break;
+        case ELEMENT_TYPE_I1:      typeName = "sbyte";   break;
+        case ELEMENT_TYPE_U1:      typeName = "byte";    break;
+        case ELEMENT_TYPE_I2:      typeName = "short";   break;
+        case ELEMENT_TYPE_U2:      typeName = "ushort";  break;
+        case ELEMENT_TYPE_I4:      typeName = "int";     break;
+        case ELEMENT_TYPE_U4:      typeName = "uint";    break;
+        case ELEMENT_TYPE_I8:      typeName = "long";    break;
+        case ELEMENT_TYPE_U8:      typeName = "ulong";   break;
+        case ELEMENT_TYPE_R4:      typeName = "float";   break;
+        case ELEMENT_TYPE_R8:      typeName = "double";  break;
+        case ELEMENT_TYPE_U:       typeName = "nuint";   break;
+        case ELEMENT_TYPE_I:       typeName = "nint";    break;
+        case ELEMENT_TYPE_STRING:  typeName = "string";  break;
+        case ELEMENT_TYPE_OBJECT:  typeName = "object";  break;
+        default:
+            return E_FAIL;
     }
 
     return S_OK;

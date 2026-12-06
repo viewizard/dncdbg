@@ -88,91 +88,91 @@ HRESULT SkipElementType(std::vector<int> &work, PCCOR_SIGNATURE &pSig, PCCOR_SIG
 
         switch (elemType)
         {
-        // Primitive types — no additional data to skip.
-        case ELEMENT_TYPE_VOID:
-        case ELEMENT_TYPE_BOOLEAN:
-        case ELEMENT_TYPE_CHAR:
-        case ELEMENT_TYPE_I1:
-        case ELEMENT_TYPE_U1:
-        case ELEMENT_TYPE_I2:
-        case ELEMENT_TYPE_U2:
-        case ELEMENT_TYPE_I4:
-        case ELEMENT_TYPE_U4:
-        case ELEMENT_TYPE_I8:
-        case ELEMENT_TYPE_U8:
-        case ELEMENT_TYPE_R4:
-        case ELEMENT_TYPE_R8:
-        case ELEMENT_TYPE_STRING:
-        case ELEMENT_TYPE_OBJECT:
-        case ELEMENT_TYPE_U:
-        case ELEMENT_TYPE_I:
-        case ELEMENT_TYPE_TYPEDBYREF:
-            break;
+            // Primitive types — no additional data to skip.
+            case ELEMENT_TYPE_VOID:
+            case ELEMENT_TYPE_BOOLEAN:
+            case ELEMENT_TYPE_CHAR:
+            case ELEMENT_TYPE_I1:
+            case ELEMENT_TYPE_U1:
+            case ELEMENT_TYPE_I2:
+            case ELEMENT_TYPE_U2:
+            case ELEMENT_TYPE_I4:
+            case ELEMENT_TYPE_U4:
+            case ELEMENT_TYPE_I8:
+            case ELEMENT_TYPE_U8:
+            case ELEMENT_TYPE_R4:
+            case ELEMENT_TYPE_R8:
+            case ELEMENT_TYPE_STRING:
+            case ELEMENT_TYPE_OBJECT:
+            case ELEMENT_TYPE_U:
+            case ELEMENT_TYPE_I:
+            case ELEMENT_TYPE_TYPEDBYREF:
+                break;
 
-        // Token-based types — skip the compressed token.
-        case ELEMENT_TYPE_VALUETYPE:
-        case ELEMENT_TYPE_CLASS:
-        {
-            mdToken token = mdTokenNil;
-            IfFailRet(CorSigUncompressToken_EndPtr(pSig, pSigEnd, token));
-            break;
-        }
+            // Token-based types — skip the compressed token.
+            case ELEMENT_TYPE_VALUETYPE:
+            case ELEMENT_TYPE_CLASS:
+            {
+                mdToken token = mdTokenNil;
+                IfFailRet(CorSigUncompressToken_EndPtr(pSig, pSigEnd, token));
+                break;
+            }
 
-        // Generic parameter references — skip the compressed number.
-        case ELEMENT_TYPE_VAR:
-        case ELEMENT_TYPE_MVAR:
-        {
-            ULONG num = 0;
-            IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, num));
-            break;
-        }
+            // Generic parameter references — skip the compressed number.
+            case ELEMENT_TYPE_VAR:
+            case ELEMENT_TYPE_MVAR:
+            {
+                ULONG num = 0;
+                IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, num));
+                break;
+            }
 
-        // Single-dimensional zero-based array — wraps one inner type.
-        case ELEMENT_TYPE_SZARRAY:
-            work.push_back(1); // skip the inner element type
-            break;
+            // Single-dimensional zero-based array — wraps one inner type.
+            case ELEMENT_TYPE_SZARRAY:
+                work.push_back(1); // skip the inner element type
+                break;
 
-        // Multi-dimensional array — wraps one inner type, followed by array shape.
-        case ELEMENT_TYPE_ARRAY:
-            // Push array shape skip first (will be processed after inner type).
-            work.push_back(skipArrayShape);
-            // Then push inner element type skip (will be processed first — LIFO).
-            work.push_back(1);
-            break;
+            // Multi-dimensional array — wraps one inner type, followed by array shape.
+            case ELEMENT_TYPE_ARRAY:
+                // Push array shape skip first (will be processed after inner type).
+                work.push_back(skipArrayShape);
+                // Then push inner element type skip (will be processed first — LIFO).
+                work.push_back(1);
+                break;
 
-        // Generic instantiation — skip underlying type token + N generic arguments.
-        case ELEMENT_TYPE_GENERICINST:
-        {
-            CorElementType innerElemType = ELEMENT_TYPE_MAX;
-            IfFailRet(CorSigUncompressElementType_EndPtr(pSig, pSigEnd, innerElemType));
-            mdToken token = mdTokenNil;
-            IfFailRet(CorSigUncompressToken_EndPtr(pSig, pSigEnd, token));
-            ULONG number = 0;
-            IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, number));
-            assert(number <= static_cast<ULONG>(std::numeric_limits<int>::max()));
-            work.push_back(static_cast<int>(number)); // skip N generic arg element types
-            break;
-        }
+            // Generic instantiation — skip underlying type token + N generic arguments.
+            case ELEMENT_TYPE_GENERICINST:
+            {
+                CorElementType innerElemType = ELEMENT_TYPE_MAX;
+                IfFailRet(CorSigUncompressElementType_EndPtr(pSig, pSigEnd, innerElemType));
+                mdToken token = mdTokenNil;
+                IfFailRet(CorSigUncompressToken_EndPtr(pSig, pSigEnd, token));
+                ULONG number = 0;
+                IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, number));
+                assert(number <= static_cast<ULONG>(std::numeric_limits<int>::max()));
+                work.push_back(static_cast<int>(number)); // skip N generic arg element types
+                break;
+            }
 
-        // Custom modifiers — skip the modifier type token, then the modified (inner) type.
-        case ELEMENT_TYPE_CMOD_REQD:
-        case ELEMENT_TYPE_CMOD_OPT:
-        {
-            mdToken token = mdTokenNil;
-            IfFailRet(CorSigUncompressToken_EndPtr(pSig, pSigEnd, token));
-            work.push_back(1);
-            break;
-        }
+            // Custom modifiers — skip the modifier type token, then the modified (inner) type.
+            case ELEMENT_TYPE_CMOD_REQD:
+            case ELEMENT_TYPE_CMOD_OPT:
+            {
+                mdToken token = mdTokenNil;
+                IfFailRet(CorSigUncompressToken_EndPtr(pSig, pSigEnd, token));
+                work.push_back(1);
+                break;
+            }
 
-        // Modifier types that wrap one inner type.
-        case ELEMENT_TYPE_PTR:
-        case ELEMENT_TYPE_BYREF:
-        case ELEMENT_TYPE_PINNED:
-            work.push_back(1);
-            break;
+            // Modifier types that wrap one inner type.
+            case ELEMENT_TYPE_PTR:
+            case ELEMENT_TYPE_BYREF:
+            case ELEMENT_TYPE_PINNED:
+                work.push_back(1);
+                break;
 
-        default:
-            break;
+            default:
+                break;
         }
     }
 
@@ -316,92 +316,92 @@ HRESULT ParseGenTypeDisplayName(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSi
 
             switch (elemType)
             {
-            case ELEMENT_TYPE_VOID:
-            case ELEMENT_TYPE_BOOLEAN:
-            case ELEMENT_TYPE_CHAR:
-            case ELEMENT_TYPE_I1:
-            case ELEMENT_TYPE_U1:
-            case ELEMENT_TYPE_I2:
-            case ELEMENT_TYPE_U2:
-            case ELEMENT_TYPE_I4:
-            case ELEMENT_TYPE_U4:
-            case ELEMENT_TYPE_I8:
-            case ELEMENT_TYPE_U8:
-            case ELEMENT_TYPE_R4:
-            case ELEMENT_TYPE_R8:
-            case ELEMENT_TYPE_U:
-            case ELEMENT_TYPE_I:
-            case ELEMENT_TYPE_STRING:
-            case ELEMENT_TYPE_OBJECT:
-                Status = MetadataHelpers::GetBuiltInTypeName(elemType, typeName);
-                assert(SUCCEEDED(Status));
-                break;
+                case ELEMENT_TYPE_VOID:
+                case ELEMENT_TYPE_BOOLEAN:
+                case ELEMENT_TYPE_CHAR:
+                case ELEMENT_TYPE_I1:
+                case ELEMENT_TYPE_U1:
+                case ELEMENT_TYPE_I2:
+                case ELEMENT_TYPE_U2:
+                case ELEMENT_TYPE_I4:
+                case ELEMENT_TYPE_U4:
+                case ELEMENT_TYPE_I8:
+                case ELEMENT_TYPE_U8:
+                case ELEMENT_TYPE_R4:
+                case ELEMENT_TYPE_R8:
+                case ELEMENT_TYPE_U:
+                case ELEMENT_TYPE_I:
+                case ELEMENT_TYPE_STRING:
+                case ELEMENT_TYPE_OBJECT:
+                    Status = MetadataHelpers::GetBuiltInTypeName(elemType, typeName);
+                    assert(SUCCEEDED(Status));
+                    break;
 
-            case ELEMENT_TYPE_VALUETYPE:
-            case ELEMENT_TYPE_CLASS:
-            {
-                mdToken token = mdTokenNil;
-                IfFailRet(CorSigUncompressToken_EndPtr(pSig, pSigEnd, token));
-                std::string metadataName;
-                IfFailRet(MetadataHelpers::GetFQMDTypeNameByToken(token, pMDImport, metadataName));
-                // Note, this is a non-generic type here (generic types are always represented
-                // by ELEMENT_TYPE_GENERICINST in the signature); the conversion is needed only
-                // for nested type delimiters ('+' in "metadata" name, '.' in "display" name).
-                typeName = MetadataHelpers::ConvertMetadataToDisplayName(metadataName, nullptr);
-                break;
-            }
-
-            case ELEMENT_TYPE_GENERICINST: // A type modifier for generic types - List<>, Dictionary<>, ...
-            {
-                CorElementType innerElemType = ELEMENT_TYPE_MAX;
-                IfFailRet(CorSigUncompressElementType_EndPtr(pSig, pSigEnd, innerElemType));
-                if (innerElemType != ELEMENT_TYPE_CLASS &&
-                    innerElemType != ELEMENT_TYPE_VALUETYPE)
+                case ELEMENT_TYPE_VALUETYPE:
+                case ELEMENT_TYPE_CLASS:
                 {
-                    return E_NOTIMPL;
+                    mdToken token = mdTokenNil;
+                    IfFailRet(CorSigUncompressToken_EndPtr(pSig, pSigEnd, token));
+                    std::string metadataName;
+                    IfFailRet(MetadataHelpers::GetFQMDTypeNameByToken(token, pMDImport, metadataName));
+                    // Note, this is a non-generic type here (generic types are always represented
+                    // by ELEMENT_TYPE_GENERICINST in the signature); the conversion is needed only
+                    // for nested type delimiters ('+' in "metadata" name, '.' in "display" name).
+                    typeName = MetadataHelpers::ConvertMetadataToDisplayName(metadataName, nullptr);
+                    break;
                 }
-                mdToken token = mdTokenNil;
-                IfFailRet(CorSigUncompressToken_EndPtr(pSig, pSigEnd, token));
 
-                frames.emplace_back();
-                GenericInstFrame &frame = frames.back();
-                IfFailRet(MetadataHelpers::GetFQMDTypeNameByToken(token, pMDImport, frame.baseMetadataName));
-                IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, frame.argsLeft));
-                // Every generic argument occupies at least one byte of the signature, so a count that
-                // exceeds the remaining signature size is malformed. Checking it before reserve()
-                // prevents huge allocations driven by corrupted metadata.
-                if (static_cast<std::size_t>(frame.argsLeft) > static_cast<std::size_t>(pSigEnd - pSig))
+                case ELEMENT_TYPE_GENERICINST: // A type modifier for generic types - List<>, Dictionary<>, ...
                 {
-                    return META_E_BAD_SIGNATURE;
+                    CorElementType innerElemType = ELEMENT_TYPE_MAX;
+                    IfFailRet(CorSigUncompressElementType_EndPtr(pSig, pSigEnd, innerElemType));
+                    if (innerElemType != ELEMENT_TYPE_CLASS &&
+                        innerElemType != ELEMENT_TYPE_VALUETYPE)
+                    {
+                        return E_NOTIMPL;
+                    }
+                    mdToken token = mdTokenNil;
+                    IfFailRet(CorSigUncompressToken_EndPtr(pSig, pSigEnd, token));
+
+                    frames.emplace_back();
+                    GenericInstFrame &frame = frames.back();
+                    IfFailRet(MetadataHelpers::GetFQMDTypeNameByToken(token, pMDImport, frame.baseMetadataName));
+                    IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, frame.argsLeft));
+                    // Every generic argument occupies at least one byte of the signature, so a count that
+                    // exceeds the remaining signature size is malformed. Checking it before reserve()
+                    // prevents huge allocations driven by corrupted metadata.
+                    if (static_cast<std::size_t>(frame.argsLeft) > static_cast<std::size_t>(pSigEnd - pSig))
+                    {
+                        return META_E_BAD_SIGNATURE;
+                    }
+                    frame.args.reserve(frame.argsLeft);
+                    frame.wrappers = std::move(wrappers);
+                    genericInstPushed = true;
+                    break;
                 }
-                frame.args.reserve(frame.argsLeft);
-                frame.wrappers = std::move(wrappers);
-                genericInstPushed = true;
-                break;
-            }
 
-            case ELEMENT_TYPE_VAR: // Generic parameter in a generic type definition, represented as number
-            {
-                ULONG num = 0;
-                IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, num));
-                // FIXME: produces the type name List<!1> (generic parameter not resolved)
-                typeName = '!';
-                AppendInteger(typeName, num);
-                break;
-            }
+                case ELEMENT_TYPE_VAR: // Generic parameter in a generic type definition, represented as number
+                {
+                    ULONG num = 0;
+                    IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, num));
+                    // FIXME: produces the type name List<!1> (generic parameter not resolved)
+                    typeName = '!';
+                    AppendInteger(typeName, num);
+                    break;
+                }
 
-            case ELEMENT_TYPE_MVAR: // Generic parameter in a generic method definition, represented as number
-            {
-                ULONG num = 0;
-                IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, num));
-                // FIXME: produces the type name List<!!1> (generic parameter not resolved)
-                typeName = "!!";
-                AppendInteger(typeName, num);
-                break;
-            }
+                case ELEMENT_TYPE_MVAR: // Generic parameter in a generic method definition, represented as number
+                {
+                    ULONG num = 0;
+                    IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, num));
+                    // FIXME: produces the type name List<!!1> (generic parameter not resolved)
+                    typeName = "!!";
+                    AppendInteger(typeName, num);
+                    break;
+                }
 
-            default:
-                return E_INVALIDARG;
+                default:
+                    return E_INVALIDARG;
             }
 
             // Base type resolved, exit the peeling loop.
@@ -454,24 +454,24 @@ bool SigElementType::isAlias(const CorElementType elemType1, const CorElementTyp
     // case values compile to a jump table.
     switch (elemType1)
     {
-    case ELEMENT_TYPE_BOOLEAN: return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Boolean";
-    case ELEMENT_TYPE_CHAR:    return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Char";
-    case ELEMENT_TYPE_I1:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.SByte";
-    case ELEMENT_TYPE_U1:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Byte";
-    case ELEMENT_TYPE_R8:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Double";
-    case ELEMENT_TYPE_R4:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Single";
-    case ELEMENT_TYPE_I4:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Int32";
-    case ELEMENT_TYPE_U4:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.UInt32";
-    case ELEMENT_TYPE_I8:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Int64";
-    case ELEMENT_TYPE_U8:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.UInt64";
-    case ELEMENT_TYPE_OBJECT:  return elemType2 == ELEMENT_TYPE_CLASS && name2 == "System.Object";
-    case ELEMENT_TYPE_I2:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Int16";
-    case ELEMENT_TYPE_U2:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.UInt16";
-    case ELEMENT_TYPE_STRING:  return elemType2 == ELEMENT_TYPE_CLASS && name2 == "System.String";
-    case ELEMENT_TYPE_I:       return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.IntPtr";
-    case ELEMENT_TYPE_U:       return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.UIntPtr";
-    default:
-        return false;
+        case ELEMENT_TYPE_BOOLEAN: return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Boolean";
+        case ELEMENT_TYPE_CHAR:    return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Char";
+        case ELEMENT_TYPE_I1:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.SByte";
+        case ELEMENT_TYPE_U1:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Byte";
+        case ELEMENT_TYPE_R8:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Double";
+        case ELEMENT_TYPE_R4:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Single";
+        case ELEMENT_TYPE_I4:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Int32";
+        case ELEMENT_TYPE_U4:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.UInt32";
+        case ELEMENT_TYPE_I8:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Int64";
+        case ELEMENT_TYPE_U8:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.UInt64";
+        case ELEMENT_TYPE_OBJECT:  return elemType2 == ELEMENT_TYPE_CLASS && name2 == "System.Object";
+        case ELEMENT_TYPE_I2:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Int16";
+        case ELEMENT_TYPE_U2:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.UInt16";
+        case ELEMENT_TYPE_STRING:  return elemType2 == ELEMENT_TYPE_CLASS && name2 == "System.String";
+        case ELEMENT_TYPE_I:       return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.IntPtr";
+        case ELEMENT_TYPE_U:       return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.UIntPtr";
+        default:
+            return false;
     }
 }
 
@@ -587,109 +587,109 @@ HRESULT ParseElementType(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSig, PCCO
 
         switch (sigElementType.elemType)
         {
-        case ELEMENT_TYPE_VOID:
-        case ELEMENT_TYPE_BOOLEAN:
-        case ELEMENT_TYPE_CHAR:
-        case ELEMENT_TYPE_I1:
-        case ELEMENT_TYPE_U1:
-        case ELEMENT_TYPE_I2:
-        case ELEMENT_TYPE_U2:
-        case ELEMENT_TYPE_I4:
-        case ELEMENT_TYPE_U4:
-        case ELEMENT_TYPE_I8:
-        case ELEMENT_TYPE_U8:
-        case ELEMENT_TYPE_R4:
-        case ELEMENT_TYPE_R8:
-        case ELEMENT_TYPE_U:
-        case ELEMENT_TYPE_I:
-        case ELEMENT_TYPE_STRING:
-        case ELEMENT_TYPE_OBJECT:
-            if (addElementTypeName)
+            case ELEMENT_TYPE_VOID:
+            case ELEMENT_TYPE_BOOLEAN:
+            case ELEMENT_TYPE_CHAR:
+            case ELEMENT_TYPE_I1:
+            case ELEMENT_TYPE_U1:
+            case ELEMENT_TYPE_I2:
+            case ELEMENT_TYPE_U2:
+            case ELEMENT_TYPE_I4:
+            case ELEMENT_TYPE_U4:
+            case ELEMENT_TYPE_I8:
+            case ELEMENT_TYPE_U8:
+            case ELEMENT_TYPE_R4:
+            case ELEMENT_TYPE_R8:
+            case ELEMENT_TYPE_U:
+            case ELEMENT_TYPE_I:
+            case ELEMENT_TYPE_STRING:
+            case ELEMENT_TYPE_OBJECT:
+                if (addElementTypeName)
+                {
+                    Status = MetadataHelpers::GetBuiltInTypeName(sigElementType.elemType, sigElementType.metadataTypeName);
+                    assert(SUCCEEDED(Status));
+                }
+                break;
+
+            case ELEMENT_TYPE_VALUETYPE:
+            case ELEMENT_TYPE_CLASS:
             {
-                Status = MetadataHelpers::GetBuiltInTypeName(sigElementType.elemType, sigElementType.metadataTypeName);
-                assert(SUCCEEDED(Status));
+                mdToken token = mdTokenNil;
+                IfFailRet(CorSigUncompressToken_EndPtr(pSig, pSigEnd, token));
+                sigElementType.typeToken = token;
+                IfFailRet(MetadataHelpers::GetFQMDTypeNameByToken(token, pMDImport, sigElementType.metadataTypeName));
+                break;
             }
-            break;
 
-        case ELEMENT_TYPE_VALUETYPE:
-        case ELEMENT_TYPE_CLASS:
-        {
-            mdToken token = mdTokenNil;
-            IfFailRet(CorSigUncompressToken_EndPtr(pSig, pSigEnd, token));
-            sigElementType.typeToken = token;
-            IfFailRet(MetadataHelpers::GetFQMDTypeNameByToken(token, pMDImport, sigElementType.metadataTypeName));
-            break;
-        }
-
-        case ELEMENT_TYPE_VAR: // Generic parameter in a generic type definition, represented as number
-        {
-            ULONG num = 0;
-            IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, num));
-            sigElementType.genericElemType = ELEMENT_TYPE_VAR;
-            sigElementType.varNum = num;
-            break;
-        }
-
-        case ELEMENT_TYPE_MVAR: // Generic parameter in a generic method definition, represented as number
-        {
-            ULONG num = 0;
-            IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, num));
-            sigElementType.genericElemType = ELEMENT_TYPE_MVAR;
-            sigElementType.varNum = num;
-            break;
-        }
-
-        case ELEMENT_TYPE_GENERICINST: // A type modifier for generic types - List<>, Dictionary<>, ...
-        {
-            CorElementType innerElemType = ELEMENT_TYPE_MAX;
-            IfFailRet(CorSigUncompressElementType_EndPtr(pSig, pSigEnd, innerElemType));
-            if (innerElemType != ELEMENT_TYPE_CLASS &&
-                innerElemType != ELEMENT_TYPE_VALUETYPE)
+            case ELEMENT_TYPE_VAR: // Generic parameter in a generic type definition, represented as number
             {
+                ULONG num = 0;
+                IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, num));
+                sigElementType.genericElemType = ELEMENT_TYPE_VAR;
+                sigElementType.varNum = num;
+                break;
+            }
+
+            case ELEMENT_TYPE_MVAR: // Generic parameter in a generic method definition, represented as number
+            {
+                ULONG num = 0;
+                IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, num));
+                sigElementType.genericElemType = ELEMENT_TYPE_MVAR;
+                sigElementType.varNum = num;
+                break;
+            }
+
+            case ELEMENT_TYPE_GENERICINST: // A type modifier for generic types - List<>, Dictionary<>, ...
+            {
+                CorElementType innerElemType = ELEMENT_TYPE_MAX;
+                IfFailRet(CorSigUncompressElementType_EndPtr(pSig, pSigEnd, innerElemType));
+                if (innerElemType != ELEMENT_TYPE_CLASS &&
+                    innerElemType != ELEMENT_TYPE_VALUETYPE)
+                {
+                    return E_NOTIMPL;
+                }
+                mdToken token = mdTokenNil;
+                IfFailRet(CorSigUncompressToken_EndPtr(pSig, pSigEnd, token));
+                sigElementType.typeToken = token;
+                sigElementType.elemType = innerElemType;
+                IfFailRet(MetadataHelpers::GetFQMDTypeNameByToken(token, pMDImport, sigElementType.metadataTypeName));
+                ULONG number = 0;
+                IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, number));
+                for (ULONG i = 0; i < number; ++i)
+                {
+                    if (args == nullptr)
+                    {
+                        IfFailRet(SkipElementType(skipWork, pSig, pSigEnd));
+                    }
+                    else
+                    {
+                        // Note, ParseGenTypeDisplayName() supports nested generic type parameters
+                        // (for example, List<List<List<int>>>) and provides a ready-to-use "display" name.
+                        std::string displayName;
+                        IfFailRet(ParseGenTypeDisplayName(pMDImport, pSig, pSigEnd, displayName));
+                        args->emplace_back(std::move(displayName));
+                    }
+                }
+                break;
+            }
+
+            case ELEMENT_TYPE_CMOD_REQD:
+            case ELEMENT_TYPE_CMOD_OPT:
+            {
+                // Skip a custom modifier; for example, a `volatile` field has a
+                // `modreq(System.Runtime.CompilerServices.IsVolatile)` modifier.
+                mdToken token = mdTokenNil;
+                IfFailRet(CorSigUncompressToken_EndPtr(pSig, pSigEnd, token));
+                continue;
+            }
+
+            // TODO
+            case ELEMENT_TYPE_TYPEDBYREF:
+            case ELEMENT_TYPE_PTR:   // int* ptr (unsafe code only)
                 return E_NOTIMPL;
-            }
-            mdToken token = mdTokenNil;
-            IfFailRet(CorSigUncompressToken_EndPtr(pSig, pSigEnd, token));
-            sigElementType.typeToken = token;
-            sigElementType.elemType = innerElemType;
-            IfFailRet(MetadataHelpers::GetFQMDTypeNameByToken(token, pMDImport, sigElementType.metadataTypeName));
-            ULONG number = 0;
-            IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, number));
-            for (ULONG i = 0; i < number; ++i)
-            {
-                if (args == nullptr)
-                {
-                    IfFailRet(SkipElementType(skipWork, pSig, pSigEnd));
-                }
-                else
-                {
-                    // Note, ParseGenTypeDisplayName() supports nested generic type parameters
-                    // (for example, List<List<List<int>>>) and provides a ready-to-use "display" name.
-                    std::string displayName;
-                    IfFailRet(ParseGenTypeDisplayName(pMDImport, pSig, pSigEnd, displayName));
-                    args->emplace_back(std::move(displayName));
-                }
-            }
-            break;
-        }
 
-        case ELEMENT_TYPE_CMOD_REQD:
-        case ELEMENT_TYPE_CMOD_OPT:
-        {
-            // Skip a custom modifier; for example, a `volatile` field has a
-            // `modreq(System.Runtime.CompilerServices.IsVolatile)` modifier.
-            mdToken token = mdTokenNil;
-            IfFailRet(CorSigUncompressToken_EndPtr(pSig, pSigEnd, token));
-            continue;
-        }
-
-        // TODO
-        case ELEMENT_TYPE_TYPEDBYREF:
-        case ELEMENT_TYPE_PTR:   // int* ptr (unsafe code only)
-            return E_NOTIMPL;
-
-        default:
-            return E_INVALIDARG;
+            default:
+                return E_INVALIDARG;
         }
 
         // Base type resolved, exit the peeling loop.

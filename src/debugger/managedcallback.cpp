@@ -64,17 +64,17 @@ ExceptionCallbackType CorrectedExceptionCallbackType(CorDebugExceptionCallbackTy
 {
     switch (dwEventType)
     {
-    case DEBUG_EXCEPTION_FIRST_CHANCE:
-        return ExceptionCallbackType::FIRST_CHANCE;
-    case DEBUG_EXCEPTION_USER_FIRST_CHANCE:
-        return ExceptionCallbackType::USER_FIRST_CHANCE;
-    case DEBUG_EXCEPTION_CATCH_HANDLER_FOUND:
-        return CorrectedByJMCCatchHandlerEventType(pFrame);
-    case DEBUG_EXCEPTION_UNHANDLED:
-        return ExceptionCallbackType::UNHANDLED;
-    default:
-        assert(false);
-        return ExceptionCallbackType::UNKNOWN;
+        case DEBUG_EXCEPTION_FIRST_CHANCE:
+            return ExceptionCallbackType::FIRST_CHANCE;
+        case DEBUG_EXCEPTION_USER_FIRST_CHANCE:
+            return ExceptionCallbackType::USER_FIRST_CHANCE;
+        case DEBUG_EXCEPTION_CATCH_HANDLER_FOUND:
+            return CorrectedByJMCCatchHandlerEventType(pFrame);
+        case DEBUG_EXCEPTION_UNHANDLED:
+            return ExceptionCallbackType::UNHANDLED;
+        default:
+            assert(false);
+            return ExceptionCallbackType::UNKNOWN;
     }
 }
 

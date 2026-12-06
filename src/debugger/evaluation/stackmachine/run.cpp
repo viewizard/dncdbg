@@ -93,34 +93,34 @@ HRESULT Run(const EvalData &ed, const std::string &expression, std::list<EvalSta
 
     switch (Status)
     {
-    case CORDBG_E_ILLEGAL_IN_PROLOG:
-    case CORDBG_E_ILLEGAL_IN_NATIVE_CODE:
-    case CORDBG_E_ILLEGAL_IN_STACK_OVERFLOW:
-    case CORDBG_E_ILLEGAL_IN_OPTIMIZED_CODE:
-    case CORDBG_E_ILLEGAL_AT_GC_UNSAFE_POINT:
-        output = "This expression causes side effects and will not be evaluated.";
-        LOGE(log << "Eval error: " << FormatHexErrorCode(Status));
-        break;
-    case COR_E_TIMEOUT:
-        output = "Evaluation timed out.";
-        break;
-    case COR_E_OPERATIONCANCELED:
-        output = "Evaluation canceled by user.";
-        break;
-    case CORDBG_E_CANT_CALL_ON_THIS_THREAD:
-        output = "The function evaluation requires all threads to run.";
-        break;
-    case E_UNEXPECTED:
-        output = "Evaluation timed out, but function evaluation can't be completed or aborted. Debuggee has inconsistent state now.";
-        break;
-    case COR_E_THREADSTATE:
-        output = "Thread is in an invalid state for this operation.";
-        break;
-    case CORDBG_E_DEBUGGING_DISABLED:
-        output = "Implicit function evaluation is turned off by the user.";
-        break;
-    default:
-        break;
+        case CORDBG_E_ILLEGAL_IN_PROLOG:
+        case CORDBG_E_ILLEGAL_IN_NATIVE_CODE:
+        case CORDBG_E_ILLEGAL_IN_STACK_OVERFLOW:
+        case CORDBG_E_ILLEGAL_IN_OPTIMIZED_CODE:
+        case CORDBG_E_ILLEGAL_AT_GC_UNSAFE_POINT:
+            output = "This expression causes side effects and will not be evaluated.";
+            LOGE(log << "Eval error: " << FormatHexErrorCode(Status));
+            break;
+        case COR_E_TIMEOUT:
+            output = "Evaluation timed out.";
+            break;
+        case COR_E_OPERATIONCANCELED:
+            output = "Evaluation canceled by user.";
+            break;
+        case CORDBG_E_CANT_CALL_ON_THIS_THREAD:
+            output = "The function evaluation requires all threads to run.";
+            break;
+        case E_UNEXPECTED:
+            output = "Evaluation timed out, but function evaluation can't be completed or aborted. Debuggee has inconsistent state now.";
+            break;
+        case COR_E_THREADSTATE:
+            output = "Thread is in an invalid state for this operation.";
+            break;
+        case CORDBG_E_DEBUGGING_DISABLED:
+            output = "Implicit function evaluation is turned off by the user.";
+            break;
+        default:
+            break;
     }
 
     return Status;

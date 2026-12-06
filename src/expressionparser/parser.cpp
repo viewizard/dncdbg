@@ -287,70 +287,70 @@ constexpr std::array<NodeTypeHandler, nodeTypeHandlerCount> nodeTypeHandlers{{
             SyntaxKind kind{};
             switch (packString(op))
             {
-            case packString("+"):
-                kind = SyntaxKind::AddExpression;
-                break;
-            case packString("-"):
-                kind = SyntaxKind::SubtractExpression;
-                break;
-            case packString("*"):
-                kind = SyntaxKind::MultiplyExpression;
-                break;
-            case packString("/"):
-                kind = SyntaxKind::DivideExpression;
-                break;
-            case packString("%"):
-                kind = SyntaxKind::ModuloExpression;
-                break;
-            case packString("<<"):
-                kind = SyntaxKind::LeftShiftExpression;
-                break;
-            case packString(">>"):
-                kind = SyntaxKind::RightShiftExpression;
-                break;
-            case packString(">>>"):
-                kind = SyntaxKind::UnsignedRightShiftExpression;
-                break;
-            case packString("&"):
-                kind = SyntaxKind::BitwiseAndExpression;
-                break;
-            case packString("|"):
-                kind = SyntaxKind::BitwiseOrExpression;
-                break;
-            case packString("^"):
-                kind = SyntaxKind::ExclusiveOrExpression;
-                break;
-            case packString("&&"):
-                kind = SyntaxKind::LogicalAndExpression;
-                break;
-            case packString("||"):
-                kind = SyntaxKind::LogicalOrExpression;
-                break;
-            case packString("=="):
-                kind = SyntaxKind::EqualsExpression;
-                break;
-            case packString("!="):
-                kind = SyntaxKind::NotEqualsExpression;
-                break;
-            case packString(">"):
-                kind = SyntaxKind::GreaterThanExpression;
-                break;
-            case packString("<"):
-                kind = SyntaxKind::LessThanExpression;
-                break;
-            case packString(">="):
-                kind = SyntaxKind::GreaterThanOrEqualExpression;
-                break;
-            case packString("<="):
-                kind = SyntaxKind::LessThanOrEqualExpression;
-                break;
-            case packString("??"):
-                kind = SyntaxKind::CoalesceExpression;
-                break;
-            default:
-                output = "Unknown binary expression: ";
-                output.append(op);
-                return E_INVALIDARG;
+                case packString("+"):
+                    kind = SyntaxKind::AddExpression;
+                    break;
+                case packString("-"):
+                    kind = SyntaxKind::SubtractExpression;
+                    break;
+                case packString("*"):
+                    kind = SyntaxKind::MultiplyExpression;
+                    break;
+                case packString("/"):
+                    kind = SyntaxKind::DivideExpression;
+                    break;
+                case packString("%"):
+                    kind = SyntaxKind::ModuloExpression;
+                    break;
+                case packString("<<"):
+                    kind = SyntaxKind::LeftShiftExpression;
+                    break;
+                case packString(">>"):
+                    kind = SyntaxKind::RightShiftExpression;
+                    break;
+                case packString(">>>"):
+                    kind = SyntaxKind::UnsignedRightShiftExpression;
+                    break;
+                case packString("&"):
+                    kind = SyntaxKind::BitwiseAndExpression;
+                    break;
+                case packString("|"):
+                    kind = SyntaxKind::BitwiseOrExpression;
+                    break;
+                case packString("^"):
+                    kind = SyntaxKind::ExclusiveOrExpression;
+                    break;
+                case packString("&&"):
+                    kind = SyntaxKind::LogicalAndExpression;
+                    break;
+                case packString("||"):
+                    kind = SyntaxKind::LogicalOrExpression;
+                    break;
+                case packString("=="):
+                    kind = SyntaxKind::EqualsExpression;
+                    break;
+                case packString("!="):
+                    kind = SyntaxKind::NotEqualsExpression;
+                    break;
+                case packString(">"):
+                    kind = SyntaxKind::GreaterThanExpression;
+                    break;
+                case packString("<"):
+                    kind = SyntaxKind::LessThanExpression;
+                    break;
+                case packString(">="):
+                    kind = SyntaxKind::GreaterThanOrEqualExpression;
+                    break;
+                case packString("<="):
+                    kind = SyntaxKind::LessThanOrEqualExpression;
+                    break;
+                case packString("??"):
+                    kind = SyntaxKind::CoalesceExpression;
+                    break;
+                default:
+                    output = "Unknown binary expression: ";
+                    output.append(op);
+                    return E_INVALIDARG;
             }
 
             // Post-order: the operator after both operands; left is processed first.
@@ -682,30 +682,30 @@ constexpr std::array<NodeTypeHandler, nodeTypeHandlerCount> nodeTypeHandlers{{
             SyntaxKind kind{};
             switch (packString(op))
             {
-            case packString("+"):
-                kind = SyntaxKind::UnaryPlusExpression;
-                break;
-            case packString("-"):
-                kind = SyntaxKind::UnaryMinusExpression;
-                break;
-            case packString("!"):
-                kind = SyntaxKind::LogicalNotExpression;
-                break;
-            case packString("~"):
-                kind = SyntaxKind::BitwiseNotExpression;
-                break;
-            case packString("++"):
-                // TODO implement in evaluation/stackmachine: kind = SyntaxKind::PreIncrementExpression;
-                output = "Pre-increment expression not implemented.";
-                return E_NOTIMPL;
-            case packString("--"):
-                // TODO implement in evaluation/stackmachine: kind = SyntaxKind::PreDecrementExpression;
-                output = "Pre-decrement expression not implemented.";
-                return E_NOTIMPL;
-            default:
-                output = "Unknown prefix unary expression: ";
-                output.append(GetNodeText(node, source));
-                return E_INVALIDARG;
+                case packString("+"):
+                    kind = SyntaxKind::UnaryPlusExpression;
+                    break;
+                case packString("-"):
+                    kind = SyntaxKind::UnaryMinusExpression;
+                    break;
+                case packString("!"):
+                    kind = SyntaxKind::LogicalNotExpression;
+                    break;
+                case packString("~"):
+                    kind = SyntaxKind::BitwiseNotExpression;
+                    break;
+                case packString("++"):
+                    // TODO implement in evaluation/stackmachine: kind = SyntaxKind::PreIncrementExpression;
+                    output = "Pre-increment expression not implemented.";
+                    return E_NOTIMPL;
+                case packString("--"):
+                    // TODO implement in evaluation/stackmachine: kind = SyntaxKind::PreDecrementExpression;
+                    output = "Pre-decrement expression not implemented.";
+                    return E_NOTIMPL;
+                default:
+                    output = "Unknown prefix unary expression: ";
+                    output.append(GetNodeText(node, source));
+                    return E_INVALIDARG;
             }
 
             // Post-order: the operator after its operand.
