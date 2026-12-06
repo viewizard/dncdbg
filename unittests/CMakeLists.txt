@@ -13,6 +13,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     third-party/base64_test.cpp
     third-party/json_test.cpp
     third-party/miniz_test.cpp
+    utils/logger_test.cpp
     utils/memorybuffer_test.cpp
     utils/print_test.cpp
     utils/platform_test.cpp
@@ -43,6 +44,7 @@ if(WIN32)
         ${PROJECT_SOURCE_DIR}/src/utils/memorybuffer_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/winexit.cpp
+        utils/logger_win32_test.cpp
         utils/memorybuffer_win32_test.cpp
         utils/platform_win32_test.cpp
         utils/remote_console_win32_test.cpp
@@ -86,6 +88,7 @@ elseif(APPLE)
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_macos.mm
         utils/kqueue_test.cpp
+        utils/logger_unix_test.cpp
         utils/memorybuffer_unix_test.cpp
         utils/platform_unix_test.cpp
         utils/remote_console_unix_test.cpp
@@ -120,6 +123,7 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/waitpid.cpp
+        utils/logger_unix_test.cpp
         utils/memorybuffer_unix_test.cpp
         utils/platform_unix_test.cpp
         utils/remote_console_unix_test.cpp
