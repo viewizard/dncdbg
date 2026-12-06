@@ -14,6 +14,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     third-party/json_test.cpp
     third-party/miniz_test.cpp
     utils/print_test.cpp
+    utils/platform_test.cpp
     utils/utf_test.cpp
     utils/utftoupper_test.cpp
 )
@@ -36,9 +37,11 @@ if(WIN32)
         ${PROJECT_SOURCE_DIR}/src/utils/remote_console.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_console_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/platform_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/winexit.cpp
+        utils/platform_win32_test.cpp
         utils/remote_console_win32_test.cpp
         utils/remote_server_win32_test.cpp
         utils/winexit_test.cpp
@@ -72,12 +75,14 @@ elseif(APPLE)
 
     target_sources(dncdbg_unittests PRIVATE
         ${PROJECT_SOURCE_DIR}/src/utils/kqueue.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/platform_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_console.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_console_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_macos.mm
         utils/kqueue_test.cpp
+        utils/platform_unix_test.cpp
         utils/remote_console_unix_test.cpp
         utils/remote_server_unix_test.cpp
     )
@@ -105,9 +110,11 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         ${PROJECT_SOURCE_DIR}/src/utils/remote_console.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_console_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/platform_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/waitpid.cpp
+        utils/platform_unix_test.cpp
         utils/remote_console_unix_test.cpp
         utils/remote_server_unix_test.cpp
         utils/waitpid_test.cpp
