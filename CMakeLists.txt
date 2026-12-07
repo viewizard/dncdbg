@@ -335,10 +335,12 @@ if(DNCDBG_UNIT_TESTS)
     if(MSVC)
         # The directory-scope compile options from third-party/diagnostics/eng/native/
         # configurecompiler.cmake already contain /source-charset:utf-8, and googletest
-        # adds -utf-8 itself. MSVC rejects both together (D8016), so hide the inherited
-        # options while configuring googletest and restore them afterwards.
+        # adds -utf-8 itself. MSVC rejects both together (D8016), so remove only that option
+        # while configuring googletest and restore the full list afterwards.
         get_directory_property(DNCDBG_SAVED_COMPILE_OPTIONS COMPILE_OPTIONS)
-        set_directory_properties(PROPERTIES COMPILE_OPTIONS "")
+        set(DNCDBG_GTEST_COMPILE_OPTIONS "${DNCDBG_SAVED_COMPILE_OPTIONS}")
+        list(FILTER DNCDBG_GTEST_COMPILE_OPTIONS EXCLUDE REGEX "source-charset")
+        set_directory_properties(PROPERTIES COMPILE_OPTIONS "${DNCDBG_GTEST_COMPILE_OPTIONS}")
     endif()
     add_subdirectory(third-party/googletest)
     if(MSVC)

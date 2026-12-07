@@ -134,7 +134,7 @@ int RunChildModeIfRequested()
     }
     if (mode.substr(0, kLargeMode.size()) == kLargeMode)
     {
-        const std::size_t count = std::wcstoull(modeArgument + kLargeMode.size(), nullptr, 10);
+        const std::size_t count = static_cast<std::size_t>(std::wcstoull(modeArgument + kLargeMode.size(), nullptr, 10));
         const std::vector<char> data(count, 'x');
         WriteAll(GetStdHandle(STD_OUTPUT_HANDLE), data.data(), data.size());
         ExitProcess(0);
