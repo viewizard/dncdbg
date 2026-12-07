@@ -7,7 +7,8 @@
 
 #include "utils/filesystem.h"
 #include <windows.h>
-#include <array>
+#include <algorithm>
+#include <cstddef>
 
 namespace dncdbg
 {
@@ -15,19 +16,62 @@ namespace dncdbg
 // Function returns absolute path to currently running executable.
 std::string GetExeAbsPath()
 {
-    static constexpr size_t maxLongPath = 1024;
-    std::array<char, maxLongPath + 1> hostPath{};
-    static const std::string result(hostPath.data(), ::GetModuleFileNameA(nullptr, hostPath.data(), maxLongPath));
+    // GetModuleFileNameA() truncates the path and returns nSize when the buffer is too small, without
+    // reporting an error, so the buffer grows until the whole path fits.
+    // 32767 is the maximum length of an extended-length path on Windows.
+    static constexpr std::size_t maxLongPath = 32767;
+    static const std::string result = []
+        {
+            std::string path(MAX_PATH, '\0');
+            for (;;)
+            {
+                const DWORD size = ::GetModuleFileNameA(nullptr, path.data(), static_cast<DWORD>(path.size()));
+                if (size == 0)
+                {
+                    return std::string{};
+                }
+
+                if (static_cast<std::size_t>(size) < path.size())
+                {
+                    path.resize(static_cast<std::size_t>(size));
+                    return path;
+                }
+
+                if (path.size() >= maxLongPath)
+                {
+                    return std::string{};
+                }
+                path.resize(std::min(path.size() * 2, maxLongPath));
+            }
+        }();
     return result;
 }
 
 // Function returns path to directory, which should be used for creation of
 // temporary files. Typically this is `/tmp` on Unix and something like
-// `C:\Users\localuser\Appdata\Local\Temp` on Windows.
+// `C:\Users\localuser\AppData\Local\Temp` on Windows.
 std::string_view GetTempDir()
 {
-    std::array<char, MAX_PATH + 1> path{};
-    static const std::string result(path.data(), GetTempPathA(MAX_PATH, path.data()));
+    // GetTempPathA() returns the required size (including the terminating null character) when the buffer
+    // is too small, so the buffer is resized to that size and the call is repeated.
+    static const std::string result = []
+        {
+            std::string path(MAX_PATH, '\0');
+            DWORD size = GetTempPathA(static_cast<DWORD>(path.size()), path.data());
+            if (static_cast<std::size_t>(size) >= path.size())
+            {
+                path.resize(static_cast<std::size_t>(size));
+                size = GetTempPathA(static_cast<DWORD>(path.size()), path.data());
+            }
+
+            if (size == 0 || static_cast<std::size_t>(size) >= path.size())
+            {
+                return std::string{};
+            }
+
+            path.resize(static_cast<std::size_t>(size));
+            return path;
+        }();
     return result;
 }
 

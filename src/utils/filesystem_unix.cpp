@@ -9,14 +9,10 @@
 #include <mach-o/dyld.h>
 #endif
 
-#ifdef __linux__
+#include "utils/filesystem.h"
 #include <array>
 #include <climits> // PATH_MAX NOLINT(misc-include-cleaner)
-#endif
-
-#include "utils/filesystem.h"
 #include <cstdlib>
-#include <string>
 #include <unistd.h>
 
 namespace dncdbg
@@ -33,10 +29,16 @@ std::string GetExePathImpl()
         // macOS places the actual path length in lenActualPath,
         // so re-attempt the operation
         std::string resizedPath(lenActualPath, '\0');
-        char *pResizedPath = const_cast<char *>(resizedPath.data());
-        if (_NSGetExecutablePath(pResizedPath, &lenActualPath) == 0)
+        if (_NSGetExecutablePath(resizedPath.data(), &lenActualPath) == 0)
         {
-            return pResizedPath;
+            // The path returned by _NSGetExecutablePath() may be relative or contain symbolic links,
+            // so it is resolved to the absolute canonical path (as Linux does with /proc/self/exe).
+            std::array<char, PATH_MAX> resolvedPath{};
+            if (realpath(resizedPath.data(), resolvedPath.data()) != nullptr)
+            {
+                return resolvedPath.data();
+            }
+            return resizedPath.data();
         }
     }
     return {};
@@ -66,8 +68,9 @@ std::string_view GetTempDir()
 {
     const auto getTmpDir = []
         {
-            const char *pPath = getenv("TMPDIR");
-            if (pPath != nullptr)
+            // An empty TMPDIR is treated as unset, otherwise temporary files would be created in the working directory.
+            const char *pPath = std::getenv("TMPDIR");
+            if (pPath != nullptr && *pPath != '\0')
             {
                 return pPath;
             }

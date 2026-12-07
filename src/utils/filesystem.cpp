@@ -8,6 +8,14 @@
 namespace dncdbg
 {
 
+namespace
+{
+
+// Both separator kinds are accepted on every platform, so the path helpers below behave the same everywhere.
+constexpr std::string_view kPathSeparators{"/\\"};
+
+} // unnamed namespace
+
 // Function returns only file name part of the full path.
 std::string GetBasename(const std::string &path)
 {
@@ -26,31 +34,24 @@ bool IsFullPath(const std::string &path)
 
 std::string GetFileName(const std::string &path)
 {
-    const std::size_t i = path.find_last_of("/\\");
+    const std::size_t i = path.find_last_of(kPathSeparators);
     return i == std::string::npos ? path : path.substr(i + 1);
 }
 
 std::string GetParentPath(const std::string &fullPath)
 {
-    if (fullPath.empty())
+    // Trailing separators belong to the last directory name (e.g. "a/b/" is the directory "b"),
+    // so they are skipped before searching for the separator that starts the last name.
+    const std::size_t last = fullPath.find_last_not_of(kPathSeparators);
+    if (last == std::string::npos)
     {
         return {};
     }
 
-    const size_t found = fullPath.find_last_of("/\\");
+    const std::size_t found = fullPath.find_last_of(kPathSeparators, last);
     if (found == std::string::npos)
     {
         return {};
-    }
-
-    if (found == fullPath.length() - 1)
-    {
-        const size_t prev_found = fullPath.find_last_of("/\\", found - 1);
-        if (prev_found == std::string::npos)
-        {
-            return {};
-        }
-        return fullPath.substr(0, prev_found + 1);
     }
 
     return fullPath.substr(0, found + 1);
@@ -58,13 +59,18 @@ std::string GetParentPath(const std::string &fullPath)
 
 std::string RemoveExtension(const std::string &fileName)
 {
-    const size_t lastDot = fileName.find_last_of('.');
-    if (lastDot == std::string::npos)
+    // Only the last path component can have an extension. A dot in a directory name (e.g. "dir.v1/file"),
+    // a leading dot of a hidden file name (e.g. ".bashrc") and the "." and ".." names have no extension.
+    const std::size_t lastSeparator = fileName.find_last_of(kPathSeparators);
+    const std::size_t nameStart = lastSeparator == std::string::npos ? 0 : lastSeparator + 1;
+    const std::string_view name = std::string_view{fileName}.substr(nameStart);
+    const std::size_t lastDot = name.find_last_of('.');
+    if (lastDot == std::string_view::npos || lastDot == 0 || name == "..")
     {
         return fileName;
     }
 
-    return fileName.substr(0, lastDot);
+    return fileName.substr(0, nameStart + lastDot);
 }
 
 } // namespace dncdbg
