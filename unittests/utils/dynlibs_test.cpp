@@ -1,0 +1,74 @@
+// Copyright (c) 2026 Mikhail Kurinnoi
+// Distributed under the MIT License.
+// See the LICENSE file in the project root for more information.
+
+// The failure cases of DLOpen() are the same on every OS, so this file is built and run on every platform.
+// Loading a real library and resolving its symbols depend on the OS API and are tested in dynlibs_unix_test.cpp
+// (macOS, Linux) and dynlibs_win32_test.cpp (Windows).
+
+#include "utils/dynlibs.h"
+#include "filesystem_test_util.h"
+#include <gtest/gtest.h>
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+namespace
+{
+
+namespace fs = std::filesystem;
+namespace util = filesystem_test;
+using dncdbg::DLOpen;
+
+class DynLibsTest : public ::testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        m_dir = util::CreateTestDirectory();
+    }
+
+    void TearDown() override
+    {
+        util::RemoveTestDirectory(m_dir);
+    }
+
+    [[nodiscard]] const fs::path &Dir() const
+    {
+        return m_dir;
+    }
+
+  private:
+    fs::path m_dir;
+};
+
+TEST_F(DynLibsTest, DLOpenMissingFileFails)
+{
+    const std::string path = (Dir() / "dncdbg_missing_library.so").string();
+    EXPECT_EQ(DLOpen(path.c_str()), nullptr);
+}
+
+TEST_F(DynLibsTest, DLOpenEmptyFileFails)
+{
+    const std::string path = util::CreateTestFile(Dir() / "empty_library.so").string();
+    EXPECT_EQ(DLOpen(path.c_str()), nullptr);
+}
+
+TEST_F(DynLibsTest, DLOpenTextFileWithLibraryExtensionFails)
+{
+    const fs::path filePath = Dir() / "text_library.dll";
+    {
+        std::ofstream out(filePath, std::ios::binary | std::ios::trunc);
+        out << "This file has a library extension, but it is not a library.\n";
+    }
+    const std::string path = filePath.string();
+    EXPECT_EQ(DLOpen(path.c_str()), nullptr);
+}
+
+TEST_F(DynLibsTest, DLOpenDirectoryFails)
+{
+    const std::string path = Dir().string();
+    EXPECT_EQ(DLOpen(path.c_str()), nullptr);
+}
+
+} // unnamed namespace
