@@ -79,7 +79,7 @@ Initially, DNCDbg was based on version 3.1.3 of the [NetCoreDbg](https://github.
       <td align="center">✅</td>
     </tr>
     <tr>
-      <td align="left"><b>Logpoints</b></td>
+      <td align="left"><a href="docs/logpoints.md"><b>Logpoints</b></a></td>
       <td align="center">✅</td>
       <td align="center">❌</td>
       <td align="center">✅</td>
