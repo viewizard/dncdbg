@@ -20,6 +20,7 @@ namespace dncdbg
 
 namespace
 {
+
 #if (defined(__APPLE__) && defined(__MACH__))
 std::string GetExePathImpl()
 {
@@ -52,6 +53,7 @@ std::string GetExePathImpl()
     return {buffer.data(), r < 0 ? 0 : r};
 }
 #endif
+
 } // unnamed namespace
 
 // Function returns absolute path to currently running executable.

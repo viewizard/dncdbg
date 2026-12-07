@@ -8,6 +8,7 @@
 
 namespace dncdbg
 {
+
 struct DLHandleRef;
 
 // Opaque type representing loaded dynamic library handle.

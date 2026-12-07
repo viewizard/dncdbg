@@ -394,4 +394,4 @@ TEST(UtfInvalidInputTest, ConversionSucceedsAfterFailure)
 
 #endif // _WIN32
 
-} // namespace
+} // unnamed namespace

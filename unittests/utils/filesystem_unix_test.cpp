@@ -293,7 +293,7 @@ TEST(FileSystemUnixTest, SetWorkDirFailsForPathThatCannotBeEntered)
     util::RemoveTestDirectory(dir);
 }
 
-} // namespace
+} // unnamed namespace
 
 #endif // defined(__APPLE__) || defined(__linux__)
 

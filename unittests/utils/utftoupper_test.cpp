@@ -136,4 +136,4 @@ TEST_F(ToUppercaseTest, LongInputIsConvertedCompletely)
     EXPECT_EQ(dncdbg::ToUppercase(input), expected);
 }
 
-} // namespace
+} // unnamed namespace

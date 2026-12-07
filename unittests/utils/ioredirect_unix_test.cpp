@@ -431,6 +431,6 @@ TEST_F(IORedirectUnixTest, ResetDoesNotWaitForStdinWriteBlockedByChild)
     resetter.join();
 }
 
-} // namespace
+} // unnamed namespace
 
 #endif // defined(__APPLE__) || defined(__linux__)

@@ -61,7 +61,7 @@ The test files listed in [CMakeLists.txt](CMakeLists.txt) are compiled into `dnc
         EXPECT_EQ(dncdbg::Example(1), 2);
     }
 
-    } // namespace
+    } // unnamed namespace
 ```
 
 - add the source file to `DNCDBG_UNIT_TEST_SOURCES` in [CMakeLists.txt](CMakeLists.txt). If the test or the code under test is specific to one platform, add it in the matching `if(WIN32)`, `elseif(APPLE)`, or `elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")` block instead;

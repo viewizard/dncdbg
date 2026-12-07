@@ -235,6 +235,6 @@ TEST_F(MemoryBufferWin32Test, MaxSizeFileIsAccepted)
     EXPECT_EQ(bytes[buffer.Size() - 1], 0U);
 }
 
-} // namespace
+} // unnamed namespace
 
 #endif // _WIN32

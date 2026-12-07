@@ -119,6 +119,6 @@ TEST_F(LoggerWin32Test, LinesEndWithCarriageReturnLineFeed)
     EXPECT_EQ(crlfCount, 2U);
 }
 
-} // namespace
+} // unnamed namespace
 
 #endif // _WIN32

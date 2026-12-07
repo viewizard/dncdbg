@@ -280,6 +280,6 @@ TEST(TerminateChildProcessTest, ReturnsImmediatelyForProcessThatDoesNotExist)
     EXPECT_LT(elapsed, kTerminateGracePeriod);
 }
 
-} // namespace
+} // unnamed namespace
 
 #endif // defined(__APPLE__) || defined(__linux__)

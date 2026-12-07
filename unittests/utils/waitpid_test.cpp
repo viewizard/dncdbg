@@ -564,6 +564,6 @@ TEST_F(WaitpidTest, BlockingWaitpidInterruptedBySignalReturnsEintr)
     EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), 11);
 }
 
-} // namespace
+} // unnamed namespace
 
 #endif // __linux__

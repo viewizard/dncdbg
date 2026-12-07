@@ -403,6 +403,6 @@ TEST_F(WinExitTest, EmptyCallbackIsAllowed)
     dncdbg::WinExit::Cleanup();
 }
 
-} // namespace
+} // unnamed namespace
 
 #endif // _WIN32

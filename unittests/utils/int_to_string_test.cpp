@@ -303,4 +303,4 @@ TEST(AppendIntegerTest, AppendAndIntegerToStringAgree)
     }
 }
 
-} // namespace
+} // unnamed namespace

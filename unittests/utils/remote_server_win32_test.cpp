@@ -760,6 +760,6 @@ TEST_F(RemoteServerTest, RequestResponseRoundTripUsesHeaderAndBodyFraming)
     EXPECT_TRUE(server.Close());
 }
 
-} // namespace
+} // unnamed namespace
 
 #endif // _WIN32

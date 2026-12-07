@@ -1010,6 +1010,6 @@ TEST_F(RemoteConsoleTest, CloseConcurrentWithSendDataDoesNotHang)
     EXPECT_FALSE(server.SendData(AsSpan("after")));
 }
 
-} // namespace
+} // unnamed namespace
 
 #endif // _WIN32

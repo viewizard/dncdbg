@@ -351,4 +351,4 @@ TEST_F(IORedirectTest, ResetReturnsPromptlyAfterSession)
     EXPECT_LT(elapsed, kResetTimeout);
 }
 
-} // namespace
+} // unnamed namespace

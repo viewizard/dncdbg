@@ -247,4 +247,4 @@ TEST(FormatHexErrorCodeTest, OutputIsAlways10Characters)
     EXPECT_EQ(dncdbg::FormatHexErrorCode(MakeHResult(0x80004005)).size(), 10U);
 }
 
-} // namespace
+} // unnamed namespace

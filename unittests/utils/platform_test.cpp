@@ -173,4 +173,4 @@ TEST_F(PlatformEnvironmentVariableTest, DoesNotListRemovedVariable)
     EXPECT_TRUE(FindEnvironmentEntries(kTestVariableName).empty());
 }
 
-} // namespace
+} // unnamed namespace

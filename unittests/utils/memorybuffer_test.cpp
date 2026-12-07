@@ -385,4 +385,4 @@ TEST_F(MemoryBufferTest, DestroyedBufferReleasesFile)
     EXPECT_TRUE(fs::remove(filePath, ec)) << ec.message();
 }
 
-} // namespace
+} // unnamed namespace

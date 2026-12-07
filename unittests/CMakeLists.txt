@@ -15,13 +15,13 @@ set(DNCDBG_UNIT_TEST_SOURCES
     third-party/base64_test.cpp
     third-party/json_test.cpp
     third-party/miniz_test.cpp
-    utils/ioredirect_test.cpp
     utils/filesystem_test.cpp
     utils/int_to_string_test.cpp
+    utils/ioredirect_test.cpp
     utils/logger_test.cpp
     utils/memorybuffer_test.cpp
-    utils/print_test.cpp
     utils/platform_test.cpp
+    utils/print_test.cpp
     utils/utf_test.cpp
     utils/utftoupper_test.cpp
 )
@@ -41,16 +41,16 @@ target_link_libraries(dncdbg_unittests PRIVATE
 if(WIN32)
     # Windows is built with MSVC only (clang is not supported on Windows).
     target_sources(dncdbg_unittests PRIVATE
-        ${PROJECT_SOURCE_DIR}/src/utils/remote_console.cpp
-        ${PROJECT_SOURCE_DIR}/src/utils/remote_console_win32.cpp
-        ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
-        ${PROJECT_SOURCE_DIR}/src/utils/platform_win32.cpp
-        ${PROJECT_SOURCE_DIR}/src/utils/remote_server_win32.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/filesystem_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/ioredirect_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/memorybuffer_win32.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/platform_win32.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_console_win32.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_console.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_server_win32.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/winexit.cpp
-        ${PROJECT_SOURCE_DIR}/src/utils/filesystem_win32.cpp
         utils/filesystem_win32_test.cpp
         utils/ioredirect_win32_test.cpp
         utils/logger_win32_test.cpp
@@ -130,12 +130,12 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(dncdbg_unittests PRIVATE
         ${PROJECT_SOURCE_DIR}/src/utils/filesystem_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/ioredirect_unix.cpp
-        ${PROJECT_SOURCE_DIR}/src/utils/remote_console.cpp
-        ${PROJECT_SOURCE_DIR}/src/utils/remote_console_unix.cpp
-        ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/memorybuffer_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/platform_unix.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_console_unix.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_console.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server_unix.cpp
+        ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/waitpid.cpp
         utils/filesystem_unix_test.cpp

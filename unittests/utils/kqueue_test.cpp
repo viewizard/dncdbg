@@ -514,6 +514,6 @@ TEST_F(KqueueTest, RepeatedSessionsReportEachExitCode)
     }
 }
 
-} // namespace
+} // unnamed namespace
 
 #endif // (defined(__APPLE__) && defined(__MACH__))

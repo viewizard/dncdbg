@@ -391,6 +391,6 @@ TEST_F(IORedirectWin32Test, ExecRestoresStandardHandlesAfterChild)
     EXPECT_EQ(GetStdStreamIdentity(), before);
 }
 
-} // namespace
+} // unnamed namespace
 
 #endif // _WIN32

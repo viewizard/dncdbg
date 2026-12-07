@@ -667,4 +667,4 @@ TEST_F(LoggerFileTest, ConcurrentMessagesAreNotInterleaved)
     }
 }
 
-} // namespace
+} // unnamed namespace

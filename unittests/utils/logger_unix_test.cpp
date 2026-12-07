@@ -113,6 +113,6 @@ TEST_F(LoggerUnixTest, LinesUseLineFeedOnly)
     EXPECT_EQ(bytes.back(), '\n');
 }
 
-} // namespace
+} // unnamed namespace
 
 #endif // defined(__APPLE__) || defined(__linux__)

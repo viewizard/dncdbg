@@ -123,4 +123,4 @@ TEST(FileSystemTest, GetExeAbsPathIsStableAcrossCalls)
     EXPECT_EQ(GetExeAbsPath(), GetExeAbsPath());
 }
 
-} // namespace
+} // unnamed namespace

@@ -152,6 +152,6 @@ TEST(FileSystemWin32Test, SetWorkDirRejectsPathNotShorterThanMaxPath)
     EXPECT_EQ(fs::current_path(), before);
 }
 
-} // namespace
+} // unnamed namespace
 
 #endif // _WIN32

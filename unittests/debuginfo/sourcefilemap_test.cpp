@@ -173,4 +173,4 @@ TEST_F(SourceFileMapTest, MultipleEntriesAreAppliedIndependently)
     EXPECT_EQ(dncdbg::SourceFileMap::Path(R"(C:\Test\Project.cs)"), "/testdir/Project.cs");
 }
 
-} // namespace
+} // unnamed namespace

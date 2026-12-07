@@ -732,6 +732,6 @@ TEST_F(RemoteServerTest, RequestResponseRoundTripUsesHeaderAndBodyFraming)
     EXPECT_TRUE(server.Close());
 }
 
-} // namespace
+} // unnamed namespace
 
 #endif // defined(__APPLE__) || defined(__linux__)

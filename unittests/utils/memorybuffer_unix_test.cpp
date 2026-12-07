@@ -220,6 +220,6 @@ TEST_F(MemoryBufferUnixTest, MaxSizeFileIsAccepted)
     EXPECT_EQ(bytes[buffer.Size() - 1], 0U);
 }
 
-} // namespace
+} // unnamed namespace
 
 #endif // defined(__APPLE__) || defined(__linux__)

@@ -195,6 +195,6 @@ TEST(TerminateChildProcessWin32Test, ReturnsImmediatelyForProcessThatDoesNotExis
     EXPECT_LT(elapsed, kTerminateWaitLimit);
 }
 
-} // namespace
+} // unnamed namespace
 
 #endif // _WIN32
