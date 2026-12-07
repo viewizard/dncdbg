@@ -35,8 +35,15 @@ target_include_directories(dncdbg_unittests PRIVATE
 
 target_link_libraries(dncdbg_unittests PRIVATE
     miniz
-    GTest::gtest_main
 )
+
+if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+    # 32-bit Windows: use our own main() (explicit __cdecl) instead of googletest's gtest_main.
+    target_sources(dncdbg_unittests PRIVATE gtest_main_win32_x86.cpp)
+    target_link_libraries(dncdbg_unittests PRIVATE GTest::gtest)
+else()
+    target_link_libraries(dncdbg_unittests PRIVATE GTest::gtest_main)
+endif()
 
 if(WIN32)
     # Windows is built with MSVC only (clang is not supported on Windows).

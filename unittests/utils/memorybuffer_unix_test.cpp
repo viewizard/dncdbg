@@ -199,7 +199,8 @@ TEST_F(MemoryBufferUnixTest, TooLargeFileIsRejected)
 
 TEST_F(MemoryBufferUnixTest, MaxSizeFileIsAccepted)
 {
-    if (std::numeric_limits<std::size_t>::max() < kMaxFileSize)
+    // A 32-bit address space cannot hold a 4 GB mapping, even though size_t can represent the size.
+    if (sizeof(void *) < sizeof(std::uint64_t))
     {
         GTEST_SKIP() << "A file of 4 GB cannot be mapped on a 32-bit platform";
     }
