@@ -91,12 +91,10 @@ TEST_F(ToUppercaseTest, SharpSLetterIsPlatformDependent)
     // which turns "ß" into "SS".
 #if defined(__APPLE__)
     EXPECT_EQ(dncdbg::ToUppercase("grüße"), "GRÜSSE");
-#elif defined(_WIN32)
-    // Newer Windows versions may map "ß" to "ẞ" (U+1E9E), so accept both.
+#else
+    // Newer Windows versions and Alpine Linux may map "ß" to "ẞ" (U+1E9E), so accept both.
     const std::string result = dncdbg::ToUppercase("grüße");
     EXPECT_TRUE(result == "GRÜßE" || result == "GRÜẞE") << "actual: " << result;
-#else
-    EXPECT_EQ(dncdbg::ToUppercase("grüße"), "GRÜßE");
 #endif
 }
 
