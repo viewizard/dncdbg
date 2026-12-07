@@ -267,7 +267,7 @@ void WaiterWorker(pid_t pid)
     }
 }
 
-} // namespace
+} // unnamed namespace
 
 void SetupTrackingPID(pid_t pid)
 {

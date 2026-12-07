@@ -26,7 +26,7 @@ std::string NSStringToString(NSString *value)
     return utf8Value == nullptr ? std::string() : std::string(utf8Value);
 }
 
-} // namespace
+} // unnamed namespace
 
 bool DownloadSource(const std::string &urlStr, std::string &output)
 {

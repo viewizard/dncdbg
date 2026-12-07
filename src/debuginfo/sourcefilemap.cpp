@@ -18,7 +18,7 @@ std::map<std::string, std::string> &GetMap()
     return sourceFileMap;
 }
 
-} // namespace
+} // unnamed namespace
 
 std::string Path(const std::string &path)
 {

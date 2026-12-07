@@ -266,7 +266,7 @@ bool HasQueuedCallbacks(ICorDebugProcess *pProcess)
     return bQueued == TRUE;
 }
 
-} // namespace
+} // unnamed namespace
 
 void Initialize(std::function<void()> notifyProcessCreatedCallback)
 {

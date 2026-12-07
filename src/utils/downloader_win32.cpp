@@ -87,7 +87,7 @@ std::string Win32ErrorMessage(const char *operation, DWORD error)
     return message;
 }
 
-} // namespace
+} // unnamed namespace
 
 bool DownloadSource(const std::string &urlStr, std::string &output)
 {

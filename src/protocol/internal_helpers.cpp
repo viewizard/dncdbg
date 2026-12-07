@@ -140,7 +140,7 @@ void LogInternal(std::string_view prefix, const std::string &text)
     protocolLog << prefix << text << '\n' << std::flush;
 }
 
-} // namespace
+} // unnamed namespace
 
 void AddCapabilitiesTo(json &capabilities)
 {

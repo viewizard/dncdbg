@@ -295,7 +295,7 @@ const CurlRuntime &GetCurlRuntime()
     return runtime;
 }
 
-} // namespace
+} // unnamed namespace
 
 bool DownloadSource(const std::string &urlStr, std::string &output)
 {
