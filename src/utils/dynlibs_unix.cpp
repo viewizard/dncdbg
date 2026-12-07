@@ -62,7 +62,7 @@ bool DLClose(DLHandle handle)
         LOGE(log << "dlclose() error: " << err);
     }
 
-    return (ret != 0);
+    return (ret == 0);
 }
 
 } // namespace dncdbg

@@ -23,14 +23,14 @@ DLHandle DLOpen(const char *path)
 // and returns its address; in case of error, the function returns nullptr.
 void *DLSym(DLHandle handle, const char *symbol)
 {
-    return ::GetProcAddress((HMODULE)handle, symbol);
+    return reinterpret_cast<void *>(::GetProcAddress(reinterpret_cast<HMODULE>(handle), symbol));
 }
 
 // This function unloads the previously loaded library specified by handle.
 // In case of error, this function returns `false`.
 bool DLClose(DLHandle handle)
 {
-    return ::FreeLibrary(reinterpret_cast<HMODULE>(handle));
+    return ::FreeLibrary(reinterpret_cast<HMODULE>(handle)) != FALSE;
 }
 
 } // namespace dncdbg
