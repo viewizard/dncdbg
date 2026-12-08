@@ -21,6 +21,7 @@ using dncdbg::ToRelease;
 class FakeObject
 {
   public:
+
     std::uint32_t Release()
     {
         ++m_releaseCount;
@@ -43,6 +44,7 @@ class FakeObject
     }
 
   private:
+
     std::uint32_t m_releaseCount = 0;
     int m_value = 42;
 };

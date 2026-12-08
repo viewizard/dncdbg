@@ -17,6 +17,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     third-party/miniz_test.cpp
     utils/dynlibs_test.cpp
     utils/filesystem_test.cpp
+    utils/function_ref_test.cpp
     utils/int_to_string_test.cpp
     utils/ioredirect_test.cpp
     utils/logger_test.cpp
