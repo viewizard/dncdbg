@@ -82,8 +82,8 @@ TEST(DiagnosticIpcConstantsTest, CommandIdentifiersMatchProtocol)
 
 TEST(DiagnosticIpcConstantsTest, TimeoutsMatchCSharpClient)
 {
-    EXPECT_EQ(ipc::kConnectTimeoutMs, 30000U);
-    EXPECT_EQ(ipc::kIoTimeoutMs, 30000U);
+    EXPECT_EQ(ipc::kConnectTimeoutMs, 2000U);
+    EXPECT_EQ(ipc::kIoTimeoutMs, 2000U);
 }
 
 TEST(DiagnosticIpcConstantsTest, ServerErrorCodesHaveProtocolValues)

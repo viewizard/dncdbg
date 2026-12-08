@@ -721,7 +721,7 @@ TEST_F(DiagnosticIpcUnixTest, WriteAllFailsWithoutRaisingSigPipeWhenPeerIsGone)
     EXPECT_EQ(ipc::IpcStreamWriteAll(handle, data.data(), data.size()), E_FAIL);
 }
 
-// The two tests below wait for the full I/O timeout (kIoTimeoutMs, 30 seconds each).
+// The two tests below wait for the full I/O timeout (kIoTimeoutMs, 2 seconds each).
 TEST_F(DiagnosticIpcUnixTest, ReadAllFailsOnIoTimeoutWhenPeerSendsNothing)
 {
     // The peer stays connected and silent: the read must give up after the I/O timeout.

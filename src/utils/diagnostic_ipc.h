@@ -32,10 +32,9 @@ constexpr IpcHandle kInvalidIpcHandle = nullptr;
 constexpr IpcHandle kInvalidIpcHandle = -1;
 #endif
 
-// Connect timeout (matches the C# client's ConnectTimeout) and per-phase I/O
-// timeout for reads / writes.
-constexpr unsigned kConnectTimeoutMs = 30000;
-constexpr unsigned kIoTimeoutMs = 30000;
+// Connect timeout and per-phase I/O timeout for reads / writes.
+constexpr unsigned kConnectTimeoutMs = 2000;
+constexpr unsigned kIoTimeoutMs = 2000;
 
 // Wire header size in bytes and magic size in bytes.
 constexpr size_t kHeaderSize = 20;

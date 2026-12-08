@@ -4,6 +4,9 @@ Upcoming changes compared to the previous version.
 #### Added
 - Added trimmed [googletest](https://github.com/google/googletest) sources v1.18.0.
 
+#### Changed
+- Changed Diagnostic IPC timeouts from 30 seconds to 2 seconds.
+
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
 - Fixed Windows debugger ports being shared with other processes by using exclusive socket binding.
