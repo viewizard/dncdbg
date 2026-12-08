@@ -38,36 +38,15 @@ class DbgShim
     using UnregisterForRuntimeStartup_t = HRESULT (*)(void *);
 
     DbgShim()
+        : DbgShim(GetDefaultLibPath())
     {
-        // The dbgshim library is located next to the debugger executable, so the executable path
-        // is reused as the buffer for the library path to avoid extra string copies.
-        std::string libPath = GetExeAbsPath();
-        if (libPath.empty())
-        {
-            throw std::runtime_error("Unable to detect exe path");
-        }
+    }
 
-        const std::size_t dirSepIndex = libPath.find_last_of(FileSystem::pathSeparatorSymbols);
-        if (dirSepIndex == std::string::npos)
-        {
-            throw std::runtime_error("Unable to detect exe directory: " + libPath);
-        }
-
-#if (defined(__APPLE__) && defined(__MACH__))
-        constexpr std::string_view libFileName("libdbgshim.dylib");
-#elif defined(__linux__)
-        constexpr std::string_view libFileName("libdbgshim.so");
-#elif defined(_WIN32)
-        constexpr std::string_view libFileName("dbgshim.dll");
-#else
-#error "Unsupported platform"
-#endif
-
-        libPath.resize(dirSepIndex + 1);
-        libPath.reserve(libPath.size() + libFileName.size()); // Avoid reallocation while appending the file name.
-        libPath += libFileName;
-
-        m_module = DLOpen(libPath.c_str());
+    // Loads the dbgshim library from the given path. Throws std::invalid_argument if the library
+    // cannot be loaded or does not export all of the required functions.
+    explicit DbgShim(const std::string &libPath)
+        : m_module(DLOpen(libPath.c_str()))
+    {
         if (m_module == nullptr)
         {
             throw std::invalid_argument("Unable to load " + libPath);
@@ -133,6 +112,38 @@ class DbgShim
     }
 
   private:
+
+    // The dbgshim library is located next to the debugger executable, so the executable path
+    // is reused as the buffer for the library path to avoid extra string copies.
+    [[nodiscard]] static std::string GetDefaultLibPath()
+    {
+        std::string libPath = GetExeAbsPath();
+        if (libPath.empty())
+        {
+            throw std::runtime_error("Unable to detect exe path");
+        }
+
+        const std::size_t dirSepIndex = libPath.find_last_of(FileSystem::pathSeparatorSymbols);
+        if (dirSepIndex == std::string::npos)
+        {
+            throw std::runtime_error("Unable to detect exe directory: " + libPath);
+        }
+
+#if (defined(__APPLE__) && defined(__MACH__))
+        constexpr std::string_view libFileName("libdbgshim.dylib");
+#elif defined(__linux__)
+        constexpr std::string_view libFileName("libdbgshim.so");
+#elif defined(_WIN32)
+        constexpr std::string_view libFileName("dbgshim.dll");
+#else
+#error "Unsupported platform"
+#endif
+
+        libPath.resize(dirSepIndex + 1);
+        libPath.reserve(libPath.size() + libFileName.size()); // Avoid reallocation while appending the file name.
+        libPath += libFileName;
+        return libPath;
+    }
 
     CreateProcessForLaunch_t m_createProcessForLaunch{nullptr};
     ResumeProcess_t m_resumeProcess{nullptr};

@@ -17,6 +17,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     third-party/base64_test.cpp
     third-party/json_test.cpp
     third-party/miniz_test.cpp
+    utils/dbgshim_test.cpp
     utils/diagnostic_client_test.cpp
     utils/diagnostic_ipc_test.cpp
     utils/downloader_test.cpp
@@ -45,6 +46,11 @@ target_link_libraries(dncdbg_unittests PRIVATE
     miniz
 )
 
+# The dbgshim tests load the real library built by third-party/diagnostics/src/dbgshim. The test executable
+# is not placed next to that library, so its full path is passed to the tests.
+add_dependencies(dncdbg_unittests dbgshim)
+target_compile_definitions(dncdbg_unittests PRIVATE DNCDBG_DBGSHIM_PATH="$<TARGET_FILE:dbgshim>")
+
 if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     # 32-bit Windows: use our own main() (explicit __cdecl) instead of googletest's gtest_main.
     target_sources(dncdbg_unittests PRIVATE gtest_main_win32_x86.cpp)
@@ -54,6 +60,16 @@ else()
 endif()
 
 if(WIN32)
+    # utils/dbgshim.h includes <palclr.h> and <cor.h>, and utils/utf.h uses the PAL types.
+    # Same diagnostics include directories as the dncdbg target in src/CMakeLists.txt.
+    target_include_directories(dncdbg_unittests SYSTEM PRIVATE
+        ${PROJECT_SOURCE_DIR}/third-party/diagnostics/src/shared/pal/prebuilt/inc
+        ${PROJECT_SOURCE_DIR}/third-party/diagnostics/src/shared/inc
+        ${PROJECT_SOURCE_DIR}/third-party/diagnostics/src/shared/debug/inc
+        ${PROJECT_SOURCE_DIR}/third-party/diagnostics/src/shared/native
+        ${PROJECT_SOURCE_DIR}/third-party/dnmd/src/inc
+    )
+
     # Windows is built with MSVC only (clang is not supported on Windows).
     target_sources(dncdbg_unittests PRIVATE
         ${PROJECT_SOURCE_DIR}/src/utils/diagnostic_ipc_win32.cpp
@@ -69,6 +85,7 @@ if(WIN32)
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/winexit.cpp
+        utils/dbgshim_win32_test.cpp
         utils/diagnostic_client_win32_test.cpp
         utils/diagnostic_ipc_win32_test.cpp
         utils/downloader_win32_test.cpp
@@ -124,6 +141,7 @@ elseif(APPLE)
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_macos.mm
+        utils/dbgshim_unix_test.cpp
         utils/diagnostic_client_unix_test.cpp
         utils/diagnostic_ipc_unix_test.cpp
         utils/downloader_macos_test.cpp
@@ -182,6 +200,7 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/waitpid.cpp
+        utils/dbgshim_unix_test.cpp
         utils/diagnostic_client_unix_test.cpp
         utils/diagnostic_ipc_unix_test.cpp
         utils/downloader_linux_test.cpp
