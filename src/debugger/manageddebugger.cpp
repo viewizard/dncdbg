@@ -32,7 +32,6 @@
 #include "utils/platform.h"
 #include "utils/print.h"
 #include "utils/remote_console.h"
-#include "utils/rwlock.h"
 #include "utils/torelease.h"
 #include "utils/utf.h"
 #include <algorithm>
@@ -46,6 +45,7 @@
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <shared_mutex>
 #include <string_view>
 #include <utility>
 
@@ -355,7 +355,7 @@ void ResumeRuntime(uint32_t processId)
 
 std::mutex &GetProcessAttachedMutex()
 {
-    // Note, if both the debug process RWLock and this mutex are locked, the RWLock must be locked first.
+    // Note, if both the debug process mutex and this mutex are locked, the debug process mutex must be locked first.
     static std::mutex processAttachedMutex;
     return processAttachedMutex;
 }
@@ -417,10 +417,10 @@ std::unique_ptr<ManagedCallback> &GetManagedCallback()
     return uniqueManagedCallback;
 }
 
-RWLock &GetDebugProcessRWLock()
+std::shared_mutex &GetDebugProcessMutex()
 {
-    static RWLock debugProcessRWLock;
-    return debugProcessRWLock;
+    static std::shared_mutex debugProcessMutex;
+    return debugProcessMutex;
 }
 
 ToRelease<ICorDebug> &GetTrDebug()
@@ -480,7 +480,7 @@ std::atomic<HRESULT> &GetStartupCallbackHR()
     return startupCallbackHR;
 }
 
-// Caller must hold the debug process RWLock.
+// Caller must hold the debug process mutex.
 HRESULT CheckDebugProcess()
 {
     if (GetNoDebug())
@@ -533,7 +533,7 @@ bool IsNoDebugProcessAttached()
 // exists and is attached). Unlike HaveProcess(), a NoDebug process is not counted here.
 bool HaveDebugProcess()
 {
-    const ReadLock r_lock(GetDebugProcessRWLock());
+    const std::shared_lock readLock(GetDebugProcessMutex());
     return SUCCEEDED(CheckDebugProcess());
 }
 
@@ -595,7 +595,7 @@ HRESULT Startup(IUnknown *pUnknown)
         return Status;
     }
 
-    const WriteLock w_lock(GetDebugProcessRWLock());
+    const std::unique_lock writeLock(GetDebugProcessMutex());
 
     GetTrProcess() = trProcess.Detach();
     GetTrDebug() = trDebug.Detach();
@@ -637,7 +637,7 @@ void StartupCallback(IUnknown *pUnknown, void */*parameter*/, HRESULT hr)
 
 HRESULT CheckNoProcess()
 {
-    const ReadLock r_lock(GetDebugProcessRWLock());
+    const std::shared_lock readLock(GetDebugProcessMutex());
 
     if (GetNoDebug())
     {
@@ -839,7 +839,7 @@ HRESULT AttachToProcess()
 
 // Stop the execution of the debuggee process, if it is running, and disable steppers and
 // breakpoints, so no callback can interfere with the pending Detach() or Terminate() call.
-// The caller must hold the debug process RWLock and the process attached mutex; the ICorDebug
+// The caller must hold the debug process mutex and the process attached mutex; the ICorDebug
 // process object must be valid.
 void StopProcessActivity()
 {
@@ -859,7 +859,7 @@ HRESULT DetachFromProcess()
 
     do
     {
-        const ReadLock r_lock(GetDebugProcessRWLock());
+        const std::shared_lock readLock(GetDebugProcessMutex());
         const std::scoped_lock guardAttachedMutex(GetProcessAttachedMutex());
         if (GetProcessAttachedState() == ProcessAttachedState::Unattached)
         {
@@ -897,7 +897,7 @@ HRESULT TerminateProcess()
 
     do
     {
-        const ReadLock r_lock(GetDebugProcessRWLock());
+        const std::shared_lock readLock(GetDebugProcessMutex());
         std::unique_lock lockAttachedMutex(GetProcessAttachedMutex());
         if (GetProcessAttachedState() == ProcessAttachedState::Unattached)
         {
@@ -959,7 +959,7 @@ HRESULT TerminateProcess()
 
 void ReleaseICorDebug()
 {
-    const WriteLock w_lock(GetDebugProcessRWLock());
+    const std::unique_lock writeLock(GetDebugProcessMutex());
 
     assert((GetTrProcess() && GetTrDebug()) ||
            (!GetTrProcess() && !GetTrDebug()));
@@ -1208,7 +1208,7 @@ HRESULT Disconnect(DisconnectAction action)
 
 HRESULT StepCommand(ThreadId threadId, StepType stepType, bool singleThread)
 {
-    const ReadLock r_lock(GetDebugProcessRWLock());
+    const std::shared_lock readLock(GetDebugProcessMutex());
     HRESULT Status = S_OK;
     IfFailRet(CheckDebugProcess());
 
@@ -1248,7 +1248,7 @@ HRESULT StepCommand(ThreadId threadId, StepType stepType, bool singleThread)
 
 HRESULT Continue(ThreadId threadId, bool singleThread, bool &allThreadsContinued)
 {
-    const ReadLock r_lock(GetDebugProcessRWLock());
+    const std::shared_lock readLock(GetDebugProcessMutex());
     HRESULT Status = S_OK;
     IfFailRet(CheckDebugProcess());
 
@@ -1296,7 +1296,7 @@ bool IsProcessRunning()
         return IsNoDebugProcessAttached();
     }
 
-    const ReadLock r_lock(GetDebugProcessRWLock());
+    const std::shared_lock readLock(GetDebugProcessMutex());
 
     if (FAILED(CheckDebugProcess()) ||
         EvalWaiter::IsEvalRunning())
@@ -1309,7 +1309,7 @@ bool IsProcessRunning()
 
 HRESULT Pause(ThreadId lastStoppedThread)
 {
-    const ReadLock r_lock(GetDebugProcessRWLock());
+    const std::shared_lock readLock(GetDebugProcessMutex());
     HRESULT Status = S_OK;
     IfFailRet(CheckDebugProcess());
 
@@ -1328,7 +1328,7 @@ HRESULT GetThreads(std::vector<Thread> &threads)
 
 HRESULT GetExceptionInfo(ThreadId threadId, ExceptionInfo &exceptionInfo)
 {
-    const ReadLock r_lock(GetDebugProcessRWLock());
+    const std::shared_lock readLock(GetDebugProcessMutex());
     HRESULT Status = S_OK;
     IfFailRet(CheckDebugProcess());
 
@@ -1359,7 +1359,7 @@ HRESULT SetFunctionBreakpoints(const std::vector<FunctionBreakpoint> &functionBr
 HRESULT GetStackTrace(ThreadId threadId, FrameLevel startFrame, unsigned maxFrames,
                       std::vector<StackFrame> &stackFrames)
 {
-    const ReadLock r_lock(GetDebugProcessRWLock());
+    const std::shared_lock readLock(GetDebugProcessMutex());
     HRESULT Status = S_OK;
     IfFailRet(CheckDebugProcess());
 
@@ -1371,7 +1371,7 @@ HRESULT GetStackTrace(ThreadId threadId, FrameLevel startFrame, unsigned maxFram
 
 HRESULT GetVariables(uint32_t variablesReference, std::vector<Variable> &variables)
 {
-    const ReadLock r_lock(GetDebugProcessRWLock());
+    const std::shared_lock readLock(GetDebugProcessMutex());
     HRESULT Status = S_OK;
     IfFailRet(CheckDebugProcess());
 
@@ -1380,7 +1380,7 @@ HRESULT GetVariables(uint32_t variablesReference, std::vector<Variable> &variabl
 
 HRESULT GetScopes(FrameId frameId, std::vector<Scope> &scopes)
 {
-    const ReadLock r_lock(GetDebugProcessRWLock());
+    const std::shared_lock readLock(GetDebugProcessMutex());
     HRESULT Status = S_OK;
     IfFailRet(CheckDebugProcess());
 
@@ -1389,7 +1389,7 @@ HRESULT GetScopes(FrameId frameId, std::vector<Scope> &scopes)
 
 HRESULT Evaluate(FrameId frameId, const std::string &expression, Variable &variable, std::string &output)
 {
-    const ReadLock r_lock(GetDebugProcessRWLock());
+    const std::shared_lock readLock(GetDebugProcessMutex());
     HRESULT Status = S_OK;
     IfFailRet(CheckDebugProcess());
 
@@ -1404,7 +1404,7 @@ void CancelEvalRunning()
 HRESULT SetVariable(const std::string &name, const std::string &value, uint32_t ref,
                     std::string &output)
 {
-    const ReadLock r_lock(GetDebugProcessRWLock());
+    const std::shared_lock readLock(GetDebugProcessMutex());
     HRESULT Status = S_OK;
     IfFailRet(CheckDebugProcess());
 
@@ -1414,7 +1414,7 @@ HRESULT SetVariable(const std::string &name, const std::string &value, uint32_t 
 HRESULT SetExpression(FrameId frameId, const std::string &expression,
                       const std::string &value, std::string &output)
 {
-    const ReadLock r_lock(GetDebugProcessRWLock());
+    const std::shared_lock readLock(GetDebugProcessMutex());
     HRESULT Status = S_OK;
     IfFailRet(CheckDebugProcess());
 
@@ -1471,7 +1471,7 @@ HRESULT Goto(ThreadId threadId, uint32_t targetId, std::string &output)
         return E_INVALIDARG;
     }
 
-    const ReadLock r_lock(GetDebugProcessRWLock());
+    const std::shared_lock readLock(GetDebugProcessMutex());
     HRESULT Status = S_OK;
     IfFailRet(CheckDebugProcess());
 
@@ -1559,7 +1559,7 @@ HRESULT ReadMemory(const std::string &memoryReference, int32_t offset, uint32_t 
     IfFailRet(MetadataHelpers::StringToAddr(memoryReference, addr));
     addr += offset;
 
-    const ReadLock r_lock(GetDebugProcessRWLock());
+    const std::shared_lock readLock(GetDebugProcessMutex());
     IfFailRet(CheckDebugProcess());
 
     if (count == 0)
@@ -1597,7 +1597,7 @@ HRESULT WriteMemory(const std::string &memoryReference, int32_t offset, const st
     IfFailRet(MetadataHelpers::StringToAddr(memoryReference, addr));
     addr += offset;
 
-    const ReadLock r_lock(GetDebugProcessRWLock());
+    const std::shared_lock readLock(GetDebugProcessMutex());
     IfFailRet(CheckDebugProcess());
 
     if (data.empty())

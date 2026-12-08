@@ -9,11 +9,12 @@
 #include "debugger/evaluation/walkers/walkers.h"
 #include "debugger/valueprint.h"
 #include "utils/hresult.h"
-#include "utils/rwlock.h"
 #include "utils/torelease.h"
 #include <algorithm>
 #include <atomic>
 #include <cassert>
+#include <mutex>
+#include <shared_mutex>
 #include <string_view>
 #include <utility>
 
@@ -38,7 +39,7 @@ using UserThreads = std::vector<UserThread>;
 struct State
 {
     // Guards the user threads, the main thread ID and the process attached flag.
-    RWLock userThreadsRWLock;
+    std::shared_mutex userThreadsMutex;
     UserThreads userThreads;
     ThreadId mainThread{ThreadId::Invalid};
     bool processAttached{false};
@@ -164,7 +165,7 @@ void Add(ICorDebugThread *pThread, ThreadId threadId)
     // Only the main thread assignment (the first thread during startup) can still change, so the fast path is
     // taken only when that assignment is not pending.
     {
-        const ReadLock r_lock(state.userThreadsRWLock);
+        const std::shared_lock readLock(state.userThreadsMutex);
         const UserThreads &userThreads = state.userThreads;
         const auto it = LowerBound(userThreads, threadId);
         if (it != userThreads.end() && it->first == threadId && (state.processAttached || state.mainThread))
@@ -178,7 +179,7 @@ void Add(ICorDebugThread *pThread, ThreadId threadId)
     std::string threadName;
     GetThreadNameInternal(pThread, threadName);
 
-    const WriteLock w_lock(state.userThreadsRWLock);
+    const std::unique_lock writeLock(state.userThreadsMutex);
 
     // The first user thread added during startup is the main thread.
     if (!state.processAttached && !state.mainThread)
@@ -194,7 +195,7 @@ void Add(ICorDebugThread *pThread, ThreadId threadId)
     const auto it = LowerBound(userThreads, threadId);
     if (it == userThreads.end() || it->first != threadId)
     {
-        // Note, an already tracked thread keeps its name (the same behavior as std::map::emplace()).
+        // Note, an already tracked thread keeps its name.
         userThreads.emplace(it, threadId, std::move(threadName));
     }
 }
@@ -202,7 +203,7 @@ void Add(ICorDebugThread *pThread, ThreadId threadId)
 void SetProcessAttached(bool attached)
 {
     State &state = GetState();
-    const WriteLock w_lock(state.userThreadsRWLock);
+    const std::unique_lock writeLock(state.userThreadsMutex);
     state.processAttached = attached;
 }
 
@@ -219,7 +220,7 @@ void ChangeName(ICorDebugThread *pThread)
     GetThreadNameInternal(pThread, threadName);
 
     State &state = GetState();
-    const WriteLock w_lock(state.userThreadsRWLock);
+    const std::unique_lock writeLock(state.userThreadsMutex);
 
     UserThreads &userThreads = state.userThreads;
     const auto it = LowerBound(userThreads, threadId);
@@ -233,7 +234,7 @@ void ChangeName(ICorDebugThread *pThread)
 void Remove(ThreadId threadId)
 {
     State &state = GetState();
-    const WriteLock w_lock(state.userThreadsRWLock);
+    const std::unique_lock writeLock(state.userThreadsMutex);
 
     UserThreads &userThreads = state.userThreads;
     const auto it = LowerBound(userThreads, threadId);
@@ -246,7 +247,7 @@ void Remove(ThreadId threadId)
 HRESULT GetThreads(std::vector<Thread> &threads)
 {
     State &state = GetState();
-    const ReadLock r_lock(state.userThreadsRWLock);
+    const std::shared_lock readLock(state.userThreadsMutex);
 
     const UserThreads &userThreads = state.userThreads;
     threads.reserve(threads.size() + userThreads.size());
@@ -267,7 +268,7 @@ std::string GetThreadName(ICorDebugThread *pThread)
     }
 
     State &state = GetState();
-    const ReadLock r_lock(state.userThreadsRWLock);
+    const std::shared_lock readLock(state.userThreadsMutex);
 
     const UserThreads &userThreads = state.userThreads;
     const auto it = LowerBound(userThreads, threadId);
@@ -285,7 +286,7 @@ void Cleanup()
     State &state = GetState();
 
     {
-        const WriteLock w_lock(state.userThreadsRWLock);
+        const std::unique_lock writeLock(state.userThreadsMutex);
 
         // Note, clear() keeps the allocated buffer for the next debug session.
         state.userThreads.clear();
