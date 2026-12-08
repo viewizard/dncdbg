@@ -15,6 +15,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     third-party/base64_test.cpp
     third-party/json_test.cpp
     third-party/miniz_test.cpp
+    utils/downloader_test.cpp
     utils/dynlibs_test.cpp
     utils/filesystem_test.cpp
     utils/function_ref_test.cpp
@@ -51,6 +52,7 @@ endif()
 if(WIN32)
     # Windows is built with MSVC only (clang is not supported on Windows).
     target_sources(dncdbg_unittests PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/utils/downloader_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/dynlibs_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/filesystem_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/ioredirect_win32.cpp
@@ -62,6 +64,7 @@ if(WIN32)
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/winexit.cpp
+        utils/downloader_win32_test.cpp
         utils/dynlibs_win32_test.cpp
         utils/filesystem_win32_test.cpp
         utils/ioredirect_win32_test.cpp
@@ -74,7 +77,8 @@ if(WIN32)
     )
 
     # remote_server_win32.cpp uses Winsock (same library as the dncdbg target in src/CMakeLists.txt).
-    target_link_libraries(dncdbg_unittests PRIVATE ws2_32)
+    # downloader_win32.cpp uses WinHTTP, the same library as the dncdbg target in src/CMakeLists.txt.
+    target_link_libraries(dncdbg_unittests PRIVATE ws2_32 winhttp)
 
     # Fix issue with std::numeric_limits<T>::max() and std::max()
     target_compile_definitions(dncdbg_unittests PRIVATE NOMINMAX)
@@ -100,6 +104,7 @@ elseif(APPLE)
     target_link_libraries(dncdbg_unittests PRIVATE Iconv::Iconv)
 
     target_sources(dncdbg_unittests PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/utils/downloader_macos.mm
         ${PROJECT_SOURCE_DIR}/src/utils/dynlibs_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/filesystem_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/ioredirect_unix.cpp
@@ -111,6 +116,7 @@ elseif(APPLE)
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_macos.mm
+        utils/downloader_macos_test.cpp
         utils/dynlibs_unix_test.cpp
         utils/filesystem_unix_test.cpp
         utils/ioredirect_unix_test.cpp
@@ -123,8 +129,11 @@ elseif(APPLE)
     )
 
     find_library(CORE_FOUNDATION_FRAMEWORK CoreFoundation REQUIRED)
+    # downloader_macos.mm uses NSURLSession, the same framework as the dncdbg target in src/CMakeLists.txt.
+    find_library(FOUNDATION_FRAMEWORK Foundation REQUIRED)
     target_link_libraries(dncdbg_unittests PRIVATE
         ${CORE_FOUNDATION_FRAMEWORK}
+        ${FOUNDATION_FRAMEWORK}
     )
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # utils/utf.h includes <pal_mstypes.h> (FEATURE_PAL). Same PAL include directories as src/CMakeLists.txt.
@@ -141,7 +150,16 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_package(Iconv REQUIRED)
     target_link_libraries(dncdbg_unittests PRIVATE Iconv::Iconv)
 
+    # downloader_unix.cpp needs the libcurl headers only; the library is loaded at run time.
+    # Same header lookup as the dncdbg target in src/CMakeLists.txt.
+    find_path(CURL_INCLUDE_DIR curl/curl.h)
+    if(NOT CURL_INCLUDE_DIR)
+        message(FATAL_ERROR "curl/curl.h not found: install the libcurl development package (e.g. libcurl4-openssl-dev)")
+    endif()
+    target_include_directories(dncdbg_unittests SYSTEM PRIVATE ${CURL_INCLUDE_DIR})
+
     target_sources(dncdbg_unittests PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/utils/downloader_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/dynlibs_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/filesystem_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/ioredirect_unix.cpp
@@ -153,6 +171,7 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/waitpid.cpp
+        utils/downloader_linux_test.cpp
         utils/dynlibs_unix_test.cpp
         utils/filesystem_unix_test.cpp
         utils/ioredirect_unix_test.cpp
