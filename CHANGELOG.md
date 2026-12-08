@@ -25,6 +25,7 @@ Upcoming changes compared to the previous version.
 - Fixed macOS and Linux Diagnostic IPC I/O timeouts not taking effect.
 - Fixed macOS and Linux Diagnostic IPC writes raising `SIGPIPE` on a closed connection.
 - Fixed macOS and Linux Diagnostic IPC accepting socket names with a leading zero in the PID.
+- Fixed Diagnostic IPC `ResumeRuntime()` reporting success for an error response with a non-failure HRESULT.
 
 <br>
 <br>

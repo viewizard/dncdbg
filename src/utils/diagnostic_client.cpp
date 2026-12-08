@@ -135,8 +135,15 @@ HRESULT ResumeRuntime(uint32_t pid)
             return DS_IPC_E_BAD_ENCODING;
         }
 
-        // Return the server HRESULT verbatim.
         const auto serverStatus = static_cast<HRESULT>(DecodeInt32LE(payload.data()));
+        // An error response must carry a failure HRESULT. Reporting a success code here
+        // would make a failed resume look successful, so it is a protocol violation.
+        if (!FAILED(serverStatus))
+        {
+            LOGE(log << "DiagnosticIpc: error response carries a non-failure HRESULT: " << FormatHexErrorCode(serverStatus));
+            return DS_IPC_E_BAD_ENCODING;
+        }
+        // Return the server HRESULT verbatim.
         LOGE(log << "DiagnosticIpc: ResumeRuntime failed for PID " << pid << ", server HRESULT: "
                  << FormatHexErrorCode(serverStatus));
         return serverStatus;
