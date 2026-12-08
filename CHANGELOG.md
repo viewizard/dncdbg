@@ -14,6 +14,8 @@ Upcoming changes compared to the previous version.
 - Fixed `DLClose()` reporting success instead of failure when `dlclose()` fails on macOS and Linux.
 - Fixed `DLSym()` on Windows using a C-style cast to convert the `GetProcAddress()` result, and `DLClose()` on Windows using an implicit `BOOL` to `bool` conversion; both now use explicit casts.
 - Fixed `ToRelease` releasing the held object on self-assignment or self-move, which left a dangling pointer.
+- Fixed `FunctionRef` with a `void` signature rejecting callables that return a value.
+- Fixed `FunctionRef` rejecting compatible function pointers of a different type.
 
 <br>
 <br>

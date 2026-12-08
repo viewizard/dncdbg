@@ -40,7 +40,19 @@ class FunctionRef<R(Args...)>
     // Plain functions have no object to point to, so the function pointer value itself is stored as a data pointer.
     FunctionRef(FunctionPtr function) noexcept // NOLINT(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
         : m_callable(ToDataPointer(function)),
-          m_invoker(&InvokeFunction)
+          m_invoker(&InvokeFunction<FunctionPtr>)
+    {
+    }
+
+    // Other function pointers that are invocable with Args... and whose result converts to R, for example
+    // int(*)(int) for a FunctionRef<void(int)>. Like the callable constructor, they are accepted implicitly.
+    template <typename Fn, typename = std::enable_if_t<!std::is_same_v<Fn, FunctionPtr> &&
+                                                       std::is_pointer_v<Fn> &&
+                                                       std::is_function_v<std::remove_pointer_t<Fn>> &&
+                                                       std::is_invocable_r_v<R, Fn, Args...>>>
+    FunctionRef(Fn function) noexcept // NOLINT(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
+        : m_callable(ToDataPointer(function)),
+          m_invoker(&InvokeFunction<Fn>)
     {
     }
 
@@ -53,30 +65,48 @@ class FunctionRef<R(Args...)>
 
     using Invoker = R (*)(const FunctionRef &, Args...);
 
+    // For a void signature the callable's result (if any) is discarded, as with std::function.
     template <typename F>
     static R InvokeObject(const FunctionRef &self, Args... args)
     {
-        return (*static_cast<const F *>(self.m_callable))(std::forward<Args>(args)...);
+        if constexpr (std::is_void_v<R>)
+        {
+            (*static_cast<const F *>(self.m_callable))(std::forward<Args>(args)...);
+        }
+        else
+        {
+            return (*static_cast<const F *>(self.m_callable))(std::forward<Args>(args)...);
+        }
     }
 
+    template <typename Fn>
     static R InvokeFunction(const FunctionRef &self, Args... args)
     {
-        return ToFunctionPtr(self.m_callable)(std::forward<Args>(args)...);
+        if constexpr (std::is_void_v<R>)
+        {
+            ToFunctionPtr<Fn>(self.m_callable)(std::forward<Args>(args)...);
+        }
+        else
+        {
+            return ToFunctionPtr<Fn>(self.m_callable)(std::forward<Args>(args)...);
+        }
     }
 
     // Function pointers are converted through memcpy instead of reinterpret_cast, because conversion between
     // function pointers and object pointers is conditionally-supported in the standard.
-    static const void *ToDataPointer(FunctionPtr function) noexcept
+    template <typename Fn>
+    static const void *ToDataPointer(Fn function) noexcept
     {
-        static_assert(sizeof(FunctionPtr) == sizeof(const void *), "Function pointer size must match data pointer size");
+        static_assert(sizeof(Fn) == sizeof(const void *), "Function pointer size must match data pointer size");
         const void *data = nullptr;
         std::memcpy(&data, &function, sizeof(data));
         return data;
     }
 
-    static FunctionPtr ToFunctionPtr(const void *data) noexcept
+    template <typename Fn>
+    static Fn ToFunctionPtr(const void *data) noexcept
     {
-        FunctionPtr function = nullptr;
+        Fn function = nullptr;
         std::memcpy(&function, &data, sizeof(function));
         return function;
     }
