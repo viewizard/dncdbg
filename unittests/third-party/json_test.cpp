@@ -86,16 +86,25 @@ TEST(JsonTest, DumpEscapesControlCharacters)
 
 TEST(JsonTest, DumpEscapesQuotesBackslashesAndWhitespace)
 {
-    EXPECT_EQ(nlohmann::json("say \"hi\"").dump(), R"("say \"hi\"")");
-    EXPECT_EQ(nlohmann::json("a\\b").dump(), R"("a\\b")");
-    EXPECT_EQ(nlohmann::json("\t\r\b\f").dump(), R"("\t\r\b\f")");
+    const nlohmann::json quoted = "say \"hi\"";
+    const std::string quotedExpected = "\"say \\\"hi\\\"\"";
+    EXPECT_EQ(quoted.dump(), quotedExpected);
+
+    const nlohmann::json backslash = "a\\b";
+    const std::string backslashExpected = "\"a\\\\b\"";
+    EXPECT_EQ(backslash.dump(), backslashExpected);
+
+    const nlohmann::json whitespace = "\t\r\b\f";
+    const std::string whitespaceExpected = "\"\\t\\r\\b\\f\"";
+    EXPECT_EQ(whitespace.dump(), whitespaceExpected);
 }
 
 TEST(JsonTest, DumpWithEnsureAsciiEscapesNonAscii)
 {
     const nlohmann::json j = "\xD0\xBF\xD1\x80"; // "пр" in UTF-8
     EXPECT_EQ(j.dump(), "\"\xD0\xBF\xD1\x80\"");
-    EXPECT_EQ(j.dump(-1, ' ', true), R"("\u043f\u0440")");
+    const std::string escapedExpected = "\"\\u043f\\u0440\"";
+    EXPECT_EQ(j.dump(-1, ' ', true), escapedExpected);
 }
 
 TEST(JsonTest, DumpRejectsInvalidUtf8)
