@@ -11,6 +11,7 @@
 #define UTILS_TORELEASE_H
 
 #include <cassert>
+#include <memory>
 
 namespace dncdbg
 {
@@ -44,9 +45,12 @@ template <class T> class ToRelease
 
     ToRelease &operator=(T *ptr)
     {
-        Free();
-
-        m_ptr = ptr;
+        // Assigning the pointer that is already held must not release the object: it is still owned here.
+        if (m_ptr != ptr)
+        {
+            Free();
+            m_ptr = ptr;
+        }
         return *this;
     }
 
@@ -101,13 +105,18 @@ template <class T> class ToRelease
     }
     ToRelease &operator=(ToRelease &&other) noexcept
     {
-        if (m_ptr != nullptr)
+        // Self-move must keep the object: releasing it here would leave a dangling pointer.
+        // std::addressof is used because ToRelease overloads operator&.
+        if (this != std::addressof(other))
         {
-            m_ptr->Release();
-        }
+            if (m_ptr != nullptr)
+            {
+                m_ptr->Release();
+            }
 
-        m_ptr = other.m_ptr;
-        other.m_ptr = nullptr;
+            m_ptr = other.m_ptr;
+            other.m_ptr = nullptr;
+        }
         return *this;
     }
     ToRelease(const ToRelease &) = delete;

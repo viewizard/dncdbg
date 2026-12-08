@@ -13,6 +13,7 @@ Upcoming changes compared to the previous version.
 - Fixed Windows standard handles of the debugger not being restored to their original values after a child process is launched, since the C runtime descriptors were restored after the Win32 handles.
 - Fixed `DLClose()` reporting success instead of failure when `dlclose()` fails on macOS and Linux.
 - Fixed `DLSym()` on Windows using a C-style cast to convert the `GetProcAddress()` result, and `DLClose()` on Windows using an implicit `BOOL` to `bool` conversion; both now use explicit casts.
+- Fixed `ToRelease` releasing the held object on self-assignment or self-move, which left a dangling pointer.
 
 <br>
 <br>
