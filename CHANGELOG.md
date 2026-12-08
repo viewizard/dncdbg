@@ -19,6 +19,9 @@ Upcoming changes compared to the previous version.
 - Fixed Linux `DownloadSource()` accepting URLs without a host (e.g. `http:///path`).
 - Fixed Windows `DownloadSource()` not reporting malformed UTF-8 URLs.
 - Fixed Windows `DownloadSource()` ignoring `DNCDBG_HTTP_REQUEST_TIMEOUT`.
+- Fixed macOS and Linux Diagnostic IPC I/O timeouts not taking effect.
+- Fixed macOS and Linux Diagnostic IPC writes raising `SIGPIPE` on a closed connection.
+- Fixed macOS and Linux Diagnostic IPC accepting socket names with a leading zero in the PID.
 
 <br>
 <br>

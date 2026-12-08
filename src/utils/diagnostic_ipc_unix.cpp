@@ -51,6 +51,14 @@ constexpr unsigned int kPollErrorMask = static_cast<unsigned int>(POLLERR) |
                                         static_cast<unsigned int>(POLLHUP) |
                                         static_cast<unsigned int>(POLLNVAL);
 
+// send() flags. Linux suppresses SIGPIPE per call with MSG_NOSIGNAL; macOS has no such flag,
+// so IpcStreamOpen() sets SO_NOSIGPIPE on the socket instead.
+#ifdef MSG_NOSIGNAL
+constexpr int kSendFlags = MSG_NOSIGNAL;
+#else
+constexpr int kSendFlags = 0;
+#endif
+
 // Parses "dotnet-diagnostic-{pid}-{key}-socket" and reports whether the entry
 // matches `targetPid`. Pointer-based manual parsing is used instead of sscanf
 // to avoid locale / signedness pitfalls; `key` is the runtime's
@@ -73,6 +81,7 @@ bool ParseSocketName(const char *name, uint32_t targetPid)
     // Parse PID: decimal digits, at most kPidMaxDigits (a longer run is not a
     // valid PID), followed by '-'.
     const char *cursor = name + kSocketPrefix.size();
+    const char *const pidStart = cursor;
     uint64_t pid = 0;
     size_t digits = 0;
     while (digits < kPidMaxDigits && *cursor >= '0' && *cursor <= '9')
@@ -81,7 +90,9 @@ bool ParseSocketName(const char *name, uint32_t targetPid)
         ++cursor;
         ++digits;
     }
-    if (digits == 0 || *cursor != '-' || pid != static_cast<uint64_t>(targetPid))
+    // The runtime writes the PID in plain decimal, so a leading zero never belongs to a valid name.
+    const bool hasLeadingZero = digits > 1 && *pidStart == '0';
+    if (digits == 0 || *cursor != '-' || hasLeadingZero || pid != static_cast<uint64_t>(targetPid))
     {
         return false;
     }
@@ -262,8 +273,9 @@ HRESULT IpcEndpointResolve(uint32_t pid, std::string &outEndpoint)
 
 // Connects an AF_UNIX SOCK_STREAM socket to `endpoint`. A non-blocking connect
 // with a kConnectTimeoutMs budget is used: fcntl(O_NONBLOCK) -> connect ->
-// poll(POLLOUT) -> getsockopt(SO_ERROR), then blocking mode is restored (the
-// socket is never left non-blocking afterwards). EINTR is handled on connect.
+// poll(POLLOUT) -> getsockopt(SO_ERROR). The descriptor stays non-blocking on
+// purpose: the read / write loops rely on EAGAIN + poll() to enforce
+// kIoTimeoutMs. EINTR is handled on connect.
 HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
 {
     outHandle = kInvalidIpcHandle;
@@ -287,6 +299,12 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
     addr.sun_family = AF_UNIX;
     std::memcpy(addr.sun_path, endpoint.data(), endpoint.size()); // NOLINT(cppcoreguidelines-pro-bounds-array-to-pointer-decay)
 
+#ifdef SO_NOSIGPIPE
+    // macOS: a write to a closed peer must fail with EPIPE, not raise SIGPIPE.
+    const int noSigPipe = 1;
+    static_cast<void>(::setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, sizeof(noSigPipe)));
+#endif
+
     const int flags = ::fcntl(fd, F_GETFL, 0); // NOLINT(cppcoreguidelines-pro-type-vararg)
     if (flags < 0)
     {
@@ -298,7 +316,8 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
     // cppcoreguidelines-pro-type-vararg: fcntl is a POSIX variadic function;
     // F_SETFL takes an int argument. bugprone-signed-bitwise: the file status
     // flags are an int bit mask by POSIX API definition.
-    if (::fcntl(fd, F_SETFL, static_cast<int>(static_cast<unsigned int>(flags) | static_cast<unsigned int>(O_NONBLOCK))) < 0) // NOLINT(cppcoreguidelines-pro-type-vararg,bugprone-signed-bitwise)
+    const int nonBlockingFlags = static_cast<int>(static_cast<unsigned int>(flags) | static_cast<unsigned int>(O_NONBLOCK)); // NOLINT(bugprone-signed-bitwise)
+    if (::fcntl(fd, F_SETFL, nonBlockingFlags) < 0) // NOLINT(cppcoreguidelines-pro-type-vararg)
     {
         LOGE(log << "DiagnosticIpc: fcntl(O_NONBLOCK) failed, errno=" << errno);
         static_cast<void>(::close(fd));
@@ -311,20 +330,18 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
         // Note: EINTR on a non-blocking socket means the connection attempt
         // continues in the background; handle it like EINPROGRESS below.
         LOGD(log << "DiagnosticIpc: connect() failed to '" << endpoint << "', errno=" << errno);
-        static_cast<void>(::fcntl(fd, F_SETFL, flags)); // NOLINT(cppcoreguidelines-pro-type-vararg) restore blocking mode
         static_cast<void>(::close(fd));
         return E_FAIL;
     }
 
     if (connectResult < 0)
     {
-        // EINPROGRESS (or an interrupted EINTR): wait for writability within the connect budget.
+        // EINPROGRESS or EINTR: wait for writability within the connect budget.
         const int pollResult = PollReady(fd, POLLOUT, kConnectTimeoutMs);
         if (pollResult <= 0)
         {
             LOGD(log << "DiagnosticIpc: connect() "
                      << (pollResult == 0 ? "timed out" : "failed") << " to '" << endpoint << "'");
-            static_cast<void>(::fcntl(fd, F_SETFL, flags)); // NOLINT(cppcoreguidelines-pro-type-vararg) restore blocking mode
             static_cast<void>(::close(fd));
             return E_FAIL;
         }
@@ -335,18 +352,9 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
         {
             LOGD(log << "DiagnosticIpc: connect() failed to '" << endpoint << "', SO_ERROR="
                      << (soErrorLen == sizeof(soError) ? soError : errno));
-            static_cast<void>(::fcntl(fd, F_SETFL, flags)); // NOLINT(cppcoreguidelines-pro-type-vararg) restore blocking mode
             static_cast<void>(::close(fd));
             return E_FAIL;
         }
-    }
-
-    // Restore blocking mode before any further I/O.
-    if (::fcntl(fd, F_SETFL, flags) < 0) // NOLINT(cppcoreguidelines-pro-type-vararg)
-    {
-        LOGE(log << "DiagnosticIpc: fcntl(restore blocking) failed, errno=" << errno);
-        static_cast<void>(::close(fd));
-        return E_FAIL;
     }
 
     outHandle = fd;
@@ -405,14 +413,15 @@ HRESULT IpcStreamReadAll(IpcHandle handle, uint8_t *buffer, size_t length)
     return S_OK;
 }
 
-// write() loop until exactly `length` bytes are sent: handles partial writes,
+// send() loop until exactly `length` bytes are sent: handles partial writes,
 // retries on EINTR, polls with a kIoTimeoutMs budget on EAGAIN / EWOULDBLOCK.
+// send() is used instead of write() so SIGPIPE is never raised (see kSendFlags).
 HRESULT IpcStreamWriteAll(IpcHandle handle, const uint8_t *buffer, size_t length)
 {
     size_t total = 0;
     while (total < length)
     {
-        const ssize_t bytesWritten = ::write(handle, buffer + total, length - total);
+        const ssize_t bytesWritten = ::send(handle, buffer + total, length - total, kSendFlags);
         if (bytesWritten > 0)
         {
             total += static_cast<size_t>(bytesWritten);
@@ -428,13 +437,13 @@ HRESULT IpcStreamWriteAll(IpcHandle handle, const uint8_t *buffer, size_t length
         {
             if (PollReady(handle, POLLOUT, kIoTimeoutMs) <= 0)
             {
-                LOGE(log << "DiagnosticIpc: write() timed out, errno=" << errno);
+                LOGE(log << "DiagnosticIpc: send() timed out, errno=" << errno);
                 return E_FAIL;
             }
             continue;
         }
 
-        LOGE(log << "DiagnosticIpc: write() failed, errno=" << errno);
+        LOGE(log << "DiagnosticIpc: send() failed, errno=" << errno);
         return E_FAIL;
     }
 
