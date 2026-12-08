@@ -6,6 +6,7 @@
 # they are listed here the same way as in src/CMakeLists.txt.
 set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debuginfo/sourcefilemap.cpp
+    ${PROJECT_SOURCE_DIR}/src/utils/diagnostic_client.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/diagnostic_ipc.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/filesystem.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/ioredirect.cpp
@@ -16,6 +17,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     third-party/base64_test.cpp
     third-party/json_test.cpp
     third-party/miniz_test.cpp
+    utils/diagnostic_client_test.cpp
     utils/diagnostic_ipc_test.cpp
     utils/downloader_test.cpp
     utils/dynlibs_test.cpp
@@ -67,6 +69,7 @@ if(WIN32)
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/winexit.cpp
+        utils/diagnostic_client_win32_test.cpp
         utils/diagnostic_ipc_win32_test.cpp
         utils/downloader_win32_test.cpp
         utils/dynlibs_win32_test.cpp
@@ -121,6 +124,7 @@ elseif(APPLE)
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_macos.mm
+        utils/diagnostic_client_unix_test.cpp
         utils/diagnostic_ipc_unix_test.cpp
         utils/downloader_macos_test.cpp
         utils/dynlibs_unix_test.cpp
@@ -178,6 +182,7 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/waitpid.cpp
+        utils/diagnostic_client_unix_test.cpp
         utils/diagnostic_ipc_unix_test.cpp
         utils/downloader_linux_test.cpp
         utils/dynlibs_unix_test.cpp
