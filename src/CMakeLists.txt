@@ -271,7 +271,7 @@ target_compile_definitions(dncdbg PRIVATE
 if(WIN32)
     target_link_libraries(dncdbg PRIVATE
         corguids
-        wininet
+        winhttp
         wsock32
         ws2_32
         dnmd_pdb

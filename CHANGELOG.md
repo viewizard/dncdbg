@@ -16,6 +16,9 @@ Upcoming changes compared to the previous version.
 - Fixed `ToRelease` releasing the held object on self-assignment or self-move, which left a dangling pointer.
 - Fixed `FunctionRef` with a `void` signature rejecting callables that return a value.
 - Fixed `FunctionRef` rejecting compatible function pointers of a different type.
+- Fixed Linux `DownloadSource()` accepting URLs without a host (e.g. `http:///path`).
+- Fixed Windows `DownloadSource()` not reporting malformed UTF-8 URLs.
+- Fixed Windows `DownloadSource()` ignoring `DNCDBG_HTTP_REQUEST_TIMEOUT`.
 
 <br>
 <br>

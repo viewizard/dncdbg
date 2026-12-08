@@ -217,17 +217,28 @@ bool LoadCurlApi(void *handle, CurlApi &api)
         api.easyCleanup != nullptr;
 }
 
-bool HasHttpScheme(std::string_view url)
+// Returns true for an absolute http:// or https:// URL that has a host. The host is the
+// authority, which ends at the first '/', '?' or '#'. Without it ("http:///path") there is
+// nothing to connect to, so the URL is rejected here, as the WinHTTP and NSURL implementations do.
+bool IsAbsoluteHttpUrl(std::string_view url)
 {
-    const size_t schemeEnd = url.find("://");
+    const std::size_t schemeEnd = url.find("://");
     if (schemeEnd == std::string_view::npos)
     {
         return false;
     }
 
     const std::string_view scheme = url.substr(0, schemeEnd);
-    return EqualsAsciiCaseInsensitive(scheme, "http") ||
-           EqualsAsciiCaseInsensitive(scheme, "https");
+    if (!EqualsAsciiCaseInsensitive(scheme, "http") && !EqualsAsciiCaseInsensitive(scheme, "https"))
+    {
+        return false;
+    }
+
+    const std::string_view afterScheme = url.substr(schemeEnd + 3);
+    const std::size_t authorityEnd = afterScheme.find_first_of("/?#");
+    const std::size_t authorityLength =
+        authorityEnd == std::string_view::npos ? afterScheme.size() : authorityEnd;
+    return authorityLength != 0;
 }
 
 // Loads libcurl and initializes it. The library is intentionally never unloaded:
@@ -310,7 +321,7 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
 
     // libcurl also accepts schemes such as ftp://, but the status code query
     // below is HTTP-specific, so require HTTP or HTTPS explicitly.
-    if (!HasHttpScheme(urlStr))
+    if (!IsAbsoluteHttpUrl(urlStr))
     {
         output = "URL must be an absolute HTTP or HTTPS URL";
         return false;
