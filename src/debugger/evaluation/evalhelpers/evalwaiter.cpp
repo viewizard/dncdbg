@@ -10,10 +10,10 @@
 #include "utils/print.h"
 #include "utils/torelease.h"
 #include "utils/utf.h"
+#include <atomic>
 #include <cassert>
 #include <chrono>
-#include <future>
-#include <memory>
+#include <condition_variable>
 #include <mutex>
 #include <utility>
 
@@ -29,45 +29,41 @@ struct EvalResultData
     HRESULT hr = E_FAIL;
 };
 
-struct evalResult_t
+// Only one evaluation can run at a time, so the entire eval state fits into a single statically
+// allocated slot: no heap allocation happens on the eval path.
+// The slot is protected by GetEvalStateMutex(), and the result availability is signaled through
+// GetEvalStateCV().
+struct EvalState
 {
-    evalResult_t() = delete;
-    evalResult_t(DWORD threadId_, ICorDebugEval *pEval_, const std::promise<std::unique_ptr<EvalResultData>> &promiseValue_) = delete;
-    evalResult_t(const evalResult_t &B) = delete;
-    evalResult_t &operator=(const evalResult_t &B) = delete;
-    evalResult_t &operator=(evalResult_t &&B) = delete;
+    EvalState() = default;
+    EvalState(const EvalState &) = delete;
+    EvalState &operator=(const EvalState &) = delete;
+    EvalState(EvalState &&) = delete;
+    EvalState &operator=(EvalState &&) = delete;
+    ~EvalState() = default;
 
-    evalResult_t(DWORD threadId_,
-                 ICorDebugEval *pEval_,
-                 std::promise<std::unique_ptr<EvalResultData>> &&promiseValue_)
-        : threadId(threadId_),
-          pEval(pEval_),
-          promiseValue(std::move(promiseValue_))
-    {
-    }
-    evalResult_t(evalResult_t &&B) noexcept
-        : threadId(B.threadId),
-          pEval(B.pEval),
-          promiseValue(std::move(B.promiseValue))
-    {
-    }
-
-    ~evalResult_t() = default;
-
-    DWORD threadId;
-    ICorDebugEval *pEval;
-    std::promise<std::unique_ptr<EvalResultData>> promiseValue;
+    // Id of the thread the eval was started for.
+    DWORD threadId = 0;
+    // Eval in progress. The interface is owned by the debugger API; it is cleared together with isRunning,
+    // so a late notification can't use a stale pointer.
+    ICorDebugEval *pEval = nullptr;
+    // Result of the completed eval, taken by the waiting thread.
+    EvalResultData result;
+    // Set while the eval is in progress, so that managed callbacks don't pause/interrupt managed code execution.
+    bool isRunning = false;
+    // Set when the eval result (or the eval failure) is ready for the waiting thread.
+    bool isCompleted = false;
 };
 
-bool &GetEvalCanceled()
+std::atomic<bool> &GetEvalCanceled()
 {
-    static bool evalCanceled{false};
+    static std::atomic<bool> evalCanceled{false};
     return evalCanceled;
 }
 
-bool &GetEvalCrossThreadDependency()
+std::atomic<bool> &GetEvalCrossThreadDependency()
 {
-    static bool evalCrossThreadDependency{false};
+    static std::atomic<bool> evalCrossThreadDependency{false};
     return evalCrossThreadDependency;
 }
 
@@ -77,10 +73,10 @@ ToRelease<ICorDebugClass> &GetCrossThreadDependencyNotification()
     return trCrossThreadDependencyNotification;
 }
 
-std::unique_ptr<evalResult_t> &GetEvalResult()
+EvalState &GetEvalState()
 {
-    static std::unique_ptr<evalResult_t> evalResult;
-    return evalResult;
+    static EvalState evalState;
+    return evalState;
 }
 
 std::mutex &GetWaitEvalResultMutex()
@@ -89,63 +85,101 @@ std::mutex &GetWaitEvalResultMutex()
     return waitEvalResultMutex;
 }
 
-std::mutex &GetEvalResultMutex()
+std::mutex &GetEvalStateMutex()
 {
-    static std::mutex evalResultMutex;
-    return evalResultMutex;
+    static std::mutex evalStateMutex;
+    return evalStateMutex;
 }
 
+std::condition_variable &GetEvalStateCV()
+{
+    static std::condition_variable evalStateCV;
+    return evalStateCV;
+}
+
+// Drops the eval state without reporting a result. The caller must hold GetEvalStateMutex().
+void ResetEvalState(EvalState &evalState)
+{
+    evalState.pEval = nullptr;
+    evalState.isRunning = false;
+    evalState.result.trEval.Free();
+    evalState.result.hr = E_FAIL;
+}
+
+// Waits for the eval to complete. Returns false if the timeout expired. The mutex is released on return.
+bool WaitForEvalCompletion(uint32_t timeoutMs)
+{
+    std::unique_lock lock(GetEvalStateMutex());
+    return GetEvalStateCV().wait_for(lock, std::chrono::milliseconds(timeoutMs),
+                                     [] { return GetEvalState().isCompleted; });
+}
+
+// Finds the eval that is currently running for the thread. Returns nullptr if there is none.
 ICorDebugEval *FindEvalForThread(ICorDebugThread *pThread)
 {
-    const std::scoped_lock lock(GetEvalResultMutex());
-
     DWORD threadId = 0;
-    if (FAILED(pThread->GetID(&threadId)) || !GetEvalResult())
+    if (FAILED(pThread->GetID(&threadId)))
     {
         return nullptr;
     }
 
-    return GetEvalResult()->threadId == threadId ? GetEvalResult()->pEval : nullptr;
-}
-
-std::future<std::unique_ptr<EvalResultData>> RunEval(HRESULT &hr,
-                                                     ICorDebugProcess *pProcess,
-                                                     ICorDebugThread *pThread,
-                                                     ICorDebugEval *pEval,
-                                                     const WaitEvalResultCallback &cbSetupEval)
-{
-    std::promise<std::unique_ptr<EvalResultData>> p;
-    auto f = p.get_future();
-    if (!f.valid())
+    const std::scoped_lock lock(GetEvalStateMutex());
+    const EvalState &evalState = GetEvalState();
+    if (!evalState.isRunning || evalState.threadId != threadId)
     {
-        LOGE(log << "get_future() returns not valid promise object");
+        return nullptr;
     }
 
+    return evalState.pEval;
+}
+
+// Marks the eval as running and starts it. There is no easy way to abort the eval setup in case of
+// an error in the debugger API, so the eval is set up only when all is OK, right before the process is resumed.
+HRESULT StartEval(ICorDebugProcess *pProcess, ICorDebugThread *pThread, ICorDebugEval *pEval,
+                  const WaitEvalResultCallback &cbSetupEval)
+{
+    HRESULT hr = S_OK;
     DWORD threadId = 0;
-    pThread->GetID(&threadId);
+    IfFailRet(pThread->GetID(&threadId));
 
-    const std::scoped_lock lock(GetEvalResultMutex());
-    assert(!GetEvalResult()); // We can have only 1 eval, and the previous one must be completed.
-    GetEvalResult() = std::make_unique<evalResult_t>(threadId, pEval, std::move(p));
+    {
+        const std::scoped_lock lock(GetEvalStateMutex());
+        EvalState &evalState = GetEvalState();
+        assert(!evalState.isRunning); // We can have only 1 eval, and the previous one must be completed.
+        evalState.threadId = threadId;
+        evalState.pEval = pEval;
+        evalState.isRunning = true;
+        evalState.isCompleted = false;
+    }
 
-    // We don't have an easy way to abort the eval setup in case of some error in the debugger API,
-    // so try to set up the eval only if all is OK right before we run the process.
     if (FAILED(hr = cbSetupEval(pEval)))
     {
         LOGE(log << "Setup eval failed, " << FormatHexErrorCode(hr));
-        GetEvalResult().reset(nullptr);
     }
     else if (FAILED(hr = pProcess->Continue(0)))
     {
         LOGE(log << "Continue() failed, " << FormatHexErrorCode(hr));
-        GetEvalResult().reset(nullptr);
     }
 
-    return f;
+    if (FAILED(hr))
+    {
+        // Discard the eval. This is the thread that waits for the result, so the failure is returned
+        // to the caller directly and no notification is needed.
+        const std::scoped_lock lock(GetEvalStateMutex());
+        EvalState &evalState = GetEvalState();
+        ResetEvalState(evalState);
+    }
+
+    return hr;
 }
 
 HRESULT SetEnableCustomNotification(ICorDebugProcess *pProcess, BOOL fEnable)
 {
+    if (GetCrossThreadDependencyNotification() == nullptr)
+    {
+        return S_OK;
+    }
+
     HRESULT hr = S_OK;
     ToRelease<ICorDebugProcess3> trProcess3;
     IfFailRet(pProcess->QueryInterface(IID_ICorDebugProcess3, reinterpret_cast<void **>(&trProcess3)));
@@ -176,7 +210,12 @@ HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult, 
     auto ChangeThreadsState = [&](CorDebugThreadState state)
     {
         ToRelease<ICorDebugThreadEnum> trThreadEnum;
-        trProcess->EnumerateThreads(&trThreadEnum);
+        if (FAILED(trProcess->EnumerateThreads(&trThreadEnum)))
+        {
+            LOGE(log << "EnumerateThreads() failed, threads state was not changed.");
+            return;
+        }
+
         ULONG fetched = 0;
         ToRelease<ICorDebugThread> trThread;
         while (SUCCEEDED(trThreadEnum->Next(1, &trThread, &fetched)) && fetched == 1)
@@ -208,73 +247,70 @@ HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult, 
         ToRelease<ICorDebugEval> trEval;
         IfFailRet(pThread->CreateEval(&trEval));
 
-        try
+        IfFailRet(StartEval(trProcess, pThread, trEval, cbSetupEval));
+
+        if (!WaitForEvalCompletion(Config::GetNormalEvalTimeoutMs()))
         {
-            auto f = RunEval(hr, trProcess, pThread, trEval, cbSetupEval);
-            IfFailRet(hr);
+            LOGW(log << "Evaluation timed out.");
+            LOGW(log << "To prevent an unsafe abort when evaluating, all threads were allowed to run. "
+                     << "This may have changed the state of the process and any breakpoints and exceptions encountered have been skipped.");
 
-            if (!f.valid())
+            // Note:
+            // All CoreCLR releases up to at least version 3.1.3 don't have a proper x86 implementation of ICorDebugEval::Abort().
+            // The issue is that CoreCLR terminates managed process execution instead of aborting the evaluation.
+
+            // In this case we have the same behavior as MS vsdbg and the MSVS C# debugger - run all managed threads and try to abort the eval at any cost.
+            // Ignore errors here, this is our last chance to prevent debugger hangs.
+            trProcess->Stop(0);
+            ChangeThreadsState(THREAD_RUN);
+
+            if (FAILED(trEval->Abort()))
             {
-                return E_FAIL;
-            }
-
-            std::future_status timeoutStatus = f.wait_for(std::chrono::milliseconds(Config::GetNormalEvalTimeoutMs()));
-            if (timeoutStatus == std::future_status::timeout)
-            {
-                LOGW(log << "Evaluation timed out.");
-                LOGW(log << "To prevent an unsafe abort when evaluating, all threads were allowed to run. "
-                         << "This may have changed the state of the process and any breakpoints and exceptions encountered have been skipped.");
-
-                // Note:
-                // All CoreCLR releases up to at least version 3.1.3 don't have a proper x86 implementation of ICorDebugEval::Abort().
-                // The issue is that CoreCLR terminates managed process execution instead of aborting the evaluation.
-
-                // In this case we have the same behavior as MS vsdbg and the MSVS C# debugger - run all managed threads and try to abort the eval at any cost.
-                // Ignore errors here, this is our last chance to prevent debugger hangs.
-                trProcess->Stop(0);
-                ChangeThreadsState(THREAD_RUN);
-
-                if (FAILED(trEval->Abort()))
+                ToRelease<ICorDebugEval2> trEval2;
+                if (SUCCEEDED(trEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2))))
                 {
-                    ToRelease<ICorDebugEval2> trEval2;
-                    if (SUCCEEDED(trEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2))))
-                    {
-                        trEval2->RudeAbort();
-                    }
+                    trEval2->RudeAbort();
                 }
-
-                evalTimeOut = true;
-                trProcess->Continue(0);
             }
+
+            evalTimeOut = true;
+            trProcess->Continue(0);
 
             // Wait for the abort timeout, giving `Abort()` a chance.
-            timeoutStatus = f.wait_for(std::chrono::milliseconds(Config::GetAbortEvalTimeoutMs()));
-            if (timeoutStatus == std::future_status::timeout)
+            if (!WaitForEvalCompletion(Config::GetAbortEvalTimeoutMs()))
             {
                 // Looks like it can't be aborted; this is a fatal error for the debugger (the debuggee has an inconsistent state now).
                 trProcess->Stop(0);
-                GetEvalResultMutex().lock();
-                GetEvalResult().reset(nullptr);
-                GetEvalResultMutex().unlock();
+                {
+                    const std::scoped_lock lock(GetEvalStateMutex());
+                    EvalState &evalState = GetEvalState();
+                    ResetEvalState(evalState);
+                    evalState.isCompleted = false;
+                }
                 LOGE(log << "Fatal error, eval abort failed.");
                 return E_UNEXPECTED;
             }
-
-            auto evalResult = f.get();
-            IfFailRet(evalResult->hr);
-
-            if (ppEvalResult == nullptr)
-            {
-                return S_OK;
-            }
-
-            *ppEvalResult = evalResult->trEval.Detach();
-            return evalResult->hr;
         }
-        catch (const std::future_error &)
+
+        // Take the eval result out of the shared slot, so that the next eval starts from a clean state.
+        EvalResultData evalResult;
         {
-            return E_FAIL;
+            const std::scoped_lock lock(GetEvalStateMutex());
+            EvalState &evalState = GetEvalState();
+            evalResult = std::move(evalState.result);
+            ResetEvalState(evalState);
+            evalState.isCompleted = false;
         }
+
+        IfFailRet(evalResult.hr);
+
+        if (ppEvalResult == nullptr)
+        {
+            return S_OK;
+        }
+
+        *ppEvalResult = evalResult.trEval.Detach();
+        return evalResult.hr;
     };
 
     SetEnableCustomNotification(trProcess, TRUE);
@@ -308,30 +344,47 @@ HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult, 
 
 void NotifyEvalComplete(ICorDebugThread *pThread, ICorDebugEval *pEval)
 {
-    const std::scoped_lock lock(GetEvalResultMutex());
+    DWORD threadId = 0;
+    if (pThread != nullptr && FAILED(pThread->GetID(&threadId)))
+    {
+        return;
+    }
+
+    std::unique_lock lock(GetEvalStateMutex());
+    EvalState &evalState = GetEvalState();
+
     if (pThread == nullptr)
     {
-        GetEvalResult().reset(nullptr);
-        return;
+        // The eval will never be reported, so the waiting thread is released with a failure.
+        // If the result is already available, the call is ignored: the result must not be dropped.
+        if (evalState.isCompleted)
+        {
+            return;
+        }
+
+        ResetEvalState(evalState);
     }
-
-    DWORD threadId = 0;
-    pThread->GetID(&threadId);
-
-    std::unique_ptr<EvalResultData> uniqueEvalResult = std::make_unique<EvalResultData>();
-    if (pEval != nullptr)
+    else
     {
-        // CORDBG_S_FUNC_EVAL_HAS_NO_RESULT: Some Func evals will lack a return value, such as those whose return type is void.
-        (*uniqueEvalResult).hr = pEval->GetResult(&(*uniqueEvalResult).trEval);
+        if (!evalState.isRunning || evalState.threadId != threadId)
+        {
+            return;
+        }
+
+        ResetEvalState(evalState);
+        if (pEval != nullptr)
+        {
+            // CORDBG_S_FUNC_EVAL_HAS_NO_RESULT: Some Func evals will lack a return value, such as those whose return type is void.
+            evalState.result.hr = pEval->GetResult(&evalState.result.trEval);
+        }
     }
 
-    if (!GetEvalResult() || GetEvalResult()->threadId != threadId)
-    {
-        return;
-    }
+    evalState.isCompleted = true;
 
-    GetEvalResult()->promiseValue.set_value(std::move(uniqueEvalResult));
-    GetEvalResult().reset(nullptr);
+    // The state is changed under the lock, so the waiter can't miss the notification. Notify after
+    // unlocking, so the woken thread doesn't block on the mutex right away.
+    lock.unlock();
+    GetEvalStateCV().notify_one();
 }
 
 HRESULT ManagedCallbackCustomNotification(ICorDebugThread *pThread)
@@ -371,12 +424,12 @@ HRESULT SetupCrossThreadDependencyNotificationClass(ICorDebugModule *pModule)
     // In order to make the code simple and clear, we don't check enclosing classes with recursion here;
     // since we know the behavior for sure, just find "System.Diagnostics.Debugger" first.
     mdTypeDef typeDefParent = mdTypeDefNil;
-    static const WSTRING strParentTypeDef(W("System.Diagnostics.Debugger"));
-    IfFailRet(trMDImport->FindTypeDefByName(strParentTypeDef.c_str(), mdTypeDefNil, &typeDefParent));
+    constexpr auto *strParentTypeDef = W("System.Diagnostics.Debugger");
+    IfFailRet(trMDImport->FindTypeDefByName(strParentTypeDef, mdTypeDefNil, &typeDefParent));
 
     mdTypeDef typeDef = mdTypeDefNil;
-    static const WSTRING strTypeDef(W("CrossThreadDependencyNotification"));
-    IfFailRet(trMDImport->FindTypeDefByName(strTypeDef.c_str(), typeDefParent, &typeDef));
+    constexpr auto *strTypeDef = W("CrossThreadDependencyNotification");
+    IfFailRet(trMDImport->FindTypeDefByName(strTypeDef, typeDefParent, &typeDef));
 
     GetCrossThreadDependencyNotification().Free(); // allow re-setup if needed
     return pModule->GetClassFromToken(typeDef, &GetCrossThreadDependencyNotification());
@@ -384,22 +437,23 @@ HRESULT SetupCrossThreadDependencyNotificationClass(ICorDebugModule *pModule)
 
 bool IsEvalRunning()
 {
-    const std::scoped_lock lock(GetEvalResultMutex());
-    return (GetEvalResult() != nullptr);
+    const std::scoped_lock lock(GetEvalStateMutex());
+    return GetEvalState().isRunning;
 }
 
 void CancelEvalRunning()
 {
-    const std::scoped_lock lock(GetEvalResultMutex());
+    const std::scoped_lock lock(GetEvalStateMutex());
+    const EvalState &evalState = GetEvalState();
 
-    if (!GetEvalResult())
+    if (!evalState.isRunning)
     {
         return;
     }
 
     ToRelease<ICorDebugEval2> trEval2;
-    if (SUCCEEDED(GetEvalResult()->pEval->Abort()) ||
-        (SUCCEEDED(GetEvalResult()->pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2))) &&
+    if (SUCCEEDED(evalState.pEval->Abort()) ||
+        (SUCCEEDED(evalState.pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2))) &&
          SUCCEEDED(trEval2->RudeAbort())))
     {
         GetEvalCanceled() = true;
@@ -413,8 +467,18 @@ void Cleanup()
     GetEvalCanceled() = false;
     GetEvalCrossThreadDependency() = false;
 
-    const std::scoped_lock lock(GetEvalResultMutex());
-    GetEvalResult().reset(nullptr);
+    {
+        const std::scoped_lock lock(GetEvalStateMutex());
+        EvalState &evalState = GetEvalState();
+        evalState.threadId = 0;
+        ResetEvalState(evalState);
+        // The dropped eval will never be reported; release a possible waiting thread with a failure
+        // instead of leaving it blocked until the timeout.
+        evalState.isCompleted = true;
+    }
+
+    // The state is changed under the lock, notify after unlocking, see NotifyEvalComplete().
+    GetEvalStateCV().notify_one();
 }
 
 } // namespace dncdbg::EvalWaiter

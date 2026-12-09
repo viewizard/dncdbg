@@ -8,6 +8,7 @@ Upcoming changes compared to the previous version.
 - Changed Diagnostic IPC timeouts from 30 seconds to 2 seconds.
 - Changed import and alias resolution for the current frame, literal constant creation, function call evaluation and nested type lookup to reduce allocations and debugger calls.
 - Changed identifier resolution to collect imports and aliases only when a type lookup is required.
+- Changed `EvalWaiter` to use a condition variable instead of `std::promise`/`std::future`, removing heap allocations from every evaluation.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
@@ -29,6 +30,9 @@ Upcoming changes compared to the previous version.
 - Fixed macOS and Linux Diagnostic IPC accepting socket names with a leading zero in the PID.
 - Fixed Diagnostic IPC `ResumeRuntime()` reporting success for an error response with a non-failure HRESULT.
 - Fixed expression evaluation throwing `std::out_of_range` on an empty identifier list: `ResolveIdentifiers()` now fails with `E_INVALIDARG`.
+- Fixed data races on the `EvalWaiter` evaluation cancel and cross-thread dependency flags by making them atomic.
+- Fixed a null `ICorDebugThreadEnum` dereference crash in `EvalWaiter` when `EnumerateThreads()` fails.
+- Fixed a completed evaluation result being discarded when the process exits before the waiter takes it.
 
 <br>
 <br>
