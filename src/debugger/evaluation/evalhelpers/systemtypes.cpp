@@ -104,7 +104,7 @@ HRESULT ManagedCallbackLoadModule(ICorDebugModule *pModule)
 
     assert(systemTypesNameMap.size() == static_cast<size_t>(SystemType::size));
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<IMetaDataImport> trMDImport;
     IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 

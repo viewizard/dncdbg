@@ -419,23 +419,23 @@ void CommandsWorker()
         executor.Submit(c);
 
         json responseBody;
-        HRESULT Status = S_OK;
+        HRESULT hr = S_OK;
         // Note, the CommandsWorker() loop should never hang, but even if some command execution times out,
         // this may not be a critical issue. Let the IDE decide.
         if (!executor.WaitFor(std::chrono::milliseconds(Config::GetDapRequestTimeoutMs())))
         {
             responseBody.emplace("message", "Command execution timed out.");
-            Status = COR_E_TIMEOUT;
+            hr = COR_E_TIMEOUT;
         }
         else
         {
             // Move the executor-owned response body out of the executor.
             auto [taskStatus, taskResponseBody] = executor.TakeResult();
-            Status = taskStatus;
+            hr = taskStatus;
             responseBody = std::move(taskResponseBody);
         }
 
-        if (SUCCEEDED(Status))
+        if (SUCCEEDED(hr))
         {
             c.response.emplace("success", true);
             if (!responseBody.empty())
@@ -449,7 +449,7 @@ void CommandsWorker()
             const auto messageIt = responseBody.find("message");
             if (messageIt == responseBody.end())
             {
-                c.response.emplace("message", "Failed command '" + c.command + "' : " + FormatHexErrorCode(Status));
+                c.response.emplace("message", "Failed command '" + c.command + "' : " + FormatHexErrorCode(hr));
             }
             else
             {
@@ -480,17 +480,17 @@ void CommandsWorker()
         }
         // The Debug Adapter Protocol specifies that `InitializedEvent` occurs after the `InitializeRequest` has returned:
         // https://microsoft.github.io/debug-adapter-protocol/specification#arrow_left-initialized-event
-        else if (c.command == "initialize" && SUCCEEDED(Status))
+        else if (c.command == "initialize" && SUCCEEDED(hr))
         {
             DAP::EmitInitializedEvent();
         }
         // Emit StoppedEvent, since with Goto command IP was changed without real process execution.
-        else if (c.command == "goto" && SUCCEEDED(Status))
+        else if (c.command == "goto" && SUCCEEDED(hr))
         {
             DAP::EmitStoppedEvent(StoppedEvent(StoppedEventReason::Goto, ManagedDebugger::GetLastStoppedThreadId()));
         }
         // Emit StoppedEvent after the response is sent.
-        else if (c.command == "pause" && SUCCEEDED(Status))
+        else if (c.command == "pause" && SUCCEEDED(hr))
         {
             DAP::EmitStoppedEvent(StoppedEvent(StoppedEventReason::Pause, ManagedDebugger::GetLastStoppedThreadId()));
         }

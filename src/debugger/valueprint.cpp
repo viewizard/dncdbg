@@ -48,7 +48,7 @@ template <typename T>
 
 HRESULT PrintDebuggerDisplayAttribute(ICorDebugThread *pThread, ICorDebugValue *pInputValue, std::string &output)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<ICorDebugValue> trValue;
     IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(pInputValue, &trValue, nullptr));
@@ -99,7 +99,7 @@ HRESULT PrintDebuggerDisplayAttribute(ICorDebugThread *pThread, ICorDebugValue *
 
 HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *enumValue, std::string &output)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<ICorDebugValue> trValue;
     IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(pInputValue, &trValue, nullptr));
@@ -372,7 +372,7 @@ void PrintDecimalValue(const void *data, std::string &output)
 
 HRESULT PrintArrayValue(ICorDebugValue *pValue, std::string &output)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     std::string displayElemType;
     std::string displayArrayType;
@@ -532,7 +532,7 @@ void FormatIntegerValue(std::string &output, T value, size_t displayNumCount)
 
 HRESULT PrintStringValue(ICorDebugValue *pValue, std::string &output)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<ICorDebugStringValue> trStringValue;
     IfFailRet(pValue->QueryInterface(IID_ICorDebugStringValue, reinterpret_cast<void **>(&trStringValue)));
@@ -553,7 +553,7 @@ HRESULT PrintStringValue(ICorDebugValue *pValue, std::string &output)
 
 HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, FormatSpecifier specifier, std::string &output)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     pInputValue->AddRef();
     ToRelease<ICorDebugValue> trCurrentValue(pInputValue);

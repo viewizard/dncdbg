@@ -433,13 +433,13 @@ class DiagnosticClientUnixTest : public ::testing::Test
         }
 
         auto server = std::async(std::launch::async, RunServer, std::move(listener), script);
-        const HRESULT result = client::ResumeRuntime(kTestPid);
+        const HRESULT hr = client::ResumeRuntime(kTestPid);
         std::string request = server.get();
         if (receivedRequest != nullptr)
         {
             *receivedRequest = std::move(request);
         }
-        return result;
+        return hr;
     }
 
   private:
@@ -621,13 +621,13 @@ TEST_F(DiagnosticClientUnixTest, ResumeRuntimeFailsWhenServerNeverAnswers)
     auto server = std::async(std::launch::async, RunServer, std::move(listener), script);
 
     const auto start = std::chrono::steady_clock::now();
-    const HRESULT result = client::ResumeRuntime(kTestPid);
+    const HRESULT hr = client::ResumeRuntime(kTestPid);
     const auto elapsed = std::chrono::steady_clock::now() - start;
 
     release.set_value();
     static_cast<void>(server.get());
 
-    EXPECT_EQ(result, ipc::DS_IPC_E_BAD_ENCODING);
+    EXPECT_EQ(hr, ipc::DS_IPC_E_BAD_ENCODING);
     EXPECT_GE(elapsed, std::chrono::milliseconds{1500});
 }
 

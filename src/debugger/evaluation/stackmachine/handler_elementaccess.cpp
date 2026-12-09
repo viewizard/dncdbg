@@ -25,7 +25,7 @@ HRESULT ElementAccessHelper(const Parser::Opcode &opcode, std::list<EvalStackEnt
                             const EvalData &ed, bool preventBindingOnNull)
 {
     const uint32_t argCount = opcode.count;
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     std::vector<ToRelease<ICorDebugValue>> trIndexValues(argCount);
 
@@ -78,7 +78,7 @@ HRESULT ElementAccessHelper(const Parser::Opcode &opcode, std::list<EvalStackEnt
         evalStack.front().realDisplayTypeName.clear();
         evalStack.front().identifiers.clear();
         evalStack.front().setterData = std::move(setterData);
-        Status = EvalValueHelpers::GetArrayElement(trRealValue, indexes, &evalStack.front().trValue);
+        hr = EvalValueHelpers::GetArrayElement(trRealValue, indexes, &evalStack.front().trValue);
     }
     else if (elemType == ELEMENT_TYPE_STRING ||
              elemType == ELEMENT_TYPE_CLASS ||
@@ -140,15 +140,15 @@ HRESULT ElementAccessHelper(const Parser::Opcode &opcode, std::list<EvalStackEnt
         ToRelease<ICorDebugType> trType;
         IfFailRet(trValue2->GetExactType(&trType));
 
-        Status = EvalExec::CallFunction(ed.pThread, trFunc, trType.GetPtr(), nullptr, pValueArgs.data(),
-                                        argCount + 1, ed.specifier, &evalStack.front().trValue);
+        hr = EvalExec::CallFunction(ed.pThread, trFunc, trType.GetPtr(), nullptr, pValueArgs.data(),
+                                    argCount + 1, ed.specifier, &evalStack.front().trValue);
     }
     else
     {
         return E_INVALIDARG;
     }
 
-    return Status;
+    return hr;
 }
 
 } // unnamed namespace

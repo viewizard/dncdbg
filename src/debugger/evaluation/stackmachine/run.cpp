@@ -71,7 +71,7 @@ HRESULT Run(const EvalData &ed, const std::string &expression, std::list<EvalSta
     std::string fixedExpression = expression;
     ReplaceInternalNames(fixedExpression);
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     std::list<Parser::Opcode> stackProgram;
     IfFailRet(Parser::GenerateProgram(fixedExpression, stackProgram, output));
 
@@ -81,17 +81,17 @@ HRESULT Run(const EvalData &ed, const std::string &expression, std::list<EvalSta
         if (findStep == CommandImplementation.cend())
         {
             output = "Invalid syntax kind.";
-            Status = E_INVALIDARG;
+            hr = E_INVALIDARG;
             break;
         }
 
-        if (FAILED(Status = findStep->second(executionStep, evalStack, output, ed)))
+        if (FAILED(hr = findStep->second(executionStep, evalStack, output, ed)))
         {
             break;
         }
     }
 
-    switch (Status)
+    switch (hr)
     {
         case CORDBG_E_ILLEGAL_IN_PROLOG:
         case CORDBG_E_ILLEGAL_IN_NATIVE_CODE:
@@ -99,7 +99,7 @@ HRESULT Run(const EvalData &ed, const std::string &expression, std::list<EvalSta
         case CORDBG_E_ILLEGAL_IN_OPTIMIZED_CODE:
         case CORDBG_E_ILLEGAL_AT_GC_UNSAFE_POINT:
             output = "This expression causes side effects and will not be evaluated.";
-            LOGE(log << "Eval error: " << FormatHexErrorCode(Status));
+            LOGE(log << "Eval error: " << FormatHexErrorCode(hr));
             break;
         case COR_E_TIMEOUT:
             output = "Evaluation timed out.";
@@ -123,7 +123,7 @@ HRESULT Run(const EvalData &ed, const std::string &expression, std::list<EvalSta
             break;
     }
 
-    return Status;
+    return hr;
 }
 
 } // namespace dncdbg::EvalStackMachine

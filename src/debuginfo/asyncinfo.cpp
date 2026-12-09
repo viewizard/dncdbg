@@ -20,7 +20,7 @@ struct AsyncMethodInfo
 {
     CORDB_ADDRESS modAddress{0};
     mdMethodDef methodToken{mdMethodDefNil};
-    HRESULT retCode{S_OK};
+    HRESULT hr{S_OK};
 
     std::vector<PDB::AsyncAwaitInfoBlock> awaits;
     // Part of the NotifyDebuggerOfWaitCompletion magic, see AsyncStepper::SetupStep().
@@ -51,7 +51,7 @@ HRESULT GetAsyncMethodSteppingInfo(CORDB_ADDRESS modAddress, mdMethodDef methodT
 
     if (asyncMethodSteppingInfo.modAddress == modAddress && asyncMethodSteppingInfo.methodToken == methodToken)
     {
-        return asyncMethodSteppingInfo.retCode;
+        return asyncMethodSteppingInfo.hr;
     }
 
     asyncMethodSteppingInfo.awaits.clear();
@@ -59,15 +59,15 @@ HRESULT GetAsyncMethodSteppingInfo(CORDB_ADDRESS modAddress, mdMethodDef methodT
 
     asyncMethodSteppingInfo.modAddress = modAddress;
     asyncMethodSteppingInfo.methodToken = methodToken;
-    asyncMethodSteppingInfo.retCode = DebugInfo::GetPDBInfo(modAddress,
+    asyncMethodSteppingInfo.hr = DebugInfo::GetPDBInfo(modAddress,
         [&](const PDBInfo &pdbInfo) -> HRESULT
         {
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             IfFailRet(PDBReader::GetAsyncMethodSteppingInfo(pdbInfo.m_pdbHandle, methodToken, asyncMethodSteppingInfo.awaits));
             return PDBReader::GetLastIlOffset(pdbInfo.m_pdbHandle, methodToken, asyncMethodSteppingInfo.lastIlOffset);
         });
 
-    return asyncMethodSteppingInfo.retCode;
+    return asyncMethodSteppingInfo.hr;
 }
 
 } // unnamed namespace

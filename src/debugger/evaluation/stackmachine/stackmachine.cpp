@@ -30,7 +30,7 @@ HRESULT CopyValue(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue, CorEleme
         return E_INVALIDARG;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     // Change address.
     if (elemTypeDst == ELEMENT_TYPE_STRING || elemTypeDst == ELEMENT_TYPE_CLASS)
     {
@@ -66,7 +66,7 @@ HRESULT CopyValue(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue, CorEleme
 
 HRESULT ImplicitCast(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue, bool srcLiteral, const EvalData &ed)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // A value with a type was provided by the caller, and the result must be implicitly cast to this type.
     // https://docs.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/conversions#implicit-numeric-conversions
@@ -106,10 +106,10 @@ HRESULT ImplicitCast(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue, bool 
                           elemType1 == ELEMENT_TYPE_STRING || elemType2 == ELEMENT_TYPE_STRING))
     {
         ToRelease<ICorDebugValue> trResultValue;
-        if (FAILED(Status = CallCastOperator("op_Implicit", trRealValue1, trRealValue2, trRealValue1, &trResultValue, ed)) &&
-            FAILED(Status = CallCastOperator("op_Implicit", trRealValue2, trRealValue2, trRealValue1, &trResultValue, ed)))
+        if (FAILED(hr = CallCastOperator("op_Implicit", trRealValue1, trRealValue2, trRealValue1, &trResultValue, ed)) &&
+            FAILED(hr = CallCastOperator("op_Implicit", trRealValue2, trRealValue2, trRealValue1, &trResultValue, ed)))
         {
-            return Status;
+            return hr;
         }
 
         trRealValue1.Free();
@@ -142,7 +142,7 @@ HRESULT EvaluateExpression(ICorDebugThread *pThread, FrameLevel frameLevel, cons
                            ICorDebugValue **ppResultValue, std::string *pRealDisplayTypeName, std::string &output,
                            bool *pEditable, std::unique_ptr<Walkers::SetterData> *pResultSetterData)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     std::list<EvalStackEntry> evalStack;
     EvalData ed;
     ed.pThread = pThread;
@@ -177,7 +177,7 @@ HRESULT EvaluateExpression(ICorDebugThread *pThread, FrameLevel frameLevel, cons
 HRESULT SetValueByExpression(ICorDebugThread *pThread, FrameLevel frameLevel, ICorDebugValue *pValue,
                              const std::string &expression, std::string &output)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     std::list<EvalStackEntry> evalStack;
     EvalData ed;
     ed.pThread = pThread;

@@ -170,7 +170,7 @@ void GetExceptionBreakModeName(ExceptionBreakMode breakMode, std::string &result
 
 HRESULT FindExceptionDispatchInfoThrow(ICorDebugThread *pThread, CORDB_ADDRESS &modAddress, mdMethodDef &methodDef)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     static const std::string moduleFileName("System.Private.CoreLib.dll");
     static const WSTRING typeName(W("System.Runtime.ExceptionServices.ExceptionDispatchInfo"));
     static const WSTRING methodName(W("Throw"));
@@ -180,12 +180,12 @@ HRESULT FindExceptionDispatchInfoThrow(ICorDebugThread *pThread, CORDB_ADDRESS &
     ToRelease<ICorDebugModule> trModule;
     IfFailRet(trFunction->GetModule(&trModule));
 
-    if (FAILED(Status = trModule->GetBaseAddress(&modAddress)) ||
-        FAILED(Status = trFunction->GetToken(&methodDef)))
+    if (FAILED(hr = trModule->GetBaseAddress(&modAddress)) ||
+        FAILED(hr = trFunction->GetToken(&methodDef)))
     {
         modAddress = 0;
         methodDef = mdMethodDefNil;
-        return Status;
+        return hr;
     }
 
     return S_OK;
@@ -597,7 +597,7 @@ HRESULT SetExceptionBreakpoints(const std::vector<ExceptionBreakpoint> &exceptio
 
 HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugValue> trExceptionValue;
     IfFailRet(pThread->GetCurrentException(&trExceptionValue));
     if (trExceptionValue == nullptr)
@@ -722,7 +722,7 @@ HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
 */
 HRESULT ManagedCallbackException(ICorDebugThread *pThread, ExceptionCallbackType eventType)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     DWORD tid = 0;
     IfFailRet(pThread->GetID(&tid));
 
@@ -855,7 +855,7 @@ HRESULT ManagedCallbackException(ICorDebugThread *pThread, ExceptionCallbackType
 
 HRESULT ManagedCallbackExitThread(ICorDebugThread *pThread)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     DWORD tid = 0;
     IfFailRet(pThread->GetID(&tid));
 

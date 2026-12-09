@@ -159,7 +159,7 @@ static_assert(sizeof(MemoryCor20Header) == cor20HeaderSize);
 // switches to the fallback type-initialization detection logic.
 HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // PE/CLR format constants used only by this function.
     static constexpr uint16_t dosMagic = 0x5A4D;
@@ -356,7 +356,7 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
 
 HRESULT InitializeStaticFields(ICorDebugThread *pThread, ICorDebugType *pType, FormatSpecifier specifier)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // Detect whether the class is initialized (its static constructor .cctor has run). For plain
     // IL modules, the static constructor is considered to have run if it has already been
@@ -521,7 +521,7 @@ HRESULT RecreateAsPrimitiveValue(ICorDebugThread *pThread, ICorDebugValue *pValu
         return S_OK;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     CorElementType valueElemType = ELEMENT_TYPE_MAX;
     IfFailRet(pValue->GetType(&valueElemType));
     if (valueElemType != ELEMENT_TYPE_VALUETYPE)
@@ -578,7 +578,7 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
         return S_OK;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     bool showInRaw = (specifier & FormatSpecifier::DisplaysInRawMode) != FormatSpecifier::None ||
                      (Config::GetEvalFlags() & Config::EVAL_SHOWRAWVALUES) != 0U;
     bool showHidden = (specifier & FormatSpecifier::DisplaysHiddenMembers) != FormatSpecifier::None;
@@ -645,7 +645,7 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
             };
 
             IfFailRet(cb(nullptr, false, "", getValue, nullptr, nullptr));
-            if (Status == S_CAN_EXIT)
+            if (hr == S_CAN_EXIT)
             {
                 return S_CAN_EXIT; // Fast exit from the loop.
             }
@@ -683,7 +683,7 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
                 };
 
                 IfFailRet(cb(nullptr, false, "[" + IndicesToStr(ind, base) + "]", getValue, nullptr, nullptr));
-                if (Status == S_CAN_EXIT)
+                if (hr == S_CAN_EXIT)
                 {
                     return S_CAN_EXIT; // Fast exit from the loop.
                 }
@@ -902,8 +902,8 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
                             IfFailRet(staticFieldsInitializationStatus);
 
                             ToRelease<ICorDebugValue> resultValue;
-                            Status = trType->GetStaticFieldValue(fieldDef, trFrame, &resultValue);
-                            if (Status == CORDBG_E_STATIC_VAR_NOT_AVAILABLE)
+                            hr = trType->GetStaticFieldValue(fieldDef, trFrame, &resultValue);
+                            if (hr == CORDBG_E_STATIC_VAR_NOT_AVAILABLE)
                             {
                                 SigElementType sigElementType;
                                 IfFailRet(ParseFieldSig(trMDImport, pSig, pSig + cbSig, sigElementType));
@@ -915,7 +915,7 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
                                 }
                                 return S_OK;
                             }
-                            IfFailRet(Status);
+                            IfFailRet(hr);
 
                             IfFailRet(RecreateAsPrimitiveValue(pThread, resultValue, ppResultValue));
                         }
@@ -949,18 +949,18 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
                     HasDebuggerAttribute(trMDImport, fieldDef, DebuggerAttribute::Display, textWithEval);
 
                     IfFailRet(cb(trType, isStatic, name, getValue, nullptr, &textWithEval));
-                    if (Status == S_CAN_EXIT)
+                    if (hr == S_CAN_EXIT)
                     {
                         return S_CAN_EXIT; // Fast exit from the loop.
                     }
 
                     return S_OK; // Return success to continue walking.
                 }));
-            if (Status == S_CAN_EXIT)
+            if (hr == S_CAN_EXIT)
             {
                 return S_CAN_EXIT;
             }
-            Status = MetadataEnumerations::ForEachProperty(trMDImport, currentTypeDef,
+            hr = MetadataEnumerations::ForEachProperty(trMDImport, currentTypeDef,
                 [&](mdProperty propertyDef) -> HRESULT
                 {
                     const DebuggerBrowsableState browsableState = showInRaw ? DebuggerBrowsableState::Collapsed :
@@ -1056,7 +1056,7 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
                         }
                         SetterData setterData(isStatic ? nullptr : pFrontValue, trType, trFuncSetter);
                         IfFailRet(cb(trType, isStatic, propertyName, getValue, &setterData, &textWithEval));
-                        if (Status == S_CAN_EXIT)
+                        if (hr == S_CAN_EXIT)
                         {
                             return S_CAN_EXIT; // Fast exit from the loop.
                         }
@@ -1064,7 +1064,7 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
                     else
                     {
                         IfFailRet(cb(trType, isStatic, propertyName, getValue, nullptr, &textWithEval));
-                        if (Status == S_CAN_EXIT)
+                        if (hr == S_CAN_EXIT)
                         {
                             return S_CAN_EXIT; // Fast exit from the loop.
                         }
@@ -1073,8 +1073,8 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
                     return S_OK; // Return success to continue walking.
                 });
             // Note: The code above was moved out of IfFailRet() due to MSVC error C2121.
-            IfFailRet(Status);
-            if (Status == S_CAN_EXIT)
+            IfFailRet(hr);
+            if (hr == S_CAN_EXIT)
             {
                 return S_CAN_EXIT;
             }
@@ -1110,7 +1110,7 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
         trWalkQueue.pop_front();
 
         IfFailRet(walkNext(trFrontValue, isTypeProxyValue, walkContainerMembers));
-        if (Status == S_CAN_EXIT)
+        if (hr == S_CAN_EXIT)
         {
             return S_OK;
         }
@@ -1123,7 +1123,7 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
 HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, FrameLevel frameLevel,
                           bool provideSetterData, FormatSpecifier specifier, const WalkStaticMembersCallback &cb)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     CorElementType elemType = ELEMENT_TYPE_MAX;
     IfFailRet(pInputType->GetType(&elemType));
     if (elemType != ELEMENT_TYPE_CLASS && elemType != ELEMENT_TYPE_VALUETYPE)
@@ -1301,8 +1301,8 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
                             IfFailRet(staticFieldsInitializationStatus);
 
                             ToRelease<ICorDebugValue> resultValue;
-                            Status = trType->GetStaticFieldValue(fieldDef, trFrame, &resultValue);
-                            if (Status == CORDBG_E_STATIC_VAR_NOT_AVAILABLE)
+                            hr = trType->GetStaticFieldValue(fieldDef, trFrame, &resultValue);
+                            if (hr == CORDBG_E_STATIC_VAR_NOT_AVAILABLE)
                             {
                                 SigElementType sigElementType;
                                 IfFailRet(ParseFieldSig(trMDImport, pSig, pSig + cbSig, sigElementType));
@@ -1314,7 +1314,7 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
                                 }
                                 return S_OK;
                             }
-                            IfFailRet(Status);
+                            IfFailRet(hr);
 
                             IfFailRet(RecreateAsPrimitiveValue(pThread, resultValue, ppResultValue));
                         }
@@ -1339,18 +1339,18 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
                     HasDebuggerAttribute(trMDImport, fieldDef, DebuggerAttribute::Display, textWithEval);
 
                     IfFailRet(cb(trType, name, getValue, nullptr, &textWithEval));
-                    if (Status == S_CAN_EXIT)
+                    if (hr == S_CAN_EXIT)
                     {
                         return S_CAN_EXIT; // Fast exit from the loop.
                     }
 
                     return S_OK; // Return success to continue walking.
                 }));
-            if (Status == S_CAN_EXIT)
+            if (hr == S_CAN_EXIT)
             {
                 return S_CAN_EXIT;
             }
-            Status = MetadataEnumerations::ForEachProperty(trMDImport, currentTypeDef,
+            hr = MetadataEnumerations::ForEachProperty(trMDImport, currentTypeDef,
                 [&](mdProperty propertyDef) -> HRESULT
                 {
                     const DebuggerBrowsableState browsableState = showInRaw ? DebuggerBrowsableState::Collapsed :
@@ -1436,7 +1436,7 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
                         }
                         SetterData setterData(nullptr, trType, trFuncSetter);
                         IfFailRet(cb(trType, propertyName, getValue, &setterData, &textWithEval));
-                        if (Status == S_CAN_EXIT)
+                        if (hr == S_CAN_EXIT)
                         {
                             return S_CAN_EXIT; // Fast exit from the loop.
                         }
@@ -1444,7 +1444,7 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
                     else
                     {
                         IfFailRet(cb(trType, propertyName, getValue, nullptr, &textWithEval));
-                        if (Status == S_CAN_EXIT)
+                        if (hr == S_CAN_EXIT)
                         {
                             return S_CAN_EXIT; // Fast exit from the loop.
                         }
@@ -1453,8 +1453,8 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
                     return S_OK; // Return success to continue walking.
                 });
             // Note: The code above was moved out of IfFailRet() due to MSVC error C2121.
-            IfFailRet(Status);
-            if (Status == S_CAN_EXIT)
+            IfFailRet(hr);
+            if (hr == S_CAN_EXIT)
             {
                 return S_CAN_EXIT;
             }
@@ -1488,7 +1488,7 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
         trWalkQueue.pop_front();
 
         IfFailRet(walkNext(trFrontType));
-        if (Status == S_CAN_EXIT)
+        if (hr == S_CAN_EXIT)
         {
             return S_OK;
         }

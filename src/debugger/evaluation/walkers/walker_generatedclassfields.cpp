@@ -40,7 +40,7 @@ struct DisplayClassFrame
 HRESULT PushDisplayClassFrame(IMetaDataImport *pMDImport, ICorDebugValue *pValue,
                               ToRelease<ICorDebugValue> trOwnedValue, std::vector<DisplayClassFrame> &frames)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     BOOL isNull = FALSE;
     ToRelease<ICorDebugValue> trValue;
     IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(pValue, &trValue, &isNull));
@@ -77,7 +77,7 @@ HRESULT PushDisplayClassFrame(IMetaDataImport *pMDImport, ICorDebugValue *pValue
 // since it could be neutered by an eval call in `cb` on a previous iteration.
 HRESULT GetDisplayClassFieldValue(const DisplayClassFrame &frame, mdFieldDef fieldDef, ICorDebugValue **ppResultValue)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugValue> trValue;
     IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(frame.pInputValue, &trValue));
     ToRelease<ICorDebugObjectValue> trObjValue;
@@ -93,7 +93,7 @@ HRESULT WalkGeneratedClassFields(IMetaDataImport *pMDImport, ICorDebugValue *pIn
                                  std::unordered_set<WSTRING> &usedNames, mdMethodDef methodDef,
                                  ICorDebugModule *pModule, const WalkStackVarsCallback &cb)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     std::vector<DisplayClassFrame> frames;
     IfFailRet(PushDisplayClassFrame(pMDImport, pInputValue, ToRelease<ICorDebugValue>(), frames));
 
@@ -172,7 +172,7 @@ HRESULT WalkGeneratedClassFields(IMetaDataImport *pMDImport, ICorDebugValue *pIn
             }
 
             IfFailRet(cb(to_utf8(wLocalName.c_str()), getValue));
-            if (Status == S_CAN_EXIT)
+            if (hr == S_CAN_EXIT)
             {
                 return S_CAN_EXIT; // Fast exit from the loop.
             }
@@ -183,7 +183,7 @@ HRESULT WalkGeneratedClassFields(IMetaDataImport *pMDImport, ICorDebugValue *pIn
                  usedNames.find(mdName) == usedNames.cend())
         {
             IfFailRet(cb(to_utf8(mdName.c_str()), getValue));
-            if (Status == S_CAN_EXIT)
+            if (hr == S_CAN_EXIT)
             {
                 return S_CAN_EXIT; // Fast exit from the loop.
             }

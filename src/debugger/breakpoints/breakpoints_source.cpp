@@ -217,7 +217,7 @@ HRESULT ResolveSourceBreakpoint(ICorDebugModule *pModule, const ManagedSourceBre
         return E_INVALIDARG;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     CORDB_ADDRESS modAddress = 0;
 
     if (pModule != nullptr)
@@ -237,7 +237,7 @@ HRESULT ResolveSourceBreakpoint(ICorDebugModule *pModule, const ManagedSourceBre
 HRESULT ActivateSourceBreakpoint(ManagedSourceBreakpoint &bp, const std::string &sourcePath,
                                  const std::vector<PDB::ResolvedBreakpoint> &resolvedPoints)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     CORDB_ADDRESS modAddress = 0;
     CORDB_ADDRESS modAddressTrack = 0;
     bp.resolvedBreakpoints.reserve(resolvedPoints.size());
@@ -256,7 +256,7 @@ HRESULT ActivateSourceBreakpoint(ManagedSourceBreakpoint &bp, const std::string 
         }
 
         IfFailRet(BreakpointHelpers::SkipBreakpoint(resolvedBP.trModule, resolvedBP.methodToken));
-        if (Status == S_SKIP)
+        if (hr == S_SKIP)
         {
             continue;
         }
@@ -623,7 +623,7 @@ HRESULT CheckBreakpointHit(ICorDebugThread *pThread, ICorDebugBreakpoint *pBreak
         return S_FALSE; // Stopped at a break, but no breakpoints.
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugFunctionBreakpoint> trFunctionBreakpoint;
     IfFailRet(pBreakpoint->QueryInterface(IID_ICorDebugFunctionBreakpoint, reinterpret_cast<void **>(&trFunctionBreakpoint)));
 
@@ -727,8 +727,8 @@ HRESULT CheckBreakpointHit(ICorDebugThread *pThread, ICorDebugBreakpoint *pBreak
             if (!b.condition.empty())
             {
                 output.clear();
-                if (FAILED(Status = BreakpointHelpers::IsEnableByCondition(pThread, b.condition, output)) ||
-                    Status == S_FALSE)
+                if (FAILED(hr = BreakpointHelpers::IsEnableByCondition(pThread, b.condition, output)) ||
+                    hr == S_FALSE)
                 {
                     continue;
                 }
@@ -878,7 +878,7 @@ HRESULT ManagedCallbackUnloadModule(ICorDebugModule *pModule)
 {
     const std::scoped_lock lock(GetBreakpointsMutex());
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 
@@ -1006,7 +1006,7 @@ HRESULT SetSourceBreakpoints(bool haveProcess, const Source &source, const std::
             return S_OK;
         };
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     if (sourceBreakpoints.empty())
     {
         const auto it = sourceBreakpointMapping.find(source.path);

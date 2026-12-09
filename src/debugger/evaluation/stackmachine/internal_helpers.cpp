@@ -41,7 +41,7 @@ void ReplaceAllSubstring(std::string &str, const std::string &from, const std::s
 HRESULT GetFrontStackEntryValue(std::list<EvalStackEntry> &evalStack, const EvalData &ed, ICorDebugValue **ppResultValue,
                                 std::unique_ptr<Walkers::SetterData> *pResultSetterData, std::string &output)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     Walkers::SetterData *pInputPropertyData = nullptr;
     if (evalStack.front().editable)
     {
@@ -53,9 +53,9 @@ HRESULT GetFrontStackEntryValue(std::list<EvalStackEntry> &evalStack, const Eval
     }
 
     ICorDebugValue *pForcedThisValue = evalStack.front().trValue == nullptr ? ed.pForcedThisValue : evalStack.front().trValue;
-    if (SUCCEEDED(Status = EvalResolver::ResolveIdentifiers(ed.pThread, ed.frameLevel, pForcedThisValue, pInputPropertyData,
-                                                            evalStack.front().identifiers, ed.specifier, ppResultValue,
-                                                            &evalStack.front().realDisplayTypeName, pResultSetterData, nullptr)))
+    if (SUCCEEDED(hr = EvalResolver::ResolveIdentifiers(ed.pThread, ed.frameLevel, pForcedThisValue, pInputPropertyData,
+                                                        evalStack.front().identifiers, ed.specifier, ppResultValue,
+                                                        &evalStack.front().realDisplayTypeName, pResultSetterData, nullptr)))
     {
         return S_OK;
     }
@@ -98,21 +98,21 @@ HRESULT GetFrontStackEntryValue(std::list<EvalStackEntry> &evalStack, const Eval
         output = "error: The name '" + ss.str() + "' does not exist in the current context";
     }
 
-    return Status;
+    return hr;
 }
 
 HRESULT GetFrontStackEntryType(std::list<EvalStackEntry> &evalStack, const EvalData &ed,
                                ICorDebugType **ppResultType, std::string &output)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugValue> trValue;
     ICorDebugValue *pForcedThisValue = evalStack.front().trValue == nullptr ? ed.pForcedThisValue : evalStack.front().trValue;
     // ResolveIdentifiers may succeed without producing a type (e.g. when only a
     // value or `this` is resolved and no type identifier is left), leaving *ppResultType
     // null. Treat that as a failure too, otherwise callers would dereference a null pointer.
-    if (SUCCEEDED(Status = EvalResolver::ResolveIdentifiers(ed.pThread, ed.frameLevel, pForcedThisValue,
-                                                            nullptr, evalStack.front().identifiers,
-                                                            ed.specifier, &trValue, nullptr, nullptr, ppResultType)) &&
+    if (SUCCEEDED(hr = EvalResolver::ResolveIdentifiers(ed.pThread, ed.frameLevel, pForcedThisValue,
+                                                        nullptr, evalStack.front().identifiers,
+                                                        ed.specifier, &trValue, nullptr, nullptr, ppResultType)) &&
         *ppResultType != nullptr)
     {
         return S_OK;
@@ -139,17 +139,17 @@ HRESULT GetFrontStackEntryType(std::list<EvalStackEntry> &evalStack, const EvalD
         }
     }
 
-    if (SUCCEEDED(Status))
+    if (SUCCEEDED(hr))
     {
-        Status = E_FAIL;
+        hr = E_FAIL;
     }
 
-    return Status;
+    return hr;
 }
 
 HRESULT GetArgData(ICorDebugValue *pTypeValue, std::string &metadataTypeName, CorElementType &elemType)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(pTypeValue->GetType(&elemType));
     if (elemType == ELEMENT_TYPE_CLASS || elemType == ELEMENT_TYPE_VALUETYPE ||
         elemType == ELEMENT_TYPE_SZARRAY || elemType == ELEMENT_TYPE_ARRAY)
@@ -165,7 +165,7 @@ HRESULT GetArgData(ICorDebugValue *pTypeValue, std::string &metadataTypeName, Co
 
 HRESULT GetRealValueWithType(ICorDebugValue *pValue, ICorDebugValue **ppResultValue, CorElementType *pElemType)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     // Dereference and unbox value, since we need the real value.
     ToRelease<ICorDebugValue> trRealValue;
     IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(pValue, &trRealValue));
@@ -196,7 +196,7 @@ HRESULT GetRealValueWithType(ICorDebugValue *pValue, ICorDebugValue **ppResultVa
 HRESULT CallCastOperator(const std::string &opName, ICorDebugValue *pValue, CorElementType elemRetType,
                          const std::string &typeRetName, ICorDebugValue *pTypeValue, ICorDebugValue **pResultValue, const EvalData &ed)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     std::string typeName;
     CorElementType elemType = ELEMENT_TYPE_MAX;
     IfFailRet(GetArgData(pTypeValue, typeName, elemType));
@@ -231,7 +231,7 @@ HRESULT CallCastOperator(const std::string &opName, ICorDebugValue *pValue, CorE
 HRESULT CallCastOperator(const std::string &opName, ICorDebugValue *pValue, ICorDebugValue *pTypeRetValue,
                          ICorDebugValue *pTypeValue, ICorDebugValue **pResultValue, const EvalData &ed)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     std::string typeRetName;
     CorElementType elemRetType = ELEMENT_TYPE_MAX;
     IfFailRet(GetArgData(pTypeRetValue, typeRetName, elemRetType));

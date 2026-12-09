@@ -28,7 +28,7 @@ namespace
 
 HRESULT CallUnaryOperator(const std::string &opName, ICorDebugValue *pValue, ICorDebugValue **pResultValue, const EvalData &ed)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     std::string metadataTypeName;
     CorElementType elemType = ELEMENT_TYPE_MAX;
     IfFailRet(GetArgData(pValue, metadataTypeName, elemType));
@@ -62,7 +62,7 @@ HRESULT CallUnaryOperator(const std::string &opName, ICorDebugValue *pValue, ICo
 HRESULT CallBinaryOperator(const std::string &opName, ICorDebugValue *pValue, ICorDebugValue *pType1Value,
                            ICorDebugValue *pType2Value, ICorDebugValue **pResultValue, const EvalData &ed)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     std::string typeName1;
     CorElementType elemType1 = ELEMENT_TYPE_MAX;
     IfFailRet(GetArgData(pType1Value, typeName1, elemType1));
@@ -180,7 +180,7 @@ HRESULT CallBinaryOperator(const std::string &opName, ICorDebugValue *pValue, IC
 
 HRESULT BinaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugValue> trValue2;
     IfFailRet(GetFrontStackEntryValue(evalStack, ed, &trValue2, nullptr, output));
     evalStack.pop_front();
@@ -278,7 +278,7 @@ HRESULT BinaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &
     {
         const auto getString = [](ICorDebugValue *pValue, CorElementType elemType, std::string &strValue) -> HRESULT
         {
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             BOOL isNull = FALSE;
             ToRelease<ICorDebugValue> trStrValue;
             if (elemType == ELEMENT_TYPE_STRING)
@@ -340,7 +340,7 @@ HRESULT BinaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &
 
 HRESULT UnaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugValue> trValue;
     IfFailRet(GetFrontStackEntryValue(evalStack, ed, &trValue, nullptr, output));
     evalStack.front().ResetEntry(EvalStackEntry::ResetLiteralStatus::No);
@@ -390,7 +390,7 @@ HRESULT UnaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &e
 
 HRESULT CoalesceExpression(const Parser::Opcode &/*opcode*/, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugValue> trRealValueRightOp;
     ToRelease<ICorDebugValue> trRightOpValue;
     CorElementType elemTypeRightOp = ELEMENT_TYPE_MAX;
@@ -440,7 +440,7 @@ HRESULT CoalesceExpression(const Parser::Opcode &/*opcode*/, std::list<EvalStack
 HRESULT SizeOfExpression(const Parser::Opcode &/*opcode*/, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
 {
     assert(!evalStack.empty());
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     uint32_t size = 0;
     void *szPtr = &size;
 

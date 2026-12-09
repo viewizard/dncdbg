@@ -185,7 +185,7 @@ HRESULT FetchFieldsAndProperties(ICorDebugThread *pThread, const VariableReferen
                                  std::vector<VariableMember> &members, bool &hasStaticMembers)
 {
     hasStaticMembers = false;
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     uint32_t count = 0;
     // Members per page before a "[More]" entry is added; a zero limit would produce an endless number of "[More]" entries.
@@ -275,7 +275,7 @@ HRESULT CreatePinnedHandle(ICorDebugValue *pValue, ICorDebugHandleValue **ppHand
         return E_NOTIMPL;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     CorElementType elemType = ELEMENT_TYPE_MAX;
     IfFailRet(pValue->GetType(&elemType));
 
@@ -313,7 +313,7 @@ HRESULT GetMemoryReference(ICorDebugValue *pInputValue, std::string &memoryRefer
         return S_OK;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<ICorDebugReferenceValue> trReferenceValue;
     CORDB_ADDRESS addr = 0;
@@ -340,7 +340,7 @@ HRESULT SetValue(ICorDebugThread *pThread, FrameLevel frameLevel, ToRelease<ICor
         return E_FAIL;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     CorElementType valueElemType = ELEMENT_TYPE_MAX;
     std::string metadataTypeName;
@@ -456,7 +456,7 @@ HRESULT SetValue(ICorDebugThread *pThread, FrameLevel frameLevel, ToRelease<ICor
 HRESULT SetStackVariable(const VariableReference &ref, ICorDebugThread *pThread, const std::string &name,
                          const std::string &value, std::string &output)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     bool found = false;
     IfFailRet(Walkers::WalkStackVars(pThread, ref.frameId.GetLevel(),
         [&](const std::string &varName, const Walkers::GetValueCallback &getValue) -> HRESULT
@@ -495,7 +495,7 @@ HRESULT SetChild(const VariableReference &ref, ICorDebugThread *pThread, const s
         return S_OK;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     bool found = false;
     IfFailRet(Walkers::WalkMembers(ref.trValue, pThread, ref.frameId.GetLevel(), true, ref.specifier,
         [&](ICorDebugType *, bool /*isStatic*/, const std::string &varName,
@@ -637,7 +637,7 @@ HRESULT GetExceptionVariable(FrameId frameId, ICorDebugThread *pThread, Variable
         var.name = "$exception";
         var.evaluateName = var.name;
 
-        HRESULT Status = S_OK;
+        HRESULT hr = S_OK;
         IfFailRet(PrintValue(pThread, trExceptionValue, FormatSpecifier::None, var.value));
         IfFailRet(MetadataHelpers::GetFQDisplayTypeName(trExceptionValue, var.type));
         IfFailRet(GetMemoryReference(trExceptionValue, var.memoryReference));
@@ -663,16 +663,16 @@ HRESULT GetStackVariables(FrameId frameId, ICorDebugThread *pThread, std::vector
             var.name = name;
             var.evaluateName = var.name;
             ToRelease<ICorDebugValue> trValue;
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             std::string fallbackTypeName;
             // If we fail to parse one variable, don't skip the remaining variables.
-            if (FAILED(Status = getValue(&trValue, &fallbackTypeName)) ||
+            if (FAILED(hr = getValue(&trValue, &fallbackTypeName)) ||
                 FAILED(MetadataHelpers::GetFQDisplayTypeName(trValue, var.type)) ||
                 FAILED(PrintValue(pThread, trValue, FormatSpecifier::None, var.value)) ||
                 FAILED(GetMemoryReference(trValue, var.memoryReference)) ||
                 FAILED(AddVariableReference(pThread, var, frameId, trValue, ValueKind::Variable, FormatSpecifier::None, 0)))
             {
-                if (Status == CORDBG_E_IL_VAR_NOT_AVAILABLE)
+                if (hr == CORDBG_E_IL_VAR_NOT_AVAILABLE)
                 {
                     var.type = fallbackTypeName.empty() ? "unknown" : fallbackTypeName;
                     var.value = "Cannot obtain value of the local variable or argument because it is not available at this instruction pointer, possibly because it has been optimized away.";
@@ -710,7 +710,7 @@ HRESULT GetChildren(const VariableReference &ref, ICorDebugThread *pThread, std:
         return S_OK;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     std::vector<VariableMember> members;
     bool hasStaticMembers = false;
 
@@ -810,7 +810,7 @@ HRESULT GetVariables(ICorDebugProcess *pProcess, uint32_t variablesReference, st
     // reallocation invalidates pointers to its elements.
     const VariableReference ref(*pReference);
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<ICorDebugThread> trThread;
     IfFailRet(pProcess->GetThread(static_cast<int>(ref.frameId.GetThread()), &trThread));
@@ -834,7 +834,7 @@ HRESULT GetScopes(ICorDebugProcess *pProcess, FrameId frameId, std::vector<Scope
         return E_FAIL;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugThread> trThread;
     IfFailRet(pProcess->GetThread(static_cast<int>(threadId), &trThread));
 
@@ -890,7 +890,7 @@ HRESULT Evaluate(ICorDebugProcess *pProcess, FrameId frameId, const std::string 
         return E_FAIL;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugThread> trThread;
     IfFailRet(pProcess->GetThread(static_cast<int>(threadId), &trThread));
 
@@ -933,7 +933,7 @@ HRESULT SetVariable(ICorDebugProcess *pProcess, const std::string &name, const s
 
     // Note, the reference is copied, so it stays valid in case the container is modified below.
     const VariableReference varRef(*pReference);
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<ICorDebugThread> trThread;
     IfFailRet(pProcess->GetThread(static_cast<int>(varRef.frameId.GetThread()), &trThread));
@@ -959,7 +959,7 @@ HRESULT SetExpression(ICorDebugProcess *pProcess, FrameId frameId, const std::st
         return E_FAIL;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugThread> trThread;
     IfFailRet(pProcess->GetThread(static_cast<int>(threadId), &trThread));
 

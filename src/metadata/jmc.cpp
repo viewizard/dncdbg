@@ -43,7 +43,7 @@ const std::vector<WSTRING> &GetMethodAttrNames()
 
 HRESULT GetNonJMCMethodsForTypeDef(IMetaDataImport *pMDImport, mdTypeDef typeDef, std::vector<mdToken> &excludeMethods)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     IfFailRet(MetadataEnumerations::ForEachMethod(pMDImport, typeDef,
         [&](mdMethodDef methodDef) -> HRESULT
@@ -60,7 +60,7 @@ HRESULT GetNonJMCMethodsForTypeDef(IMetaDataImport *pMDImport, mdTypeDef typeDef
 
 HRESULT GetNonJMCClassesAndMethods(ICorDebugModule *pModule, std::vector<mdToken> &excludeTokens)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<IMetaDataImport> trMDImport;
     IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
@@ -118,7 +118,7 @@ void DisableJMCForTokenList(ICorDebugModule *pModule, const std::vector<mdToken>
 
 HRESULT DisableJMCByAttributes(ICorDebugModule *pModule)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     std::vector<mdToken> excludeTokens;
     IfFailRet(GetNonJMCClassesAndMethods(pModule, excludeTokens));
 
@@ -128,7 +128,7 @@ HRESULT DisableJMCByAttributes(ICorDebugModule *pModule)
 
 HRESULT DisableJMCByAttributes(ICorDebugModule *pModule, const std::unordered_set<mdMethodDef> &methodTokens)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     std::vector<mdToken> excludeTokens;
     excludeTokens.reserve(methodTokens.size());
     // Cache of the class-level attribute check: methods usually share a declaring class,

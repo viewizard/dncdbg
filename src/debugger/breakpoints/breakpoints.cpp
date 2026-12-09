@@ -52,7 +52,7 @@ HRESULT ManagedCallbackBreak(ICorDebugThread *pThread, ThreadId lastStoppedThrea
 
 HRESULT DisableAll(ICorDebugProcess *pProcess)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugAppDomainEnum> trAppDomainEnum;
     IfFailRet(pProcess->EnumerateAppDomains(&trAppDomainEnum));
 
@@ -112,10 +112,10 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugThread *pThread, ICorDebugBreakpoint 
     //     S_OK - callback execution should not be interrupted with stop event emit
     //     S_IGNORE - callback execution should be interrupted without event emit
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     atEntry = false;
-    if (SUCCEEDED(Status = EntryBreakpoint::CheckBreakpointHit(pBreakpoint)) &&
-        Status == S_OK) // S_FALSE - no breakpoint hit
+    if (SUCCEEDED(hr = EntryBreakpoint::CheckBreakpointHit(pBreakpoint)) &&
+        hr == S_OK) // S_FALSE - no breakpoint hit
     {
         atEntry = true;
         return S_OK;
@@ -138,14 +138,14 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugThread *pThread, ICorDebugBreakpoint 
         }
     }
 
-    if (SUCCEEDED(Status = SourceBreakpoints::CheckBreakpointHit(pThread, pBreakpoint, hitBreakpointIds)) &&
-        Status == S_OK) // S_FALSE - no breakpoint hit
+    if (SUCCEEDED(hr = SourceBreakpoints::CheckBreakpointHit(pThread, pBreakpoint, hitBreakpointIds)) &&
+        hr == S_OK) // S_FALSE - no breakpoint hit
     {
         return S_OK;
     }
 
-    if (SUCCEEDED(Status = FunctionBreakpoints::CheckBreakpointHit(pThread, pBreakpoint, hitBreakpointIds)) &&
-        Status == S_OK) // S_FALSE - no breakpoint hit
+    if (SUCCEEDED(hr = FunctionBreakpoints::CheckBreakpointHit(pThread, pBreakpoint, hitBreakpointIds)) &&
+        hr == S_OK) // S_FALSE - no breakpoint hit
     {
         return S_OK;
     }

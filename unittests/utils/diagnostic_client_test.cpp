@@ -42,9 +42,9 @@ TEST(DiagnosticClientTest, ResumeRuntimeReturnsNotFoundForMaximumPid)
 
 TEST(DiagnosticClientTest, ResumeRuntimeFailureIsFailedHResult)
 {
-    const HRESULT result = client::ResumeRuntime(kUnusedPid);
-    EXPECT_TRUE(FAILED(result));
-    EXPECT_NE(result, S_OK);
+    const HRESULT hr = client::ResumeRuntime(kUnusedPid);
+    EXPECT_TRUE(FAILED(hr));
+    EXPECT_NE(hr, S_OK);
 }
 
 TEST(DiagnosticClientTest, ResumeRuntimeKeepsNoStateBetweenCalls)

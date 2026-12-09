@@ -59,7 +59,7 @@ HRESULT DisableAll(ICorDebugProcess *pProcess)
 
 HRESULT DisableAll(ICorDebugAppDomain *pAppDomain)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugProcess> trProcess;
     IfFailRet(pAppDomain->GetProcess(&trProcess));
     return DisableAll(trProcess);
@@ -72,7 +72,7 @@ HRESULT DisableAllSimpleSteppers(ICorDebugProcess *pProcess)
 
 HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     GetFilteredPrevStep() = false;
     GetInitialStepType() = stepType;
 
@@ -90,22 +90,22 @@ HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType)
 
     IfFailRet(DebugInfo::GetSequencePointByFrame(trFrame, GetStepStartSP()));
 
-    Status = AsyncStepper::SetupStep(pThread, stepType);
-    if (Status == S_USE_SIMPLE_STEPPER)
+    hr = AsyncStepper::SetupStep(pThread, stepType);
+    if (hr == S_USE_SIMPLE_STEPPER)
     {
         return SimpleStepper::SetupStep(pThread, stepType);
     }
 
-    return Status;
+    return hr;
 }
 
 HRESULT ManagedCallbackBreakpoint(ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThread)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     // Check async stepping-related breakpoints first: the user can't set up breakpoints at await block yield or resume offsets manually,
     // so async stepping-related breakpoints are not part of any user breakpoint-related data (which will be checked in a separate thread, see code below).
     IfFailRet(AsyncStepper::ManagedCallbackBreakpoint(pThread));
-    if (Status == S_IGNORE)
+    if (hr == S_IGNORE)
     {
         return S_IGNORE;
     }
@@ -174,7 +174,7 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
     // before the operator name lookup.
     static constexpr WSTRING_VIEW operatorMethodPrefix(W("op_"));
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     const StepType initialStepType = GetInitialStepType();
     bool &filteredPrevStep = GetFilteredPrevStep();
@@ -286,8 +286,8 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
 
     // Same behavior as MS vsdbg and MSVS C# debugger have - step only for code with PDB loaded (no matter JMC enabled or not by user).
     uint32_t ilNextUserCodeOffset = 0;
-    Status = DebugInfo::GetNextUserCodeILOffset(trModule, methodDef, ipOffset, ilNextUserCodeOffset);
-    if (SUCCEEDED(Status))
+    hr = DebugInfo::GetNextUserCodeILOffset(trModule, methodDef, ipOffset, ilNextUserCodeOffset);
+    if (SUCCEEDED(hr))
     {
         if (reason == CorDebugStepReason::STEP_NORMAL)
         {
@@ -330,7 +330,7 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
             return S_IGNORE;
         }
     }
-    else if (Status == CORDBG_E_CODE_NOT_AVAILABLE) // no user code available after ipOffset
+    else if (hr == CORDBG_E_CODE_NOT_AVAILABLE) // no user code available after ipOffset
     {
         IfFailRet(SimpleStepper::SetupStep(pThread, initialStepType));
         // In case step-in will return from the method and no user code was called in the user module, step-in again.
@@ -339,7 +339,7 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
     }
     else // Note, in case of a JMC-enabled step, ManagedCallbackStepComplete() is called only for user module code.
     {
-        return Status;
+        return hr;
     }
 
     // Care about attributes for "JMC disabled" case.

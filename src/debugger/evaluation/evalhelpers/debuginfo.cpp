@@ -67,7 +67,7 @@ void GetImportsAndAliases(ICorDebugThread *pThread, FrameLevel frameLevel, PDB::
 
     const auto getImportsAndAliases = [&]() -> HRESULT
     {
-        HRESULT Status = S_OK;
+        HRESULT hr = S_OK;
         ToRelease<ICorDebugFrame> trFrame;
         IfFailRet(GetFrameAt(pThread, frameLevel, &trFrame));
         if (trFrame == nullptr)

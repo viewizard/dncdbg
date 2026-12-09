@@ -28,7 +28,7 @@ std::atomic<int> &GetEnabledStepThreadId()
 
 HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // Resolve the step owner before arming the stepper, so only the state update remains between
     // arming the step and publishing its owner (the step may complete right after it is armed).
@@ -132,7 +132,7 @@ HRESULT ManagedCallbackStepComplete()
 
 HRESULT DisableAll(ICorDebugProcess *pProcess)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // Drop the pending step state first: steppers are about to be deactivated anyway, so a breakpoint
     // hit racing with this call must be processed as a regular user breakpoint, not as a step-related one.

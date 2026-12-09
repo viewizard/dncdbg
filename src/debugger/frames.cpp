@@ -157,7 +157,7 @@ HRESULT GetILOffsetFromNativeAddress(ICorDebugModule *pModule, mdMethodDef metho
         return E_INVALIDARG;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugFunction> trFunction;
     IfFailRet(pModule->GetFunctionFromToken(methodToken, &trFunction));
     ToRelease<ICorDebugCode> trNativeCode;
@@ -238,7 +238,7 @@ constexpr std::string_view GetInternalTypeName(CorDebugInternalFrameType frameTy
 HRESULT GetFrameLocation(ICorDebugFrame *pFrame, ThreadId threadId, FrameLevel level,
                          const std::string *pDisplayMethodName, StackFrame &stackFrame)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // The fields are assigned in place, so the StackFrame object is not moved or copied as a whole.
     stackFrame.id = FrameId(threadId, level);
@@ -393,7 +393,7 @@ using WalkFramesCallback = FunctionRef<HRESULT(FrameType, ICorDebugFrame *, cons
 
 HRESULT WalkFrames(ICorDebugThread *pThread, const WalkFramesCallback &cb)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     const auto exceptionStackTrace = [&]() -> HRESULT
     {
@@ -406,7 +406,7 @@ HRESULT WalkFrames(ICorDebugThread *pThread, const WalkFramesCallback &cb)
         // Returns S_FALSE if there is no exception, it hasn't completed the first pass handling,
         // or a catch handler was located.
         IfFailRet(trThread4->HasUnhandledException());
-        if (Status == S_FALSE)
+        if (hr == S_FALSE)
         {
             return S_OK;
         }

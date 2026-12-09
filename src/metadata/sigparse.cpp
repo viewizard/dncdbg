@@ -29,7 +29,7 @@ constexpr ULONG SIG_METHOD_GENERIC = 0x10; // used to indicate that the method h
 // Skip array shape data in the signature (rank, sizes, lower bounds) and return the rank.
 HRESULT SkipArrayShape(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd, ULONG &rank)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, rank));
     if (rank != 0)
     {
@@ -59,7 +59,7 @@ HRESULT SkipArrayShape(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd, ULONG &ra
 // on entry.
 HRESULT SkipElementType(std::vector<int> &work, PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     // Work items: positive value N means "skip N element types";
     // negative value -1 means "skip array shape data".
     constexpr int skipArrayShape = -1;
@@ -188,7 +188,7 @@ HRESULT SkipElementType(std::vector<int> &work, PCCOR_SIGNATURE &pSig, PCCOR_SIG
 HRESULT ApplyTypeWrappers(const std::vector<CorElementType> &wrappers, PCCOR_SIGNATURE &pSig,
                           PCCOR_SIGNATURE pSigEnd, std::string &name)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // The CLR supports up to 32 array dimensions. Clamping the rank keeps a corrupted signature
     // from producing an oversized name.
@@ -233,7 +233,7 @@ HRESULT ApplyTypeWrappers(const std::vector<CorElementType> &wrappers, PCCOR_SIG
 HRESULT ParseGenTypeDisplayName(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSig,
                                 PCCOR_SIGNATURE pSigEnd, std::string &displayName)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     displayName.clear();
 
     // One pending generic instantiation (ELEMENT_TYPE_GENERICINST).
@@ -333,8 +333,8 @@ HRESULT ParseGenTypeDisplayName(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSi
                 case ELEMENT_TYPE_I:
                 case ELEMENT_TYPE_STRING:
                 case ELEMENT_TYPE_OBJECT:
-                    Status = MetadataHelpers::GetBuiltInTypeName(elemType, typeName);
-                    assert(SUCCEEDED(Status));
+                    hr = MetadataHelpers::GetBuiltInTypeName(elemType, typeName);
+                    assert(SUCCEEDED(hr));
                     break;
 
                 case ELEMENT_TYPE_VALUETYPE:
@@ -535,7 +535,7 @@ HRESULT ParseElementType(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSig, PCCO
                          DWORD flags, SigElementType &sigElementType, std::vector<std::string> *args,
                          bool addElementTypeName)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // Collect array wrappers iteratively instead of recursing.
     std::vector<CorElementType> wrappers;
@@ -606,8 +606,8 @@ HRESULT ParseElementType(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSig, PCCO
             case ELEMENT_TYPE_OBJECT:
                 if (addElementTypeName)
                 {
-                    Status = MetadataHelpers::GetBuiltInTypeName(sigElementType.elemType, sigElementType.metadataTypeName);
-                    assert(SUCCEEDED(Status));
+                    hr = MetadataHelpers::GetBuiltInTypeName(sigElementType.elemType, sigElementType.metadataTypeName);
+                    assert(SUCCEEDED(hr));
                 }
                 break;
 
@@ -712,7 +712,7 @@ HRESULT ParseMethodSig(IMetaDataImport *pMDImport, mdMethodDef methodDef, PCCOR_
                        SigElementType &returnElementType, std::vector<SigElementType> &argElementTypes,
                        bool addElementTypeName, uint32_t *pMethodGenParamCount)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ULONG gParams = 0; // Count of signature generics
     ULONG cParams = 0; // Count of signature parameters.
     ULONG convFlags = 0;
@@ -777,7 +777,7 @@ HRESULT ParseMethodSig(IMetaDataImport *pMDImport, mdMethodDef methodDef, PCCOR_
 HRESULT ParseFieldSig(IMetaDataImport *pMDImport, PCCOR_SIGNATURE pSig, PCCOR_SIGNATURE pSigEnd,
                       SigElementType &sigElementType, bool addElementTypeName, std::vector<std::string> *args)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // 1. calling convention for FieldSig: FIELD
     ULONG convFlags = 0;
@@ -818,7 +818,7 @@ HRESULT ParseLiteralLocalSig(IMetaDataImport *pMDImport, PCCOR_SIGNATURE pSig, P
     sigConstant.Clear();
 
     // The local constant signature format is: CustomMod* Type Value
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(ParseElementType(pMDImport, pSig, pSigEnd, 0, sigConstant.elementType, &sigConstant.args, true));
 
     // For local constants, the value is encoded in the signature right after the type.
@@ -849,7 +849,7 @@ HRESULT ApplyGenericMethodParameters(const std::vector<SigElementType> &genericM
 
 HRESULT GetMethodArgCount(PCCOR_SIGNATURE pSig, PCCOR_SIGNATURE pSigEnd, uint32_t &count)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ULONG cParams = 0; // Count of signature parameters.
     ULONG convFlags = 0;
 

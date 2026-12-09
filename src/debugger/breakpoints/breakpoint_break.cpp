@@ -51,7 +51,7 @@ HRESULT GetFullyQualifiedIlOffset(ICorDebugFrame *pFrame, ICorDebugFunction *pFu
         return E_INVALIDARG;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<ICorDebugILFrame> trILFrame;
     IfFailRet(pFrame->QueryInterface(IID_ICorDebugILFrame, reinterpret_cast<void **>(&trILFrame)));
@@ -88,7 +88,7 @@ HRESULT GetFullyQualifiedIlOffset(ICorDebugThread *pThread, FullyQualifiedIlOffs
         return E_INVALIDARG;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugFrame> trFrame;
     IfFailRet(pThread->GetActiveFrame(&trFrame));
     if (trFrame == nullptr)
@@ -125,7 +125,7 @@ HRESULT ManagedCallbackBreak(ICorDebugThread *pThread, ThreadId lastStoppedThrea
         return S_OK;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugFrame> trFrame;
     IfFailRet(pThread->GetActiveFrame(&trFrame));
 

@@ -136,7 +136,7 @@ DebugInfoMap &GetDebugInfoMap()
 
 HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::string &pathPdb, std::vector<uint8_t> &embeddedPDB)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     static constexpr uint8_t stampSize = 4;
     static constexpr uint16_t dosMagic = 0x5A4D;
@@ -407,7 +407,7 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
 HRESULT LoadPDB(ICorDebugModule *pModule, mdhandle_t &pdbHandle, MemoryBuffer &memBuff,
                 const std::string &moduleFilePath, std::string &pdbFilePath, std::vector<uint8_t> &embeddedPDB)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     PDB::Identity pdbId;
     IfFailRet(GetModulePdbInfo(pModule, pdbId, pdbFilePath, embeddedPDB));
 
@@ -666,7 +666,7 @@ HRESULT GetPDBInfo(CORDB_ADDRESS modAddress, PDBInfoCallback cb)
 
 HRESULT GetEachPDBInfo(PDBInfoCallback cb)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     const std::scoped_lock lock(GetDebugInfoMutex());
 
@@ -680,7 +680,7 @@ HRESULT GetEachPDBInfo(PDBInfoCallback cb)
 
 HRESULT GetStepRangeFromCurrentIP(ICorDebugThread *pThread, COR_DEBUG_STEP_RANGE &range)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugFrame> trFrame;
     IfFailRet(pThread->GetActiveFrame(&trFrame));
     if (trFrame == nullptr)
@@ -739,8 +739,8 @@ void TryLoadModuleSymbols(ICorDebugModule *pModule, Module &module)
     mdhandle_t pdbHandle = nullptr;
     MemoryBuffer memBuff;
     std::vector<uint8_t> embeddedPDB;
-    const HRESULT Status = LoadPDB(pModule, pdbHandle, memBuff, module.path, module.symbolFilePath, embeddedPDB);
-    module.symbolStatus = SUCCEEDED(Status) ? SymbolStatus::Loaded : SymbolStatus::NotFound;
+    const HRESULT hr = LoadPDB(pModule, pdbHandle, memBuff, module.path, module.symbolFilePath, embeddedPDB);
+    module.symbolStatus = SUCCEEDED(hr) ? SymbolStatus::Loaded : SymbolStatus::NotFound;
 
     if (module.symbolStatus != SymbolStatus::Loaded)
     {
@@ -843,7 +843,7 @@ void UnloadModuleSymbols(ICorDebugModule *pModule)
 HRESULT GetFrameNamedLocalVariable(ICorDebugModule *pModule, mdMethodDef methodToken, uint32_t ilOffset,
                                    uint32_t localIndex, WSTRING &localName)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
@@ -878,7 +878,7 @@ bool IsHoistedLocalInScope(ICorDebugModule *pModule, mdMethodDef methodToken, ui
 
 HRESULT GetNextUserCodeILOffset(ICorDebugModule *pModule, mdMethodDef methodToken, uint32_t ilOffset, uint32_t &ilNextOffset)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 
@@ -891,7 +891,7 @@ HRESULT GetNextUserCodeILOffset(ICorDebugModule *pModule, mdMethodDef methodToke
 
 HRESULT GetNextUserCodeILOffset(ICorDebugFrame *pFrame, uint32_t &ilOffset, uint32_t &ilNextOffset)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     mdMethodDef methodToken = mdMethodDefNil;
     IfFailRet(pFrame->GetFunctionToken(&methodToken));
@@ -940,7 +940,7 @@ HRESULT GetSequencePointByILOffset(CORDB_ADDRESS modAddress, mdMethodDef methodT
 HRESULT GetSequencePointByFrame(ICorDebugFrame *pFrame, PDB::SequencePoint &sequencePoint,
                                 PDB::GlobalFileIndex *pGlobalFileIndex)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     mdMethodDef methodToken = mdMethodDefNil;
     IfFailRet(pFrame->GetFunctionToken(&methodToken));
@@ -1020,7 +1020,7 @@ HRESULT ResolveBreakpoint(CORDB_ADDRESS modAddress, const Source &source, int32_
 HRESULT GetLocalConstants(ICorDebugModule *pModule, mdMethodDef methodToken, uint32_t ilOffset,
                           std::vector<PDB::LocalConstant> &constants)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 
@@ -1058,7 +1058,7 @@ bool IsStateMachineKickoffMethod(ICorDebugFunction *pFunction)
 HRESULT GetStateMachineKickoffMethod(ICorDebugModule *pModule, mdMethodDef moveNextMethodToken,
                                      mdMethodDef &kickoffMethodToken)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 
@@ -1079,7 +1079,7 @@ HRESULT GetStateMachineKickoffMethod(ICorDebugModule *pModule, mdMethodDef moveN
 HRESULT GetImportsAndAliases(ICorDebugModule *pModule, mdMethodDef methodToken, uint32_t ilOffset,
                              std::unordered_map<PDB::ImportsKind, std::vector<PDB::Imports>> &pdbImports)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 
@@ -1160,7 +1160,7 @@ HRESULT GetBreakpointLocations(const Source &source, const BreakpointLocation &r
                                std::vector<BreakpointLocation> &locations)
 {
     PDBReader::SequencePointsBuffer seqPointsBuffer;
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     locations.clear();
 
     if (source.sourceReference > 0)

@@ -148,7 +148,7 @@ HRESULT GetConstructorFunction(ICorDebugModule *pModule, IMetaDataImport *pMDImp
 {
     constrMethodDef = mdMethodDefNil;
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     // Reused across candidates; ParseMethodSig() clears both outputs on entry.
     SigElementType returnElementType;
     std::vector<SigElementType> argElementTypes;
@@ -198,14 +198,14 @@ HRESULT GetConstructorFunction(ICorDebugModule *pModule, IMetaDataImport *pMDImp
 HRESULT GetConstructorTypeParams(ICorDebugThread *pThread, ICorDebugType *pType, uint32_t enclosingTypesParamCount,
                                  std::vector<ToRelease<ICorDebugType>> &trTypeParams)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugTypeEnum> trTypeEnum;
     std::vector<ToRelease<ICorDebugType>> trCurrentTypes;
     if (SUCCEEDED(pType->EnumerateTypeParameters(&trTypeEnum)))
     {
         ICorDebugType *pCurType = nullptr;
         ULONG fetched = 0;
-        while (SUCCEEDED(Status = trTypeEnum->Next(1, &pCurType, &fetched)) && fetched == 1)
+        while (SUCCEEDED(hr = trTypeEnum->Next(1, &pCurType, &fetched)) && fetched == 1)
         {
             trCurrentTypes.emplace_back(pCurType);
         }
@@ -292,7 +292,7 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
                                       ICorDebugValue *pFrontValue, ICorDebugType *pType, mdTypeDef currentTypeDef,
                                       mdTypeDef proxyAttrTypeDef, const std::string &proxyTypeName, ICorDebugValue **ppTypeProxyValue)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     std::vector<std::string> proxyTypeNameParts;
     std::string assemblyName;
@@ -404,7 +404,7 @@ HRESULT GetCachedDebuggerTypeProxyValue(ICorDebugThread *pThread, ICorDebugModul
 {
     typeChecked = false;
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 
@@ -504,7 +504,7 @@ HRESULT GetDebuggerTypeProxyValue(ICorDebugThread *pThread, ICorDebugModule *pMo
 
 HRESULT ManagedCallbackUnloadModule(ICorDebugModule *pModule)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 

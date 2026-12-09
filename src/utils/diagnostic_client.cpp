@@ -46,7 +46,7 @@ HRESULT ResumeRuntime(uint32_t pid)
     // Internal transport machinery lives in DiagnosticIpc (see utils/diagnostic_ipc.h).
     using namespace DiagnosticIpc;
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     std::string endpoint;
     IfFailRet(IpcEndpointResolve(pid, endpoint));
@@ -70,8 +70,8 @@ HRESULT ResumeRuntime(uint32_t pid)
 
     // Response: read exactly 20 header bytes first, then the payload, if any.
     // A short read (EOF before the full header) is a protocol error.
-    Status = IpcStreamReadAll(handle, headerBytes.data(), headerBytes.size());
-    if (FAILED(Status))
+    hr = IpcStreamReadAll(handle, headerBytes.data(), headerBytes.size());
+    if (FAILED(hr))
     {
         LOGE(log << "DiagnosticIpc: failed to read response header from '" << endpoint << "'");
         return DS_IPC_E_BAD_ENCODING;
@@ -79,11 +79,11 @@ HRESULT ResumeRuntime(uint32_t pid)
 
     IpcHeader response{};
     size_t payloadSize = 0;
-    Status = DecodeResponseHeader(headerBytes, response, payloadSize);
-    if (FAILED(Status))
+    hr = DecodeResponseHeader(headerBytes, response, payloadSize);
+    if (FAILED(hr))
     {
         LOGE(log << "DiagnosticIpc: response header validation failed from '" << endpoint << "'");
-        return Status;
+        return hr;
     }
 
     // Only the leading HRESULT-sized prefix of the payload is interpreted and is
@@ -94,8 +94,8 @@ HRESULT ResumeRuntime(uint32_t pid)
     const size_t inspectedPayloadSize = std::min(payloadSize, payload.size());
     if (inspectedPayloadSize > 0)
     {
-        Status = IpcStreamReadAll(handle, payload.data(), inspectedPayloadSize);
-        if (FAILED(Status))
+        hr = IpcStreamReadAll(handle, payload.data(), inspectedPayloadSize);
+        if (FAILED(hr))
         {
             LOGE(log << "DiagnosticIpc: failed to read response payload from '" << endpoint << "', expected "
                      << payloadSize << " bytes");
@@ -110,8 +110,8 @@ HRESULT ResumeRuntime(uint32_t pid)
         while (undrainedPayloadSize > 0)
         {
             const size_t drainSize = std::min(undrainedPayloadSize, drainBuffer.size());
-            Status = IpcStreamReadAll(handle, drainBuffer.data(), drainSize);
-            if (FAILED(Status))
+            hr = IpcStreamReadAll(handle, drainBuffer.data(), drainSize);
+            if (FAILED(hr))
             {
                 LOGE(log << "DiagnosticIpc: failed to drain response payload from '" << endpoint << "', expected "
                          << payloadSize << " bytes");

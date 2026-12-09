@@ -29,7 +29,7 @@ HRESULT WalkPrimaryConstructorParameterFields(IMetaDataImport *pMDImport, ICorDe
                                               ICorDebugValue *pInputValue, std::unordered_set<WSTRING> &usedNames,
                                               const WalkStackVarsCallback &cb)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     BOOL isNull = FALSE;
     ToRelease<ICorDebugValue> trValue;
     IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(pInputValue, &trValue, &isNull));
@@ -78,7 +78,7 @@ HRESULT WalkPrimaryConstructorParameterFields(IMetaDataImport *pMDImport, ICorDe
         };
 
         IfFailRet(cb(to_utf8(wParameterName.c_str()), getValue));
-        if (Status == S_CAN_EXIT)
+        if (hr == S_CAN_EXIT)
         {
             return S_CAN_EXIT; // Fast exit from the loop.
         }
@@ -92,7 +92,7 @@ HRESULT WalkPrimaryConstructorParameterFields(IMetaDataImport *pMDImport, ICorDe
 
 HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const WalkStackVarsCallback &cb)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugFrame> trFrame;
     IfFailRet(GetFrameAt(pThread, frameLevel, &trFrame));
     if (trFrame == nullptr)
@@ -170,8 +170,8 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
         mdTypeDef typeDef = mdTypeDefNil;
         IfFailRet(trClass->GetToken(&typeDef));
         IfFailRet(MetadataHelpers::GetGeneratedCodeKind(trMDImport, szMethod, typeDef, generatedCodeKind));
-        Status = trILFrame->GetArgument(0, &trCurrentThis);
-        if (Status == CORDBG_E_IL_VAR_NOT_AVAILABLE)
+        hr = trILFrame->GetArgument(0, &trCurrentThis);
+        if (hr == CORDBG_E_IL_VAR_NOT_AVAILABLE)
         {
             const auto getValue = [&](ICorDebugValue **, std::string *pFallbackTypeName) -> HRESULT
             {
@@ -183,7 +183,7 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
             };
 
             IfFailRet(cb("this", getValue));
-            if (Status == S_CAN_EXIT)
+            if (hr == S_CAN_EXIT)
             {
                 return S_OK;
             }
@@ -191,9 +191,9 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
             trFrame.Free();
             trILFrame.Free();
         }
-        else if (FAILED(Status))
+        else if (FAILED(hr))
         {
-            return Status;
+            return hr;
         }
         else
         {
@@ -226,7 +226,7 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
                 };
 
                 IfFailRet(cb("this", getValue));
-                if (Status == S_CAN_EXIT)
+                if (hr == S_CAN_EXIT)
                 {
                     return S_OK;
                 }
@@ -281,8 +281,8 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
                 IfFailRet(trFrame->QueryInterface(IID_ICorDebugILFrame, reinterpret_cast<void **>(&trILFrame)));
             }
 
-            Status = trILFrame->GetArgument(i, ppResultValue);
-            if (Status == CORDBG_E_IL_VAR_NOT_AVAILABLE && pFallbackTypeName != nullptr)
+            hr = trILFrame->GetArgument(i, ppResultValue);
+            if (hr == CORDBG_E_IL_VAR_NOT_AVAILABLE && pFallbackTypeName != nullptr)
             {
                 SigElementType returnElementType;
                 std::vector<SigElementType> argElementTypes;
@@ -295,11 +295,11 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
                     }
                 }
             }
-            return Status;
+            return hr;
         };
 
         IfFailRet(cb(to_utf8(wParamName.c_str()), getValue));
-        if (Status == S_CAN_EXIT)
+        if (hr == S_CAN_EXIT)
         {
             return S_OK;
         }
@@ -339,7 +339,7 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
             IfFailRet(getValue(&trDisplayClassValue, nullptr));
             IfFailRet(WalkGeneratedClassFields(trMDImport, trDisplayClassValue, currentIlOffset, usedNames, methodDef,
                                                trModule, cb));
-            if (Status == S_CAN_EXIT)
+            if (hr == S_CAN_EXIT)
             {
                 return S_OK;
             }
@@ -347,7 +347,7 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
         }
 
         IfFailRet(cb(to_utf8(wLocalName.c_str()), getValue));
-        if (Status == S_CAN_EXIT)
+        if (hr == S_CAN_EXIT)
         {
             return S_OK;
         }
@@ -395,7 +395,7 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
                 };
 
                 IfFailRet(cb(to_utf8(constant.name.c_str()), getValue));
-                if (Status == S_CAN_EXIT)
+                if (hr == S_CAN_EXIT)
                 {
                     return S_OK;
                 }
@@ -407,7 +407,7 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
     if (generatedCodeKind != MetadataHelpers::GeneratedCodeKind::Normal && trCurrentThis != nullptr)
     {
         IfFailRet(WalkGeneratedClassFields(trMDImport, trCurrentThis, currentIlOffset, usedNames, methodDef, trModule, cb));
-        if (Status == S_CAN_EXIT)
+        if (hr == S_CAN_EXIT)
         {
             return S_OK;
         }

@@ -94,7 +94,7 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
 
     *ppLiteralValue = nullptr;
     realDisplayTypeName.clear();
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     const SigElementType &sigElementType = sigConstant.elementType;
     const mdToken typeToken = sigElementType.typeToken;
@@ -513,7 +513,7 @@ HRESULT CallFunction(ICorDebugThread *pThread, ICorDebugFunction *pFunc, ICorDeb
     assert((ppArgsValue == nullptr && argsValueCount == 0) ||
            (ppArgsValue != nullptr && argsValueCount > 0));
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckFuncEvalAllowed(specifier));
 
     std::vector<ToRelease<ICorDebugType>> trTypeParams;
@@ -542,7 +542,7 @@ HRESULT CallFunction(ICorDebugThread *pThread, ICorDebugFunction *pFunc, ICorDeb
         [&](ICorDebugEval *pEval) -> HRESULT
         {
             // Note, this code execution is protected by the EvalWaiter mutex.
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             ToRelease<ICorDebugEval2> trEval2;
             IfFailRet(pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2)));
 #ifdef BIT64
@@ -562,7 +562,7 @@ HRESULT CallOverriddenToString(ICorDebugThread *pThread, ICorDebugValue *pInputV
         return CORDBG_E_DEBUGGING_DISABLED;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<ICorDebugValue2> trInputValue2;
     IfFailRet(pInputValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trInputValue2)));
@@ -610,7 +610,7 @@ HRESULT CallConstructor(ICorDebugThread *pThread, ICorDebugFunction *pConstrFunc
     assert((ppArgsValue == nullptr && argsValueCount == 0) ||
            (ppArgsValue != nullptr && argsValueCount > 0));
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     IfFailRet(EvalWaiter::WaitEvalResult(pThread, ppEvalResult,
         [&](ICorDebugEval *pEval) -> HRESULT
@@ -637,7 +637,7 @@ HRESULT CallConstructor(ICorDebugThread *pThread, ICorDebugFunction *pConstrFunc
 // Note, the static constructor is triggered by allocating the type object itself, so no constructor is called directly.
 HRESULT CallStaticConstructor(ICorDebugThread *pThread, ICorDebugType *pType, FormatSpecifier specifier)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckFuncEvalAllowed(specifier));
 
     CorElementType elemType = ELEMENT_TYPE_MAX;
@@ -650,7 +650,7 @@ HRESULT CallStaticConstructor(ICorDebugThread *pThread, ICorDebugType *pType, Fo
     IfFailRet(pType->GetClass(&trClass));
 
     ToRelease<ICorDebugValue> trTypeObject;
-    Status = EvalWaiter::WaitEvalResult(pThread, &trTypeObject,
+    hr = EvalWaiter::WaitEvalResult(pThread, &trTypeObject,
         [&](ICorDebugEval *pEval) -> HRESULT
         {
             // Note, this code execution is protected by the EvalWaiter mutex.
@@ -664,7 +664,7 @@ HRESULT CallStaticConstructor(ICorDebugThread *pThread, ICorDebugType *pType, Fo
             return S_OK;
         });
     // Note: The code above was moved out of IfFailRet() due to MSVC error C2121.
-    IfFailRet(Status);
+    IfFailRet(hr);
 
     if (elemType == ELEMENT_TYPE_CLASS)
     {
@@ -698,7 +698,7 @@ HRESULT CreateArray(ICorDebugThread *pThread, ICorDebugType *pElementType,
         return E_INVALIDARG;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     IfFailRet(EvalWaiter::WaitEvalResult(pThread, ppEvalResult,
         [&](ICorDebugEval *pEval) -> HRESULT
@@ -719,7 +719,7 @@ HRESULT CreateArray(ICorDebugThread *pThread, ICorDebugType *pElementType,
 
 HRESULT CreateBooleanValue(ICorDebugThread *pThread, ICorDebugValue **ppValue, bool setToTrue)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugEval> trEval;
     IfFailRet(pThread->CreateEval(&trEval));
     IfFailRet(trEval->CreateValue(ELEMENT_TYPE_BOOLEAN, nullptr, ppValue));
@@ -788,7 +788,7 @@ HRESULT CreateLiteralLocalValue(ICorDebugThread *pThread, const SigConstant &sig
 
 HRESULT CreateNullValue(ICorDebugThread *pThread, ICorDebugValue **ppValue)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugEval> trEval;
     IfFailRet(pThread->CreateEval(&trEval));
     // ICorDebugEval::CreateValue
@@ -804,7 +804,7 @@ HRESULT CreateNullValue(ICorDebugThread *pThread, ICorDebugValue **ppValue)
 HRESULT CreateStaticFieldDefaultValue(ICorDebugThread *pThread, const SigElementType &sigElementType,
                                       ICorDebugValue **ppResultValue, std::string &realDisplayTypeName)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     realDisplayTypeName.clear();
     CorElementType elemType = sigElementType.elemType;
 
@@ -941,7 +941,7 @@ HRESULT CreateString(ICorDebugThread *pThread, const std::string &value, ICorDeb
         [&](ICorDebugEval *pEval) -> HRESULT
         {
             // Note, this code execution is protected by the EvalWaiter mutex.
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             IfFailRet(pEval->NewString(value16t.c_str()));
             return S_OK;
         });
@@ -950,7 +950,7 @@ HRESULT CreateString(ICorDebugThread *pThread, const std::string &value, ICorDeb
 HRESULT CreateValueType(ICorDebugThread *pThread, ICorDebugClass *pValueTypeClass,
                         void *valueData, ICorDebugValue **ppValue)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     // Create value (without calling a constructor)
     IfFailRet(EvalWaiter::WaitEvalResult(pThread, ppValue,
         [&](ICorDebugEval *pEval) -> HRESULT

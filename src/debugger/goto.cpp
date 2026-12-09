@@ -32,7 +32,7 @@ std::atomic<uint32_t> &GetGotoTargetId()
 HRESULT GetTarget(const Source &source, int32_t line, int32_t column, std::vector<GotoTarget> &targets,
                   std::vector<TargetInternal> &intTargets, std::string &output)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     output.clear();
 

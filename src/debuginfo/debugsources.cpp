@@ -270,7 +270,7 @@ bool GetMethodTokensByLineAndColumn(const PDB::MethodRanges &methodBpData, int32
 
 HRESULT GetModuleConstructors(ICorDebugModule *pModule, std::unordered_set<uint32_t> &constrTokens)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<IMetaDataImport> trMDImport;
     IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 
@@ -308,7 +308,7 @@ HRESULT GetModuleConstructors(ICorDebugModule *pModule, std::unordered_set<uint3
 
 HRESULT FillMethodRanges(ICorDebugModule *pModule, mdhandle_t pdbHandle, PDB::SourceMethodRanges &sourceMethodRanges)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // Array of tokens for constructors (.ctor/.cctor), which could have segmented code.
     std::unordered_set<uint32_t> constrTokens;
@@ -385,7 +385,7 @@ HRESULT ResolveBreakpoints(const PDBInfo &pdbInfo, uint32_t sourceFileIndex, int
         return E_FAIL;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(PDBReader::ResolveBreakpoints(pdbInfo.m_pdbHandle, methodTokens, closestNestedToken,
                                             sourceFileIndex, correctedStartLine, correctedStartColumn, resolvedPoints, seqPointsBuffer));
 

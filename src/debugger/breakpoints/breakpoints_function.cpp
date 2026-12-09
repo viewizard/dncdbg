@@ -147,14 +147,14 @@ using ResolveFunctionBreakpointCallback = FunctionRef<HRESULT(ICorDebugModule *,
 
 HRESULT AddFunctionBreakpoint(const ResolvedFBP &fbpResolved, ManagedFunctionBreakpoint &fbp)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // Note, there is no explicit reserve() call here: it would reallocate to the exact size on every module load,
     // while the default growth policy keeps the amortized cost of appending constant.
     for (const auto &[pModule, methodToken] : fbpResolved)
     {
         IfFailRet(BreakpointHelpers::SkipBreakpoint(pModule, methodToken));
-        if (Status == S_SKIP)
+        if (hr == S_SKIP)
         {
             // The same name could be resolved into multiple methods, so a skipped (non-user code) method
             // must not prevent breakpoints from being set for the other matches.
@@ -187,7 +187,7 @@ using ForEachMethodCallback = FunctionRef<bool(IMetaDataImport2 *, mdTypeDef, st
 
 HRESULT ForEachMethod(ICorDebugModule *pModule, const ForEachMethodCallback &functor)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<IMetaDataImport> trMDImport;
     IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
     ToRelease<IMetaDataImport2> trMDImport2;
@@ -376,7 +376,7 @@ HRESULT ResolveFunctionBreakpointInAny(const std::string &funcName, const Resolv
 
 HRESULT ResolveFunctionBreakpointInModule(ICorDebugModule *pModule, ManagedFunctionBreakpoint &fbp)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ResolvedFBP fbpResolved;
 
     IfFailRet(ResolveMethodInModule(pModule, fbp.name,
@@ -391,7 +391,7 @@ HRESULT ResolveFunctionBreakpointInModule(ICorDebugModule *pModule, ManagedFunct
 
 HRESULT ResolveFunctionBreakpoint(ManagedFunctionBreakpoint &fbp)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ResolvedFBP fbpResolved;
 
     IfFailRet(ResolveFunctionBreakpointInAny(fbp.name,
@@ -416,7 +416,7 @@ HRESULT CheckBreakpointHit(ICorDebugThread *pThread, ICorDebugBreakpoint *pBreak
         return S_FALSE; // Stopped at a break, but no breakpoints.
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugFunctionBreakpoint> trFunctionBreakpoint;
     IfFailRet(pBreakpoint->QueryInterface(IID_ICorDebugFunctionBreakpoint, reinterpret_cast<void **>(&trFunctionBreakpoint)));
 
@@ -520,8 +520,8 @@ HRESULT CheckBreakpointHit(ICorDebugThread *pThread, ICorDebugBreakpoint *pBreak
             if (!fbp.condition.empty())
             {
                 std::string output;
-                if (FAILED(Status = BreakpointHelpers::IsEnableByCondition(pThread, fbp.condition, output)) ||
-                    Status == S_FALSE)
+                if (FAILED(hr = BreakpointHelpers::IsEnableByCondition(pThread, fbp.condition, output)) ||
+                    hr == S_FALSE)
                 {
                     continue;
                 }
@@ -592,7 +592,7 @@ HRESULT ManagedCallbackUnloadModule(ICorDebugModule *pModule)
 {
     const std::scoped_lock lock(GetBreakpointsMutex());
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 

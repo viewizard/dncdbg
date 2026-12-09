@@ -52,7 +52,7 @@ HRESULT FillModuleExtensionMethodsCache(ICorDebugModule *pModule)
     // https://learn.microsoft.com/en-us/dotnet/api/system.runtime.compilerservices.extensionattribute
     // Indicates that a method is an extension method, or that a class or assembly contains extension methods.
     static const WSTRING extensionAttribute(W("System.Runtime.CompilerServices.ExtensionAttribute"));
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
@@ -114,7 +114,7 @@ HRESULT FillModuleExtensionMethodsCache(ICorDebugModule *pModule)
 
 HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType, const WalkMethodsCallback &cb)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     std::unordered_set<std::string> allIfaceTypeNames;
     const auto fillIfaceTypeNames = [&]() -> HRESULT
@@ -289,7 +289,7 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
             // Pass `false` as isStatic - extension methods require `this` as their first parameter.
             // Note: extension methods explicitly provide `this` as the first argument in argElementTypes.
             IfFailRet(cb(false, funcName, returnElementType, argElementTypes, methodGenParamCount, getFunction));
-            if (Status == S_CAN_EXIT)
+            if (hr == S_CAN_EXIT)
             {
                 return S_OK;
             }
@@ -301,7 +301,7 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
 
 HRESULT ManagedCallbackLoadModule(ICorDebugModule *pModule)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(FillModuleExtensionMethodsCache(pModule));
 
     return S_OK;
@@ -309,7 +309,7 @@ HRESULT ManagedCallbackLoadModule(ICorDebugModule *pModule)
 
 HRESULT ManagedCallbackUnloadModule(ICorDebugModule *pModule)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 

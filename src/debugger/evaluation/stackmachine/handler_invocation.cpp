@@ -29,7 +29,7 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
 {
     const uint32_t argCount = opcode.count;
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     std::vector<ToRelease<ICorDebugValue>> trArgs(argCount);
     uint32_t tmpArgCount = argCount;
     while (tmpArgCount > 0)
@@ -127,8 +127,8 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
     {
         trValue.Free();
         trType.Free();
-        if (FAILED(Status = EvalResolver::ResolveIdentifiers(ed.pThread, ed.frameLevel, pForcedThisValue, nullptr,
-                                                             testIdentifiers, ed.specifier, &trValue, nullptr, nullptr, &trType)))
+        if (FAILED(hr = EvalResolver::ResolveIdentifiers(ed.pThread, ed.frameLevel, pForcedThisValue, nullptr,
+                                                         testIdentifiers, ed.specifier, &trValue, nullptr, nullptr, &trType)))
         {
             if (pForcedThisValue == nullptr && !testIdentifiers.empty())
             {
@@ -152,7 +152,7 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
 
             if (trType == nullptr && trValue == nullptr)
             {
-                return Status;
+                return hr;
             }
         }
 
@@ -349,11 +349,11 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
     }
 
     evalStack.front().ResetEntry();
-    Status = EvalExec::CallFunction(ed.pThread, trFunc, trType, trMethodGenericTypes.empty() ? nullptr : &trMethodGenericTypes,
-                                    pValueArgs.data(), static_cast<uint32_t>(pValueArgs.size()), ed.specifier, &evalStack.front().trValue);
+    hr = EvalExec::CallFunction(ed.pThread, trFunc, trType, trMethodGenericTypes.empty() ? nullptr : &trMethodGenericTypes,
+                                pValueArgs.data(), static_cast<uint32_t>(pValueArgs.size()), ed.specifier, &evalStack.front().trValue);
 
     // CORDBG_S_FUNC_EVAL_HAS_NO_RESULT: Some Func evals will lack a return value, such as those whose return type is void.
-    if (Status == CORDBG_S_FUNC_EVAL_HAS_NO_RESULT)
+    if (hr == CORDBG_S_FUNC_EVAL_HAS_NO_RESULT)
     {
         // We can't create ELEMENT_TYPE_VOID, so we are forced to use System.Void instead.
         ToRelease<ICorDebugClass> trClass;
@@ -361,7 +361,7 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
         IfFailRet(EvalExec::CreateValueType(ed.pThread, trClass, nullptr, &evalStack.front().trValue));
     }
 
-    return Status;
+    return hr;
 }
 
 // ObjectCreationExpression (e.g. `new Guid("...")`, `new Point(1, 2)`) --
@@ -371,7 +371,7 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
 HRESULT ObjectCreationExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
 {
     const uint32_t argCount = opcode.count;
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     std::vector<ToRelease<ICorDebugValue>> trArgs(argCount);
     uint32_t tmpArgCount = argCount;

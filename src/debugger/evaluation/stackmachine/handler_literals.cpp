@@ -24,7 +24,7 @@ HRESULT NumericLiteralExpression(const Parser::Opcode &opcode, std::list<EvalSta
     CorElementType elemType = ELEMENT_TYPE_MAX;
     std::vector<uint8_t> data;
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(Parser::DetermineNumericTypeAndData(argString, argRealLiteral, elemType, data, output));
 
     evalStack.emplace_front();
@@ -67,7 +67,7 @@ HRESULT CharacterLiteralExpression(const Parser::Opcode &opcode, std::list<EvalS
 
 HRESULT PredefinedType(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     CorElementType elemType = ELEMENT_TYPE_MAX;
     IfFailRet(Parser::ParsePredefinedType(opcode.str, elemType, output));
 

@@ -17,7 +17,7 @@ namespace dncdbg::Walkers
 
 HRESULT WalkMethods(ICorDebugValue *pInputTypeValue, bool walkBaseType, const WalkMethodsCallback &cb)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugValue2> trValue2;
     IfFailRet(pInputTypeValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2)));
     ToRelease<ICorDebugType> trType;
@@ -30,7 +30,7 @@ HRESULT WalkMethods(ICorDebugValue *pInputTypeValue, bool walkBaseType, const Wa
 HRESULT WalkMethods(ICorDebugType *pInputType, bool walkBaseType, ICorDebugType **ppResultType,
                     const WalkMethodsCallback &cb)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     pInputType->AddRef();
     ToRelease<ICorDebugType> trInputType(pInputType);
 
@@ -103,7 +103,7 @@ HRESULT WalkMethods(ICorDebugType *pInputType, bool walkBaseType, ICorDebugType 
                           methodGenParamCount, getFunction);
             }));
 
-        if (Status == S_CAN_EXIT)
+        if (hr == S_CAN_EXIT)
         {
             if (ppResultType != nullptr)
             {

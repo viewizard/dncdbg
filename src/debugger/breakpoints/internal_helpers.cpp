@@ -88,7 +88,7 @@ mbp_t &GetManagedBreakpoints()
 
 HRESULT IsSameFunctionBreakpoint(ICorDebugFunctionBreakpoint *pBreakpoint1, ICorDebugFunctionBreakpoint *pBreakpoint2)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     if ((pBreakpoint1 == nullptr) || (pBreakpoint2 == nullptr))
     {
@@ -200,7 +200,7 @@ bool IsEnableByHitCondition(uint32_t hitCount, const HitCondition &hitCondition)
 
 HRESULT SkipBreakpoint(ICorDebugModule *pModule, mdMethodDef methodToken)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // Skip breakpoints outside of code with loaded PDB (see JMC setup during module load).
     ToRelease<ICorDebugFunction> trFunction;
@@ -241,7 +241,7 @@ HRESULT GetBreakpointNativeAddress(ICorDebugFunctionBreakpoint *pBreakpoint, COR
         return E_INVALIDARG;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugFunction> trFunction;
     IfFailRet(pBreakpoint->GetFunction(&trFunction));
     uint32_t ilOffset = 0;
@@ -265,7 +265,7 @@ HRESULT ActivateManagedBreakpoint(CORDB_ADDRESS modAddress, uint32_t methodToken
         return S_OK;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugFunction> trFunc;
     IfFailRet(pModule->GetFunctionFromToken(methodToken, &trFunc));
     ToRelease<ICorDebugCode> trCode;
@@ -286,7 +286,7 @@ HRESULT DeactivateManagedBreakpoint(ToRelease<ICorDebugFunctionBreakpoint> &trFu
         return S_OK;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     uint32_t ilOffset = 0;
     IfFailRet(trFuncBreakpoint->GetOffset(&ilOffset));

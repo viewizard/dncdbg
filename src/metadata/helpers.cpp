@@ -146,7 +146,7 @@ HRESULT ResolveSingleType(ICorDebugType *pType, std::string &elementTypeName, st
         return E_INVALIDARG;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugType> trCurrentType(pType);
     trCurrentType->AddRef(); // Hold reference since we're taking ownership
 
@@ -272,8 +272,8 @@ HRESULT ResolveSingleType(ICorDebugType *pType, std::string &elementTypeName, st
             case ELEMENT_TYPE_STRING:
             case ELEMENT_TYPE_I:
             case ELEMENT_TYPE_U:
-                Status = GetBuiltInTypeName(elemType, elementTypeName);
-                assert(SUCCEEDED(Status));
+                hr = GetBuiltInTypeName(elemType, elementTypeName);
+                assert(SUCCEEDED(hr));
                 break;
 
             case ELEMENT_TYPE_SZARRAY:
@@ -330,7 +330,7 @@ HRESULT ResolveMDSingleType(ICorDebugType *pType, std::string &elementTypeName, 
         return E_INVALIDARG;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugType> trCurrentType(pType);
     trCurrentType->AddRef(); // Hold reference since we're taking ownership
 
@@ -394,8 +394,8 @@ HRESULT ResolveMDSingleType(ICorDebugType *pType, std::string &elementTypeName, 
             case ELEMENT_TYPE_STRING:
             case ELEMENT_TYPE_I:
             case ELEMENT_TYPE_U:
-                Status = GetBuiltInTypeName(elemType, elementTypeName);
-                assert(SUCCEEDED(Status));
+                hr = GetBuiltInTypeName(elemType, elementTypeName);
+                assert(SUCCEEDED(hr));
                 break;
 
             case ELEMENT_TYPE_SZARRAY:
@@ -504,7 +504,7 @@ HRESULT ResolveTypeToString(ICorDebugType *pType, std::string &output)
 
         std::string elementType;
         std::string arrayType;
-        HRESULT Status = S_OK;
+        HRESULT hr = S_OK;
         IfFailRet(ResolveSingleType(pType, elementType, arrayType, frame.typeParams));
         elementType += arrayType;
         frame.baseString = std::move(elementType);
@@ -530,7 +530,7 @@ HRESULT ResolveTypeToString(ICorDebugType *pType, std::string &output)
 
             std::string elementType;
             std::string arrayType;
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             IfFailRet(ResolveSingleType(paramType, elementType, arrayType, childFrame.typeParams));
             elementType += arrayType;
             childFrame.baseString = std::move(elementType);
@@ -654,7 +654,7 @@ void RenameToCSharp(std::string &typeName)
 
 HRESULT GetFQMDTypeNameByTypeDef(mdTypeDef tkTypeDef, IMetaDataImport *pMDImport, std::string &metadataName)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     mdTypeDef currentType = tkTypeDef;
     DWORD flags = 0;
     const auto readTypeName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
@@ -718,7 +718,7 @@ HRESULT GetFQMDTypeNameByTypeDef(mdTypeDef tkTypeDef, IMetaDataImport *pMDImport
 
 HRESULT GetConstructorName(IMetaDataImport *pMDImport, mdTypeDef typeDef, std::string &constrName)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     const auto readTypeName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
     {
         return pMDImport->GetTypeDefProps(typeDef, buf, size, pNeeded, nullptr, nullptr);
@@ -827,7 +827,7 @@ std::vector<std::string> GetGenericParamNames(IMetaDataImport2 *pMDImport2, mdTo
 HRESULT GetFQDisplayNameForTypeDef(mdTypeDef tkTypeDef, IMetaDataImport *pMDImport,
                                    std::string &displayTypeName, gsl::span<std::string> *pArgs)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     mdTypeDef currentType = tkTypeDef;
     DWORD flags = 0;
     const auto readTypeName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
@@ -895,7 +895,7 @@ HRESULT GetFQDisplayNameForTypeDef(mdTypeDef tkTypeDef, IMetaDataImport *pMDImpo
 HRESULT GetDisplayTypeAndMethodName(ICorDebugFrame *pFrame, mdMethodDef methodDef,
                                     std::string &displayTypeName, std::string &displayMethodName)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<ICorDebugFunction> trFunction;
     IfFailRet(pFrame->GetFunction(&trFunction));
@@ -968,7 +968,7 @@ HRESULT GetDisplayTypeAndMethodName(ICorDebugFrame *pFrame, mdMethodDef methodDe
 HRESULT GetDisplayTypeAndMethodName(ICorDebugModule *pModule, mdMethodDef methodDef,
                                     std::string &displayTypeName, std::string &displayMethodName)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<IMetaDataImport> trMDImport;
     IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
@@ -1024,7 +1024,7 @@ HRESULT GetDisplayTypeAndMethodName(ICorDebugModule *pModule, mdMethodDef method
 
 HRESULT GetFQMDTypeNameByToken(mdToken token, IMetaDataImport *pMDImport, std::string &metadataName)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     metadataName.clear();
 
     if (TypeFromToken(token) == mdtTypeDef)
@@ -1055,7 +1055,7 @@ HRESULT GetFQMDTypeNameByToken(mdToken token, IMetaDataImport *pMDImport, std::s
 
 HRESULT GetFQMDTypeNameByICorType(ICorDebugType *pType, std::string &metadataName)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     std::string metadataElemType;
     std::string metadataArrayType;
     IfFailRet(ResolveMDSingleType(pType, metadataElemType, metadataArrayType));
@@ -1066,7 +1066,7 @@ HRESULT GetFQMDTypeNameByICorType(ICorDebugType *pType, std::string &metadataNam
 
 HRESULT GetFQMDTypeNameByICorValue(ICorDebugValue *pValue, std::string &metadataName)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugValue2> trValue2;
     IfFailRet(pValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2)));
     ToRelease<ICorDebugType> trType;
@@ -1077,7 +1077,7 @@ HRESULT GetFQMDTypeNameByICorValue(ICorDebugValue *pValue, std::string &metadata
 HRESULT GetFQDisplayNameForToken(mdToken token, IMetaDataImport *pMDImport, std::string &displayName,
                                  gsl::span<std::string> *pArgs)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     displayName.clear();
 
     if (TypeFromToken(token) == mdtTypeDef)
@@ -1174,7 +1174,7 @@ HRESULT GetFQDisplayNameForToken(mdToken token, IMetaDataImport *pMDImport, std:
 HRESULT GetFQDisplayTypeName(ICorDebugType *pType, std::string &displayElemType, std::string &displayArrayType)
 {
     std::vector<ToRelease<ICorDebugType>> typeParams;
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(ResolveSingleType(pType, displayElemType, displayArrayType, typeParams));
 
     if (!typeParams.empty())
@@ -1194,7 +1194,7 @@ HRESULT GetFQDisplayTypeName(ICorDebugType *pType, std::string &displayElemType,
 
 HRESULT GetFQDisplayTypeName(ICorDebugType *pType, std::string &displayTypeName)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     std::string displayElemType;
     std::string displayArrayType;
     IfFailRet(GetFQDisplayTypeName(pType, displayElemType, displayArrayType));
@@ -1471,7 +1471,7 @@ std::vector<std::string> SplitFQDisplayTypeName(std::string_view displayTypeName
 
 HRESULT GetGenericTypeParameters(ICorDebugType *pType, std::vector<SigElementType> &genericTypeParameters)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugTypeEnum> trTypeEnum;
 
     if (SUCCEEDED(pType->EnumerateTypeParameters(&trTypeEnum)))
@@ -1498,7 +1498,7 @@ HRESULT GetGenericTypeParameters(ICorDebugType *pType, std::vector<SigElementTyp
 
 HRESULT GetGenericArgs(ICorDebugFrame *pFrame, std::vector<std::string> &args)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<ICorDebugILFrame2> trILFrame2;
     IfFailRet(pFrame->QueryInterface(IID_ICorDebugILFrame2, reinterpret_cast<void **>(&trILFrame2)));
@@ -1558,7 +1558,7 @@ HRESULT GetNativeAddress(ICorDebugFunction *pFunction, uint32_t ilOffset, CORDB_
 
     nativeAddress = 0;
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugCode> trNativeCode;
     IfFailRet(pFunction->GetNativeCode(&trNativeCode));
     CORDB_ADDRESS nativeBaseAddress = 0;
@@ -1661,7 +1661,7 @@ HRESULT StringToAddr(std::string_view memoryReference, CORDB_ADDRESS &corAddr)
 // If possible, call the faster `DebugInfo::GetStateMachineKickoffMethod()` first.
 HRESULT GetStateMachineKickoffMethod(ICorDebugModule *pModule, mdMethodDef moveNextMethodToken, mdMethodDef &kickoffMethodToken)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     kickoffMethodToken = mdMethodDefNil;
 
     ToRelease<IMetaDataImport> trMDImport;
@@ -1786,7 +1786,7 @@ bool IsSynthesizedLocalName(const WSTRING &mdName)
 
 HRESULT GetGeneratedCodeKind(IMetaDataImport *pMDImport, const WSTRING &methodName, mdTypeDef typeDef, GeneratedCodeKind &result)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     const auto readTypeName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
     {
         return pMDImport->GetTypeDefProps(typeDef, buf, size, pNeeded, nullptr, nullptr);

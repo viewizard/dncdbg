@@ -26,10 +26,10 @@ bool ForEachAttribute(IMetaDataImport *pMDImport, mdToken tok, const Callback &c
     HCORENUM hEnum = nullptr;
     std::array<mdCustomAttribute, enumBatchSize> customAttrs{};
     std::string displayAttrName; // Reused between iterations to avoid repeated allocations.
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ULONG numAttributes = 0;
-    while (SUCCEEDED(Status = pMDImport->EnumCustomAttributes(&hEnum, tok, 0, customAttrs.data(),
-                                                              enumBatchSize, &numAttributes)) &&
+    while (SUCCEEDED(hr = pMDImport->EnumCustomAttributes(&hEnum, tok, 0, customAttrs.data(),
+                                                          enumBatchSize, &numAttributes)) &&
            numAttributes != 0)
     {
         for (ULONG i = 0; i < numAttributes; ++i)

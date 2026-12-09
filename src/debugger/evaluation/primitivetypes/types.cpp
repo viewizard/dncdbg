@@ -26,7 +26,7 @@ bool IsPrimitiveType(CorElementType elemType)
 
 HRESULT GetPrimitiveData(ICorDebugValue *pValue, PrimitiveValue &primValue)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     CorElementType elemType = ELEMENT_TYPE_MAX;
     IfFailRet(pValue->GetType(&elemType));
@@ -148,7 +148,7 @@ std::string ToString(const PrimitiveValue &primValue)
 
 HRESULT CreateICorValue(ICorDebugThread *pThread, CorElementType elemType, void *ptr, ICorDebugValue **ppValue)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugEval> trEval;
     IfFailRet(pThread->CreateEval(&trEval));
     IfFailRet(trEval->CreateValue(elemType, nullptr, ppValue));
@@ -176,15 +176,15 @@ HRESULT CreateICorValue(ICorDebugThread *pThread, PrimitiveValue &primValue, ICo
         return CreateICorValue(pThread, ELEMENT_TYPE_BOOLEAN, &boolValue, ppValue);
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     std::visit(
         [&](auto &arg)
         {
-            Status = CreateICorValue(pThread, elemType, &arg, ppValue);
+            hr = CreateICorValue(pThread, elemType, &arg, ppValue);
         },
         primValue);
 
-    return Status;
+    return hr;
 }
 
 } // namespace dncdbg::PrimitiveTypes

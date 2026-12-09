@@ -34,7 +34,7 @@ HRESULT CreateParameterizedType(ICorDebugModule *pTypeModule, mdTypeDef typeToke
                                 std::vector<ToRelease<ICorDebugType>> &trTypes,
                                 ICorDebugType **ppType)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<ICorDebugClass> trClass;
     IfFailRet(pTypeModule->GetClassFromToken(typeToken, &trClass));
@@ -152,7 +152,7 @@ mdTypeDef GetTypeTokenForName(IMetaDataImport *pMDImport, mdTypeDef tkEnclosingC
 HRESULT FindTypeInModule(ICorDebugModule *pModule, const std::vector<std::string> &identifiers,
                          int &nextIdentifier, mdTypeDef &typeToken)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<IMetaDataImport> trMDImport;
     IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
@@ -206,7 +206,7 @@ HRESULT FindTypeTokenInAllModules(ICorDebugThread *pThread, std::vector<std::str
                                   const PDB::ImportsAndAliases &pdbImports, ToRelease<ICorDebugModule> &trTypeModule,
                                   int &nextIdentifier, mdTypeDef &typeToken)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ApplyNamespaceAlias(identifiers, nextIdentifier, pdbImports);
     ApplyTypeAlias(identifiers, nextIdentifier, pdbImports);
@@ -276,7 +276,7 @@ HRESULT ResolveTypeParameters(const std::vector<std::string> &params, ICorDebugT
                               const PDB::ImportsAndAliases &pdbImports,
                               std::vector<ToRelease<ICorDebugType>> &trTypes)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // Map to store resolved types by type name.
     std::map<std::string, ToRelease<ICorDebugType>> resolvedTypes;
@@ -432,7 +432,7 @@ mdMethodDef GetMethodToken(IMetaDataImport *pMDImport, mdTypeDef typeDef, const 
 HRESULT FindThisProxyFieldValue(IMetaDataImport *pMDImport, ICorDebugClass *pClass, mdTypeDef typeDef,
                                 ICorDebugValue *pInputValue, ICorDebugValue **ppResultValue)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // Walk the chain of nested display classes iteratively (replaces the former recursive call chain).
     // The first level uses borrowed pointers; deeper levels are owned by the ToRelease holders declared
@@ -525,7 +525,7 @@ HRESULT FindThisProxyFieldValue(IMetaDataImport *pMDImport, ICorDebugClass *pCla
 
 HRESULT GetFirstUserCodeEnclosingClass(IMetaDataImport *pMDImport, mdTypeDef typeDef, mdTypeDef &userTypeDef)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     while (true)
     {
@@ -554,7 +554,7 @@ HRESULT GetFirstUserCodeEnclosingClass(IMetaDataImport *pMDImport, mdTypeDef typ
 
 HRESULT GetFQDisplayTypeName(ICorDebugThread *pThread, FrameLevel frameLevel, std::string &displayTypeName, bool &haveThis)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugFrame> trFrame;
     IfFailRet(GetFrameAt(pThread, frameLevel, &trFrame));
     if (trFrame == nullptr)
@@ -635,7 +635,7 @@ HRESULT GetFQDisplayTypeName(ICorDebugThread *pThread, FrameLevel frameLevel, st
 
 HRESULT GetFQDisplayRealCodeMethodName(ICorDebugFrame *pFrame, std::string &displayName)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<ICorDebugFunction> trFunction;
     IfFailRet(pFrame->GetFunction(&trFunction));
@@ -757,7 +757,7 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugFrame *pFrame, std::string &disp
             if ((asyncMethod && asyncParam != asyncMethodParams.cend() &&
                  SUCCEEDED(MetadataHelpers::GetFQDisplayTypeName(asyncParam->second, displayTypeName))) ||
                 (!asyncMethod &&
-                 SUCCEEDED(Status = trILFrame->GetArgument((methodAttr & mdStatic) == 0 ? i + 1 : i, &trValue)) &&
+                 SUCCEEDED(hr = trILFrame->GetArgument((methodAttr & mdStatic) == 0 ? i + 1 : i, &trValue)) &&
                  SUCCEEDED(MetadataHelpers::GetFQDisplayTypeName(trValue, displayTypeName))))
             {
                 ss << displayTypeName << " ";
@@ -833,7 +833,7 @@ SigElementType GetSigElementTypeByDisplayTypeName(ICorDebugThread *pThread, cons
 HRESULT FindType(std::vector<std::string> &identifiers, int &nextIdentifier, ICorDebugThread *pThread,
                  ICorDebugModule *pModule, const PDB::ImportsAndAliases &pdbImports, ICorDebugType **ppType)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     if (pModule != nullptr)
     {
@@ -909,7 +909,7 @@ HRESULT FindType(std::vector<std::string> &identifiers, int &nextIdentifier, ICo
 HRESULT FindTypeModule(std::vector<std::string> &identifiers, ICorDebugThread *pThread,
                        const PDB::ImportsAndAliases &pdbImports, ICorDebugModule **ppModule)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<ICorDebugModule> trTypeModule;
     mdTypeDef typeToken = mdTypeDefNil;
@@ -927,7 +927,7 @@ HRESULT FindTypeModule(std::vector<std::string> &identifiers, ICorDebugThread *p
 HRESULT FindFunctionInModule(ICorDebugThread *pThread, const std::string &moduleFileName, const WSTRING &typeName,
                              const WSTRING &methodName, ICorDebugFunction **ppFunction)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugModule> trModule;
     IfFailRet(Modules::GetModuleWithName(pThread, moduleFileName, &trModule));
 
@@ -949,7 +949,7 @@ HRESULT FindFunctionInModule(ICorDebugThread *pThread, const std::string &module
 
 HRESULT GetFQDisplayRealCodeTypeName(ICorDebugFrame *pFrame, std::string &displayTypeName)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     displayTypeName.clear();
 
     ToRelease<ICorDebugFunction> trFunction;
@@ -988,7 +988,7 @@ HRESULT GetFQDisplayRealCodeTypeName(ICorDebugFrame *pFrame, std::string &displa
 
 HRESULT GetFQDisplayRealCodeMethodName(ICorDebugModule *pModule, mdMethodDef methodToken, std::string &displayName)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     mdMethodDef methodDef = mdMethodDefNil;
     if (FAILED(DebugInfo::GetStateMachineKickoffMethod(pModule, methodToken, methodDef)) &&

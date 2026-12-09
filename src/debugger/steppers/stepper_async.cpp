@@ -124,7 +124,7 @@ mdMethodDef &GetAsyncStepNotifyDebuggerMethodDef()
 // [out] ppValue_builder - result value.
 HRESULT GetAsyncTBuilder(ICorDebugFrame *pFrame, ICorDebugValue **ppValue_builder)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // Find 'this'.
     ToRelease<ICorDebugFunction> trFunction;
@@ -210,7 +210,7 @@ HRESULT GetAsyncTBuilder(ICorDebugFrame *pFrame, ICorDebugValue **ppValue_builde
 // [out] ppValueAsyncIdRef - result value (reference to object created by builder).
 HRESULT GetAsyncIdReference(ICorDebugThread *pThread, ICorDebugFrame *pFrame, ICorDebugValue **ppValueAsyncIdRef)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugValue> trValue;
     IfFailRet(GetAsyncTBuilder(pFrame, &trValue));
 
@@ -259,7 +259,7 @@ HRESULT GetAsyncIdReference(ICorDebugThread *pThread, ICorDebugFrame *pFrame, IC
 // [in] pBuilderValue - builder value ('<>t__builder' field), used as 'this' for the method call;
 HRESULT SetNotificationForWaitCompletion(ICorDebugThread *pThread, ICorDebugValue *pBuilderValue)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // Find SetNotificationForWaitCompletion() method.
     ToRelease<ICorDebugValue2> trValue2;
@@ -311,7 +311,7 @@ HRESULT SetNotificationForWaitCompletion(ICorDebugThread *pThread, ICorDebugValu
 // will be automatically disabled inside the NotifyDebuggerOfWaitCompletion() method itself.
 HRESULT CreateBreakpointIntoNotifyDebuggerOfWaitCompletion(ICorDebugThread *pThread)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     static const std::string moduleFileName("System.Private.CoreLib.dll");
     static const WSTRING typeName(W("System.Threading.Tasks.Task"));
     static const WSTRING methodName(W("NotifyDebuggerOfWaitCompletion"));
@@ -334,7 +334,7 @@ HRESULT CreateBreakpointIntoNotifyDebuggerOfWaitCompletion(ICorDebugThread *pThr
 
 HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<ICorDebugFrame> trFrame;
     IfFailRet(pThread->GetActiveFrame(&trFrame));
@@ -423,9 +423,9 @@ HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType)
             privateCoreLibModAddress = 0;
             asyncStepNotifyDebuggerMethodDef = mdMethodDefNil;
 
-            if (FAILED(Status = CreateBreakpointIntoNotifyDebuggerOfWaitCompletion(pThread)))
+            if (FAILED(hr = CreateBreakpointIntoNotifyDebuggerOfWaitCompletion(pThread)))
             {
-                return Status;
+                return hr;
             }
         }
         IfFailRet(trStepNotifyFuncBreakpoint->Activate(TRUE));
@@ -529,7 +529,7 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugThread *pThread)
 
     const std::scoped_lock lock_async(GetAsyncStepMutex());
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     std::unique_ptr<AsyncStep> &asyncStep = GetAsyncStep();
 
     // The state could be changed by another thread between the fast path check and the lock acquisition.
@@ -652,7 +652,7 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugThread *pThread)
 
         ToRelease<ICorDebugProcess> trProcess;
         IfFailRet(pThread->GetProcess(&trProcess));
-        if (FAILED(Status = SimpleStepper::DisableAll(trProcess)))
+        if (FAILED(hr = SimpleStepper::DisableAll(trProcess)))
         {
             // Not a fatal error for the async stepping routine itself: the yield breakpoint hit
             // already tells us that the step reached the await block.

@@ -14,7 +14,7 @@ namespace dncdbg::Walkers
 
 HRESULT WalkIndexers(ICorDebugType *pInputType, const WalkIndexersCallback &cb)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     pInputType->AddRef();
     ToRelease<ICorDebugType> trInputType(pInputType);
 
@@ -32,7 +32,7 @@ HRESULT WalkIndexers(ICorDebugType *pInputType, const WalkIndexersCallback &cb)
         ToRelease<IMetaDataImport> trMDImport;
         IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 
-        Status = MetadataEnumerations::ForEachProperty(trMDImport, currentTypeDef,
+        hr = MetadataEnumerations::ForEachProperty(trMDImport, currentTypeDef,
             [&](mdProperty propertyDef) -> HRESULT
             {
                 mdMethodDef mdGetter = mdMethodDefNil;
@@ -96,8 +96,8 @@ HRESULT WalkIndexers(ICorDebugType *pInputType, const WalkIndexersCallback &cb)
                 return cb(argElementTypes, getFunction);
             });
         // Note: The code above was moved out of IfFailRet() due to MSVC error C2121.
-        IfFailRet(Status);
-        if (Status == S_CAN_EXIT)
+        IfFailRet(hr);
+        if (hr == S_CAN_EXIT)
         {
             return S_CAN_EXIT;
         }

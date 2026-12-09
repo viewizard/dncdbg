@@ -134,7 +134,7 @@ HRESULT UnaryPlusExpression(const PrimitiveValue &inputValue, PrimitiveValue &ou
 HRESULT CalculateUnary(Parser::SyntaxKind kind, ICorDebugThread *pThread, ICorDebugValue *pInputValue,
                        ICorDebugValue **ppResultValue, std::string &output)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     PrimitiveValue inputValue;
     IfFailRet(GetPrimitiveData(pInputValue, inputValue));
 

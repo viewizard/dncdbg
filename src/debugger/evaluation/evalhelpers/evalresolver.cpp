@@ -25,7 +25,7 @@ HRESULT FollowNestedFindType(ICorDebugThread *pThread, const std::string &displa
                              const PDB::ImportsAndAliases &pdbImports,
                              const std::vector<std::string> &identifiers, ICorDebugType **ppResultType)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     std::vector<std::string> classIdentifiers = MetadataHelpers::SplitFQDisplayTypeName(displayTypeName);
 
@@ -76,7 +76,7 @@ HRESULT FollowIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICorD
                           FormatSpecifier specifier, ICorDebugValue **ppResult, std::string *pRealDisplayTypeName,
                           std::unique_ptr<Walkers::SetterData> *pResultSetterData)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // Note: when (nextIdentifier == identifiers.size()) and pValue is provided, the result is pValue itself,
     // so we are fine here.
@@ -188,7 +188,7 @@ HRESULT FollowNestedFindValue(ICorDebugThread *pThread, FrameLevel frameLevel, c
                               const PDB::ImportsAndAliases &pdbImports, ICorDebugValue **ppResult,
                               std::string *pRealDisplayTypeName, std::unique_ptr<Walkers::SetterData> *pResultSetterData)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     if (identifiers.empty())
     {
@@ -283,7 +283,7 @@ HRESULT ResolveIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICor
         return E_INVALIDARG;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     int nextIdentifier = 0;
     ToRelease<ICorDebugValue> trResolvedValue;
     ToRelease<ICorDebugValue> trThisValue;

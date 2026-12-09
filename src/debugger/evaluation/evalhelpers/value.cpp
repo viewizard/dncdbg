@@ -30,7 +30,7 @@ HRESULT DereferenceAndUnboxValue(ICorDebugValue *pValue, ICorDebugValue **ppOutp
 
     pValue->AddRef();
     ToRelease<ICorDebugValue> trCurrentValue(pValue);
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     while (true)
     {
@@ -74,7 +74,7 @@ HRESULT DereferenceAndUnboxValue(ICorDebugValue *pValue, ICorDebugValue **ppOutp
 
 HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, ICorDebugValue **ppHasValueValue)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugValue2> trValue2;
     IfFailRet(pValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2)));
     ToRelease<ICorDebugType> trType;
@@ -141,7 +141,7 @@ HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, 
 
 HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, bool &hasValue)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugValue> trHasValueValue;
     IfFailRet(GetNullableValue(pValue, ppValueValue, &trHasValueValue));
 
@@ -174,7 +174,7 @@ HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, 
 HRESULT GetDictionaryItemValue(ICorDebugThread *pThread, ICorDebugValue *pValue,
                                FormatSpecifier specifier, ICorDebugValue **ppItemValue)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     IfFailRet(Walkers::WalkMembers(pValue, pThread, FrameLevel{0}, false, specifier,
         [&](ICorDebugType *, bool isStatic, const std::string &name,
@@ -194,7 +194,7 @@ HRESULT GetDictionaryItemValue(ICorDebugThread *pThread, ICorDebugValue *pValue,
 
 HRESULT GetArrayElement(ICorDebugValue *pInputValue, std::vector<uint32_t> &indexes, ICorDebugValue **ppResultValue)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     if (indexes.empty())
     {

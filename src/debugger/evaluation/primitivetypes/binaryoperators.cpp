@@ -68,7 +68,7 @@ template <typename FloatOp, typename IntOp>
 HRESULT ArithmeticExpressionImpl(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue,
                                  std::string &output, std::string_view opName, FloatOp floatOp, IntOp intOp)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     if (std::holds_alternative<bool>(leftValue) || std::holds_alternative<bool>(rightValue) ||
         (std::holds_alternative<uint64_t>(leftValue) &&
@@ -83,7 +83,7 @@ HRESULT ArithmeticExpressionImpl(const PrimitiveValue &leftValue, const Primitiv
                  std::holds_alternative<int64_t>(leftValue))))
     {
         FillErrorOutput(opName, leftValue, rightValue, output);
-        Status = E_INVALIDARG;
+        hr = E_INVALIDARG;
     }
     else if (std::holds_alternative<double>(leftValue) || std::holds_alternative<double>(rightValue))
     {
@@ -118,7 +118,7 @@ HRESULT ArithmeticExpressionImpl(const PrimitiveValue &leftValue, const Primitiv
         outputValue.emplace<int32_t>(intOp(ConvertToNumeric<int32_t>(leftValue), ConvertToNumeric<int32_t>(rightValue)));
     }
 
-    return Status;
+    return hr;
 }
 
 HRESULT AddExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue, std::string &output)
@@ -161,7 +161,7 @@ template <typename ShiftOp>
 HRESULT ShiftExpressionImpl(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue,
                             std::string &output, std::string_view opName, ShiftOp shiftOp)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     if (std::holds_alternative<bool>(leftValue) || std::holds_alternative<bool>(rightValue) ||
         std::holds_alternative<double>(leftValue) || std::holds_alternative<double>(rightValue) ||
@@ -171,7 +171,7 @@ HRESULT ShiftExpressionImpl(const PrimitiveValue &leftValue, const PrimitiveValu
                                                     std::holds_alternative<int64_t>(rightValue))
     {
         FillErrorOutput(opName, leftValue, rightValue, output);
-        Status = E_INVALIDARG;
+        hr = E_INVALIDARG;
     }
     else if (std::holds_alternative<int64_t>(leftValue))
     {
@@ -190,7 +190,7 @@ HRESULT ShiftExpressionImpl(const PrimitiveValue &leftValue, const PrimitiveValu
         outputValue.emplace<int32_t>(shiftOp(ConvertToNumeric<int32_t>(leftValue), ConvertToNumeric<uint64_t>(rightValue) % maxShift4Byte));
     }
 
-    return Status;
+    return hr;
 }
 
 HRESULT LeftShiftExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue, std::string &output)
@@ -223,7 +223,7 @@ template <typename BoolOp, typename BitwiseOp>
 HRESULT BitwiseExpressionImpl(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue,
                               std::string &output, std::string_view opName, BoolOp boolOp, BitwiseOp bitwiseOp)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     if (std::holds_alternative<bool>(leftValue) && std::holds_alternative<bool>(rightValue))
     {
@@ -244,7 +244,7 @@ HRESULT BitwiseExpressionImpl(const PrimitiveValue &leftValue, const PrimitiveVa
                  std::holds_alternative<int64_t>(leftValue))))
     {
         FillErrorOutput(opName, leftValue, rightValue, output);
-        Status = E_INVALIDARG;
+        hr = E_INVALIDARG;
     }
     else if (std::holds_alternative<int64_t>(leftValue) || std::holds_alternative<int64_t>(rightValue) ||
              (std::holds_alternative<uint32_t>(leftValue) &&
@@ -271,7 +271,7 @@ HRESULT BitwiseExpressionImpl(const PrimitiveValue &leftValue, const PrimitiveVa
         outputValue.emplace<int32_t>(bitwiseOp(ConvertToNumeric<int32_t>(leftValue), ConvertToNumeric<int32_t>(rightValue)));
     }
 
-    return Status;
+    return hr;
 }
 
 HRESULT BitwiseAndExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue, std::string &output)
@@ -300,7 +300,7 @@ template <typename LogicalOp>
 HRESULT LogicalExpressionImpl(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue,
                               std::string &output, std::string_view opName, LogicalOp op)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     if (std::holds_alternative<bool>(leftValue) && std::holds_alternative<bool>(rightValue))
     {
@@ -309,15 +309,15 @@ HRESULT LogicalExpressionImpl(const PrimitiveValue &leftValue, const PrimitiveVa
     else if (std::holds_alternative<bool>(leftValue))
     {
         FillErrorOutput(opName, leftValue, rightValue, output);
-        Status = E_INVALIDARG;
+        hr = E_INVALIDARG;
     }
     else
     {
         FillConvertErrorOutput(leftValue, output);
-        Status = E_INVALIDARG;
+        hr = E_INVALIDARG;
     }
 
-    return Status;
+    return hr;
 }
 
 HRESULT LogicalAndExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue, std::string &output)
@@ -337,7 +337,7 @@ template <typename CompareOp>
 HRESULT EqualityExpressionImpl(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue,
                                std::string &output, std::string_view opName, CompareOp compareOp)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     if (std::holds_alternative<bool>(leftValue) && std::holds_alternative<bool>(rightValue))
     {
@@ -346,7 +346,7 @@ HRESULT EqualityExpressionImpl(const PrimitiveValue &leftValue, const PrimitiveV
     else if (std::holds_alternative<bool>(leftValue) || std::holds_alternative<bool>(rightValue))
     {
         FillErrorOutput(opName, leftValue, rightValue, output);
-        Status = E_INVALIDARG;
+        hr = E_INVALIDARG;
     }
     else if ((std::holds_alternative<uint64_t>(leftValue) &&
                 (std::holds_alternative<int8_t>(rightValue) ||
@@ -360,7 +360,7 @@ HRESULT EqualityExpressionImpl(const PrimitiveValue &leftValue, const PrimitiveV
                  std::holds_alternative<int64_t>(leftValue))))
     {
         FillAmbiguousErrorOutput(opName, leftValue, rightValue, output);
-        Status = E_INVALIDARG;
+        hr = E_INVALIDARG;
     }
     else if (std::holds_alternative<double>(leftValue) || std::holds_alternative<double>(rightValue))
     {
@@ -379,7 +379,7 @@ HRESULT EqualityExpressionImpl(const PrimitiveValue &leftValue, const PrimitiveV
         outputValue.emplace<bool>(compareOp(ConvertToNumeric<int64_t>(leftValue), ConvertToNumeric<int64_t>(rightValue)));
     }
 
-    return Status;
+    return hr;
 }
 
 HRESULT EqualsExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue, std::string &output)
@@ -399,12 +399,12 @@ template <typename CompareOp>
 HRESULT ComparisonExpressionImpl(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue,
                                  std::string &output, std::string_view opName, CompareOp compareOp)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     if (std::holds_alternative<bool>(leftValue) || std::holds_alternative<bool>(rightValue))
     {
         FillErrorOutput(opName, leftValue, rightValue, output);
-        Status = E_INVALIDARG;
+        hr = E_INVALIDARG;
     }
     else if ((std::holds_alternative<uint64_t>(leftValue) &&
                 (std::holds_alternative<int8_t>(rightValue) ||
@@ -418,7 +418,7 @@ HRESULT ComparisonExpressionImpl(const PrimitiveValue &leftValue, const Primitiv
                  std::holds_alternative<int64_t>(leftValue))))
     {
         FillAmbiguousErrorOutput(opName, leftValue, rightValue, output);
-        Status = E_INVALIDARG;
+        hr = E_INVALIDARG;
     }
     else if (std::holds_alternative<double>(leftValue) || std::holds_alternative<double>(rightValue))
     {
@@ -437,7 +437,7 @@ HRESULT ComparisonExpressionImpl(const PrimitiveValue &leftValue, const Primitiv
         outputValue.emplace<bool>(compareOp(ConvertToNumeric<int64_t>(leftValue), ConvertToNumeric<int64_t>(rightValue)));
     }
 
-    return Status;
+    return hr;
 }
 
 HRESULT LessThanExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue, std::string &output)
@@ -469,7 +469,7 @@ HRESULT GreaterThanOrEqualExpression(const PrimitiveValue &leftValue, const Prim
 HRESULT CalculateBinary(Parser::SyntaxKind kind, ICorDebugThread *pThread, ICorDebugValue *pInputValue1,
                         ICorDebugValue *pInputValue2, ICorDebugValue **ppResultValue, std::string &output)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     PrimitiveValue leftValue;
     IfFailRet(GetPrimitiveData(pInputValue1, leftValue));
     PrimitiveValue rightValue;

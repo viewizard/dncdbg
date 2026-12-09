@@ -477,25 +477,25 @@ HRESULT Continue(ICorDebugProcess *pProcess, ThreadId threadId, bool singleThrea
     // Note, we must set the debug state of every thread on each continue: a previous
     // single-thread continue/step may have left some threads in THREAD_SUSPEND, so the
     // all-thread case (singleThread == false) restores them to THREAD_RUN.
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // The target thread must exist for a single-thread continue: otherwise every thread is left in
     // THREAD_SUSPEND and the debuggee hangs without a chance to report a stop event.
     if (singleThread)
     {
         ToRelease<ICorDebugThread> trTargetThread;
-        if (FAILED(Status = pProcess->GetThread(static_cast<int>(threadId), &trTargetThread)))
+        if (FAILED(hr = pProcess->GetThread(static_cast<int>(threadId), &trTargetThread)))
         {
             stopEventInProcess = true;
-            return Status;
+            return hr;
         }
     }
 
     ToRelease<ICorDebugThreadEnum> trThreadEnum;
-    if (FAILED(Status = pProcess->EnumerateThreads(&trThreadEnum)))
+    if (FAILED(hr = pProcess->EnumerateThreads(&trThreadEnum)))
     {
         stopEventInProcess = true;
-        return Status;
+        return hr;
     }
     ULONG fetched = 0;
     ToRelease<ICorDebugThread> trThread;
@@ -504,20 +504,20 @@ HRESULT Continue(ICorDebugProcess *pProcess, ThreadId threadId, bool singleThrea
     while (SUCCEEDED(trThreadEnum->Next(1, &trThread, &fetched)) && fetched == 1)
     {
         DWORD tid = 0;
-        if (FAILED(Status = trThread->GetID(&tid)))
+        if (FAILED(hr = trThread->GetID(&tid)))
         {
             LOGW(log << "ICorDebugThread::GetID() call failed, target threadId=" << iThreadId);
             stopEventInProcess = true;
-            return Status;
+            return hr;
         }
         // Run the target thread; suspend all others only in the single-thread case.
         const CorDebugThreadState setState = iThreadId == static_cast<int>(tid) ? THREAD_RUN : state;
-        if (FAILED(Status = trThread->SetDebugState(setState)))
+        if (FAILED(hr = trThread->SetDebugState(setState)))
         {
             LOGW(log << "ICorDebugThread::SetDebugState() call failed, threadId=" << static_cast<int>(tid)
                      << ", target threadId=" << iThreadId);
             stopEventInProcess = true;
-            return Status;
+            return hr;
         }
         if (setState == THREAD_SUSPEND)
         {
@@ -547,7 +547,7 @@ HRESULT Pause(ICorDebugProcess *pProcess, ThreadId lastStoppedThread)
         return S_OK; // Already stopped.
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     // Note, if Stop() fails, no stop event will be emitted, so don't set stopEventInProcess to true in this case.
     IfFailRet(pProcess->Stop(0));
     stopEventInProcess = true;

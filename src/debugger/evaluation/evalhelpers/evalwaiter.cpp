@@ -26,7 +26,7 @@ namespace
 struct EvalResultData
 {
     ToRelease<ICorDebugValue> trEval;
-    HRESULT Status = E_FAIL;
+    HRESULT hr = E_FAIL;
 };
 
 struct evalResult_t
@@ -108,11 +108,11 @@ ICorDebugEval *FindEvalForThread(ICorDebugThread *pThread)
     return GetEvalResult()->threadId == threadId ? GetEvalResult()->pEval : nullptr;
 }
 
-std::future<std::unique_ptr<EvalResultData>> RunEval(HRESULT &Status,
-                                                       ICorDebugProcess *pProcess,
-                                                       ICorDebugThread *pThread,
-                                                       ICorDebugEval *pEval,
-                                                       const WaitEvalResultCallback &cbSetupEval)
+std::future<std::unique_ptr<EvalResultData>> RunEval(HRESULT &hr,
+                                                     ICorDebugProcess *pProcess,
+                                                     ICorDebugThread *pThread,
+                                                     ICorDebugEval *pEval,
+                                                     const WaitEvalResultCallback &cbSetupEval)
 {
     std::promise<std::unique_ptr<EvalResultData>> p;
     auto f = p.get_future();
@@ -130,14 +130,14 @@ std::future<std::unique_ptr<EvalResultData>> RunEval(HRESULT &Status,
 
     // We don't have an easy way to abort the eval setup in case of some error in the debugger API,
     // so try to set up the eval only if all is OK right before we run the process.
-    if (FAILED(Status = cbSetupEval(pEval)))
+    if (FAILED(hr = cbSetupEval(pEval)))
     {
-        LOGE(log << "Setup eval failed, " << FormatHexErrorCode(Status));
+        LOGE(log << "Setup eval failed, " << FormatHexErrorCode(hr));
         GetEvalResult().reset(nullptr);
     }
-    else if (FAILED(Status = pProcess->Continue(0)))
+    else if (FAILED(hr = pProcess->Continue(0)))
     {
-        LOGE(log << "Continue() failed, " << FormatHexErrorCode(Status));
+        LOGE(log << "Continue() failed, " << FormatHexErrorCode(hr));
         GetEvalResult().reset(nullptr);
     }
 
@@ -146,7 +146,7 @@ std::future<std::unique_ptr<EvalResultData>> RunEval(HRESULT &Status,
 
 HRESULT SetEnableCustomNotification(ICorDebugProcess *pProcess, BOOL fEnable)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugProcess3> trProcess3;
     IfFailRet(pProcess->QueryInterface(IID_ICorDebugProcess3, reinterpret_cast<void **>(&trProcess3)));
     return trProcess3->SetEnableCustomNotification(GetCrossThreadDependencyNotification(), fEnable);
@@ -162,7 +162,7 @@ HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult, 
     // During evaluation, user code could be executed implicitly, which could trigger callbacks such as breakpoints, exceptions, etc.
     // Make sure all managed callbacks ignore the standard logic during evaluation and don't pause/interrupt managed code execution.
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugProcess> trProcess;
     IfFailRet(pThread->GetProcess(&trProcess));
     if (trProcess == nullptr)
@@ -210,8 +210,8 @@ HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult, 
 
         try
         {
-            auto f = RunEval(Status, trProcess, pThread, trEval, cbSetupEval);
-            IfFailRet(Status);
+            auto f = RunEval(hr, trProcess, pThread, trEval, cbSetupEval);
+            IfFailRet(hr);
 
             if (!f.valid())
             {
@@ -261,7 +261,7 @@ HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult, 
             }
 
             auto evalResult = f.get();
-            IfFailRet(evalResult->Status);
+            IfFailRet(evalResult->hr);
 
             if (ppEvalResult == nullptr)
             {
@@ -269,7 +269,7 @@ HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult, 
             }
 
             *ppEvalResult = evalResult->trEval.Detach();
-            return evalResult->Status;
+            return evalResult->hr;
         }
         catch (const std::future_error &)
         {
@@ -281,29 +281,29 @@ HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult, 
 
     GetEvalCanceled() = false;
     GetEvalCrossThreadDependency() = false;
-    HRESULT ret = WaitResult();
+    hr = WaitResult();
 
     SetEnableCustomNotification(trProcess, FALSE);
 
-    if (ret == CORDBG_S_FUNC_EVAL_ABORTED)
+    if (hr == CORDBG_S_FUNC_EVAL_ABORTED)
     {
         if (GetEvalCrossThreadDependency())
         {
-            ret = CORDBG_E_CANT_CALL_ON_THIS_THREAD;
+            hr = CORDBG_E_CANT_CALL_ON_THIS_THREAD;
         }
         else
         {
-            ret = GetEvalCanceled() ? COR_E_OPERATIONCANCELED : COR_E_TIMEOUT;
+            hr = GetEvalCanceled() ? COR_E_OPERATIONCANCELED : COR_E_TIMEOUT;
         }
     }
     // In this case we have the same behavior as MS vsdbg and the MSVS C# debugger - in case it was aborted by timeout, show a proper error.
     else if (evalTimeOut)
     {
-        ret = (ret == E_UNEXPECTED) ? E_UNEXPECTED : COR_E_TIMEOUT;
+        hr = (hr == E_UNEXPECTED) ? E_UNEXPECTED : COR_E_TIMEOUT;
     }
 
     ChangeThreadsState(THREAD_RUN);
-    return ret;
+    return hr;
 }
 
 void NotifyEvalComplete(ICorDebugThread *pThread, ICorDebugEval *pEval)
@@ -322,7 +322,7 @@ void NotifyEvalComplete(ICorDebugThread *pThread, ICorDebugEval *pEval)
     if (pEval != nullptr)
     {
         // CORDBG_S_FUNC_EVAL_HAS_NO_RESULT: Some Func evals will lack a return value, such as those whose return type is void.
-        (*uniqueEvalResult).Status = pEval->GetResult(&(*uniqueEvalResult).trEval);
+        (*uniqueEvalResult).hr = pEval->GetResult(&(*uniqueEvalResult).trEval);
     }
 
     if (!GetEvalResult() || GetEvalResult()->threadId != threadId)
@@ -348,14 +348,14 @@ HRESULT ManagedCallbackCustomNotification(ICorDebugThread *pThread)
         return S_OK;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugEval2> trEval2;
-    if (FAILED(Status = pEval->Abort()) &&
-        (FAILED(Status = pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2))) ||
-         FAILED(Status = trEval2->RudeAbort())))
+    if (FAILED(hr = pEval->Abort()) &&
+        (FAILED(hr = pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2))) ||
+         FAILED(hr = trEval2->RudeAbort())))
     {
-        LOGE(log << "Can't abort evaluation in custom notification callback, " << FormatHexErrorCode(Status));
-        return Status;
+        LOGE(log << "Can't abort evaluation in custom notification callback, " << FormatHexErrorCode(hr));
+        return hr;
     }
 
     GetEvalCrossThreadDependency() = true;
@@ -364,7 +364,7 @@ HRESULT ManagedCallbackCustomNotification(ICorDebugThread *pThread)
 
 HRESULT SetupCrossThreadDependencyNotificationClass(ICorDebugModule *pModule)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<IMetaDataImport> trMDImport;
     IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 

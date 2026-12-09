@@ -167,7 +167,7 @@ HRESULT TrySetupAsyncEntryBreakpoint(ICorDebugModule *pModule, IMetaDataImport *
     // Note, the number in the "<Main>d__0" class name could be different.
     // Note, `Namespace.ClassName` could be different (see the `-main` compiler option).
     // Note, the `Namespace.ClassName.<Main>d__0` type has the same enclosing class as the `Namespace.ClassName.<Main>()` method.
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     mdMethodDef resultToken = mdMethodDefNil;
     IfFailRet(MetadataEnumerations::ForEachTypeDef(pMDImport,
         [&](mdTypeDef typeDef) -> HRESULT
@@ -229,7 +229,7 @@ HRESULT ManagedCallbackLoadModule(ICorDebugModule *pModule)
         return S_FALSE;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     mdMethodDef entryPointToken = GetEntryPointTokenFromFile(Modules::GetModuleFilePath(pModule));
     // Note, for some reason, in CoreCLR 6.0 System.Private.CoreLib.dll has token "0" as the entry point RVA.
     if (entryPointToken == mdMethodDefNil ||
@@ -283,11 +283,11 @@ HRESULT CheckBreakpointHit(ICorDebugBreakpoint *pBreakpoint)
         return S_FALSE;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugFunctionBreakpoint> trFunctionBreakpoint;
     IfFailRet(pBreakpoint->QueryInterface(IID_ICorDebugFunctionBreakpoint, reinterpret_cast<void **>(&trFunctionBreakpoint)));
     IfFailRet(BreakpointHelpers::IsSameFunctionBreakpoint(trFunctionBreakpoint, trEntryBreakpoint));
-    if (Status == S_FALSE)
+    if (hr == S_FALSE)
     {
         return S_FALSE;
     }

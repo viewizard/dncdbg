@@ -575,24 +575,24 @@ void InputCallback(IORedirect::StreamType type, gsl::span<char> text)
 
 HRESULT Startup(IUnknown *pUnknown)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<ICorDebug> trDebug;
     IfFailRet(pUnknown->QueryInterface(IID_ICorDebug, reinterpret_cast<void **>(&trDebug)));
 
     IfFailRet(trDebug->Initialize());
 
-    if (FAILED(Status = trDebug->SetManagedHandler(GetManagedCallback().get())))
+    if (FAILED(hr = trDebug->SetManagedHandler(GetManagedCallback().get())))
     {
         trDebug->Terminate();
-        return Status;
+        return hr;
     }
 
     ToRelease<ICorDebugProcess> trProcess;
-    if (FAILED(Status = trDebug->DebugActiveProcess(GetProcessId(), FALSE, &trProcess)))
+    if (FAILED(hr = trDebug->DebugActiveProcess(GetProcessId(), FALSE, &trProcess)))
     {
         trDebug->Terminate();
-        return Status;
+        return hr;
     }
 
     const std::unique_lock writeLock(GetDebugProcessMutex());
@@ -667,14 +667,14 @@ HRESULT CheckNoProcess()
 // transferred to the caller by CreateProcessForLaunch(), so it is closed even if the resume fails.
 HRESULT ResumeProcessAndCloseHandle(HANDLE resumeHandle)
 {
-    const HRESULT Status = GetDbgShim().GetResumeProcess()(resumeHandle);
+    const HRESULT hr = GetDbgShim().GetResumeProcess()(resumeHandle);
     GetDbgShim().GetCloseResumeHandle()(resumeHandle);
-    return Status;
+    return hr;
 }
 
 HRESULT LaunchProcess(const std::string &fileExec, const std::vector<std::string> &execArgs)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // Reset the startup callback error from a previous launch attempt, if any.
     GetStartupCallbackHR() = S_OK;
@@ -749,7 +749,7 @@ HRESULT LaunchProcess(const std::string &fileExec, const std::vector<std::string
 
     GetIORedirect().Exec([&]
         {
-            Status = GetDbgShim().GetCreateProcessForLaunch()(
+            hr = GetDbgShim().GetCreateProcessForLaunch()(
                 wCmdLine.data(),
                 TRUE, // Suspend process
                 outEnv.empty() ? nullptr : outEnv.data(),
@@ -757,9 +757,9 @@ HRESULT LaunchProcess(const std::string &fileExec, const std::vector<std::string
                 &GetProcessId(), &resumeHandle);
         });
 
-    if (FAILED(Status))
+    if (FAILED(hr))
     {
-        return Status;
+        return hr;
     }
 
     if (GetNoDebug())
@@ -814,7 +814,7 @@ HRESULT LaunchProcess(const std::string &fileExec, const std::vector<std::string
 
 HRESULT AttachToProcess()
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     // Reset the startup callback error from a previous attach attempt, if any.
     GetStartupCallbackHR() = S_OK;
@@ -855,7 +855,7 @@ void StopProcessActivity()
 
 HRESULT DetachFromProcess()
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     do
     {
@@ -871,16 +871,16 @@ HRESULT DetachFromProcess()
             // The process object is missing, while the process is still marked as attached:
             // an inconsistent state. Report the error, but clean up the debug session anyway,
             // so the debugger internal state cannot get stuck.
-            Status = E_FAIL;
+            hr = E_FAIL;
             break;
         }
 
         StopProcessActivity();
 
-        Status = GetTrProcess()->Detach();
-        if (FAILED(Status))
+        hr = GetTrProcess()->Detach();
+        if (FAILED(hr))
         {
-            LOGE(log << "Process detach failed: " << FormatHexErrorCode(Status));
+            LOGE(log << "Process detach failed: " << FormatHexErrorCode(hr));
         }
 
         GetProcessAttachedState() = ProcessAttachedState::Unattached; // Since we free process object anyway, reset process attached state.
@@ -888,12 +888,12 @@ HRESULT DetachFromProcess()
     while (false);
 
     CleanupDebugSession();
-    return Status;
+    return hr;
 }
 
 HRESULT TerminateProcess()
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     do
     {
@@ -909,27 +909,27 @@ HRESULT TerminateProcess()
             // The process object is missing, while the process is still marked as attached:
             // an inconsistent state. Report the error, but clean up the debug session anyway,
             // so the debugger internal state cannot get stuck.
-            Status = E_FAIL;
+            hr = E_FAIL;
             break;
         }
 
         StopProcessActivity();
 
-        if (FAILED(Status = GetTrProcess()->Terminate(0)))
+        if (FAILED(hr = GetTrProcess()->Terminate(0)))
         {
             // The debuggee may exit on its own concurrently with the terminate request (e.g. it
             // crashes on an unhandled exception). In this case Terminate() fails with
             // CORDBG_E_PROCESS_TERMINATED, while the ICorDebugManagedCallback::ExitProcess callback
             // still reports the exit, so the `exited` and `terminated` events are emitted anyway.
             // Since the process is already terminated, treat the request as succeeded.
-            if (Status == CORDBG_E_PROCESS_TERMINATED)
+            if (hr == CORDBG_E_PROCESS_TERMINATED)
             {
-                LOGW(log << "Process already terminated: " << FormatHexErrorCode(Status));
-                Status = S_OK;
+                LOGW(log << "Process already terminated: " << FormatHexErrorCode(hr));
+                hr = S_OK;
             }
             else
             {
-                LOGE(log << "Process terminate failed: " << FormatHexErrorCode(Status));
+                LOGE(log << "Process terminate failed: " << FormatHexErrorCode(hr));
             }
 
             GetProcessAttachedState() = ProcessAttachedState::Unattached; // Since we free process object anyway, reset process attached state.
@@ -954,7 +954,7 @@ HRESULT TerminateProcess()
     while (false);
 
     CleanupDebugSession();
-    return Status;
+    return hr;
 }
 
 void ReleaseICorDebug()
@@ -1013,7 +1013,7 @@ void Shutdown()
 
 HRESULT Attach(DWORD pid)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     IfFailRet(CheckNoProcess());
 
@@ -1032,7 +1032,7 @@ HRESULT Attach(DWORD pid)
 HRESULT Launch(const std::string &fileExec, bool noDebug, const std::vector<std::string> &execArgs,
                const std::map<std::string, std::string> &env, const std::string &cwd)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     IfFailRet(CheckNoProcess());
 
@@ -1088,7 +1088,7 @@ void CleanupDebugSession()
 
 HRESULT StartDebugSession()
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     IfFailRet(CheckNoProcess());
 
@@ -1192,15 +1192,15 @@ HRESULT Disconnect(DisconnectAction action)
 
     if (!terminate)
     {
-        const HRESULT Status = DetachFromProcess();
-        if (SUCCEEDED(Status))
+        const HRESULT hr = DetachFromProcess();
+        if (SUCCEEDED(hr))
         {
             DAP::EmitTerminatedEvent();
             // The detached process keeps running on its own; stop forwarding its output.
             GetIORedirect().Reset();
         }
 
-        return Status;
+        return hr;
     }
 
     return TerminateProcess();
@@ -1209,7 +1209,7 @@ HRESULT Disconnect(DisconnectAction action)
 HRESULT StepCommand(ThreadId threadId, StepType stepType, bool singleThread)
 {
     const std::shared_lock readLock(GetDebugProcessMutex());
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckDebugProcess());
 
     if (EvalWaiter::IsEvalRunning())
@@ -1233,23 +1233,23 @@ HRESULT StepCommand(ThreadId threadId, StepType stepType, bool singleThread)
     // when the process failed to resume. On failure, disable all steppers, since we set up
     // a step above but the process didn't actually resume.
     bool allThreadsContinued = true;
-    if (FAILED(Status = CallbacksQueue::Continue(GetTrProcess(), threadId, singleThread, allThreadsContinued)))
+    if (FAILED(hr = CallbacksQueue::Continue(GetTrProcess(), threadId, singleThread, allThreadsContinued)))
     {
         Steppers::DisableAll(GetTrProcess());
-        LOGE(log << "Continue failed: " << FormatHexErrorCode(Status));
+        LOGE(log << "Continue failed: " << FormatHexErrorCode(hr));
     }
     else
     {
         NotifyExecutionResumed(threadId, allThreadsContinued);
     }
 
-    return Status;
+    return hr;
 }
 
 HRESULT Continue(ThreadId threadId, bool singleThread, bool &allThreadsContinued)
 {
     const std::shared_lock readLock(GetDebugProcessMutex());
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckDebugProcess());
 
     if (EvalWaiter::IsEvalRunning())
@@ -1267,16 +1267,16 @@ HRESULT Continue(ThreadId threadId, bool singleThread, bool &allThreadsContinued
 
     // Note, the continued event is emitted only on success, so we don't report continuation
     // when the process failed to resume.
-    if (FAILED(Status = CallbacksQueue::Continue(GetTrProcess(), threadId, singleThread, allThreadsContinued)))
+    if (FAILED(hr = CallbacksQueue::Continue(GetTrProcess(), threadId, singleThread, allThreadsContinued)))
     {
-        LOGE(log << "Continue failed: " << FormatHexErrorCode(Status));
+        LOGE(log << "Continue failed: " << FormatHexErrorCode(hr));
     }
     else
     {
         NotifyExecutionResumed(threadId, allThreadsContinued);
     }
 
-    return Status;
+    return hr;
 }
 
 bool HaveProcess()
@@ -1310,7 +1310,7 @@ bool IsProcessRunning()
 HRESULT Pause(ThreadId lastStoppedThread)
 {
     const std::shared_lock readLock(GetDebugProcessMutex());
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckDebugProcess());
 
     return CallbacksQueue::Pause(GetTrProcess(), lastStoppedThread);
@@ -1329,7 +1329,7 @@ HRESULT GetThreads(std::vector<Thread> &threads)
 HRESULT GetExceptionInfo(ThreadId threadId, ExceptionInfo &exceptionInfo)
 {
     const std::shared_lock readLock(GetDebugProcessMutex());
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckDebugProcess());
 
     ToRelease<ICorDebugThread> trThread;
@@ -1360,7 +1360,7 @@ HRESULT GetStackTrace(ThreadId threadId, FrameLevel startFrame, unsigned maxFram
                       std::vector<StackFrame> &stackFrames)
 {
     const std::shared_lock readLock(GetDebugProcessMutex());
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckDebugProcess());
 
     ToRelease<ICorDebugThread> trThread;
@@ -1372,7 +1372,7 @@ HRESULT GetStackTrace(ThreadId threadId, FrameLevel startFrame, unsigned maxFram
 HRESULT GetVariables(uint32_t variablesReference, std::vector<Variable> &variables)
 {
     const std::shared_lock readLock(GetDebugProcessMutex());
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckDebugProcess());
 
     return Variables::GetVariables(GetTrProcess(), variablesReference, variables);
@@ -1381,7 +1381,7 @@ HRESULT GetVariables(uint32_t variablesReference, std::vector<Variable> &variabl
 HRESULT GetScopes(FrameId frameId, std::vector<Scope> &scopes)
 {
     const std::shared_lock readLock(GetDebugProcessMutex());
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckDebugProcess());
 
     return Variables::GetScopes(GetTrProcess(), frameId, scopes);
@@ -1390,7 +1390,7 @@ HRESULT GetScopes(FrameId frameId, std::vector<Scope> &scopes)
 HRESULT Evaluate(FrameId frameId, const std::string &expression, Variable &variable, std::string &output)
 {
     const std::shared_lock readLock(GetDebugProcessMutex());
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckDebugProcess());
 
     return Variables::Evaluate(GetTrProcess(), frameId, expression, variable, output);
@@ -1405,7 +1405,7 @@ HRESULT SetVariable(const std::string &name, const std::string &value, uint32_t 
                     std::string &output)
 {
     const std::shared_lock readLock(GetDebugProcessMutex());
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckDebugProcess());
 
     return Variables::SetVariable(GetTrProcess(), name, value, ref, output);
@@ -1415,7 +1415,7 @@ HRESULT SetExpression(FrameId frameId, const std::string &expression,
                       const std::string &value, std::string &output)
 {
     const std::shared_lock readLock(GetDebugProcessMutex());
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckDebugProcess());
 
     return Variables::SetExpression(GetTrProcess(), frameId, expression, value, output);
@@ -1450,7 +1450,7 @@ HRESULT GetGotoTarget(const Source &source, int32_t line, int32_t column, std::v
     std::vector<GotoTarget> publicTargets;
     GetIntTargets().clear();
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(Goto::GetTarget(source, line, column, publicTargets, GetIntTargets(), output));
 
     targets = std::move(publicTargets);
@@ -1472,7 +1472,7 @@ HRESULT Goto(ThreadId threadId, uint32_t targetId, std::string &output)
     }
 
     const std::shared_lock readLock(GetDebugProcessMutex());
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckDebugProcess());
 
     if (EvalWaiter::IsEvalRunning())
@@ -1551,7 +1551,7 @@ void SetSourceFileMap(std::map<std::string, std::string> &&map)
 HRESULT ReadMemory(const std::string &memoryReference, int32_t offset, uint32_t count,
                    std::string &address, std::vector<uint8_t> &data)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     data.clear();
 
@@ -1591,7 +1591,7 @@ HRESULT ReadMemory(const std::string &memoryReference, int32_t offset, uint32_t 
 
 HRESULT WriteMemory(const std::string &memoryReference, int32_t offset, const std::vector<uint8_t> &data)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     CORDB_ADDRESS addr = 0;
     IfFailRet(MetadataHelpers::StringToAddr(memoryReference, addr));

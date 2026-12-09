@@ -83,7 +83,7 @@ constexpr bool IsImplicitCastable()
 
 HRESULT ForceCastToUint(ICorDebugValue *pInputValue, uint32_t &number)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     BOOL isNull = FALSE;
     ToRelease<ICorDebugValue> trValue;
@@ -145,7 +145,7 @@ HRESULT ForceCastToUint(ICorDebugValue *pInputValue, uint32_t &number)
 // provided its value is non-negative (implicit constant expression conversions, ECMA-334).
 HRESULT ImplicitCastLiteral(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     CorElementType elemSrcType = ELEMENT_TYPE_MAX;
     IfFailRet(pSrcValue->GetType(&elemSrcType));
@@ -234,7 +234,7 @@ HRESULT ImplicitCastLiteral(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue
 
 HRESULT ImplicitCast(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     PrimitiveValue primSrcValue;
     IfFailRet(GetPrimitiveData(pSrcValue, primSrcValue));

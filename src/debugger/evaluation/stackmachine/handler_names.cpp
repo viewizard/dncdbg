@@ -28,7 +28,7 @@ HRESULT IdentifierName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &
 
 HRESULT GenericName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     const uint32_t argCount = opcode.count;
     std::string argString = opcode.str;
     std::vector<ToRelease<ICorDebugType>> trGenericValues;
@@ -39,8 +39,8 @@ HRESULT GenericName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &eva
         ToRelease<ICorDebugValue> trValue;
         ToRelease<ICorDebugType> trType;
         ToRelease<ICorDebugValue2> trValue2;
-        Status = GetFrontStackEntryValue(evalStack, ed, &trValue, nullptr, output);
-        if (Status == S_OK)
+        hr = GetFrontStackEntryValue(evalStack, ed, &trValue, nullptr, output);
+        if (hr == S_OK)
         {
             IfFailRet(trValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2)));
             IfFailRet(trValue2->GetExactType(&trType));
@@ -78,7 +78,7 @@ HRESULT MemberBindingExpression(const Parser::Opcode &/*opcode*/, std::list<Eval
         return S_OK;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ToRelease<ICorDebugValue> trValue;
     std::unique_ptr<Walkers::SetterData> setterData;
     IfFailRet(GetFrontStackEntryValue(evalStack, ed, &trValue, &setterData, output));

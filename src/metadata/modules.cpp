@@ -46,7 +46,7 @@ std::list<Module> &GetModuleList()
 
 HRESULT GetModuleMvid(ICorDebugModule *pModule, std::string &strMvid)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<IMetaDataImport> trMDImport;
     IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
@@ -131,10 +131,10 @@ void LoadModuleMetadata(ICorDebugModule *pModule, Module &module)
             // Try to disable optimization for all modules with debug info.
             trModule2->SetJITCompilerFlags(CORDEBUG_JIT_DISABLE_OPTIMIZATION);
 
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             // Note, JMC status should be set regardless of the JustMyCode setting value.
-            if (SUCCEEDED(Status = trModule2->SetJMCStatus(TRUE, 0, nullptr))) // If we can't enable JMC for module, there is no reason to
-                                                                               // disable JMC on module's types/methods.
+            if (SUCCEEDED(hr = trModule2->SetJMCStatus(TRUE, 0, nullptr))) // If we can't enable JMC for module, there is no reason to
+                                                                           // disable JMC on module's types/methods.
             {
                 module.isUserCode = true;
 
@@ -154,7 +154,7 @@ void LoadModuleMetadata(ICorDebugModule *pModule, Module &module)
                     DisableJMCByAttributes(pModule);
                 }
             }
-            else if (Status == CORDBG_E_CANT_SET_TO_JMC)
+            else if (hr == CORDBG_E_CANT_SET_TO_JMC)
             {
                 DAP::EmitOutputEvent({OutputCategory::StdErr,
                     "You are debugging a Release build of " + module.name + ". Disabling JIT "
@@ -215,7 +215,7 @@ Module &GetNewModuleRef()
 
 HRESULT RemoveModule(ICorDebugModule *pModule, Module &removedModule)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     std::string id;
     IfFailRet(GetModuleMvid(pModule, id));
 
@@ -264,7 +264,7 @@ void GetModules(int startModule, int moduleCount, std::vector<Module> &modules, 
 
 HRESULT ForEachModule(ICorDebugThread *pThread, ModuleCallback cb)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
 
     ToRelease<ICorDebugProcess> trProcess;
     IfFailRet(pThread->GetProcess(&trProcess));
@@ -291,23 +291,23 @@ HRESULT ForEachModule(ICorDebugThread *pThread, ModuleCallback cb)
         IfFailRet(trModuleEnum->Next(1, &trModule, &moduleFetched));
         IfFailRet(moduleFetched == 1 ? S_OK : E_FAIL);
 
-        if (FAILED(Status = cb(trModule)))
+        if (FAILED(hr = cb(trModule)))
         {
             break;
         }
-        else if (Status == S_CAN_EXIT)
+        else if (hr == S_CAN_EXIT)
         {
-            Status = S_OK;
+            hr = S_OK;
             break;
         }
     }
 
-    return Status;
+    return hr;
 }
 
 HRESULT GetModuleWithName(ICorDebugThread *pThread, const std::string &moduleFileName, ICorDebugModule **ppModule)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     *ppModule = nullptr;
 
     IfFailRet(ForEachModule(pThread,

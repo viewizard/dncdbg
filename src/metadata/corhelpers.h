@@ -35,7 +35,7 @@ inline HRESULT CheckBounds(PCCOR_SIGNATURE pSig, PCCOR_SIGNATURE pSigEnd)
 inline HRESULT CorSigUncompressSkipOneByte_EndPtr(PCCOR_SIGNATURE &pSig,
                                                   PCCOR_SIGNATURE  pSigEnd)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckBounds(pSig, pSigEnd));
 
     pSig++;
@@ -46,7 +46,7 @@ inline HRESULT CorSigUncompressCallingConv_EndPtr(PCCOR_SIGNATURE &pSig,
                                                   PCCOR_SIGNATURE  pSigEnd,
                                                   ULONG           &convOut)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckBounds(pSig, pSigEnd));
 
     // Read 'calling convention' flags as 1 byte
@@ -61,7 +61,7 @@ inline HRESULT CorSigUncompressData_EndPtr(PCCOR_SIGNATURE &pSig,
                                            PCCOR_SIGNATURE  pSigEnd,
                                            DWORD           &nDataOut)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckBounds(pSig, pSigEnd));
 
     // Fast path: any compressed value below 0x80 is stored as a single byte, which is the most
@@ -90,7 +90,7 @@ inline HRESULT CorSigUncompressElementType_EndPtr(PCCOR_SIGNATURE &pSig,
                                                   PCCOR_SIGNATURE  pSigEnd,
                                                   CorElementType  &typeOut)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckBounds(pSig, pSigEnd));
 
     // Read 'type' as 1 byte
@@ -105,7 +105,7 @@ inline HRESULT CorSigUncompressToken_EndPtr(PCCOR_SIGNATURE &pSig,
                                             PCCOR_SIGNATURE  pSigEnd,
                                             mdToken         &tkTokenOut)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckBounds(pSig, pSigEnd));
 
     // Compressed token cannot be bigger than 4 bytes
@@ -122,7 +122,7 @@ inline HRESULT CorSigUncompressSignedInt_EndPtr(PCCOR_SIGNATURE &pSig,
                                                 PCCOR_SIGNATURE  pSigEnd,
                                                 int             &intOut)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     IfFailRet(CheckBounds(pSig, pSigEnd));
 
     ULONG cbDataOutLength = 0;

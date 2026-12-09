@@ -77,7 +77,7 @@ void GetThreadNameInternal(ICorDebugThread *pThread, std::string &threadName)
         return;
     }
 
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     Walkers::WalkMembers(trThreadObject, pThread, FrameLevel{0}, false, FormatSpecifier::None,
         [&](ICorDebugType *, bool, const std::string &memberName,
             const Walkers::GetValueCallback &getValue, Walkers::SetterData *, std::string *) -> HRESULT
@@ -114,8 +114,8 @@ ThreadId GetId(ICorDebugThread *pThread)
     }
 
     DWORD threadId = 0; // invalid value for Win32
-    const HRESULT res = pThread->GetID(&threadId);
-    return SUCCEEDED(res) && threadId != 0 ? ThreadId{threadId} : ThreadId::Invalid;
+    const HRESULT hr = pThread->GetID(&threadId);
+    return SUCCEEDED(hr) && threadId != 0 ? ThreadId{threadId} : ThreadId::Invalid;
 }
 
 void SetLastStoppedThread(ICorDebugThread *pThread)

@@ -955,7 +955,7 @@ constexpr std::array<CommandEntry, 32> gCommands{{
             // The pending-queue logic in CommandLoop guarantees `configurationDone` has been processed at this point.
             assert(GetConfigurationDone());
 
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             const DWORD processId = arguments.value("processId", 0);
             if (processId == 0)
             {
@@ -974,7 +974,7 @@ constexpr std::array<CommandEntry, 32> gCommands{{
         }},
     {"breakpointLocations", [](const json &arguments, json &responseBody)
         {
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
 
             Source source;
             IfFailRet(ParseSourceJson(arguments.at("source"), 0, source));
@@ -1017,7 +1017,7 @@ constexpr std::array<CommandEntry, 32> gCommands{{
             const ThreadId threadId{static_cast<int>(arguments.at("threadId"))};
             const bool singleThread = arguments.value("singleThread", false);
 
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             bool allThreadsContinued = true;
             IfFailRet(ManagedDebugger::Continue(threadId, singleThread, allThreadsContinued));
 
@@ -1027,13 +1027,13 @@ constexpr std::array<CommandEntry, 32> gCommands{{
         }},
     {"detach", [](const json &/*arguments*/, json &/*responseBody*/)
         {
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             IfFailRet(ManagedDebugger::Disconnect(ManagedDebugger::DisconnectAction::Detach));
             return S_OK;
         }},
     {"disconnect", [](const json &arguments, json &/*responseBody*/)
         {
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             const auto terminateArgIter = arguments.find("terminateDebuggee");
             ManagedDebugger::DisconnectAction action = ManagedDebugger::DisconnectAction::Default;
             if (terminateArgIter != arguments.cend())
@@ -1061,20 +1061,20 @@ constexpr std::array<CommandEntry, 32> gCommands{{
                 return S_OK;
             }
 
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             Variable variable;
             std::string output;
-            if (FAILED(Status = ManagedDebugger::Evaluate(frameId, expression, variable, output)))
+            if (FAILED(hr = ManagedDebugger::Evaluate(frameId, expression, variable, output)))
             {
                 if (output.empty())
                 {
-                    responseBody.emplace("message", "error: " + FormatHexErrorCode(Status));
+                    responseBody.emplace("message", "error: " + FormatHexErrorCode(hr));
                 }
                 else
                 {
                     responseBody.emplace("message", std::move(output));
                 }
-                return Status;
+                return hr;
             }
 
             responseBody.emplace("result", std::move(variable.value));
@@ -1088,7 +1088,7 @@ constexpr std::array<CommandEntry, 32> gCommands{{
         }},
     {"exceptionInfo", [](const json &arguments, json &responseBody)
         {
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             const ThreadId threadId{static_cast<int>(arguments.at("threadId"))};
             ExceptionInfo exceptionInfo;
             IfFailRet(ManagedDebugger::GetExceptionInfo(threadId, exceptionInfo));
@@ -1104,21 +1104,21 @@ constexpr std::array<CommandEntry, 32> gCommands{{
             const ThreadId threadId{static_cast<int>(arguments.at("threadId"))};
             const uint32_t targetId = arguments.at("targetId");
 
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             std::string output;
-            if (FAILED(Status = ManagedDebugger::Goto(threadId, targetId, output)))
+            if (FAILED(hr = ManagedDebugger::Goto(threadId, targetId, output)))
             {
                 if (!output.empty())
                 {
                     responseBody.emplace("message", std::move(output));
                 }
-                return Status;
+                return hr;
             }
             return S_OK;
         }},
     {"gotoTargets", [](const json &arguments, json &responseBody)
         {
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
 
             Source source;
             IfFailRet(ParseSourceJson(arguments.at("source"), 0, source));
@@ -1130,13 +1130,13 @@ constexpr std::array<CommandEntry, 32> gCommands{{
 
             std::vector<GotoTarget> targets;
             std::string output;
-            if (FAILED(Status = ManagedDebugger::GetGotoTarget(source, line, column, targets, output)))
+            if (FAILED(hr = ManagedDebugger::GetGotoTarget(source, line, column, targets, output)))
             {
                 if (!output.empty())
                 {
                     responseBody.emplace("message", std::move(output));
                 }
-                return Status;
+                return hr;
             }
 
             responseBody.emplace("targets", std::move(targets));
@@ -1196,20 +1196,20 @@ constexpr std::array<CommandEntry, 32> gCommands{{
             // The pending-queue logic in CommandLoop guarantees `configurationDone` has been processed at this point.
             assert(GetConfigurationDone());
 
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             std::map<std::string, std::string> env = GetDebugSessionEnvironment(arguments);
             // Session options (including the session environment variables) must be applied before
             // the launch options, so the remote console server setup uses the port value set for the session.
             ParseAndApplyDebugSessionOptions(arguments, env);
 
             std::string output;
-            if (FAILED(Status = ParseAndApplyLaunchOptions(arguments, env, output)))
+            if (FAILED(hr = ParseAndApplyLaunchOptions(arguments, env, output)))
             {
                 if (!output.empty())
                 {
                     responseBody.emplace("message", std::move(output));
                 }
-                return Status;
+                return hr;
             }
 
             IfFailRet(ManagedDebugger::StartDebugSession());
@@ -1260,7 +1260,7 @@ constexpr std::array<CommandEntry, 32> gCommands{{
                 return E_INVALIDARG;
             }
 
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             std::string address;
             std::vector<uint8_t> data;
             IfFailRet(ManagedDebugger::ReadMemory(memoryReference, offset, static_cast<uint32_t>(count), address, data));
@@ -1288,7 +1288,7 @@ constexpr std::array<CommandEntry, 32> gCommands{{
                 return E_UNEXPECTED;
             }
 
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
 
             if (ManagedDebugger::HaveProcess())
             {
@@ -1320,13 +1320,13 @@ constexpr std::array<CommandEntry, 32> gCommands{{
                 else
                 {
                     std::string output;
-                    if (FAILED(Status = ParseAndApplyLaunchOptions(restartArguments, env, output)))
+                    if (FAILED(hr = ParseAndApplyLaunchOptions(restartArguments, env, output)))
                     {
                         if (!output.empty())
                         {
                             responseBody.emplace("message", std::move(output));
                         }
-                        return Status;
+                        return hr;
                     }
                 }
             }
@@ -1335,7 +1335,7 @@ constexpr std::array<CommandEntry, 32> gCommands{{
         }},
     {"scopes", [](const json &arguments, json &responseBody)
         {
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             std::vector<Scope> scopes;
             const FrameId frameId{static_cast<int>(arguments.at("frameId"))};
             IfFailRet(ManagedDebugger::GetScopes(frameId, scopes));
@@ -1345,7 +1345,7 @@ constexpr std::array<CommandEntry, 32> gCommands{{
         }},
     {"setBreakpoints", [](const json &arguments, json &responseBody)
         {
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
 
             std::vector<SourceBreakpoint> sourceBreakpoints;
             const json &breakpointsJson = arguments.at("breakpoints");
@@ -1487,7 +1487,7 @@ constexpr std::array<CommandEntry, 32> gCommands{{
                 }
             }
 
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             std::vector<Breakpoint> breakpoints;
             IfFailRet(ManagedDebugger::SetExceptionBreakpoints(exceptionBreakpoints, breakpoints));
 
@@ -1502,19 +1502,19 @@ constexpr std::array<CommandEntry, 32> gCommands{{
             const std::string &value = GetRequiredStringField(arguments, "value");
             const FrameId frameId = GetFrameIdFromArguments(arguments);
 
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             std::string output;
-            if (FAILED(Status = ManagedDebugger::SetExpression(frameId, expression, value, output)))
+            if (FAILED(hr = ManagedDebugger::SetExpression(frameId, expression, value, output)))
             {
                 if (output.empty())
                 {
-                    responseBody.emplace("message", "error: " + FormatHexErrorCode(Status));
+                    responseBody.emplace("message", "error: " + FormatHexErrorCode(hr));
                 }
                 else
                 {
                     responseBody.emplace("message", std::move(output));
                 }
-                return Status;
+                return hr;
             }
             // TODO: add `memoryReference`
             responseBody.emplace("value", std::move(output));
@@ -1522,7 +1522,7 @@ constexpr std::array<CommandEntry, 32> gCommands{{
         }},
     {"setFunctionBreakpoints", [](const json &arguments, json &responseBody)
         {
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
 
             std::vector<FunctionBreakpoint> functionBreakpoints;
             const json &breakpointsJson = arguments.at("breakpoints");
@@ -1575,7 +1575,7 @@ constexpr std::array<CommandEntry, 32> gCommands{{
             IfFailRet(ManagedDebugger::SetFunctionBreakpoints(functionBreakpoints, breakpoints));
 
             responseBody.emplace("breakpoints", std::move(breakpoints));
-            return Status;
+            return hr;
         }},
     {"setVariable", [](const json &arguments, json &responseBody)
         {
@@ -1583,12 +1583,12 @@ constexpr std::array<CommandEntry, 32> gCommands{{
             const std::string &value = GetRequiredStringField(arguments, "value");
             const int ref = arguments.at("variablesReference");
 
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             std::string output;
-            if (FAILED(Status = ManagedDebugger::SetVariable(name, value, ref, output)))
+            if (FAILED(hr = ManagedDebugger::SetVariable(name, value, ref, output)))
             {
                 responseBody.emplace("message", std::move(output));
-                return Status;
+                return hr;
             }
             // TODO: add `type` and `memoryReference`
             responseBody.emplace("value", std::move(output));
@@ -1596,7 +1596,7 @@ constexpr std::array<CommandEntry, 32> gCommands{{
         }},
     {"source", [](const json &arguments, json &responseBody)
         {
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
 
             // Note, per the DAP spec, `source` is optional, but `sourceReference` is required.
             // The `sourceReference` at the top level of the arguments is used when
@@ -1615,13 +1615,13 @@ constexpr std::array<CommandEntry, 32> gCommands{{
             }
 
             std::string sourceContent;
-            if (FAILED(Status = ManagedDebugger::GetSourceContent(source, sourceContent)))
+            if (FAILED(hr = ManagedDebugger::GetSourceContent(source, sourceContent)))
             {
                 if (!sourceContent.empty())
                 {
                     responseBody.emplace("message", std::move(sourceContent));
                 }
-                return Status;
+                return hr;
             }
 
             responseBody.emplace("content", std::move(sourceContent));
@@ -1629,7 +1629,7 @@ constexpr std::array<CommandEntry, 32> gCommands{{
         }},
     {"stackTrace", [](const json &arguments, json &responseBody)
         {
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
 
             const ThreadId threadId{static_cast<int>(arguments.at("threadId"))};
 
@@ -1663,13 +1663,13 @@ constexpr std::array<CommandEntry, 32> gCommands{{
         }},
     {"terminate", [](const json &/*arguments*/, json &/*responseBody*/)
         {
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             IfFailRet(ManagedDebugger::Disconnect(ManagedDebugger::DisconnectAction::Terminate));
             return S_OK;
         }},
     {"threads", [](const json &/*arguments*/, json &responseBody)
         {
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             std::vector<Thread> threads;
             IfFailRet(ManagedDebugger::GetThreads(threads));
 
@@ -1678,7 +1678,7 @@ constexpr std::array<CommandEntry, 32> gCommands{{
         }},
     {"variables", [](const json &arguments, json &responseBody)
         {
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             std::vector<Variable> variables;
             IfFailRet(ManagedDebugger::GetVariables(arguments.at("variablesReference"), variables));
 
@@ -1703,7 +1703,7 @@ constexpr std::array<CommandEntry, 32> gCommands{{
                 return E_FAIL;
             }
 
-            HRESULT Status = S_OK;
+            HRESULT hr = S_OK;
             IfFailRet(ManagedDebugger::WriteMemory(memoryReference, offset, data));
             return S_OK;
         }}}};

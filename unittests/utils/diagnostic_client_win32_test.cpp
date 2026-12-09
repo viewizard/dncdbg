@@ -227,13 +227,13 @@ HRESULT Resume(const ServerScript &script, std::string *receivedRequest = nullpt
         return RunServer(server, script);
     });
 
-    const HRESULT result = client::ResumeRuntime(kTestPid);
+    const HRESULT hr = client::ResumeRuntime(kTestPid);
     std::string request = pending.get();
     if (receivedRequest != nullptr)
     {
         *receivedRequest = std::move(request);
     }
-    return result;
+    return hr;
 }
 
 // ---------------------------------------------------------------------------

@@ -35,30 +35,30 @@ namespace detail
 template <typename Item, ULONG BatchSize, typename Owner, typename EnumFn, typename Callback>
 HRESULT ForEachEnum(Owner *pOwner, const EnumFn &enumFn, const Callback &cb)
 {
-    HRESULT Status = S_OK;
+    HRESULT hr = S_OK;
     ULONG count = 0;
     HCORENUM hEnum = nullptr;
     std::array<Item, BatchSize> items{};
     while (true)
     {
-        Status = enumFn(&hEnum, items.data(), BatchSize, &count);
-        if (FAILED(Status) || count == 0)
+        hr = enumFn(&hEnum, items.data(), BatchSize, &count);
+        if (FAILED(hr) || count == 0)
         {
             break;
         }
 
         for (ULONG i = 0; i < count; ++i)
         {
-            Status = cb(items.at(i));
-            if (FAILED(Status) || Status == S_CAN_EXIT)
+            hr = cb(items.at(i));
+            if (FAILED(hr) || hr == S_CAN_EXIT)
             {
                 pOwner->CloseEnum(hEnum);
-                return Status;
+                return hr;
             }
         }
     }
     pOwner->CloseEnum(hEnum);
-    return FAILED(Status) ? Status : S_OK;
+    return FAILED(hr) ? hr : S_OK;
 }
 
 } // namespace detail
