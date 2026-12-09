@@ -6,7 +6,8 @@ Upcoming changes compared to the previous version.
 
 #### Changed
 - Changed Diagnostic IPC timeouts from 30 seconds to 2 seconds.
-- Changed import and alias resolution for the current frame, literal constant creation and function call evaluation to reduce allocations and debugger calls.
+- Changed import and alias resolution for the current frame, literal constant creation, function call evaluation and nested type lookup to reduce allocations and debugger calls.
+- Changed identifier resolution to collect imports and aliases only when a type lookup is required.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
@@ -27,6 +28,7 @@ Upcoming changes compared to the previous version.
 - Fixed macOS and Linux Diagnostic IPC writes raising `SIGPIPE` on a closed connection.
 - Fixed macOS and Linux Diagnostic IPC accepting socket names with a leading zero in the PID.
 - Fixed Diagnostic IPC `ResumeRuntime()` reporting success for an error response with a non-failure HRESULT.
+- Fixed expression evaluation throwing `std::out_of_range` on an empty identifier list: `ResolveIdentifiers()` now fails with `E_INVALIDARG`.
 
 <br>
 <br>
