@@ -51,6 +51,30 @@ template <std::size_t Size>
     return entryIt != sortedNames.cend() && *entryIt == name;
 }
 
+// Checks that the entries are strictly ascending by name (ASCII order), as the binary search lookups require.
+// `getName` returns the name of an entry as `std::string_view`. Starting from an empty `previous`
+// also rejects an empty name.
+template <typename T, std::size_t Size, typename NameGetter>
+constexpr bool IsSortedByName(const std::array<T, Size> &entries, NameGetter getName)
+{
+    std::string_view previous;
+    for (const T &entry : entries)
+    {
+        const std::string_view name = getName(entry);
+        if (name <= previous)
+        {
+            return false;
+        }
+
+        previous = name;
+    }
+
+    return true;
+}
+
+static_assert(IsSortedByName(gExceptionFilters, [](const ExceptionFilterEntry &entry) { return entry.name; }),
+              "The exception filter table must be strictly sorted by name.");
+
 // ASCII whitespace test. It accepts the same characters as std::isspace() in the "C" locale, but it
 // does not depend on the locale of the debugger process.
 constexpr bool IsBlank(char ch)

@@ -1708,6 +1708,9 @@ constexpr std::array<CommandEntry, 32> gCommands{{
             return S_OK;
         }}}};
 
+static_assert(IsSortedByName(gCommands, [](const CommandEntry &entry) { return entry.name; }),
+              "The DAP command table must be strictly sorted by name.");
+
 } // unnamed namespace
 
 HRESULT HandleCommand(const std::string &command, const nlohmann::json &arguments, nlohmann::json &responseBody)

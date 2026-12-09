@@ -116,7 +116,7 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugAppDomain *pAppDomain, ICorDebugThrea
 HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason reason)
 {
     // From ECMA-335. Stored as non-owning views, so lookups do not allocate on the stepping hot path.
-    static constexpr std::array<WSTRING_VIEW, 47> g_operatorMethodNames
+    static constexpr std::array<WSTRING_VIEW, 47> operatorMethodNames
     {{
     // Cast operators
         W("op_Implicit"),
@@ -230,7 +230,7 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
             const WSTRING_VIEW methodNameView(szMethodName.data(), methodNameLength);
             if (methodNameView.substr(0, operatorMethodPrefix.size()) == operatorMethodPrefix)
             {
-                for (const WSTRING_VIEW &operatorName : g_operatorMethodNames)
+                for (const WSTRING_VIEW &operatorName : operatorMethodNames)
                 {
                     if (operatorName == methodNameView)
                     {

@@ -143,6 +143,13 @@ constexpr std::array<std::string_view, 11> gDebuggerSetupCommandSet{{
     "terminate"
 }};
 
+static_assert(IsSortedByName(gSyncCommandExecutionSet, [](std::string_view name) { return name; }),
+              "The sync command execution set must be strictly sorted by name.");
+static_assert(IsSortedByName(gCancelCommandQueueSet, [](std::string_view name) { return name; }),
+              "The cancel command queue set must be strictly sorted by name.");
+static_assert(IsSortedByName(gDebuggerSetupCommandSet, [](std::string_view name) { return name; }),
+              "The debugger setup command set must be strictly sorted by name.");
+
 std::string ReadData(std::istream &stream)
 {
     // Parse the header (only the content length) until an empty line.
