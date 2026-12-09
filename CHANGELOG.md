@@ -9,6 +9,7 @@ Upcoming changes compared to the previous version.
 - Changed import and alias resolution for the current frame, literal constant creation, function call evaluation and nested type lookup to reduce allocations and debugger calls.
 - Changed identifier resolution to collect imports and aliases only when a type lookup is required.
 - Changed `EvalWaiter` to use a condition variable instead of `std::promise`/`std::future`, removing heap allocations from every evaluation.
+- Changed `ParseFormatSpecifier()` to binary-search a sorted constexpr table instead of a static hash map, and to copy only the resolved expression.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.

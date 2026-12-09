@@ -7,6 +7,7 @@
 
 #include "types/types.h"
 #include <string>
+#include <string_view>
 
 namespace dncdbg::EvalFormatSpecifiers
 {
@@ -14,7 +15,7 @@ namespace dncdbg::EvalFormatSpecifiers
 // Parse the format specifier suffix (e.g. "expression,raw,h") from an expression to evaluate:
 // "expression" receives the expression without the format specifier suffix,
 // "specifier" receives the flags of all recognized format specifiers.
-void ParseFormatSpecifier(const std::string &expressionWithFormat, std::string &expression, FormatSpecifier &specifier);
+void ParseFormatSpecifier(std::string_view expressionWithFormat, std::string &expression, FormatSpecifier &specifier);
 
 } // namespace dncdbg::EvalFormatSpecifiers
 

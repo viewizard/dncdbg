@@ -3,41 +3,81 @@
 // See the LICENSE file in the project root for more information.
 
 #include "debugger/evaluation/evalhelpers/formatspecifier.h"
-#include <string_view>
-#include <unordered_map>
+#include <algorithm>
+#include <array>
+#include <cstddef>
 
 namespace dncdbg::EvalFormatSpecifiers
 {
 
-void ParseFormatSpecifier(const std::string &expressionWithFormat, std::string &expression, FormatSpecifier &specifier)
+namespace
 {
-    // Format specifiers
-    // https://learn.microsoft.com/en-us/visualstudio/debugger/format-specifiers-in-csharp?view=visualstudio
-    static const std::unordered_map<std::string_view, FormatSpecifier> formatMap{
-        {"ac",      FormatSpecifier::ForceEvaluation},
-        {"d",       FormatSpecifier::DecimalInteger},
-        {"h",       FormatSpecifier::HexadecimalInteger},
-        {"dynamic", FormatSpecifier::Dynamic},
-        {"nse",     FormatSpecifier::EvaluatesWithNoSideEffects},
-        {"nq",      FormatSpecifier::StringWithNoQuotes},
-        {"hidden",  FormatSpecifier::DisplaysHiddenMembers},
-        {"raw",     FormatSpecifier::DisplaysInRawMode},
-        {"results", FormatSpecifier::Results}
-    };
 
-    specifier = FormatSpecifier::None;
-    expression = expressionWithFormat;
+struct FormatSpecifierEntry
+{
+    std::string_view name;
+    FormatSpecifier specifier;
+};
 
-    // Find the last comma to isolate the potential specifier suffix.
-    size_t commaPos = expression.rfind(',');
+constexpr std::size_t formatSpecifierCount = 9;
 
-    while (commaPos != std::string::npos)
+// Format specifiers
+// https://learn.microsoft.com/en-us/visualstudio/debugger/format-specifiers-in-csharp?view=visualstudio
+// The table is sorted by `name`, so ParseFormatSpecifier() binary-searches it. This keeps the parse
+// free of hashing, heap allocations and the dynamic initialization of a lookup container.
+constexpr std::array<FormatSpecifierEntry, formatSpecifierCount> formatSpecifiers{{
+    {"ac",      FormatSpecifier::ForceEvaluation},
+    {"d",       FormatSpecifier::DecimalInteger},
+    {"dynamic", FormatSpecifier::Dynamic},
+    {"h",       FormatSpecifier::HexadecimalInteger},
+    {"hidden",  FormatSpecifier::DisplaysHiddenMembers},
+    {"nq",      FormatSpecifier::StringWithNoQuotes},
+    {"nse",     FormatSpecifier::EvaluatesWithNoSideEffects},
+    {"raw",     FormatSpecifier::DisplaysInRawMode},
+    {"results", FormatSpecifier::Results}
+}};
+
+// Checks at compile time that the table is strictly ascending by name, as std::lower_bound() requires.
+// Starting from an empty `previous` also rejects an empty name, which would otherwise let a trailing
+// comma, as in "expr,", match a table entry.
+constexpr bool IsFormatSpecifierTableSorted()
+{
+    std::string_view previous;
+    for (const FormatSpecifierEntry &entry : formatSpecifiers)
     {
-        // Extract the substring strictly after the comma.
-        const std::string_view tail = std::string_view(expression).substr(commaPos + 1);
+        if (entry.name <= previous)
+        {
+            return false;
+        }
 
-        const auto find = formatMap.find(tail);
-        if (find == formatMap.cend())
+        previous = entry.name;
+    }
+
+    return true;
+}
+
+static_assert(IsFormatSpecifierTableSorted(), "The format specifier table must be strictly sorted by name.");
+
+} // unnamed namespace
+
+void ParseFormatSpecifier(std::string_view expressionWithFormat, std::string &expression, FormatSpecifier &specifier)
+{
+    specifier = FormatSpecifier::None;
+
+    // `candidate` views the part of the input that is not resolved yet, so the suffixes are peeled off
+    // without building intermediate strings.
+    std::string_view candidate = expressionWithFormat;
+
+    for (std::size_t commaPos = candidate.rfind(','); commaPos != std::string_view::npos;
+         commaPos = candidate.rfind(','))
+    {
+        // The text strictly after the last comma is the candidate format specifier name.
+        const std::string_view name = candidate.substr(commaPos + 1);
+
+        const auto found = std::lower_bound(formatSpecifiers.cbegin(), formatSpecifiers.cend(), name,
+                                            [](const FormatSpecifierEntry &entry, std::string_view formatName)
+                                            { return entry.name < formatName; });
+        if (found == formatSpecifiers.cend() || found->name != name)
         {
             // Stop as soon as a comma-separated tail is not a known specifier:
             // the remaining text is the actual expression, which may legitimately
@@ -45,11 +85,12 @@ void ParseFormatSpecifier(const std::string &expressionWithFormat, std::string &
             break;
         }
 
-        specifier = specifier | find->second;
-        expression.resize(commaPos);
-
-        commaPos = expression.rfind(',');
+        specifier = specifier | found->specifier;
+        candidate = candidate.substr(0, commaPos);
     }
+
+    // Only the expression part is copied; the discarded suffix is never materialized.
+    expression.assign(candidate);
 }
 
 } // namespace dncdbg::EvalFormatSpecifiers
