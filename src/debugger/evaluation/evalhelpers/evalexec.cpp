@@ -14,11 +14,8 @@
 #include "debugger/valueprint.h"
 #include "metadata/helpers.h"
 #include "metadata/modules.h"
-#include "metadata/sigparse.h"
-#include "utils/hresult.h"
 #include "utils/utf.h"
 #include <algorithm>
-#include <array>
 #include <cassert>
 #include <cstring>
 #include <iterator>
@@ -31,6 +28,21 @@ namespace dncdbg::EvalExec
 
 namespace
 {
+
+// The in-memory System.Decimal layout (matches DotNetDecimal in expressionparser/helpers.cpp):
+// flags (uint32: scale in bits 16-23, sign in bit 31), hi, lo, mid.
+// The struct is used as a stack buffer to assemble the constant value without an intermediate copy.
+struct DecimalMemoryLayout
+{
+    uint32_t flags = 0;
+    uint32_t hi = 0;
+    uint32_t lo = 0;
+    uint32_t mid = 0;
+};
+static_assert(sizeof(DecimalMemoryLayout) == 4 * sizeof(uint32_t), "Unexpected System.Decimal memory layout.");
+
+// ToRelease wraps a single raw COM pointer, so an array of ToRelease can be passed to COM as an array of raw pointers.
+static_assert(sizeof(ToRelease<ICorDebugType>) == sizeof(ICorDebugType *), "ToRelease must wrap a single raw pointer.");
 
 std::mutex &GetTrSuppressFinalizeMutex()
 {
@@ -53,12 +65,21 @@ void EnumerateTypeParameters(ICorDebugType *pType, std::vector<ToRelease<ICorDeb
         return;
     }
 
-    ICorDebugType *pCurType = nullptr;
-    ULONG fetched = 0;
-    while (SUCCEEDED(trTypeEnum->Next(1, &pCurType, &fetched)) && fetched == 1)
+    ULONG count = 0;
+    if (FAILED(trTypeEnum->GetCount(&count)) || count == 0)
     {
-        trTypeParams.emplace_back(pCurType);
+        return;
     }
+
+    // Note, the count is known in advance, so the storage is allocated once and the type parameters are fetched
+    // into it in a single call. The ToRelease layout is verified by the static_assert above.
+    const size_t firstIndex = trTypeParams.size();
+    trTypeParams.resize(firstIndex + count);
+    ULONG fetched = 0;
+    trTypeEnum->Next(count, reinterpret_cast<ICorDebugType **>(trTypeParams.data() + firstIndex), &fetched);
+
+    // Drop the unfilled tail, if the enumeration returned fewer type parameters than reported.
+    trTypeParams.resize(firstIndex + fetched);
 }
 
 HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigConstant,
@@ -143,6 +164,8 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
         case ELEMENT_TYPE_ARRAY:
         case ELEMENT_TYPE_SZARRAY:
         {
+            // Note, ConvertMetadataToDisplayName() consumes the generic arguments from the span,
+            // so an owned copy of the arguments is required here.
             std::vector<std::string> argsStorage = sigConstant.args;
             gsl::span<std::string> args(argsStorage);
             realDisplayTypeName = MetadataHelpers::ConvertMetadataToDisplayName(sigElementType.metadataTypeName, &args);
@@ -158,8 +181,6 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
                 return E_NOTIMPL;
             }
 
-            const bool decimalConstant = (sigElementType.metadataTypeName == "System.Decimal");
-
             ToRelease<ICorDebugFrame> trFrame;
             IfFailRet(pThread->GetActiveFrame(&trFrame));
             if (trFrame == nullptr)
@@ -170,8 +191,6 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
             IfFailRet(trFrame->GetFunction(&trFunction));
             ToRelease<ICorDebugModule> trModule;
             IfFailRet(trFunction->GetModule(&trModule));
-            ToRelease<IMetaDataImport> trMDImport;
-            IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 
             ToRelease<ICorDebugClass> trClass;
             if (TypeFromToken(typeToken) == mdtTypeDef)
@@ -180,6 +199,9 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
             }
             else if (TypeFromToken(typeToken) == mdtTypeRef)
             {
+                ToRelease<IMetaDataImport> trMDImport;
+                IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
+
                 // Note, IMetaDataImport::GetTypeRefProps() returns a fully-qualified name.
                 ULONG nameSize = 0;
                 IfFailRet(trMDImport->GetTypeRefProps(typeToken, nullptr, nullptr, 0, &nameSize));
@@ -233,33 +255,29 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
                     return S_OK;
                 }));
 
-            BOOL isNull = FALSE;
+            if (trBoxedValue == nullptr)
+            {
+                return E_FAIL;
+            }
+
             ToRelease<ICorDebugValue> trValue;
-            IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(trBoxedValue, &trValue, &isNull));
+            IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(trBoxedValue, &trValue, nullptr));
 
             ToRelease<ICorDebugGenericValue> trGenericValue;
             IfFailRet(trValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
 
             // Note, for local constants Roslyn serializes System.Decimal in the
-            // DecimalConstantAttribute format (13 bytes: 1 scale byte + 3x uint32
-            // lo/mid/hi), not as the raw 16-byte in-memory struct (flags + hi + lo + mid).
+            // DecimalConstantAttribute format (13 bytes: 1 scale byte and three uint32 values lo, mid, hi),
+            // not as the raw 16-byte in-memory struct (flags, hi, lo, mid).
             const void *pSetValueData = pRawValue;
-            // System.Decimal in-memory size: 4 x uint32 (flags, hi, lo, mid).
-            static constexpr size_t decimalMemSize = 16;
-            std::array<uint8_t, decimalMemSize> decimalMem{};
-            if (valueInlineInSig && decimalConstant)
+            DecimalMemoryLayout decimalValue{};
+            if (valueInlineInSig && sigElementType.metadataTypeName == "System.Decimal")
             {
                 // DecimalConstantAttribute blob layout:
                 //   byte 0:     packed scale byte (sign in bit 7, scale in bits 0-6)
                 //   bytes 1-4:  lo  (uint32 LE)
                 //   bytes 5-8:  mid (uint32 LE)
                 //   bytes 9-12: hi  (uint32 LE)
-                // In-memory System.Decimal layout (matches DotNetDecimal):
-                //   flags (uint32): scale in bits 16-23, sign in bit 31
-                //   hi    (uint32)
-                //   lo    (uint32)
-                //   mid   (uint32)
-                // Scale-byte decoding (sign in bit 7, scale in bits 0-6).
                 static constexpr uint32_t scaleValueMask = 0x7F;
                 static constexpr uint32_t scaleSignMask = 0x80;
                 // Flags uint32 encoding (scale in bits 16-23, sign in bit 31).
@@ -269,33 +287,21 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
                 static constexpr size_t blobOffLo = 1;
                 static constexpr size_t blobOffMid = 5;
                 static constexpr size_t blobOffHi = 9;
-                // In-memory System.Decimal field byte offsets.
-                static constexpr size_t memOffFlags = 0;
-                static constexpr size_t memOffHi = 4;
-                static constexpr size_t memOffLo = 8;
-                static constexpr size_t memOffMid = 12;
 
                 const auto *blob = static_cast<const uint8_t *>(pRawValue);
                 const uint8_t scaleByte = blob[0];
                 const uint32_t scale = scaleByte & scaleValueMask;
                 const bool isNegative = (scaleByte & scaleSignMask) != 0;
-                uint32_t flags = (scale << flagsScaleShift);
+                // Fill in the in-memory layout directly: flags, hi, lo, mid.
+                decimalValue.flags = scale << flagsScaleShift;
                 if (isNegative)
                 {
-                    flags |= flagsSignBit;
+                    decimalValue.flags |= flagsSignBit;
                 }
-                uint32_t lo = 0;
-                uint32_t mid = 0;
-                uint32_t hi = 0;
-                std::memcpy(&lo, blob + blobOffLo, sizeof(uint32_t));
-                std::memcpy(&mid, blob + blobOffMid, sizeof(uint32_t));
-                std::memcpy(&hi, blob + blobOffHi, sizeof(uint32_t));
-                // Pack into the in-memory layout: flags, hi, lo, mid.
-                std::memcpy(decimalMem.data() + memOffFlags, &flags, sizeof(uint32_t));
-                std::memcpy(decimalMem.data() + memOffHi, &hi, sizeof(uint32_t));
-                std::memcpy(decimalMem.data() + memOffLo, &lo, sizeof(uint32_t));
-                std::memcpy(decimalMem.data() + memOffMid, &mid, sizeof(uint32_t));
-                pSetValueData = decimalMem.data();
+                std::memcpy(&decimalValue.lo, blob + blobOffLo, sizeof(uint32_t));
+                std::memcpy(&decimalValue.mid, blob + blobOffMid, sizeof(uint32_t));
+                std::memcpy(&decimalValue.hi, blob + blobOffHi, sizeof(uint32_t));
+                pSetValueData = &decimalValue;
             }
 
             IfFailRet(trGenericValue->SetValue(const_cast<void *>(pSetValueData))); // NOLINT(cppcoreguidelines-pro-type-const-cast)
@@ -320,8 +326,6 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
             IfFailRet(trFrame->GetFunction(&trFunction));
             ToRelease<ICorDebugModule> trModule;
             IfFailRet(trFunction->GetModule(&trModule));
-            ToRelease<IMetaDataImport> trMDImport;
-            IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 
             if (TypeFromToken(typeToken) == mdtTypeDef)
             {
@@ -329,6 +333,9 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
             }
             else if (TypeFromToken(typeToken) == mdtTypeRef)
             {
+                ToRelease<IMetaDataImport> trMDImport;
+                IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
+
                 // Note, IMetaDataImport::GetTypeRefProps() returns a fully-qualified name.
                 ULONG nameSize = 0;
                 IfFailRet(trMDImport->GetTypeRefProps(typeToken, nullptr, nullptr, 0, &nameSize));
@@ -338,6 +345,8 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
             }
             else if (TypeFromToken(typeToken) == mdtTypeSpec)
             {
+                // Note, ConvertMetadataToDisplayName() consumes the generic arguments from the span,
+                // so an owned copy of the arguments is required here.
                 std::vector<std::string> argsStorage = sigConstant.args;
                 gsl::span<std::string> args(argsStorage);
                 realDisplayTypeName = MetadataHelpers::ConvertMetadataToDisplayName(sigElementType.metadataTypeName, &args);
@@ -363,7 +372,7 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
             else
             {
                 const auto *strValue = reinterpret_cast<const WCHAR *>(pRawValue);
-                const ULONG strLen = rawValueLength / sizeof(WCHAR);
+                const auto strLen = static_cast<ULONG>(rawValueLength / sizeof(WCHAR));
                 IfFailRet(EvalWaiter::WaitEvalResult(pThread, ppLiteralValue,
                     [&](ICorDebugEval *pEval) -> HRESULT
                     {
@@ -432,21 +441,27 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
                     }
                 }
 
-                if (copySize > 0)
+                // Note, when the blob already holds the full value, it is passed to SetValue() as is, without a copy.
+                // Otherwise, the shorter blob is widened into a local buffer.
+                if (copySize != sizeof(uintptr_t))
                 {
-                    std::memcpy(&rawValue, pRawValue, copySize);
-                    if (elemType == ELEMENT_TYPE_I && copySize < sizeof(uintptr_t))
+                    if (copySize > 0)
                     {
-                        // Sign-extend the truncated value (e.g., a negative nint constant).
-                        const size_t signBitOffset = (copySize * std::numeric_limits<uint8_t>::digits) - 1;
-                        const uintptr_t signBit = static_cast<uintptr_t>(1) << signBitOffset;
-                        if ((rawValue & signBit) != 0)
+                        std::memcpy(&rawValue, pRawValue, copySize);
+                        if (elemType == ELEMENT_TYPE_I)
                         {
-                            rawValue |= ~(signBit - 1);
+                            // Sign-extend the truncated value (e.g., a negative nint constant).
+                            const size_t signBitOffset = (copySize * std::numeric_limits<uint8_t>::digits) - 1;
+                            const uintptr_t signBit = static_cast<uintptr_t>(1) << signBitOffset;
+                            if ((rawValue & signBit) != 0)
+                            {
+                                rawValue |= ~(signBit - 1);
+                            }
                         }
                     }
+                    // Note, rawValue stays zero when the blob size is unknown, so a zero-initialized value is created.
+                    pSetValueData = &rawValue;
                 }
-                pSetValueData = &rawValue;
 
                 if (elemType == ELEMENT_TYPE_I)
                 {
@@ -506,15 +521,21 @@ HRESULT CallFunction(ICorDebugThread *pThread, ICorDebugFunction *pFunc, ICorDeb
     {
         EnumerateTypeParameters(pArgType, trTypeParams);
     }
-    if (pTrMethodGenericTypes != nullptr)
+    if (pTrMethodGenericTypes != nullptr && !pTrMethodGenericTypes->empty())
     {
-        trTypeParams.reserve(trTypeParams.size() + (*pTrMethodGenericTypes).size());
-        std::transform((*pTrMethodGenericTypes).begin(), (*pTrMethodGenericTypes).end(),
-                       std::back_inserter(trTypeParams), [](auto &entry)
-                       {
-                           return ToRelease<ICorDebugType>(entry.Detach());
-                       });
-        (*pTrMethodGenericTypes).clear();
+        if (trTypeParams.empty())
+        {
+            // Note, take over the whole storage, since ToRelease is move-only.
+            trTypeParams = std::move(*pTrMethodGenericTypes);
+        }
+        else
+        {
+            // Note, move the entries in bulk, since ToRelease is move-only.
+            trTypeParams.insert(trTypeParams.end(),
+                                std::make_move_iterator(pTrMethodGenericTypes->begin()),
+                                std::make_move_iterator(pTrMethodGenericTypes->end()));
+        }
+        pTrMethodGenericTypes->clear();
     }
 
     return EvalWaiter::WaitEvalResult(pThread, ppEvalResult,
@@ -572,6 +593,12 @@ HRESULT CallOverriddenToString(ICorDebugThread *pThread, ICorDebugValue *pInputV
     ToRelease<ICorDebugValue> trRefValue;
     IfFailRet(CallFunction(pThread, trFunc, trInputType.GetPtr(), nullptr, &pInputValue,
                            1, specifier, &trRefValue));
+
+    if (trRefValue == nullptr)
+    {
+        return E_FAIL;
+    }
+
     ToRelease<ICorDebugValue> trValue;
     IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(trRefValue, &trValue, nullptr));
     return PrintStringValue(trValue, output);
@@ -734,7 +761,7 @@ HRESULT CreateLiteralFieldValue(ICorDebugThread *pThread, const SigConstant &sig
         // pcchValue [out] The size in chars of ppValue, or zero if no string exists.
         // In case of ELEMENT_TYPE_STRING this is the length in WCHARs, so convert it to a length in bytes
         // since CreateLiteralValueImpl() relies on this.
-        rawValueLength = rawValueLength * sizeof(WCHAR);
+        rawValueLength = static_cast<ULONG>(rawValueLength * sizeof(WCHAR));
     }
 
     return CreateLiteralValueImpl(pThread, sigConstant, pRawValue, rawValueLength, ppLiteralValue, realDisplayTypeName);
@@ -909,7 +936,7 @@ HRESULT CreateStaticFieldDefaultValue(ICorDebugThread *pThread, const SigElement
 
 HRESULT CreateString(ICorDebugThread *pThread, const std::string &value, ICorDebugValue **ppNewString)
 {
-    auto value16t = to_utf16(value);
+    const auto value16t = to_utf16(value);
     return EvalWaiter::WaitEvalResult(pThread, ppNewString,
         [&](ICorDebugEval *pEval) -> HRESULT
         {
@@ -938,6 +965,11 @@ HRESULT CreateValueType(ICorDebugThread *pThread, ICorDebugClass *pValueTypeClas
     if (valueData == nullptr)
     {
         return S_OK;
+    }
+
+    if (*ppValue == nullptr)
+    {
+        return E_FAIL;
     }
 
     ToRelease<ICorDebugValue> trEditableValue;
