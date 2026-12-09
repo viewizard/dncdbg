@@ -9,13 +9,62 @@
 #include "utils/hresult.h"
 #include "utils/torelease.h"
 #include <gsl/span>
-#include <string>
 
 namespace dncdbg::EvalDebugInfoHelpers
 {
 
+namespace
+{
+
+// Applies the fully-qualified "display" name to every entry of the given imports list.
+// `argsStorage` is a scratch buffer for the generic type arguments resolved from TypeSpec signatures.
+// ParseElementType() appends the arguments of the parsed entry to it, so the buffer is cleared before
+// every entry, while its capacity is reused between entries and between both import lists.
+void ApplyTokenDisplayNames(IMetaDataImport *pMDImport, std::vector<PDB::Imports> &imports,
+                            std::vector<std::string> &argsStorage)
+{
+    // Scratch objects shared by all entries, so they are not re-created for every entry.
+    gsl::span<std::string> args;
+    SigElementType sigType;
+
+    for (auto &entry : imports)
+    {
+        // For TypeSpec tokens, pre-resolve the generic type arguments from the signature
+        // so that GetFQDisplayNameForToken() can substitute them into the display name.
+        gsl::span<std::string> *pArgs = nullptr;
+        if (TypeFromToken(entry.token) == mdtTypeSpec)
+        {
+            PCCOR_SIGNATURE pSig = nullptr;
+            ULONG cbSig = 0;
+            argsStorage.clear();
+            // Reset the fields left over from the previous entry.
+            sigType.Clear();
+            // The element type name isn't needed here, only the generic type arguments collected by the parser.
+            if (FAILED(pMDImport->GetTypeSpecFromToken(entry.token, &pSig, &cbSig)) ||
+                FAILED(ParseElementType(pMDImport, pSig, pSig + cbSig, 0, sigType, &argsStorage, false)))
+            {
+                // Skip entries whose TypeSpec signature cannot be parsed.
+                continue;
+            }
+            args = gsl::span<std::string>(argsStorage);
+            pArgs = &args;
+        }
+
+        // Entries whose target type cannot be resolved keep an empty (or partial) display name.
+        MetadataHelpers::GetFQDisplayNameForToken(entry.token, pMDImport, entry.displayName, pArgs);
+    }
+}
+
+} // unnamed namespace
+
 void GetImportsAndAliases(ICorDebugThread *pThread, FrameLevel frameLevel, PDB::ImportsAndAliases &pdbImports)
 {
+    pdbImports.clear();
+
+    // Scratch buffer for the generic type arguments, shared by both import lists processed below.
+    // It stays empty (and therefore unallocated) unless there are TypeSpec imports to resolve.
+    std::vector<std::string> argsStorage;
+
     const auto getImportsAndAliases = [&]() -> HRESULT
     {
         HRESULT Status = S_OK;
@@ -47,69 +96,44 @@ void GetImportsAndAliases(ICorDebugThread *pThread, FrameLevel frameLevel, PDB::
             return E_FAIL;
         }
 
+        IfFailRet(DebugInfo::GetImportsAndAliases(trModule, methodDef, currentIlOffset, pdbImports));
+
+        const auto importType = pdbImports.find(PDB::ImportsKind::ImportType);
+        const auto aliasType = pdbImports.find(PDB::ImportsKind::AliasType);
+        const bool hasImportTypes = (importType != pdbImports.cend()) && !importType->second.empty();
+        const bool hasAliasTypes = (aliasType != pdbImports.cend()) && !aliasType->second.empty();
+
+        // Only ImportType and AliasType entries reference type tokens that need a display name. Other imports
+        // (namespaces are the common case) are already complete, so the comparatively heavy
+        // GetMetaDataInterface() call is skipped when there are no such entries to resolve.
+        if (!hasImportTypes && !hasAliasTypes)
+        {
+            return S_OK;
+        }
+
         ToRelease<IMetaDataImport> trMDImport;
         IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 
-        IfFailRet(DebugInfo::GetImportsAndAliases(trModule, methodDef, currentIlOffset, pdbImports));
-
-        const auto applyTokenName = [&trMDImport](std::vector<PDB::Imports> &alias) -> HRESULT
+        if (hasImportTypes)
         {
-            for (auto &entry : alias)
-            {
-                // For TypeSpec tokens, pre-resolve the generic type arguments from the signature
-                // so that GetFQDisplayNameForToken() can substitute them into the display name.
-                std::vector<std::string> argsStorage;
-                gsl::span<std::string> args;
-                gsl::span<std::string> *pArgs = nullptr;
-                if (TypeFromToken(entry.token) == mdtTypeSpec)
-                {
-                    PCCOR_SIGNATURE pSig = nullptr;
-                    ULONG cbSig = 0;
-                    SigElementType sigType;
-                    if (FAILED(trMDImport->GetTypeSpecFromToken(entry.token, &pSig, &cbSig)) ||
-                        FAILED(ParseElementType(trMDImport, pSig, pSig + cbSig, 0, sigType, &argsStorage, true)))
-                    {
-                        // Skip entries whose TypeSpec signature cannot be parsed.
-                        continue;
-                    }
-                    args = gsl::span<std::string>(argsStorage);
-                    pArgs = &args;
-                }
-
-                if (FAILED(MetadataHelpers::GetFQDisplayNameForToken(entry.token, trMDImport, entry.displayName, pArgs)))
-                {
-                    // Skip entries whose target type cannot be resolved.
-                    continue;
-                }
-            }
-
-            return S_OK;
-        };
-
-        const auto importType = pdbImports.find(PDB::ImportsKind::ImportType);
-        if (importType != pdbImports.cend())
-        {
-            applyTokenName(importType->second);
+            ApplyTokenDisplayNames(trMDImport, importType->second, argsStorage);
         }
 
-        const auto aliasType = pdbImports.find(PDB::ImportsKind::AliasType);
-        if (aliasType != pdbImports.cend())
+        if (hasAliasTypes)
         {
-            applyTokenName(aliasType->second);
+            ApplyTokenDisplayNames(trMDImport, aliasType->second, argsStorage);
         }
 
         return S_OK;
     };
 
-    pdbImports.clear();
     getImportsAndAliases();
 
     // In case of failure (or no debug info for this code), add the default "System" namespace.
     auto &importNamespace = pdbImports[PDB::ImportsKind::ImportNamespace];
     if (importNamespace.empty())
     {
-        importNamespace.emplace_back();
-        importNamespace.back().targetNamespace = "System";
+        importNamespace.emplace_back().targetNamespace = "System";
     }
 }
 

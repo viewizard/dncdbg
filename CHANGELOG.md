@@ -6,6 +6,7 @@ Upcoming changes compared to the previous version.
 
 #### Changed
 - Changed Diagnostic IPC timeouts from 30 seconds to 2 seconds.
+- Changed import and alias resolution for the current frame to reduce allocations and debugger calls.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
