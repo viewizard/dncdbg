@@ -14,38 +14,53 @@
 #include "utils/hresult.h"
 #include "utils/utf.h"
 #include <array>
-#include <vector>
+#include <cstddef>
 
 namespace dncdbg::MetadataName
 {
 
-// Reads a metadata name into `nameUtf8`. `readFn(WCHAR *buf, ULONG size, ULONG *pNeeded)` must call the metadata API
-// with the given buffer and size, and report the required length (including the null terminator) through `pNeeded`.
+// Reads a metadata name and passes it to `consume(const WCHAR *name, std::size_t length)`, where `length` does not
+// include the null terminator. `readFn(WCHAR *buf, ULONG size, ULONG *pNeeded)` must call the metadata API with the
+// given buffer and size, and report the required length (including the null terminator) through `pNeeded`.
 // Most names fit into the stack buffer, so the common case needs a single metadata call and no heap allocation.
 // A longer name is read once more into a heap buffer of the exact size.
-template <typename ReadFn>
-HRESULT ReadUtf8(const ReadFn &readFn, std::string &nameUtf8)
+template <typename ReadFn, typename ConsumeFn>
+HRESULT ReadName(const ReadFn &readFn, const ConsumeFn &consume)
 {
     static constexpr ULONG stackNameChars = 128;
 
-    HRESULT hr = S_OK;
     std::array<WCHAR, stackNameChars> stackName{};
     ULONG nameLen = 0; // Length including the null terminator.
-    hr = readFn(stackName.data(), stackNameChars, &nameLen);
+    HRESULT hr = readFn(stackName.data(), stackNameChars, &nameLen);
     if (nameLen <= stackNameChars)
     {
         if (FAILED(hr))
         {
             return hr;
         }
-        nameUtf8 = to_utf8(stackName.data());
+        // The reported length includes the null terminator, which is not part of the name.
+        consume(stackName.data(), nameLen > 0 ? nameLen - 1 : 0);
         return S_OK;
     }
 
-    std::vector<WCHAR> heapName(nameLen, '\0');
+    WSTRING heapName(nameLen, '\0');
     IfFailRet(readFn(heapName.data(), nameLen, nullptr));
-    nameUtf8 = to_utf8(heapName.data());
+    consume(heapName.data(), nameLen - 1);
     return S_OK;
+}
+
+// Reads a metadata name into `nameUtf8`. See ReadName() for the `readFn` requirements.
+template <typename ReadFn>
+HRESULT ReadUtf8(const ReadFn &readFn, std::string &nameUtf8)
+{
+    return ReadName(readFn, [&nameUtf8](const WCHAR *name, std::size_t /*length*/) { nameUtf8 = to_utf8(name); });
+}
+
+// Reads a metadata name into `name`, keeping the native UTF-16 representation. See ReadName() for the `readFn` requirements.
+template <typename ReadFn>
+HRESULT ReadWString(const ReadFn &readFn, WSTRING &name)
+{
+    return ReadName(readFn, [&name](const WCHAR *nameChars, std::size_t length) { name.assign(nameChars, length); });
 }
 
 } // namespace dncdbg::MetadataName

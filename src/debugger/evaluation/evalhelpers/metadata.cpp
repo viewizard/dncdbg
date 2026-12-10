@@ -14,14 +14,16 @@
 #include "metadata/modules.h"
 #include "utils/hresult.h"
 #include "utils/torelease.h"
+#include <algorithm>
+#include <array>
 #include <cassert>
 #include <gsl/span>
+#include <iterator>
 #include <limits>
-#include <map>
-#include <set>
-#include <sstream>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 namespace dncdbg::EvalMetadataHelpers
 {
@@ -30,9 +32,9 @@ namespace
 {
 
 // Helper function to create a parameterized type from a class token.
+// `genericTypes` contains borrowed pointers, which must stay valid for the duration of the call.
 HRESULT CreateParameterizedType(ICorDebugModule *pTypeModule, mdTypeDef typeToken,
-                                std::vector<ToRelease<ICorDebugType>> &trTypes,
-                                ICorDebugType **ppType)
+                                std::vector<ICorDebugType *> &genericTypes, ICorDebugType **ppType)
 {
     HRESULT hr = S_OK;
 
@@ -48,18 +50,18 @@ HRESULT CreateParameterizedType(ICorDebugModule *pTypeModule, mdTypeDef typeToke
     mdToken tkExtends = mdTokenNil;
     IfFailRet(trMDImport->GetTypeDefProps(typeToken, nullptr, 0, nullptr, nullptr, &tkExtends));
 
-    std::string displayTypeName;
-    IfFailRet(MetadataHelpers::GetFQDisplayNameForToken(tkExtends, trMDImport, displayTypeName, nullptr));
+    std::string metadataTypeName;
+    IfFailRet(MetadataHelpers::GetFQMDTypeNameByToken(tkExtends, trMDImport, metadataTypeName));
 
-    const bool isValueType = displayTypeName == "System.ValueType" || displayTypeName == "System.Enum";
+    const bool isValueType = metadataTypeName == "System.ValueType" || metadataTypeName == "System.Enum";
     const CorElementType elemType = isValueType ? ELEMENT_TYPE_VALUETYPE : ELEMENT_TYPE_CLASS;
 
 #ifdef BIT64
-    assert(trTypes.size() <= static_cast<size_t>(std::numeric_limits<uint32_t>::max()));
+    assert(genericTypes.size() <= static_cast<size_t>(std::numeric_limits<uint32_t>::max()));
 #endif
     ToRelease<ICorDebugType> trType;
-    IfFailRet(trClass2->GetParameterizedType(elemType, static_cast<uint32_t>(trTypes.size()),
-                                             reinterpret_cast<ICorDebugType **>(trTypes.data()), &trType));
+    IfFailRet(trClass2->GetParameterizedType(elemType, static_cast<uint32_t>(genericTypes.size()),
+                                             genericTypes.data(), &trType));
 
     *ppType = trType.Detach();
     return S_OK;
@@ -68,11 +70,19 @@ HRESULT CreateParameterizedType(ICorDebugModule *pTypeModule, mdTypeDef typeToke
 std::vector<std::string> GatherGenericFQDisplayParameters(const std::vector<std::string> &identifiers, int indexEnd)
 {
     std::vector<std::string> result;
+    if (indexEnd > 0)
+    {
+        result.reserve(static_cast<std::size_t>(indexEnd));
+    }
+
+    // The "metadata" name is only needed as an output of the conversion, so its buffer is reused for every identifier.
+    std::string metadataTypeName;
     for (int i = 0; i < indexEnd; i++)
     {
-        std::string metadataTypeName;
-        const std::vector<std::string> genericFQDisplayTypeNames = MetadataHelpers::ConvertDisplayToMetadataName(identifiers.at(i), metadataTypeName);
-        result.insert(result.end(), genericFQDisplayTypeNames.cbegin(), genericFQDisplayTypeNames.cend());
+        std::vector<std::string> genericFQDisplayTypeNames =
+            MetadataHelpers::ConvertDisplayToMetadataName(identifiers.at(i), metadataTypeName);
+        result.insert(result.end(), std::make_move_iterator(genericFQDisplayTypeNames.begin()),
+                      std::make_move_iterator(genericFQDisplayTypeNames.end()));
     }
     return result;
 }
@@ -142,14 +152,30 @@ void ApplyTypeAlias(std::vector<std::string> &identifiers, int nextIdentifier, c
     }
 }
 
-mdTypeDef GetTypeTokenForName(IMetaDataImport *pMDImport, mdTypeDef tkEnclosingClass, const std::string &name)
+mdTypeDef GetTypeTokenForName(IMetaDataImport *pMDImport, mdTypeDef tkEnclosingClass, const WCHAR *name)
 {
     mdTypeDef typeToken = mdTypeDefNil;
-    pMDImport->FindTypeDefByName(to_utf16(name).c_str(), tkEnclosingClass, &typeToken);
+    pMDImport->FindTypeDefByName(name, tkEnclosingClass, &typeToken);
     return typeToken;
 }
 
-HRESULT FindTypeInModule(ICorDebugModule *pModule, const std::vector<std::string> &identifiers,
+// Converts the "display" identifiers into the UTF-16 "metadata" names. The conversion is done once per lookup,
+// so the same names are reused for every module instead of being converted again for each of them.
+std::vector<WSTRING> ToMetadataIdentifiers(const std::vector<std::string> &identifiers)
+{
+    std::vector<WSTRING> metadataIdentifiers;
+    metadataIdentifiers.reserve(identifiers.size());
+
+    std::string metadataName;
+    for (const auto &identifier : identifiers)
+    {
+        MetadataHelpers::ConvertDisplayToMetadataName(identifier, metadataName);
+        metadataIdentifiers.emplace_back(to_utf16(metadataName));
+    }
+    return metadataIdentifiers;
+}
+
+HRESULT FindTypeInModule(ICorDebugModule *pModule, const std::vector<WSTRING> &metadataIdentifiers,
                          int &nextIdentifier, mdTypeDef &typeToken)
 {
     HRESULT hr = S_OK;
@@ -157,17 +183,28 @@ HRESULT FindTypeInModule(ICorDebugModule *pModule, const std::vector<std::string
     ToRelease<IMetaDataImport> trMDImport;
     IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 
-    std::string currentTypeName;
+    // The sum of the identifier lengths is an upper bound for any prefix of the name, so the buffer is
+    // reserved once and rebuilt for every prefix without reallocations.
+    std::size_t maxNameLength = 0;
+    for (const auto &metadataName : metadataIdentifiers)
+    {
+        maxNameLength += metadataName.size() + 1; // + 1 for the '.' separator
+    }
+    WSTRING currentTypeName;
+    currentTypeName.reserve(maxNameLength);
 
     // Search for type in module
-    assert(identifiers.size() <= static_cast<size_t>(std::numeric_limits<int>::max()));
-    for (int i = nextIdentifier; i < static_cast<int>(identifiers.size()); i++)
+    assert(metadataIdentifiers.size() <= static_cast<size_t>(std::numeric_limits<int>::max()));
+    const int identifiersCount = static_cast<int>(metadataIdentifiers.size());
+    for (int i = nextIdentifier; i < identifiersCount; i++)
     {
-        std::string metadataName;
-        MetadataHelpers::ConvertDisplayToMetadataName(identifiers.at(i), metadataName);
-        currentTypeName += (currentTypeName.empty() ? "" : ".") + metadataName;
+        if (!currentTypeName.empty())
+        {
+            currentTypeName += '.';
+        }
+        currentTypeName += metadataIdentifiers.at(i);
 
-        typeToken = GetTypeTokenForName(trMDImport, mdTypeDefNil, currentTypeName);
+        typeToken = GetTypeTokenForName(trMDImport, mdTypeDefNil, currentTypeName.c_str());
         if (typeToken != mdTypeDefNil)
         {
             nextIdentifier = i + 1;
@@ -181,11 +218,9 @@ HRESULT FindTypeInModule(ICorDebugModule *pModule, const std::vector<std::string
     }
 
     // Resolve nested class
-    for (int j = nextIdentifier; j < static_cast<int>(identifiers.size()); j++)
+    for (int j = nextIdentifier; j < identifiersCount; j++)
     {
-        std::string metadataName;
-        MetadataHelpers::ConvertDisplayToMetadataName(identifiers.at(j), metadataName);
-        const mdTypeDef classToken = GetTypeTokenForName(trMDImport, typeToken, metadataName);
+        const mdTypeDef classToken = GetTypeTokenForName(trMDImport, typeToken, metadataIdentifiers.at(j).c_str());
         if (classToken == mdTypeDefNil)
         {
             break;
@@ -211,11 +246,12 @@ HRESULT FindTypeTokenInAllModules(ICorDebugThread *pThread, std::vector<std::str
     ApplyNamespaceAlias(identifiers, nextIdentifier, pdbImports);
     ApplyTypeAlias(identifiers, nextIdentifier, pdbImports);
 
+    const std::vector<WSTRING> metadataIdentifiers = ToMetadataIdentifiers(identifiers);
     IfFailRet(Modules::ForEachModule(pThread,
         [&](ICorDebugModule *pModule) -> HRESULT
         {
             int tmpNextIdentifier = nextIdentifier;
-            if (SUCCEEDED(FindTypeInModule(pModule, identifiers, tmpNextIdentifier, typeToken)))
+            if (SUCCEEDED(FindTypeInModule(pModule, metadataIdentifiers, tmpNextIdentifier, typeToken)))
             {
                 pModule->AddRef();
                 trTypeModule = pModule;
@@ -243,16 +279,21 @@ HRESULT FindTypeTokenInAllModules(ICorDebugThread *pThread, std::vector<std::str
         return E_FAIL;
     }
 
+    // The copy is made once, since only the first identifier is replaced for each imported namespace.
+    std::vector<std::string> testIdentifiers = identifiers;
     for (const auto &importName : importNamespace->second)
     {
-        std::vector<std::string> testIdentifiers = identifiers;
-        testIdentifiers.at(0) = importName.targetNamespace + "." + testIdentifiers.at(0);
+        // Prefix the imported namespace onto the first identifier.
+        testIdentifiers.at(0) = importName.targetNamespace;
+        testIdentifiers.at(0) += '.';
+        testIdentifiers.at(0) += identifiers.at(0);
+        const std::vector<WSTRING> testMetadataIdentifiers = ToMetadataIdentifiers(testIdentifiers);
 
         IfFailRet(Modules::ForEachModule(pThread,
             [&](ICorDebugModule *pModule) -> HRESULT
             {
                 nextIdentifier = 0;
-                if (SUCCEEDED(FindTypeInModule(pModule, testIdentifiers, nextIdentifier, typeToken)))
+                if (SUCCEEDED(FindTypeInModule(pModule, testMetadataIdentifiers, nextIdentifier, typeToken)))
                 {
                     pModule->AddRef();
                     trTypeModule = pModule;
@@ -278,137 +319,155 @@ HRESULT ResolveTypeParameters(const std::vector<std::string> &params, ICorDebugT
 {
     HRESULT hr = S_OK;
 
-    // Map to store resolved types by type name.
-    std::map<std::string, ToRelease<ICorDebugType>> resolvedTypes;
+    // Resolved types by type name.
+    std::unordered_map<std::string, ToRelease<ICorDebugType>> resolvedTypes;
+    resolvedTypes.reserve(params.size());
 
-    // Work stack entry (LIFO). Since a generic type cannot be created before all its
-    // generic arguments are created, each type name is processed in two steps:
-    // 1. `expanded == false` - all not-yet-resolved generic arguments of this type are pushed
-    //    on top of this entry, so they will be processed (created) first;
-    // 2. `expanded == true`  - all generic arguments are resolved, the type can be created.
-    struct WorkEntry
-    {
-        std::string typeName;
-        bool expanded{false};
-    };
-    std::vector<WorkEntry> workStack;
-
-    // Type names that are expanded, but not resolved yet (waiting for their generic arguments).
+    // Type names that are resolved but not created yet (waiting for their generic arguments).
     // Used to detect circular type dependencies instead of relying on an iteration limit.
-    std::set<std::string> inProgress;
+    std::unordered_set<std::string> inProgress;
+    inProgress.reserve(params.size());
+
+    // Work stack frame (LIFO). Since a generic type cannot be created before all its generic
+    // arguments are created, each frame is resolved first, its generic arguments are pushed on
+    // top of it, and the type itself is created when the frame is visited again.
+    struct Frame
+    {
+        std::string typeName;                    // "display" name of the type to create
+        ToRelease<ICorDebugModule> trTypeModule; // module the type token belongs to
+        mdTypeDef typeToken{mdTypeDefNil};       // type token, mdTypeDefNil until resolved
+        std::vector<std::string> nestedParams;   // "display" names of the generic arguments
+        std::vector<int> ranks;                  // array ranks of the type itself
+        std::size_t nextParam{0};                // index of the next generic argument to process
+        bool resolved{false};                    // whether the type itself is resolved
+    };
+    std::vector<Frame> frames;
 
     // Note, the work stack is LIFO, push in reverse order to process `params` in original order.
+    frames.reserve(params.size());
     for (auto it = params.rbegin(); it != params.rend(); ++it)
     {
-        workStack.push_back({*it, false});
+        frames.emplace_back().typeName = *it;
     }
 
-    // Note, each type name can be expanded only once (it is protected by `inProgress` and
-    // `resolvedTypes` checks) and each generic argument is pushed only for an expanded type name,
-    // so the total count of iterations is bounded by the generic arguments count and nesting depth.
-    while (!workStack.empty())
+    // Each type name is resolved only once, since it is guarded by the `inProgress` and `resolvedTypes` checks,
+    // and each generic argument is pushed only for a resolved frame. Therefore, the total number of iterations
+    // is bounded by the number of generic arguments and the nesting depth.
+    while (!frames.empty())
     {
-        WorkEntry entry = std::move(workStack.back());
-        workStack.pop_back();
+        // Note, the reference is not used after a frame is pushed, since the push may reallocate the storage.
+        const std::size_t frameIndex = frames.size() - 1;
+        Frame &frame = frames.at(frameIndex);
 
         // Skip if already resolved (the same type name can be used as a generic argument
         // in several places, for example Dictionary<List<int>, List<int>>).
-        if (resolvedTypes.find(entry.typeName) != resolvedTypes.cend())
+        if (resolvedTypes.find(frame.typeName) != resolvedTypes.cend())
+        {
+            frames.pop_back();
+            continue;
+        }
+
+        if (!frame.resolved)
+        {
+            // Resolve the type itself: the module, the type token and the generic argument names.
+            // It is done only once per type name, the result is reused when the frame is visited again.
+            std::vector<std::string> classIdentifiers =
+                MetadataHelpers::SplitFQDisplayTypeName(frame.typeName, &frame.ranks);
+            if (classIdentifiers.empty())
+            {
+                return E_FAIL;
+            }
+
+            int nextClassIdentifier = 0;
+            IfFailRet(FindTypeTokenInAllModules(pThread, classIdentifiers, pdbImports, frame.trTypeModule,
+                                                nextClassIdentifier, frame.typeToken));
+
+            frame.nestedParams = GatherGenericFQDisplayParameters(classIdentifiers, nextClassIdentifier);
+            frame.resolved = true;
+            inProgress.emplace(frame.typeName);
+            continue;
+        }
+
+        // Push the next not-yet-resolved generic argument on top of this frame, so it is created first.
+        bool haveNestedFrame = false;
+        while (frame.nextParam < frame.nestedParams.size())
+        {
+            const std::string &nestedParam = frame.nestedParams.at(frame.nextParam);
+            frame.nextParam++;
+
+            if (resolvedTypes.find(nestedParam) != resolvedTypes.cend())
+            {
+                continue;
+            }
+            if (inProgress.find(nestedParam) != inProgress.cend())
+            {
+                return E_FAIL; // Circular type dependency.
+            }
+
+            // Note, the new frame is prepared before the push, since the push may reallocate the storage
+            // and `nestedParam` points into the current frame.
+            Frame nestedFrame;
+            nestedFrame.typeName = nestedParam;
+            frames.push_back(std::move(nestedFrame));
+            haveNestedFrame = true;
+            break;
+        }
+
+        if (haveNestedFrame)
         {
             continue;
         }
 
-        std::vector<int> ranks;
-        std::vector<std::string> classIdentifiers = MetadataHelpers::SplitFQDisplayTypeName(entry.typeName, &ranks);
-        if (classIdentifiers.empty())
+        // Collect resolved nested types (borrowed pointers, since `resolvedTypes` keeps them alive).
+        std::vector<ICorDebugType *> genericTypes;
+        genericTypes.reserve(frame.nestedParams.size());
+        for (const auto &nestedParam : frame.nestedParams)
         {
-            return E_FAIL;
-        }
-
-        int nextClassIdentifier = 0;
-        ToRelease<ICorDebugModule> trTypeModule;
-        mdTypeDef typeToken = mdTypeDefNil;
-        IfFailRet(FindTypeTokenInAllModules(pThread, classIdentifiers, pdbImports, trTypeModule, nextClassIdentifier, typeToken));
-
-        const std::vector<std::string> nestedParams = GatherGenericFQDisplayParameters(classIdentifiers, nextClassIdentifier);
-
-        if (!entry.expanded)
-        {
-            // Collect generic arguments that must be resolved before this type can be created.
-            std::vector<std::string> unresolved;
-            for (const auto &np : nestedParams)
-            {
-                if (resolvedTypes.find(np) != resolvedTypes.cend())
-                {
-                    continue;
-                }
-                if (inProgress.find(np) != inProgress.cend())
-                {
-                    return E_FAIL; // Circular type dependency.
-                }
-                unresolved.emplace_back(np);
-            }
-
-            if (!unresolved.empty())
-            {
-                inProgress.emplace(entry.typeName);
-                entry.expanded = true;
-                // Push this type name first, so it will be processed after all its generic
-                // arguments that are pushed on top of it (the work stack is LIFO).
-                workStack.push_back(std::move(entry));
-                for (auto it = unresolved.rbegin(); it != unresolved.rend(); ++it)
-                {
-                    workStack.push_back({std::move(*it), false});
-                }
-                continue;
-            }
-        }
-
-        // Collect resolved nested types.
-        std::vector<ToRelease<ICorDebugType>> trNestedTypes;
-        for (const auto &np : nestedParams)
-        {
-            const auto findType = resolvedTypes.find(np);
+            const auto findType = resolvedTypes.find(nestedParam);
             if (findType == resolvedTypes.cend())
             {
                 return E_FAIL;
             }
-            ICorDebugType *pType = findType->second.GetPtr();
-            pType->AddRef();
-            trNestedTypes.emplace_back(pType);
+            genericTypes.push_back(findType->second.GetPtr());
         }
 
         // Create the type.
         ToRelease<ICorDebugType> trType;
-        IfFailRet(CreateParameterizedType(trTypeModule, typeToken, trNestedTypes, &trType));
+        IfFailRet(CreateParameterizedType(frame.trTypeModule, frame.typeToken, genericTypes, &trType));
 
         // Handle array types.
-        if (!ranks.empty())
+        if (!frame.ranks.empty())
         {
             ToRelease<ICorDebugAppDomain> trAppDomain;
             ToRelease<ICorDebugAppDomain2> trAppDomain2;
             IfFailRet(pThread->GetAppDomain(&trAppDomain));
             IfFailRet(trAppDomain->QueryInterface(IID_ICorDebugAppDomain2, reinterpret_cast<void **>(&trAppDomain2)));
 
-            for (auto irank = ranks.rbegin(); irank != ranks.rend(); ++irank)
+            for (auto irank = frame.ranks.rbegin(); irank != frame.ranks.rend(); ++irank)
             {
                 const ToRelease<ICorDebugType> trElementType = ToRelease<ICorDebugType>(trType.Detach());
                 IfFailRet(trAppDomain2->GetArrayOrPointerType(*irank > 1 ? ELEMENT_TYPE_ARRAY : ELEMENT_TYPE_SZARRAY,
-                                                              *irank, trElementType, &trType));
+                                                              static_cast<ULONG>(*irank), trElementType, &trType));
             }
         }
 
-        inProgress.erase(entry.typeName);
-        resolvedTypes.emplace(std::move(entry.typeName), std::move(trType));
+        inProgress.erase(frame.typeName);
+        resolvedTypes.emplace(std::move(frame.typeName), std::move(trType));
+        frames.pop_back();
     }
 
     // Copy resolved types to output in original order.
+    // The same type can be a generic argument several times (for example Dictionary<int, int>), so each output
+    // entry takes its own reference instead of moving the map entry, which would leave a null behind.
+    trTypes.reserve(trTypes.size() + params.size());
     for (const auto &param : params)
     {
         const auto it = resolvedTypes.find(param);
         if (it != resolvedTypes.cend())
         {
-            trTypes.push_back(std::move(it->second));
+            ICorDebugType *pType = it->second.GetPtr();
+            pType->AddRef();
+            trTypes.emplace_back(pType);
         }
     }
 
@@ -427,6 +486,49 @@ mdMethodDef GetMethodToken(IMetaDataImport *pMDImport, mdTypeDef typeDef, const 
     return methodDef;
 }
 
+// C# predefined type name to its CorElementType, sorted by name for std::lower_bound().
+using PrimitiveTypeNamePair = std::pair<std::string_view, CorElementType>;
+
+constexpr std::array<PrimitiveTypeNamePair, 17> primitives{{
+    {"bool",   ELEMENT_TYPE_BOOLEAN},
+    {"byte",   ELEMENT_TYPE_U1},
+    {"char",   ELEMENT_TYPE_CHAR},
+    {"double", ELEMENT_TYPE_R8},
+    {"float",  ELEMENT_TYPE_R4},
+    {"int",    ELEMENT_TYPE_I4},
+    {"long",   ELEMENT_TYPE_I8},
+    {"nint",   ELEMENT_TYPE_I},
+    {"nuint",  ELEMENT_TYPE_U},
+    {"object", ELEMENT_TYPE_OBJECT},
+    {"sbyte",  ELEMENT_TYPE_I1},
+    {"short",  ELEMENT_TYPE_I2},
+    {"string", ELEMENT_TYPE_STRING},
+    {"uint",   ELEMENT_TYPE_U4},
+    {"ulong",  ELEMENT_TYPE_U8},
+    {"ushort", ELEMENT_TYPE_U2},
+    {"void",   ELEMENT_TYPE_VOID}
+}};
+
+// Checks at compile time that the table is sorted, as std::lower_bound() requires.
+template <typename Table>
+constexpr bool IsPrimitiveTypeNameTableSorted(const Table &table)
+{
+    std::string_view previous;
+    for (const PrimitiveTypeNamePair &entry : table)
+    {
+        if (entry.first < previous)
+        {
+            return false;
+        }
+        previous = entry.first;
+    }
+
+    return true;
+}
+
+static_assert(IsPrimitiveTypeNameTableSorted(primitives),
+              "The predefined type name table must be sorted by the C# type name.");
+
 } // unnamed namespace
 
 HRESULT FindThisProxyFieldValue(IMetaDataImport *pMDImport, ICorDebugClass *pClass, mdTypeDef typeDef,
@@ -434,7 +536,7 @@ HRESULT FindThisProxyFieldValue(IMetaDataImport *pMDImport, ICorDebugClass *pCla
 {
     HRESULT hr = S_OK;
 
-    // Walk the chain of nested display classes iteratively (replaces the former recursive call chain).
+    // Walks the chain of nested display classes iteratively.
     // The first level uses borrowed pointers; deeper levels are owned by the ToRelease holders declared
     // below, which stay alive for the whole loop, so every pointer used in an iteration remains valid.
     ICorDebugClass *pCurrentClass = pClass;
@@ -462,49 +564,43 @@ HRESULT FindThisProxyFieldValue(IMetaDataImport *pMDImport, ICorDebugClass *pCla
         IfFailRet(MetadataEnumerations::ForEachField(pMDImport, currentTypeDef,
             [&](mdFieldDef fieldDef) -> HRESULT
             {
-                ULONG nameLen = 0;
-                IfFailRet(pMDImport->GetFieldProps(fieldDef, nullptr, nullptr, 0, &nameLen,
-                                                   nullptr, nullptr, nullptr, nullptr, nullptr, nullptr));
-
-                WSTRING mdName(nameLen, '\0');
-                if (SUCCEEDED(pMDImport->GetFieldProps(fieldDef, nullptr, mdName.data(), nameLen, nullptr,
-                                                       nullptr, nullptr, nullptr, nullptr, nullptr, nullptr)))
+                const auto readFieldName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
                 {
-                    // Remove null terminator that was included in the length
-                    if (!mdName.empty() && mdName.back() == '\0')
-                    {
-                        mdName.pop_back();
-                    }
+                    return pMDImport->GetFieldProps(fieldDef, nullptr, buf, size, pNeeded,
+                                                    nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+                };
+                WSTRING mdName;
+                IfFailRet(MetadataName::ReadWString(readFieldName, mdName));
 
-                    const auto getValue = [&](ICorDebugValue **ppFieldValue) -> HRESULT
-                    {
-                        ToRelease<ICorDebugObjectValue> trObjValue;
-                        IfFailRet(trValue->QueryInterface(IID_ICorDebugObjectValue, reinterpret_cast<void **>(&trObjValue)));
-                        IfFailRet(trObjValue->GetFieldValue(pCurrentClass, fieldDef, ppFieldValue));
-                        return S_OK;
-                    };
+                const auto getValue = [&](ICorDebugValue **ppFieldValue) -> HRESULT
+                {
+                    ToRelease<ICorDebugObjectValue> trObjValue;
+                    IfFailRet(trValue->QueryInterface(IID_ICorDebugObjectValue, reinterpret_cast<void **>(&trObjValue)));
+                    IfFailRet(trObjValue->GetFieldValue(pCurrentClass, fieldDef, ppFieldValue));
+                    return S_OK;
+                };
 
-                    const MetadataHelpers::GeneratedNameKind generatedNameKind = MetadataHelpers::GetLocalOrFieldNameKind(mdName);
-                    if (generatedNameKind == MetadataHelpers::GeneratedNameKind::ThisProxyField)
-                    {
-                        IfFailRet(getValue(ppResultValue));
-                        return S_CAN_EXIT; // Fast exit from the loop.
-                    }
-                    else if (generatedNameKind == MetadataHelpers::GeneratedNameKind::DisplayClassLocalOrField)
-                    {
-                        IfFailRet(getValue(&trNextValue));
-
-                        ToRelease<ICorDebugValue2> trValue2;
-                        IfFailRet(trNextValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2)));
-                        ToRelease<ICorDebugType> trType;
-                        IfFailRet(trValue2->GetExactType(&trType));
-                        IfFailRet(trType->GetClass(&trNextClass));
-                        IfFailRet(trNextClass->GetToken(&nextTypeDef));
-
-                        haveNextLevel = true;
-                        return S_CAN_EXIT; // Fast exit from the loop to continue with the nested level.
-                    }
+                const MetadataHelpers::GeneratedNameKind generatedNameKind = MetadataHelpers::GetLocalOrFieldNameKind(mdName);
+                if (generatedNameKind == MetadataHelpers::GeneratedNameKind::ThisProxyField)
+                {
+                    IfFailRet(getValue(ppResultValue));
+                    return S_CAN_EXIT; // Fast exit from the loop.
                 }
+                else if (generatedNameKind == MetadataHelpers::GeneratedNameKind::DisplayClassLocalOrField)
+                {
+                    IfFailRet(getValue(&trNextValue));
+
+                    ToRelease<ICorDebugValue2> trValue2;
+                    IfFailRet(trNextValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2)));
+                    ToRelease<ICorDebugType> trType;
+                    IfFailRet(trValue2->GetExactType(&trType));
+                    IfFailRet(trType->GetClass(&trNextClass));
+                    IfFailRet(trNextClass->GetToken(&nextTypeDef));
+
+                    haveNextLevel = true;
+                    return S_CAN_EXIT; // Fast exit from the loop to continue with the nested level.
+                }
+
                 return S_OK; // Return success to continue walking.
             }));
 
@@ -527,18 +623,15 @@ HRESULT GetFirstUserCodeEnclosingClass(IMetaDataImport *pMDImport, mdTypeDef typ
 {
     HRESULT hr = S_OK;
 
+    const auto readTypeName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+    {
+        return pMDImport->GetTypeDefProps(typeDef, buf, size, pNeeded, nullptr, nullptr);
+    };
+
     while (true)
     {
-        ULONG nameLen = 0;
-        IfFailRet(pMDImport->GetTypeDefProps(typeDef, nullptr, 0, &nameLen, nullptr, nullptr));
-
-        WSTRING mdName(nameLen, '\0');
-        IfFailRet(pMDImport->GetTypeDefProps(typeDef, mdName.data(), nameLen, nullptr, nullptr, nullptr));
-        // Remove null terminator that was included in the length
-        if (!mdName.empty() && mdName.back() == '\0')
-        {
-            mdName.pop_back();
-        }
+        WSTRING mdName;
+        IfFailRet(MetadataName::ReadWString(readTypeName, mdName));
 
         if (!MetadataHelpers::IsSynthesizedLocalName(mdName))
         {
@@ -547,7 +640,7 @@ HRESULT GetFirstUserCodeEnclosingClass(IMetaDataImport *pMDImport, mdTypeDef typ
         }
 
         IfFailRet(pMDImport->GetNestedClassProps(typeDef, &typeDef));
-    };
+    }
 
     return S_OK;
 }
@@ -574,24 +667,17 @@ HRESULT GetFQDisplayTypeName(ICorDebugThread *pThread, FrameLevel frameLevel, st
     mdMethodDef methodDef = mdMethodDefNil;
     IfFailRet(trFunction->GetToken(&methodDef));
 
-    ULONG szMethodLen = 0;
-    IfFailRet(trMDImport->GetMethodProps(methodDef, nullptr, nullptr, 0, &szMethodLen,
-                                         nullptr, nullptr, nullptr, nullptr, nullptr));
-
-    DWORD methodAttr = 0;
-    WSTRING szMethod(szMethodLen, '\0');
-    IfFailRet(trMDImport->GetMethodProps(methodDef, nullptr, szMethod.data(), szMethodLen, nullptr,
-                                         &methodAttr, nullptr, nullptr, nullptr, nullptr));
-    // Remove null terminator that was included in the length
-    if (!szMethod.empty() && szMethod.back() == '\0')
-    {
-        szMethod.pop_back();
-    }
-
-    ToRelease<ICorDebugClass> trClass;
-    IfFailRet(trFunction->GetClass(&trClass));
+    // The method name, its attributes and the token of the declaring type are read in one metadata call.
     mdTypeDef typeDef = mdTypeDefNil;
-    IfFailRet(trClass->GetToken(&typeDef));
+    DWORD methodAttr = 0;
+    const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+    {
+        return trMDImport->GetMethodProps(methodDef, &typeDef, buf, size, pNeeded,
+                                          &methodAttr, nullptr, nullptr, nullptr, nullptr);
+    };
+    WSTRING methodName;
+    IfFailRet(MetadataName::ReadWString(readMethodName, methodName));
+
     // We are inside a method of this class; if typeDef is not a TypeDef token, something has definitely gone wrong.
     if (TypeFromToken(typeDef) != mdtTypeDef)
     {
@@ -610,11 +696,14 @@ HRESULT GetFQDisplayTypeName(ICorDebugThread *pThread, FrameLevel frameLevel, st
     }
 
     MetadataHelpers::GeneratedCodeKind generatedCodeKind = MetadataHelpers::GeneratedCodeKind::Normal;
-    IfFailRet(MetadataHelpers::GetGeneratedCodeKind(trMDImport, szMethod, typeDef, generatedCodeKind));
+    IfFailRet(MetadataHelpers::GetGeneratedCodeKind(trMDImport, methodName, typeDef, generatedCodeKind));
     if (generatedCodeKind == MetadataHelpers::GeneratedCodeKind::Normal)
     {
         return MetadataHelpers::GetFQDisplayNameForToken(typeDef, trMDImport, displayTypeName, &args);
     }
+
+    ToRelease<ICorDebugClass> trClass;
+    IfFailRet(trFunction->GetClass(&trClass));
 
     ToRelease<ICorDebugILFrame> trILFrame;
     IfFailRet(trFrame->QueryInterface(IID_ICorDebugILFrame, reinterpret_cast<void **>(&trILFrame)));
@@ -653,16 +742,18 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugFrame *pFrame, std::string &disp
         asyncMethod = false;
     }
 
-    std::ostringstream ss;
     std::string displayTypeName;
     std::string displayMethodName;
     IfFailRet(MetadataHelpers::GetDisplayTypeAndMethodName(pFrame, methodDef, displayTypeName, displayMethodName));
 
-    if (!displayTypeName.empty())
+    // The result is assembled in place: the type name buffer is reused, so the name is not copied.
+    std::string result = std::move(displayTypeName);
+    if (!result.empty())
     {
-        ss << displayTypeName << ".";
+        result += '.';
     }
-    ss << displayMethodName << "(";
+    result.append(displayMethodName);
+    result += '(';
 
     const auto addMethodParameters = [&]() -> HRESULT
     {
@@ -710,12 +801,16 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugFrame *pFrame, std::string &disp
                             return S_OK;
                         }
 
-                        asyncMethodParams.emplace(name, trValue.Detach());
+                        asyncMethodParams.emplace(name, std::move(trValue));
                         cArguments++;
                         return S_OK;
                     });
             }
         }
+
+        // Note, the separator is added only in front of a printed parameter, since the metadata
+        // lookups below can skip a parameter.
+        bool firstParam = true;
 
         for (ULONG i = 0; i < cArguments; i++)
         {
@@ -740,14 +835,16 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugFrame *pFrame, std::string &disp
                 continue;
             }
 
-            if (i != 0)
+            if (!firstParam)
             {
-                ss << ", ";
+                result += ", ";
             }
+            firstParam = false;
 
             if (argElementTypes.size() > i && !argElementTypes.at(i).parameterModifier.empty())
             {
-                ss << argElementTypes.at(i).parameterModifier << " ";
+                result.append(argElementTypes.at(i).parameterModifier);
+                result += ' ';
             }
 
             const auto asyncParam = asyncMethodParams.find(paramName);
@@ -760,59 +857,48 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugFrame *pFrame, std::string &disp
                  SUCCEEDED(hr = trILFrame->GetArgument((methodAttr & mdStatic) == 0 ? i + 1 : i, &trValue)) &&
                  SUCCEEDED(MetadataHelpers::GetFQDisplayTypeName(trValue, displayTypeName))))
             {
-                ss << displayTypeName << " ";
+                result.append(displayTypeName);
+                result += ' ';
             }
             else if (argElementTypes.size() > i && !argElementTypes.at(i).metadataTypeName.empty() &&
                      // TODO: replace with proper type and method generic parameters
                      argElementTypes.at(i).genericElemType != ELEMENT_TYPE_VAR &&
                      argElementTypes.at(i).genericElemType != ELEMENT_TYPE_MVAR)
             {
-                ss << MetadataHelpers::ConvertMetadataToDisplayName(argElementTypes.at(i).metadataTypeName, nullptr) << " ";
+                result.append(MetadataHelpers::ConvertMetadataToDisplayName(argElementTypes.at(i).metadataTypeName, nullptr));
+                result += ' ';
             }
             // else
             //    in case of failure, ignore the parameter type and print only the parameter name
 
-            ss << paramName;
+            result.append(paramName);
         }
         return S_OK;
     };
     addMethodParameters();
 
-    ss << ")";
-    displayName = ss.str();
+    result += ')';
+    displayName = std::move(result);
     return S_OK;
 }
 
 SigElementType GetSigElementTypeByDisplayTypeName(ICorDebugThread *pThread, const std::string &displayTypeName,
                                                   const PDB::ImportsAndAliases &pdbImports)
 {
-    static const std::unordered_map<std::string, SigElementType> stypes{
-        {"void",    {ELEMENT_TYPE_VOID,    ""}},
-        {"bool",    {ELEMENT_TYPE_BOOLEAN, ""}},
-        {"byte",    {ELEMENT_TYPE_U1,      ""}},
-        {"sbyte",   {ELEMENT_TYPE_I1,      ""}},
-        {"char",    {ELEMENT_TYPE_CHAR,    ""}},
-        {"double",  {ELEMENT_TYPE_R8,      ""}},
-        {"float",   {ELEMENT_TYPE_R4,      ""}},
-        {"int",     {ELEMENT_TYPE_I4,      ""}},
-        {"uint",    {ELEMENT_TYPE_U4,      ""}},
-        {"long",    {ELEMENT_TYPE_I8,      ""}},
-        {"ulong",   {ELEMENT_TYPE_U8,      ""}},
-        {"object",  {ELEMENT_TYPE_OBJECT,  ""}},
-        {"short",   {ELEMENT_TYPE_I2,      ""}},
-        {"ushort",  {ELEMENT_TYPE_U2,      ""}},
-        {"string",  {ELEMENT_TYPE_STRING,  ""}},
-        {"nint",    {ELEMENT_TYPE_I,       ""}},
-        {"nuint",   {ELEMENT_TYPE_U,       ""}}
-    };
-
-    const auto found = stypes.find(displayTypeName);
-    if (found != stypes.cend())
+    const std::string_view displayTypeNameView(displayTypeName);
+    const auto found = std::lower_bound(primitives.cbegin(), primitives.cend(), displayTypeNameView,
+                                        [](const PrimitiveTypeNamePair &entry, std::string_view name)
+                                        { return entry.first < name; });
+    if (found != primitives.cend() && found->first == displayTypeNameView)
     {
-        return found->second;
+        SigElementType sigElemType;
+        sigElemType.elemType = found->second;
+        return sigElemType;
     }
 
-    const std::string parseDisplayTypeName = displayTypeName == "decimal" ? "System.Decimal" : displayTypeName;
+    // The "decimal" type has no CorElementType, so it is resolved as a regular type.
+    const std::string_view parseDisplayTypeName = displayTypeName == "decimal" ?
+        std::string_view("System.Decimal") : displayTypeNameView;
     std::vector<std::string> identifiers = MetadataHelpers::SplitFQDisplayTypeName(parseDisplayTypeName);
 
     SigElementType sigElemType;
@@ -852,8 +938,9 @@ HRESULT FindType(std::vector<std::string> &identifiers, int &nextIdentifier, ICo
         ApplyNamespaceAlias(identifiers, nextIdentifier, pdbImports);
         ApplyTypeAlias(identifiers, nextIdentifier, pdbImports);
 
+        const std::vector<WSTRING> metadataIdentifiers = ToMetadataIdentifiers(identifiers);
         int tmpNextIdentifier = nextIdentifier;
-        if (SUCCEEDED(FindTypeInModule(trTypeModule, identifiers, tmpNextIdentifier, typeToken)))
+        if (SUCCEEDED(FindTypeInModule(trTypeModule, metadataIdentifiers, tmpNextIdentifier, typeToken)))
         {
             nextIdentifier = tmpNextIdentifier;
             assert(typeToken != mdTypeDefNil);
@@ -866,13 +953,18 @@ HRESULT FindType(std::vector<std::string> &identifiers, int &nextIdentifier, ICo
                 return E_FAIL;
             }
 
+            // The copy is made once, since only the first identifier is replaced for each imported namespace.
+            std::vector<std::string> testIdentifiers = identifiers;
             for (const auto &importName : importNamespace->second)
             {
-                std::vector<std::string> testIdentifiers = identifiers;
-                testIdentifiers.at(0) = importName.targetNamespace + "." + testIdentifiers.at(0);
+                // Prefix the imported namespace onto the first identifier.
+                testIdentifiers.at(0) = importName.targetNamespace;
+                testIdentifiers.at(0) += '.';
+                testIdentifiers.at(0) += identifiers.at(0);
+                const std::vector<WSTRING> testMetadataIdentifiers = ToMetadataIdentifiers(testIdentifiers);
 
                 nextIdentifier = 0;
-                if (SUCCEEDED(FindTypeInModule(trTypeModule, testIdentifiers, nextIdentifier, typeToken)))
+                if (SUCCEEDED(FindTypeInModule(trTypeModule, testMetadataIdentifiers, nextIdentifier, typeToken)))
                 {
                     assert(typeToken != mdTypeDefNil);
                     break;
@@ -897,8 +989,16 @@ HRESULT FindType(std::vector<std::string> &identifiers, int &nextIdentifier, ICo
         std::vector<ToRelease<ICorDebugType>> trTypes;
         IfFailRet(ResolveTypeParameters(params, pThread, pdbImports, trTypes));
 
+        // Note, `trTypes` keeps the generic argument types alive for the duration of the call.
+        std::vector<ICorDebugType *> genericTypes;
+        genericTypes.reserve(trTypes.size());
+        for (const auto &trParamType : trTypes)
+        {
+            genericTypes.push_back(trParamType.GetPtr());
+        }
+
         ToRelease<ICorDebugType> trType;
-        IfFailRet(CreateParameterizedType(trTypeModule, typeToken, trTypes, &trType));
+        IfFailRet(CreateParameterizedType(trTypeModule, typeToken, genericTypes, &trType));
 
         *ppType = trType.Detach();
     }
@@ -997,15 +1097,18 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugModule *pModule, mdMethodDef met
         methodDef = methodToken;
     }
 
-    std::ostringstream ss;
     std::string displayTypeName;
     std::string displayMethodName;
     IfFailRet(MetadataHelpers::GetDisplayTypeAndMethodName(pModule, methodDef, displayTypeName, displayMethodName));
-    if (!displayTypeName.empty())
+
+    // The result is assembled in place: the type name buffer is reused, so the name is not copied.
+    std::string result = std::move(displayTypeName);
+    if (!result.empty())
     {
-        ss << displayTypeName << ".";
+        result += '.';
     }
-    ss << displayMethodName << "(";
+    result.append(displayMethodName);
+    result += '(';
 
     const auto addMethodParameters = [&]() -> HRESULT
     {
@@ -1046,6 +1149,7 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugModule *pModule, mdMethodDef met
         }
 
         const auto cArguments = static_cast<ULONG>(argElementTypes.size());
+        bool firstParam = true;
         for (ULONG i = 0; i < cArguments; i++)
         {
             // https://docs.microsoft.com/en-us/dotnet/framework/unmanaged-api/metadata/imetadataimport-getparamformethodindex-method
@@ -1068,31 +1172,34 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugModule *pModule, mdMethodDef met
                 continue;
             }
 
-            if (i != 0)
+            if (!firstParam)
             {
-                ss << ", ";
+                result += ", ";
             }
+            firstParam = false;
 
             if (!argElementTypes.at(i).parameterModifier.empty())
             {
-                ss << argElementTypes.at(i).parameterModifier << " ";
+                result.append(argElementTypes.at(i).parameterModifier);
+                result += ' ';
             }
 
             if (!argElementTypes.at(i).metadataTypeName.empty())
             {
-                ss << MetadataHelpers::ConvertMetadataToDisplayName(argElementTypes.at(i).metadataTypeName, nullptr) << " ";
+                result.append(MetadataHelpers::ConvertMetadataToDisplayName(argElementTypes.at(i).metadataTypeName, nullptr));
+                result += ' ';
             }
             // else
             //    in case of failure, ignore the parameter type and print only the parameter name
 
-            ss << paramName;
+            result.append(paramName);
         }
         return S_OK;
     };
     addMethodParameters();
 
-    ss << ")";
-    displayName = ss.str();
+    result += ')';
+    displayName = std::move(result);
     return S_OK;
 }
 

@@ -17,6 +17,7 @@
 #include "types/types.h"
 #include "utils/utf.h"
 #include <string>
+#include <vector>
 
 namespace dncdbg::EvalMetadataHelpers
 {
@@ -48,7 +49,7 @@ HRESULT FindTypeModule(std::vector<std::string> &identifiers, ICorDebugThread *p
 HRESULT FindFunctionInModule(ICorDebugThread *pThread, const std::string &moduleFileName, const WSTRING &typeName,
                              const WSTRING &methodName, ICorDebugFunction **ppFunction);
 
-// Get the fully-qualified "display" type name of the real (user) code, resolving async state-machine methods back to their kickoff method.
+// Get the fully-qualified "display" type name of the real (user) code, resolving async state-machine types back to their kickoff method.
 HRESULT GetFQDisplayRealCodeTypeName(ICorDebugFrame *pFrame, std::string &displayTypeName);
 // Get the fully-qualified "display" method name of the real (user) code, resolving async state-machine methods back to their kickoff method.
 HRESULT GetFQDisplayRealCodeMethodName(ICorDebugModule *pModule, mdMethodDef methodToken, std::string &displayName);

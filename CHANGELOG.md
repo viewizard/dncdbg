@@ -11,6 +11,7 @@ Upcoming changes compared to the previous version.
 - Changed identifier resolution to collect imports and aliases only when a type lookup is required.
 - Changed `EvalWaiter` to use a condition variable instead of `std::promise`/`std::future`, removing heap allocations from every evaluation.
 - Changed `ParseFormatSpecifier()` to binary-search a sorted constexpr table instead of a static hash map, and to copy only the resolved expression.
+- Changed metadata name reading in the evaluation helpers to use a stack buffer and a single metadata call in the common case, removing heap allocations for field, type and method names.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
@@ -35,6 +36,8 @@ Upcoming changes compared to the previous version.
 - Fixed data races on the `EvalWaiter` evaluation cancel and cross-thread dependency flags by making them atomic.
 - Fixed a null `ICorDebugThreadEnum` dereference crash in `EvalWaiter` when `EnumerateThreads()` fails.
 - Fixed a completed evaluation result being discarded when the process exits before the waiter takes it.
+- Fixed the evaluated method signature starting with a stray `", "` when a parameter's metadata lookup fails, since the separator is now emitted only in front of a printed parameter.
+- Fixed `FindThisProxyFieldValue()` silently ignoring a field name metadata read failure, which is now propagated to the caller.
 
 <br>
 <br>
