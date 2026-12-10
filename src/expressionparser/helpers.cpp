@@ -399,7 +399,7 @@ constexpr std::array<PredefinedTypeEntry, predefinedTypeCount> predefinedTypes{{
 }};
 
 // Checks at compile time that the table is sorted, as std::lower_bound() requires.
-constexpr bool isPredefinedTypeTableSorted()
+constexpr bool IsPredefinedTypeTableSorted()
 {
     std::string_view previous;
     for (const PredefinedTypeEntry &entry : predefinedTypes)
@@ -414,7 +414,7 @@ constexpr bool isPredefinedTypeTableSorted()
     return true;
 }
 
-static_assert(isPredefinedTypeTableSorted(), "The predefined type table must be sorted by type name.");
+static_assert(IsPredefinedTypeTableSorted(), "The predefined type table must be sorted by type name.");
 
 } // unnamed namespace
 
