@@ -19,13 +19,11 @@ struct FormatSpecifierEntry
     FormatSpecifier specifier;
 };
 
-constexpr std::size_t formatSpecifierCount = 9;
-
 // Format specifiers
 // https://learn.microsoft.com/en-us/visualstudio/debugger/format-specifiers-in-csharp?view=visualstudio
 // The table is sorted by `name`, so ParseFormatSpecifier() binary-searches it. This keeps the parse
 // free of hashing, heap allocations and the dynamic initialization of a lookup container.
-constexpr std::array<FormatSpecifierEntry, formatSpecifierCount> formatSpecifiers{{
+constexpr std::array<FormatSpecifierEntry, 9> formatSpecifiers{{
     {"ac",      FormatSpecifier::ForceEvaluation},
     {"d",       FormatSpecifier::DecimalInteger},
     {"dynamic", FormatSpecifier::Dynamic},

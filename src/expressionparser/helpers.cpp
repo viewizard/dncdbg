@@ -8,14 +8,9 @@
 #include <cctype>
 #include <cerrno>
 #include <charconv>
-#include <cstddef>
-#include <cstdint>
 #include <cstdlib>
 #include <limits>
-#include <string>
-#include <string_view>
 #include <system_error>
-#include <vector>
 
 namespace dncdbg::Parser
 {
@@ -376,9 +371,8 @@ struct PredefinedTypeEntry
     CorElementType elemType;
 };
 
-constexpr std::size_t predefinedTypeCount = 17;
 // The table is sorted by `name` so that ParsePredefinedType() can binary-search it.
-constexpr std::array<PredefinedTypeEntry, predefinedTypeCount> predefinedTypes{{
+constexpr std::array<PredefinedTypeEntry, 17> predefinedTypes{{
     {"bool",    ELEMENT_TYPE_BOOLEAN},
     {"byte",    ELEMENT_TYPE_U1},
     {"char",    ELEMENT_TYPE_CHAR},

@@ -10,7 +10,6 @@
 #include <specstrings_undef.h>
 #endif
 
-#include <cstdint>
 #include <list>
 #include <string>
 #include <string_view>

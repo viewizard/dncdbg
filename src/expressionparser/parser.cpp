@@ -7,13 +7,9 @@
 #include <array>
 #include <cassert>
 #include <cctype>
-#include <cstdint>
 #include <exception>
-#include <list>
 #include <memory>
 #include <new>
-#include <string>
-#include <string_view>
 #include <vector>
 #include <tree_sitter/api.h>
 extern "C" const TSLanguage *tree_sitter_c_sharp();
@@ -202,11 +198,7 @@ struct NodeTypeHandler
     SyntaxKindHandler handler;
 };
 
-// The count must match the number of entries. A missing entry would be zero-initialized with an empty
-// type, which breaks the sort order and is rejected by the static_assert below.
-constexpr size_t nodeTypeHandlerCount = 37;
-
-constexpr std::array<NodeTypeHandler, nodeTypeHandlerCount> nodeTypeHandlers{{
+constexpr std::array<NodeTypeHandler, 37> nodeTypeHandlers{{
     // Roslyn: AliasQualifiedName (e.g., global::System)
     {"alias_qualified_name",
         [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &output, WorkStack &/*workStack*/) -> HRESULT
