@@ -3,6 +3,7 @@ Upcoming changes compared to the previous version.
 
 #### Added
 - Added trimmed [googletest](https://github.com/google/googletest) sources v1.18.0.
+- Added unit tests for all sources in utils.
 
 #### Changed
 - Changed Diagnostic IPC timeouts from 30 seconds to 2 seconds.
