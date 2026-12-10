@@ -19,6 +19,7 @@ namespace dncdbg::EvalTextHelpers
 {
 
 // Split text containing `{expression}` parts into pairs of literal text and expression parts.
+// The parts are appended to `textWithEvalParts`; empty literal text is never added.
 void CreateTextWithEvalParts(const std::string &textWithEval, std::vector<std::pair<std::string, bool>> &textWithEvalParts);
 
 // Rewrite C# interpolation format strings in the expression parts (`{value:format}`) into
@@ -27,7 +28,7 @@ void CreateTextWithEvalParts(const std::string &textWithEval, std::vector<std::p
 void ApplyInterpolationFormats(std::vector<std::pair<std::string, bool>> &textWithEvalParts);
 
 // Build the final text by evaluating the expression parts (with format specifiers) and
-// appending the literal text parts as is.
+// appending the literal text parts as is. The text is appended to the existing `output` content.
 void BuildTextWithEval(ICorDebugThread *pThread, ICorDebugValue *pForcedThisValue,
                        const std::vector<std::pair<std::string, bool>> &textWithEvalParts, std::string &output);
 

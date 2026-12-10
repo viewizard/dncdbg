@@ -13,6 +13,7 @@ Upcoming changes compared to the previous version.
 - Changed `ParseFormatSpecifier()` to binary-search a sorted constexpr table instead of a static hash map, and to copy only the resolved expression.
 - Changed metadata name reading in the evaluation helpers to use a stack buffer and a single metadata call in the common case, removing heap allocations for field, type and method names.
 - Changed the `SystemTypes` cache to use fixed-size constexpr tables instead of a `std::vector` and hash maps, removing heap allocations, hashing and dynamic initialization from the system type and built-in element type lookups.
+- Changed the `EvalTextHelpers` text-with-eval helpers to reuse buffers and reserve the output upfront, removing intermediate strings and allocations.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.

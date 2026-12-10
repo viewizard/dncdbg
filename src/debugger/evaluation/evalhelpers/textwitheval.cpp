@@ -8,61 +8,77 @@
 #include "debugger/valueprint.h"
 #include "utils/torelease.h"
 #include <algorithm>
+#include <string_view>
 
 namespace dncdbg::EvalTextHelpers
 {
 
 void CreateTextWithEvalParts(const std::string &textWithEval, std::vector<std::pair<std::string, bool>> &textWithEvalParts)
 {
-    // Each '{' yields at most 2 parts (literal text + expression); reserve the worst-case size
-    // upfront, so the parts are built without vector reallocation.
+    const size_t textSize = textWithEval.size();
+
+    // Each '{' yields at most two parts (literal text and expression), plus the trailing literal text.
+    // Reserve the worst-case size upfront, so the parts are built without vector reallocation.
+    // The counting pass is a cheap linear scan.
     const size_t braceCount = static_cast<size_t>(std::count(textWithEval.cbegin(), textWithEval.cend(), '{'));
     textWithEvalParts.reserve(textWithEvalParts.size() + 2 * braceCount + 1);
 
-    size_t pos = 0;
+    // `prevPos` is the start of the text that has not been consumed yet.
     size_t prevPos = 0;
 
-    while ((pos = textWithEval.find('{', prevPos)) != std::string::npos)
+    while (prevPos < textSize)
     {
-        // Add text before the '{' (if any) as literal text.
-        if (pos > prevPos)
+        const size_t openPos = textWithEval.find('{', prevPos);
+        if (openPos == std::string::npos)
         {
-            textWithEvalParts.emplace_back(textWithEval.substr(prevPos, pos - prevPos), false);
+            // No more '{' - the rest of the text is literal text, which is added after the loop.
+            break;
         }
 
-        // Find the matching closing '}' by counting brace depth.
-        size_t endPos = pos + 1;
-        int braceDepth = 1;
-        while (endPos < textWithEval.length() && braceDepth > 0)
+        // Add the text before the '{' (if any) as literal text.
+        if (openPos > prevPos)
         {
-            if (textWithEval.at(endPos) == '{')
+            textWithEvalParts.emplace_back(textWithEval.substr(prevPos, openPos - prevPos), false);
+        }
+
+        // Find the matching closing '}' by counting the brace depth; `endPos` ends up right after it.
+        size_t endPos = openPos + 1;
+        size_t braceDepth = 1;
+        while (endPos < textSize)
+        {
+            const char c = textWithEval.at(endPos);
+            endPos++;
+
+            if (c == '{')
             {
                 braceDepth++;
             }
-            else if (textWithEval.at(endPos) == '}')
+            else if (c == '}')
             {
                 braceDepth--;
+                if (braceDepth == 0)
+                {
+                    break;
+                }
             }
-            endPos++;
         }
 
         if (braceDepth > 0)
         {
             // No matching closing brace found; treat everything from '{' to the end as literal text.
-            textWithEvalParts.emplace_back(textWithEval.substr(pos), false);
-            prevPos = textWithEval.length();
-            break;
+            textWithEvalParts.emplace_back(textWithEval.substr(openPos), false);
+            return;
         }
 
         // Add the expression inside braces (without the braces themselves) as an expression.
-        // endPos points to the position right after the matching '}', so the expression is [pos+1, endPos-1).
-        textWithEvalParts.emplace_back(textWithEval.substr(pos + 1, endPos - pos - 2), true);
+        // `endPos` points to the position right after the matching '}', so the expression is [openPos+1, endPos-1).
+        textWithEvalParts.emplace_back(textWithEval.substr(openPos + 1, endPos - openPos - 2), true);
 
         prevPos = endPos;
     }
 
     // Add the remaining text after the last '}' (or the entire string if no braces were found) as literal text.
-    if (prevPos < textWithEval.length())
+    if (prevPos < textSize)
     {
         textWithEvalParts.emplace_back(textWithEval.substr(prevPos), false);
     }
@@ -70,6 +86,10 @@ void CreateTextWithEvalParts(const std::string &textWithEval, std::vector<std::p
 
 void ApplyInterpolationFormats(std::vector<std::pair<std::string, bool>> &textWithEvalParts)
 {
+    // Declared outside the loop, so its buffer is reused: the swap() below leaves the replaced text
+    // in `result`, and the next formatted part reuses its capacity.
+    std::string result;
+
     for (auto &[text, isExpression] : textWithEvalParts)
     {
         if (!isExpression)
@@ -77,21 +97,23 @@ void ApplyInterpolationFormats(std::vector<std::pair<std::string, bool>> &textWi
             continue;
         }
 
+        const size_t textSize = text.size();
         int depth = 0;
-        char quote = 0;
+        char quote = '\0';
         size_t colon = std::string::npos;
-        for (size_t i = 0; i < text.size(); i++)
+        for (size_t i = 0; i < textSize; i++)
         {
             const char c = text.at(i);
-            if (quote != 0)
+            if (quote != '\0')
             {
-                if (c == '\\' && i + 1 < text.size())
+                // Skip the escaped character, so an escaped quote does not close the literal.
+                if (c == '\\' && i + 1 < textSize)
                 {
                     i++;
                 }
                 else if (c == quote)
                 {
-                    quote = 0;
+                    quote = '\0';
                 }
                 continue;
             }
@@ -110,47 +132,57 @@ void ApplyInterpolationFormats(std::vector<std::pair<std::string, bool>> &textWi
             }
             else if (c == ':' && depth == 0)
             {
-                if (i + 1 < text.size() && text.at(i + 1) == ':')
+                // Skip the '::' namespace alias qualifier, it is not a format separator.
+                if (i + 1 < textSize && text.at(i + 1) == ':')
                 {
                     i++;
                     continue;
                 }
+
                 colon = i;
                 break;
             }
         }
 
-        if (colon == std::string::npos || colon == 0 || colon + 1 >= text.size())
+        if (colon == std::string::npos || colon == 0 || colon + 1 == textSize)
         {
             continue;
         }
 
-        // Build the escaped format string in a single pre-reserved buffer (no substr copy);
-        // every remaining character may be escaped, so reserve the exact worst-case size upfront.
-        std::string format;
-        format.reserve(2 * (text.size() - colon - 1));
-        for (size_t i = colon + 1; i < text.size(); i++)
+        // The escaped format is written straight into `result`, so no intermediate buffer is needed.
+        // Its exact size is computed first: every '"' and '\\' is escaped with a backslash.
+        size_t formatSize = 0;
+        for (size_t i = colon + 1; i < textSize; i++)
+        {
+            const char c = text.at(i);
+            formatSize += (c == '"' || c == '\\') ? 2 : 1;
+        }
+
+        // Build the replacement in a single pre-reserved buffer (no substr or concatenation temporaries).
+        static constexpr std::string_view valueOpenParen = "(";
+        static constexpr std::string_view toStringPrefix = ").ToString(\"";
+        static constexpr std::string_view toStringSuffix = "\"),nq";
+        result.clear();
+        result.reserve(valueOpenParen.size() + colon + toStringPrefix.size() + formatSize + toStringSuffix.size());
+        result += valueOpenParen;
+        result.append(text, 0, colon);
+        result += toStringPrefix;
+
+        for (size_t i = colon + 1; i < textSize; i++)
         {
             const char c = text.at(i);
             if (c == '"' || c == '\\')
             {
-                format.push_back('\\');
+                result += '\\';
             }
-            format.push_back(c);
+
+            result += c;
         }
 
-        // Build the replacement in a single pre-reserved buffer (no substr or concatenation temporaries).
-        // Overhead = the '(' prefix plus the lengths of ").ToString(\"" and "\"),nq"
-        // (each "sizeof - 1" drops the trailing NUL).
-        static constexpr size_t toStringOverhead = (sizeof("(") - 1) + (sizeof(").ToString(\"") - 1) + (sizeof("\"),nq") - 1);
-        std::string result;
-        result.reserve(colon + format.size() + toStringOverhead);
-        result += '(';
-        result.append(text, 0, colon);
-        result += ").ToString(\"";
-        result += format;
-        result += "\"),nq";
-        text = std::move(result);
+        result += toStringSuffix;
+
+        // Swap instead of moving, so the replaced text buffer is kept in `result` and reused.
+        text.swap(result);
     }
 }
 
@@ -163,6 +195,19 @@ void BuildTextWithEval(ICorDebugThread *pThread, ICorDebugValue *pForcedThisValu
     std::string value;
     std::string errorText;
 
+    // Literal parts are appended as is, so their total length is a lower bound of the final size.
+    // Reserving this bound upfront avoids most reallocations while the output grows part by part.
+    size_t literalsSize = 0;
+    for (const auto &[text, isExpression] : textWithEvalParts)
+    {
+        if (!isExpression)
+        {
+            literalsSize += text.size();
+        }
+    }
+
+    output.reserve(output.size() + literalsSize);
+
     // Build the final output text by evaluating expressions.
     for (const auto &[text, isExpression] : textWithEvalParts)
     {
@@ -170,38 +215,37 @@ void BuildTextWithEval(ICorDebugThread *pThread, ICorDebugValue *pForcedThisValu
         {
             // Literal text - append directly.
             output += text;
+            continue;
+        }
+
+        // Expression - evaluate it.
+        FormatSpecifier specifier = FormatSpecifier::None;
+        expression.clear();
+        EvalFormatSpecifiers::ParseFormatSpecifier(text, expression, specifier);
+
+        // With a forced `this` value, the expression is evaluated in raw mode.
+        const FormatSpecifier evalSpecifier =
+            (pForcedThisValue == nullptr) ? specifier : specifier | FormatSpecifier::DisplaysInRawMode;
+
+        value.clear();
+        errorText.clear();
+        ToRelease<ICorDebugValue> trResultValue;
+        if (SUCCEEDED(EvalStackMachine::EvaluateExpression(pThread, FrameLevel{0}, expression, evalSpecifier,
+                                                           pForcedThisValue, &trResultValue, nullptr, errorText)) &&
+            SUCCEEDED(PrintValue(pThread, trResultValue, specifier, value)))
+        {
+            output += value;
+        }
+        else if (!errorText.empty())
+        {
+            // Append the error text directly - no temporaries.
+            output += '{';
+            output += errorText;
+            output += '}';
         }
         else
         {
-            // Expression - evaluate it.
-            FormatSpecifier specifier = FormatSpecifier::None;
-            expression.clear();
-            EvalFormatSpecifiers::ParseFormatSpecifier(text, expression, specifier);
-
-            value.clear();
-            errorText.clear();
-            ToRelease<ICorDebugValue> trResultValue;
-            if (SUCCEEDED(EvalStackMachine::EvaluateExpression(pThread, FrameLevel{0}, expression,
-                                                               pForcedThisValue == nullptr ? specifier : specifier | FormatSpecifier::DisplaysInRawMode,
-                                                               pForcedThisValue, &trResultValue, nullptr, errorText)) &&
-                SUCCEEDED(PrintValue(pThread, trResultValue, specifier, value)))
-            {
-                output += value;
-            }
-            else
-            {
-                if (!errorText.empty())
-                {
-                    // Append directly - no temporaries.
-                    output += '{';
-                    output += errorText;
-                    output += '}';
-                }
-                else
-                {
-                    output += "{unknown error}";
-                }
-            }
+            output += "{unknown error}";
         }
     }
 }
