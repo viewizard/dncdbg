@@ -11,6 +11,8 @@
 #include <specstrings_undef.h>
 #endif
 
+#include <cstdint>
+
 namespace dncdbg::SystemTypes
 {
 
@@ -43,6 +45,7 @@ enum class SystemType : uint8_t
 HRESULT GetClass(SystemType systemType, ICorDebugClass **ppClass);
 // Same as GetClass(SystemType, ICorDebugClass **), but resolves a built-in element type
 // (e.g. ELEMENT_TYPE_I4) to the corresponding system type (e.g. SystemType::Int32) first.
+// Returns E_INVALIDARG for an element type without a system type counterpart.
 HRESULT GetClass(CorElementType elemType, ICorDebugClass **ppClass);
 // Find ICorDebugClass objects for all system types needed by the stack machine during
 // System.Private.CoreLib load. See ManagedCallback::LoadModule().

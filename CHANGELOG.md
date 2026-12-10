@@ -12,6 +12,7 @@ Upcoming changes compared to the previous version.
 - Changed `EvalWaiter` to use a condition variable instead of `std::promise`/`std::future`, removing heap allocations from every evaluation.
 - Changed `ParseFormatSpecifier()` to binary-search a sorted constexpr table instead of a static hash map, and to copy only the resolved expression.
 - Changed metadata name reading in the evaluation helpers to use a stack buffer and a single metadata call in the common case, removing heap allocations for field, type and method names.
+- Changed the `SystemTypes` cache to use fixed-size constexpr tables instead of a `std::vector` and hash maps, removing heap allocations, hashing and dynamic initialization from the system type and built-in element type lookups.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
@@ -38,6 +39,8 @@ Upcoming changes compared to the previous version.
 - Fixed a completed evaluation result being discarded when the process exits before the waiter takes it.
 - Fixed the evaluated method signature starting with a stray `", "` when a parameter's metadata lookup fails, since the separator is now emitted only in front of a printed parameter.
 - Fixed `FindThisProxyFieldValue()` silently ignoring a field name metadata read failure, which is now propagated to the caller.
+- Fixed `SystemTypes::ManagedCallbackLoadModule()` duplicating the cached classes and breaking the cache invariant when the `System.Private.CoreLib` module load callback is reported more than once.
+- Fixed `SystemTypes::GetClass()` reporting `CORDBG_E_CLASS_NOT_LOADED` instead of `E_INVALIDARG` for an invalid system type.
 
 <br>
 <br>
