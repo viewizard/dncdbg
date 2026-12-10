@@ -14,6 +14,7 @@ Upcoming changes compared to the previous version.
 - Changed metadata name reading in the evaluation helpers to use a stack buffer and a single metadata call in the common case, removing heap allocations for field, type and method names.
 - Changed the `SystemTypes` cache to use fixed-size constexpr tables instead of a `std::vector` and hash maps, removing heap allocations, hashing and dynamic initialization from the system type and built-in element type lookups.
 - Changed the `EvalTextHelpers` text-with-eval helpers to reuse buffers and reserve the output upfront, removing intermediate strings and allocations.
+- Changed the `TypeProxy` helpers to use a single cache and reusable buffers, removing per-type lookups and per-part allocations.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
@@ -42,6 +43,8 @@ Upcoming changes compared to the previous version.
 - Fixed `FindThisProxyFieldValue()` silently ignoring a field name metadata read failure, which is now propagated to the caller.
 - Fixed `SystemTypes::ManagedCallbackLoadModule()` duplicating the cached classes and breaking the cache invariant when the `System.Private.CoreLib` module load callback is reported more than once.
 - Fixed `SystemTypes::GetClass()` reporting `CORDBG_E_CLASS_NOT_LOADED` instead of `E_INVALIDARG` for an invalid system type.
+- Fixed `TypeProxy` constructor detection using an empty type name when the proxy target class name lookup fails, which could match a constructor without a resolvable argument type.
+- Fixed `TypeProxy::GetDebuggerTypeProxyValue()` throwing `std::out_of_range` when the checked status of a type is reset after its module has been unloaded.
 
 <br>
 <br>

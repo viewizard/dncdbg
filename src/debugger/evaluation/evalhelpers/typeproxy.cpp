@@ -8,14 +8,18 @@
 #include "metadata/enumerations.h"
 #include "metadata/helpers.h"
 #include "metadata/modules.h"
+#include "metadata/sigparse.h"
 #include "utils/filesystem.h"
+#include "utils/hresult.h"
 #include "utils/torelease.h"
+#include "utils/utf.h"
 #include <algorithm>
 #include <mutex>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace dncdbg::TypeProxy
@@ -30,21 +34,22 @@ std::mutex &GetDebuggerTypeProxyMutex()
     return debuggerTypeProxyMutex;
 }
 
-using TypeProxyCheckedTypes = std::unordered_map<CORDB_ADDRESS, std::unordered_set<mdTypeDef>>;
-
-TypeProxyCheckedTypes &GetDebuggerTypeProxyCheckedTypes()
-{
-    static TypeProxyCheckedTypes debuggerTypeProxyCheckedTypes;
-    return debuggerTypeProxyCheckedTypes;
-}
-
 struct DebuggerTypeProxyCache
 {
-    CORDB_ADDRESS modAddress{0};
+    CORDB_ADDRESS proxyTypeModAddress{0};
     mdMethodDef methodDef{mdMethodDefNil};
     uint32_t enclosingTypesParamCount{0};
+
+    // The constructor token is set only for types with a proxy, so a default entry means
+    // that the type was checked and has no proxy.
+    [[nodiscard]] bool HasProxy() const
+    {
+        return methodDef != mdMethodDefNil;
+    }
 };
 
+// The presence of a type in the cache means that the type has already been checked for the
+// DebuggerTypeProxyAttribute. The entry holds the proxy data when the type has a proxy.
 using TypeProxyCache = std::unordered_map<CORDB_ADDRESS, std::unordered_map<mdTypeDef, DebuggerTypeProxyCache>>;
 
 TypeProxyCache &GetDebuggerTypeProxyCache()
@@ -73,12 +78,12 @@ std::string_view TrimString(std::string_view str)
     return str.substr(first, (last - first + 1));
 }
 
-void ParseTypeName(std::string_view proxyTypeName, std::vector<std::string> &typeNameParts, std::string &assemblyName)
+void ParseTypeName(std::string_view proxyTypeName, std::vector<std::string_view> &typeNameParts, std::string &assemblyName)
 {
     // 1. Separate the full type info from the assembly metadata using the first comma.
     const auto firstComma = proxyTypeName.find(',');
     const std::string_view typePart = TrimString(proxyTypeName.substr(0, firstComma));
-    const std::string_view remainder = (firstComma != std::string_view::npos) ? proxyTypeName.substr(firstComma + 1) : "";
+    const std::string_view remainder = (firstComma != std::string_view::npos) ? proxyTypeName.substr(firstComma + 1) : std::string_view{};
 
     // 2. Extract the assembly name if it exists.
     if (!remainder.empty())
@@ -92,18 +97,22 @@ void ParseTypeName(std::string_view proxyTypeName, std::vector<std::string> &typ
             assemblyPart.rfind("Culture=", 0) != 0 &&
             assemblyPart.rfind("PublicKeyToken=", 0) != 0)
         {
-            assemblyName = std::string(assemblyPart);
+            assemblyName.assign(assemblyPart);
         }
     }
 
     // 3. Split the type part by the '+' delimiter (nested classes).
+    // The parts are views into `proxyTypeName`, so their parsing does not allocate.
+    // The counting pass is a cheap linear scan, and it lets the vector be allocated once for the exact size.
+    const auto nestedCount = static_cast<size_t>(std::count(typePart.cbegin(), typePart.cend(), '+'));
+    const size_t typePartCount = typePart.empty() ? size_t{0} : size_t{1};
+    typeNameParts.reserve(typeNameParts.size() + nestedCount + typePartCount);
+
     size_t start = 0;
     while (start < typePart.size())
     {
         const auto plusPos = typePart.find('+', start);
-        const std::string_view part = typePart.substr(start, plusPos - start);
-
-        typeNameParts.emplace_back(TrimString(part));
+        typeNameParts.emplace_back(TrimString(typePart.substr(start, plusPos - start)));
 
         if (plusPos == std::string_view::npos)
         {
@@ -118,8 +127,10 @@ void GetParameterMetadataTypeNames(IMetaDataImport *pMDImport, mdTypeDef current
 {
     // Add the class name itself.
     std::string metadataTypeName;
-    MetadataHelpers::GetFQMDTypeNameByToken(currentTypeDef, pMDImport, metadataTypeName);
-    parameterMetadataTypeNames.emplace(std::move(metadataTypeName));
+    if (SUCCEEDED(MetadataHelpers::GetFQMDTypeNameByToken(currentTypeDef, pMDImport, metadataTypeName)))
+    {
+        parameterMetadataTypeNames.emplace(std::move(metadataTypeName));
+    }
 
     // Add all interface names.
     MetadataEnumerations::ForEachInterfaceImpl(pMDImport, currentTypeDef,
@@ -198,41 +209,48 @@ HRESULT GetConstructorFunction(ICorDebugModule *pModule, IMetaDataImport *pMDImp
 HRESULT GetConstructorTypeParams(ICorDebugThread *pThread, ICorDebugType *pType, uint32_t enclosingTypesParamCount,
                                  std::vector<ToRelease<ICorDebugType>> &trTypeParams)
 {
-    HRESULT hr = S_OK;
-    ToRelease<ICorDebugTypeEnum> trTypeEnum;
-    std::vector<ToRelease<ICorDebugType>> trCurrentTypes;
-    if (SUCCEEDED(pType->EnumerateTypeParameters(&trTypeEnum)))
+    // System.Object is used as the type argument for the type parameters of the enclosing classes.
+    ToRelease<ICorDebugType> trObjectType;
+    if (enclosingTypesParamCount != 0)
     {
-        ICorDebugType *pCurType = nullptr;
-        ULONG fetched = 0;
-        while (SUCCEEDED(hr = trTypeEnum->Next(1, &pCurType, &fetched)) && fetched == 1)
-        {
-            trCurrentTypes.emplace_back(pCurType);
-        }
+        HRESULT hr = S_OK;
+        ToRelease<ICorDebugValue> trNullObjectValue;
+        ToRelease<ICorDebugEval> trEval;
+        IfFailRet(pThread->CreateEval(&trEval));
+        IfFailRet(trEval->CreateValue(ELEMENT_TYPE_CLASS, nullptr, &trNullObjectValue));
+        ToRelease<ICorDebugValue2> trNullObjectValue2;
+        IfFailRet(trNullObjectValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trNullObjectValue2)));
+        IfFailRet(trNullObjectValue2->GetExactType(&trObjectType));
     }
 
-    // Add System.Object type parameters for enclosing classes.
-    ToRelease<ICorDebugType> trObjectType;
-    for (uint32_t j = 0; j < enclosingTypesParamCount; j++)
+    ToRelease<ICorDebugTypeEnum> trTypeEnum;
+    const bool hasTypeEnum = SUCCEEDED(pType->EnumerateTypeParameters(&trTypeEnum));
+    ULONG proxyTypeParamCount = 0;
+    if (hasTypeEnum && FAILED(trTypeEnum->GetCount(&proxyTypeParamCount)))
     {
-        if (trObjectType == nullptr)
-        {
-            ToRelease<ICorDebugValue> trNullObjectValue;
-            ToRelease<ICorDebugEval> trEval;
-            IfFailRet(pThread->CreateEval(&trEval));
-            IfFailRet(trEval->CreateValue(ELEMENT_TYPE_CLASS, nullptr, &trNullObjectValue));
-            ToRelease<ICorDebugValue2> trNullObjectValue2;
-            IfFailRet(trNullObjectValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trNullObjectValue2)));
-            IfFailRet(trNullObjectValue2->GetExactType(&trObjectType));
-        }
+        // A failed count query only skips the reservation, and the enumeration below still runs.
+        proxyTypeParamCount = 0;
+    }
+
+    // The final size is known upfront in the common case, so the result vector is allocated once,
+    // without reallocation.
+    trTypeParams.reserve(trTypeParams.size() + enclosingTypesParamCount + proxyTypeParamCount);
+
+    for (uint32_t i = 0; i < enclosingTypesParamCount; i++)
+    {
         trObjectType->AddRef();
         trTypeParams.emplace_back(trObjectType.GetPtr());
     }
 
-    // Add the proxy class type parameters.
-    for (auto &trType : trCurrentTypes)
+    // Add the proxy class type parameters directly, without an intermediate collection.
+    if (hasTypeEnum)
     {
-        trTypeParams.emplace_back(trType.Detach());
+        ICorDebugType *pCurType = nullptr;
+        ULONG fetched = 0;
+        while (SUCCEEDED(trTypeEnum->Next(1, &pCurType, &fetched)) && fetched == 1)
+        {
+            trTypeParams.emplace_back(pCurType);
+        }
     }
 
     return S_OK;
@@ -281,11 +299,11 @@ HRESULT DetectDebuggerTypeProxyAttribute(ICorDebugType *pType, std::string &prox
         {
             break;
         }
-        trTestType.Free();
-        trTestType = trBaseType.Detach();
+        // Move instead of Detach(), so the previous type is released by the move assignment itself.
+        trTestType = std::move(trBaseType);
     }
 
-    return proxyAttrTypeDef != mdTypeDefNil && !proxyTypeName.empty() && trProxyAttrModule != nullptr ? S_OK : E_FAIL;
+    return (proxyAttrTypeDef != mdTypeDefNil && !proxyTypeName.empty() && trProxyAttrModule != nullptr) ? S_OK : E_FAIL;
 }
 
 HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule *pModule, ICorDebugModule *pAttrModule,
@@ -294,7 +312,7 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
 {
     HRESULT hr = S_OK;
 
-    std::vector<std::string> proxyTypeNameParts;
+    std::vector<std::string_view> proxyTypeNameParts;
     std::string assemblyName;
     ParseTypeName(proxyTypeName, proxyTypeNameParts, assemblyName);
 
@@ -302,30 +320,37 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
     ToRelease<ICorDebugModule> trProxyTypeModule(pAttrModule);
     if (!assemblyName.empty())
     {
+        std::vector<WCHAR> wModName;
+        std::string moduleName;
         IfFailRet(Modules::ForEachModule(pThread,
             [&](ICorDebugModule *pTestModule) -> HRESULT
             {
                 uint32_t nameLen = 0;
-                if (FAILED(pTestModule->GetName(0, &nameLen, nullptr)))
+                if (FAILED(pTestModule->GetName(0, &nameLen, nullptr)) || nameLen == 0)
                 {
                     return S_OK;
                 }
 
-                std::vector<WCHAR> wModName(nameLen, '\0');
+                if (wModName.size() < nameLen)
+                {
+                    wModName.resize(nameLen);
+                }
+
                 if (FAILED(pTestModule->GetName(nameLen, nullptr, wModName.data())))
                 {
                     return S_OK;
                 }
 
-                if (RemoveExtension(GetBasename(to_utf8(wModName.data()))) == assemblyName)
+                moduleName = to_utf8(wModName.data());
+                if (RemoveExtension(GetBasename(moduleName)) != assemblyName)
                 {
-                    trProxyTypeModule.Free();
-                    pTestModule->AddRef();
-                    trProxyTypeModule = pTestModule;
-                    return S_CAN_EXIT;
+                    return S_OK;
                 }
 
-                return S_OK;
+                trProxyTypeModule.Free();
+                pTestModule->AddRef();
+                trProxyTypeModule = pTestModule;
+                return S_CAN_EXIT; // Stop the enumeration after the first match.
             }));
     }
 
@@ -333,8 +358,10 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
     IfFailRet(trProxyTypeModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 
     mdTypeDef typeDef = mdTypeDefNil;
+    // A simple name without a namespace can only be a type nested in the type with the attribute,
+    // so it is looked up directly, without walking the name parts.
     if (proxyTypeNameParts.size() == 1 && assemblyName.empty() &&
-        std::count(proxyTypeNameParts.front().cbegin(), proxyTypeNameParts.front().cend(), '.') == 0)
+        proxyTypeNameParts.front().find('.') == std::string_view::npos)
     {
         const WSTRING wProxyTypeName = to_utf16(proxyTypeNameParts.front());
         IfFailRet(trMDImport->FindTypeDefByName(wProxyTypeName.c_str(), proxyAttrTypeDef, &typeDef));
@@ -343,7 +370,7 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
     if (typeDef == mdTypeDefNil)
     {
         mdToken enclosingClass = mdTypeDefNil;
-        for (const auto &namePart : proxyTypeNameParts)
+        for (const std::string_view namePart : proxyTypeNameParts)
         {
             const WSTRING wNamePart = to_utf16(namePart);
             IfFailRet(trMDImport->FindTypeDefByName(wNamePart.c_str(), enclosingClass, &typeDef));
@@ -358,25 +385,26 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
     std::string ignoredAssemblyName; // Assembly name is not needed for the resolved type.
     ParseTypeName(fullProxyTypeName, proxyTypeNameParts, ignoredAssemblyName);
 
+    // proxyAttrTypeDef is a token of the attribute module, which is not always the proxy type module,
+    // so the attribute module metadata is used to collect the names of the constructor argument candidates.
+    ToRelease<IMetaDataImport> trAttrMDImport;
+    IfFailRet(pAttrModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trAttrMDImport)));
+
     std::unordered_set<std::string> parameterMetadataTypeNames;
-    GetParameterMetadataTypeNames(trMDImport, proxyAttrTypeDef, parameterMetadataTypeNames);
+    GetParameterMetadataTypeNames(trAttrMDImport, proxyAttrTypeDef, parameterMetadataTypeNames);
 
     mdMethodDef constrMethodDef = mdMethodDefNil;
     ToRelease<ICorDebugFunction> trConstrFunction;
     IfFailRet(GetConstructorFunction(trProxyTypeModule, trMDImport, typeDef, parameterMetadataTypeNames, constrMethodDef, &trConstrFunction));
 
-    std::vector<ToRelease<ICorDebugType>> trTypeParams;
-    uint32_t enclosingTypesParamCount = 0; // type parameters for enclosing classes
-    if (proxyTypeNameParts.size() > 1)
+    // Type parameters of the enclosing classes are passed before the proxy class ones.
+    uint32_t enclosingTypesParamCount = 0;
+    for (std::size_t i = 0; i + 1 < proxyTypeNameParts.size(); i++)
     {
-        for (std::size_t i = 0; i < proxyTypeNameParts.size() - 1; i++)
-        {
-            for (uint32_t j = 0; j < MetadataHelpers::ParseTotalGenericArity(proxyTypeNameParts.at(i)); j++)
-            {
-                enclosingTypesParamCount++;
-            }
-        }
+        enclosingTypesParamCount += MetadataHelpers::ParseTotalGenericArity(proxyTypeNameParts.at(i));
     }
+
+    std::vector<ToRelease<ICorDebugType>> trTypeParams;
     IfFailRet(GetConstructorTypeParams(pThread, pType, enclosingTypesParamCount, trTypeParams));
     IfFailRet(EvalExec::CallConstructor(pThread, trConstrFunction, trTypeParams, &pFrontValue, 1, ppTypeProxyValue));
 
@@ -387,7 +415,9 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
 
     const std::scoped_lock lock(GetDebuggerTypeProxyMutex());
 
-    GetDebuggerTypeProxyCache()[modAddress].emplace(currentTypeDef, DebuggerTypeProxyCache{proxyTypeModAddress, constrMethodDef, enclosingTypesParamCount});
+    // The type was marked as checked before the detection, so the default entry is replaced with the cache data.
+    GetDebuggerTypeProxyCache().try_emplace(modAddress).first->second.insert_or_assign(
+        currentTypeDef, DebuggerTypeProxyCache{proxyTypeModAddress, constrMethodDef, enclosingTypesParamCount});
 
     TypeProxyModuleCache &debuggerTypeProxyModuleCache = GetDebuggerTypeProxyModuleCache();
 
@@ -408,59 +438,56 @@ HRESULT GetCachedDebuggerTypeProxyValue(ICorDebugThread *pThread, ICorDebugModul
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 
-    std::unique_lock lock(GetDebuggerTypeProxyMutex());
-
-    TypeProxyCheckedTypes &debuggerTypeProxyCheckedTypes = GetDebuggerTypeProxyCheckedTypes();
-
-    const auto findCheckedModule = debuggerTypeProxyCheckedTypes.find(modAddress);
-    if (findCheckedModule == debuggerTypeProxyCheckedTypes.cend())
+    // The cache data and the module reference are taken under the lock, so the debugger calls
+    // below are made without holding it.
+    DebuggerTypeProxyCache proxyCache;
+    ToRelease<ICorDebugModule> trProxyTypeModule;
     {
-        debuggerTypeProxyCheckedTypes.emplace(modAddress, std::unordered_set<mdTypeDef>{});
-        debuggerTypeProxyCheckedTypes.at(modAddress).emplace(currentTypeDef);
-        return E_FAIL;
+        const std::scoped_lock lock(GetDebuggerTypeProxyMutex());
+
+        TypeProxyCache &debuggerTypeProxyCache = GetDebuggerTypeProxyCache();
+
+        const auto findCacheByModule = debuggerTypeProxyCache.find(modAddress);
+        if (findCacheByModule == debuggerTypeProxyCache.cend())
+        {
+            // The type is checked for the first time; mark it as checked for the next call.
+            debuggerTypeProxyCache.try_emplace(modAddress).first->second.try_emplace(currentTypeDef);
+            return E_FAIL;
+        }
+
+        const auto findCacheByType = findCacheByModule->second.find(currentTypeDef);
+        if (findCacheByType == findCacheByModule->second.cend())
+        {
+            findCacheByModule->second.try_emplace(currentTypeDef);
+            return E_FAIL;
+        }
+
+        // The type has already been checked; the entry tells whether it has a proxy.
+        typeChecked = true;
+
+        proxyCache = findCacheByType->second;
+        if (!proxyCache.HasProxy())
+        {
+            return E_FAIL;
+        }
+
+        TypeProxyModuleCache &debuggerTypeProxyModuleCache = GetDebuggerTypeProxyModuleCache();
+        const auto findProxyTypeModule = debuggerTypeProxyModuleCache.find(proxyCache.proxyTypeModAddress);
+        if (findProxyTypeModule == debuggerTypeProxyModuleCache.cend())
+        {
+            // The module holding the proxy type has already been unloaded.
+            return E_FAIL;
+        }
+
+        findProxyTypeModule->second->AddRef();
+        trProxyTypeModule = findProxyTypeModule->second.GetPtr();
     }
-
-    const auto findCheckedType = findCheckedModule->second.find(currentTypeDef);
-    if (findCheckedType == findCheckedModule->second.cend())
-    {
-        findCheckedModule->second.emplace(currentTypeDef);
-        return E_FAIL;
-    }
-
-    typeChecked = true;
-
-    TypeProxyCache &debuggerTypeProxyCache = GetDebuggerTypeProxyCache();
-
-    const auto findCacheByModule = debuggerTypeProxyCache.find(modAddress);
-    if (findCacheByModule == debuggerTypeProxyCache.cend())
-    {
-        return E_FAIL;
-    }
-
-    const auto findCache = findCacheByModule->second.find(currentTypeDef);
-    if (findCache == findCacheByModule->second.cend())
-    {
-        return E_FAIL;
-    }
-
-    const DebuggerTypeProxyCache &proxyCache = findCache->second;
-
-    TypeProxyModuleCache &debuggerTypeProxyModuleCache = GetDebuggerTypeProxyModuleCache();
-    const auto findProxyTypeModule = debuggerTypeProxyModuleCache.find(proxyCache.modAddress);
-    if (findProxyTypeModule == debuggerTypeProxyModuleCache.cend())
-    {
-        // The module holding the proxy type has already been unloaded.
-        return E_FAIL;
-    }
-    ICorDebugModule *pProxyTypeModule = findProxyTypeModule->second;
 
     ToRelease<ICorDebugFunction> trConstrFunction;
-    IfFailRet(pProxyTypeModule->GetFunctionFromToken(proxyCache.methodDef, &trConstrFunction));
+    IfFailRet(trProxyTypeModule->GetFunctionFromToken(proxyCache.methodDef, &trConstrFunction));
 
     std::vector<ToRelease<ICorDebugType>> trTypeParams;
     IfFailRet(GetConstructorTypeParams(pThread, pType, proxyCache.enclosingTypesParamCount, trTypeParams));
-
-    lock.unlock();
 
     IfFailRet(EvalExec::CallConstructor(pThread, trConstrFunction, trTypeParams, &pFrontValue, 1, ppTypeProxyValue));
 
@@ -479,23 +506,35 @@ HRESULT GetDebuggerTypeProxyValue(ICorDebugThread *pThread, ICorDebugModule *pMo
         return S_OK;
     }
 
+    if (typeChecked)
+    {
+        return E_FAIL;
+    }
+
     std::string proxyTypeName;
     mdTypeDef proxyAttrTypeDef = mdTypeDefNil;
     ToRelease<ICorDebugModule> trProxyAttrModule;
-    if (!typeChecked &&
-        SUCCEEDED(DetectDebuggerTypeProxyAttribute(pType, proxyTypeName, proxyAttrTypeDef, trProxyAttrModule)))
+    if (FAILED(DetectDebuggerTypeProxyAttribute(pType, proxyTypeName, proxyAttrTypeDef, trProxyAttrModule)))
     {
-        CORDB_ADDRESS modAddress = 0;
-        if (SUCCEEDED(GetDebuggerTypeProxyValueImpl(pThread, pModule, trProxyAttrModule, pFrontValue, pType, currentTypeDef,
-                                                    proxyAttrTypeDef, proxyTypeName, ppTypeProxyValue)))
+        return E_FAIL;
+    }
+
+    if (SUCCEEDED(GetDebuggerTypeProxyValueImpl(pThread, pModule, trProxyAttrModule, pFrontValue, pType, currentTypeDef,
+                                                proxyAttrTypeDef, proxyTypeName, ppTypeProxyValue)))
+    {
+        return S_OK;
+    }
+
+    // The thread state may be invalid; reset the checked status and try again next time.
+    CORDB_ADDRESS modAddress = 0;
+    if (SUCCEEDED(pModule->GetBaseAddress(&modAddress)))
+    {
+        const std::scoped_lock lock(GetDebuggerTypeProxyMutex());
+        TypeProxyCache &debuggerTypeProxyCache = GetDebuggerTypeProxyCache();
+        const auto findCacheByModule = debuggerTypeProxyCache.find(modAddress);
+        if (findCacheByModule != debuggerTypeProxyCache.cend())
         {
-            return S_OK;
-        }
-        else if (SUCCEEDED(pModule->GetBaseAddress(&modAddress)))
-        {
-            const std::scoped_lock lock(GetDebuggerTypeProxyMutex());
-            // The thread state may be invalid; reset the checked status and try again next time.
-            GetDebuggerTypeProxyCheckedTypes().at(modAddress).erase(currentTypeDef);
+            findCacheByModule->second.erase(currentTypeDef);
         }
     }
 
@@ -510,7 +549,6 @@ HRESULT ManagedCallbackUnloadModule(ICorDebugModule *pModule)
 
     const std::scoped_lock lock(GetDebuggerTypeProxyMutex());
 
-    GetDebuggerTypeProxyCheckedTypes().erase(modAddress);
     GetDebuggerTypeProxyCache().erase(modAddress);
     GetDebuggerTypeProxyModuleCache().erase(modAddress);
 
@@ -521,7 +559,6 @@ void Cleanup()
 {
     const std::scoped_lock lock(GetDebuggerTypeProxyMutex());
 
-    GetDebuggerTypeProxyCheckedTypes().clear();
     GetDebuggerTypeProxyCache().clear();
     GetDebuggerTypeProxyModuleCache().clear();
 }

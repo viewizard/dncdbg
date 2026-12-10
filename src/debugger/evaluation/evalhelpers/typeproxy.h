@@ -14,6 +14,9 @@
 namespace dncdbg::TypeProxy
 {
 
+// Creates the value of the DebuggerTypeProxyAttribute target type for the given value.
+// The attribute lookup result and the proxy constructor are cached per module and type,
+// so a type that has already been checked is not checked again.
 HRESULT GetDebuggerTypeProxyValue(ICorDebugThread *pThread, ICorDebugModule *pModule, ICorDebugValue *pFrontValue,
                                   ICorDebugType *pType, mdTypeDef currentTypeDef, ICorDebugValue **ppTypeProxyValue);
 
