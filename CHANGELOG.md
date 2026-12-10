@@ -15,6 +15,8 @@ Upcoming changes compared to the previous version.
 - Changed the `SystemTypes` cache to use fixed-size constexpr tables instead of a `std::vector` and hash maps, removing heap allocations, hashing and dynamic initialization from the system type and built-in element type lookups.
 - Changed the `EvalTextHelpers` text-with-eval helpers to reuse buffers and reserve the output upfront, removing intermediate strings and allocations.
 - Changed the `TypeProxy` helpers to use a single cache and reusable buffers, removing per-type lookups and per-part allocations.
+- Changed `GetNullableValue()` to compare the `System.Nullable<T>` field names inside the metadata read and to stop the field walk once both fields are found, removing a second metadata call and a heap allocation per field.
+- Changed `IsEnumeration()` to reject element types other than class and value types before any debugger or metadata calls.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
@@ -45,6 +47,10 @@ Upcoming changes compared to the previous version.
 - Fixed `SystemTypes::GetClass()` reporting `CORDBG_E_CLASS_NOT_LOADED` instead of `E_INVALIDARG` for an invalid system type.
 - Fixed `TypeProxy` constructor detection using an empty type name when the proxy target class name lookup fails, which could match a constructor without a resolvable argument type.
 - Fixed `TypeProxy::GetDebuggerTypeProxyValue()` throwing `std::out_of_range` when the checked status of a type is reset after its module has been unloaded.
+- Fixed `DereferenceAndUnboxValue()` and `IsEnumeration()` dereferencing a null debugger interface when the debugger reports success without returning a value, and `IsEnumeration()` treating a missing base class as a match.
+- Fixed `GetNullableValue()` reading the metadata of a different value than the one its fields are read from, and silently ignoring a field name metadata read failure.
+- Fixed `GetNullableValue()` and `GetDictionaryItemValue()` leaving their output values unset on entry, so a failed call cannot be confused with a valid result.
+- Fixed `GetArrayElement()` relying on a 64-bit-only assertion instead of the verified array rank when passing the index count to `ICorDebugArrayValue::GetElement()`.
 
 <br>
 <br>

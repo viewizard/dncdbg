@@ -7,17 +7,28 @@
 #include "debugger/evaluation/evalhelpers/systemtypes.h"
 #include "debugger/evaluation/walkers/walkers.h"
 #include "metadata/enumerations.h"
+#include "metadata/metadataname.h"
 #include "utils/hresult.h"
 #include "utils/torelease.h"
 #include "utils/utf.h"
-#include <cassert>
-#include <cstdint>
-#include <limits>
+#include <cstddef>
 #include <string>
-#include <vector>
+#include <string_view>
+#include <utility>
 
 namespace dncdbg::EvalValueHelpers
 {
+
+namespace
+{
+
+using WSTRING_VIEW = std::basic_string_view<WCHAR>;
+
+// Field names of System.Nullable<T> as constexpr views, so no length is computed for each metadata field.
+constexpr WSTRING_VIEW nullableValueFieldName = W("value");
+constexpr WSTRING_VIEW nullableHasValueFieldName = W("hasValue");
+
+} // unnamed namespace
 
 // From strike.cpp
 HRESULT DereferenceAndUnboxValue(ICorDebugValue *pValue, ICorDebugValue **ppOutputValue, BOOL *pIsNull)
@@ -39,14 +50,7 @@ HRESULT DereferenceAndUnboxValue(ICorDebugValue *pValue, ICorDebugValue **ppOutp
         {
             BOOL isNull = FALSE;
             IfFailRet(trReferenceValue->IsNull(&isNull));
-            if (isNull == FALSE)
-            {
-                ToRelease<ICorDebugValue> trDereferencedValue;
-                IfFailRet(trReferenceValue->Dereference(&trDereferencedValue));
-                trCurrentValue = trDereferencedValue.Detach();
-                continue;
-            }
-            else
+            if (isNull == TRUE)
             {
                 if (pIsNull != nullptr)
                 {
@@ -54,6 +58,16 @@ HRESULT DereferenceAndUnboxValue(ICorDebugValue *pValue, ICorDebugValue **ppOutp
                 }
                 break; // unboxed until null reference
             }
+
+            ToRelease<ICorDebugValue> trDereferencedValue;
+            IfFailRet(trReferenceValue->Dereference(&trDereferencedValue));
+            if (trDereferencedValue == nullptr)
+            {
+                return E_FAIL;
+            }
+
+            trCurrentValue = std::move(trDereferencedValue);
+            continue;
         }
 
         ToRelease<ICorDebugBoxValue> trBoxedValue;
@@ -74,9 +88,17 @@ HRESULT DereferenceAndUnboxValue(ICorDebugValue *pValue, ICorDebugValue **ppOutp
 
 HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, ICorDebugValue **ppHasValueValue)
 {
+    *ppValueValue = nullptr;
+    *ppHasValueValue = nullptr;
+
     HRESULT hr = S_OK;
+
+    // The metadata walk and the field reads must refer to the same object value, so unbox it first.
+    ToRelease<ICorDebugValue> trUnboxedValue;
+    IfFailRet(DereferenceAndUnboxValue(pValue, &trUnboxedValue));
+
     ToRelease<ICorDebugValue2> trValue2;
-    IfFailRet(pValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2)));
+    IfFailRet(trUnboxedValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2)));
     ToRelease<ICorDebugType> trType;
     IfFailRet(trValue2->GetExactType(&trType));
     if (trType == nullptr)
@@ -86,6 +108,11 @@ HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, 
 
     ToRelease<ICorDebugClass> trClass;
     IfFailRet(trType->GetClass(&trClass));
+    if (trClass == nullptr)
+    {
+        return E_FAIL;
+    }
+
     ToRelease<ICorDebugModule> trModule;
     IfFailRet(trClass->GetModule(&trModule));
     mdTypeDef currentTypeDef = mdTypeDefNil;
@@ -94,43 +121,44 @@ HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, 
     IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 
     ToRelease<ICorDebugObjectValue> trObjValue;
-    ToRelease<ICorDebugValue> trUnboxedResultValue;
-    IfFailRet(DereferenceAndUnboxValue(pValue, &trUnboxedResultValue));
-    IfFailRet(trUnboxedResultValue->QueryInterface(IID_ICorDebugObjectValue, reinterpret_cast<void **>(&trObjValue)));
+    IfFailRet(trUnboxedValue->QueryInterface(IID_ICorDebugObjectValue, reinterpret_cast<void **>(&trObjValue)));
 
     IfFailRet(MetadataEnumerations::ForEachField(trMDImport, currentTypeDef,
         [&](mdFieldDef fieldDef) -> HRESULT
         {
-            ULONG nameLen = 0;
-            if (FAILED(trMDImport->GetFieldProps(fieldDef, nullptr, nullptr, 0, &nameLen,
-                                                 nullptr, nullptr, nullptr, nullptr, nullptr, nullptr)))
+            const auto readFieldName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
             {
-                return S_OK; // Return success to continue walking.
-            }
+                return trMDImport->GetFieldProps(fieldDef, nullptr, buf, size, pNeeded,
+                                                 nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+            };
 
-            WSTRING mdName(nameLen, '\0');
-            if (FAILED(trMDImport->GetFieldProps(fieldDef, nullptr, mdName.data(), nameLen, nullptr,
-                                                 nullptr, nullptr, nullptr, nullptr, nullptr, nullptr)))
-            {
-                return S_OK; // Return success to continue walking.
-            }
-
-            // Remove null terminator that was included in the length
-            if (!mdName.empty() && mdName.back() == '\0')
-            {
-                mdName.pop_back();
-            }
+            // The field name is compared right after the metadata read, so the common case needs a single metadata
+            // call and no heap allocation per field.
+            bool isValueField = false;
+            bool isHasValueField = false;
+            IfFailRet(MetadataName::ReadName(readFieldName,
+                [&](const WCHAR *name, std::size_t length)
+                {
+                    const WSTRING_VIEW fieldName(name, length);
+                    isValueField = (fieldName == nullableValueFieldName);
+                    isHasValueField = (fieldName == nullableHasValueFieldName);
+                }));
 
             // https://github.com/dotnet/runtime/blob/adba54da2298de9c715922b506bfe17a974a3650/src/libraries/System.Private.CoreLib/src/System/Nullable.cs#L24
-            if (mdName == W("value"))
+            if (isValueField)
             {
                 IfFailRet(trObjValue->GetFieldValue(trClass, fieldDef, ppValueValue));
             }
 
             // https://github.com/dotnet/runtime/blob/adba54da2298de9c715922b506bfe17a974a3650/src/libraries/System.Private.CoreLib/src/System/Nullable.cs#L23
-            if (mdName == W("hasValue"))
+            if (isHasValueField)
             {
                 IfFailRet(trObjValue->GetFieldValue(trClass, fieldDef, ppHasValueValue));
+            }
+
+            if (*ppValueValue != nullptr && *ppHasValueValue != nullptr)
+            {
+                return S_CAN_EXIT; // Fast exit from the loop, since both fields are found.
             }
 
             return S_OK; // Return success to continue walking.
@@ -145,25 +173,18 @@ HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, 
     ToRelease<ICorDebugValue> trHasValueValue;
     IfFailRet(GetNullableValue(pValue, ppValueValue, &trHasValueValue));
 
-    BOOL isNull = TRUE;
-    ToRelease<ICorDebugValue> trValue;
-    IfFailRet(DereferenceAndUnboxValue(trHasValueValue, &trValue, &isNull));
-
-    if (isNull == TRUE)
-    {
-        return E_FAIL;
-    }
+    // The `hasValue` field is a bool, so its value is always a generic value: no reference or box to unwrap.
+    ToRelease<ICorDebugGenericValue> trGenericValue;
+    IfFailRet(trHasValueValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
 
     uint8_t boolHasValue = 0;
     uint32_t cbSize = 0;
-    IfFailRet(trValue->GetSize(&cbSize));
+    IfFailRet(trGenericValue->GetSize(&cbSize));
     if (cbSize != sizeof(boolHasValue))
     {
         return E_FAIL;
     }
 
-    ToRelease<ICorDebugGenericValue> trGenericValue;
-    IfFailRet(trValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
     IfFailRet(trGenericValue->GetValue(&boolHasValue));
 
     hasValue = (boolHasValue == 1);
@@ -174,6 +195,8 @@ HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, 
 HRESULT GetDictionaryItemValue(ICorDebugThread *pThread, ICorDebugValue *pValue,
                                FormatSpecifier specifier, ICorDebugValue **ppItemValue)
 {
+    *ppItemValue = nullptr;
+
     HRESULT hr = S_OK;
 
     IfFailRet(Walkers::WalkMembers(pValue, pThread, FrameLevel{0}, false, specifier,
@@ -186,7 +209,7 @@ HRESULT GetDictionaryItemValue(ICorDebugThread *pThread, ICorDebugValue *pValue,
             }
 
             IfFailRet(getValue(ppItemValue, nullptr));
-            return S_CAN_EXIT;
+            return S_CAN_EXIT; // Fast exit from the loop, since we already found the item value.
         }));
 
     return (*ppItemValue == nullptr) ? E_FAIL : S_OK;
@@ -212,14 +235,22 @@ HRESULT GetArrayElement(ICorDebugValue *pInputValue, std::vector<uint32_t> &inde
         return E_FAIL;
     }
 
-#ifdef BIT64
-    assert(indexes.size() <= static_cast<size_t>(std::numeric_limits<uint32_t>::max()));
-#endif
-    return trArrayVal->GetElement(static_cast<uint32_t>(indexes.size()), indexes.data(), ppResultValue);
+    // The rank is validated above, so it is passed as the index count directly.
+    return trArrayVal->GetElement(nRank, indexes.data(), ppResultValue);
 }
 
 bool IsEnumeration(ICorDebugType *pInputType)
 {
+    // Only class and value types can have System.Enum as the base type, so any other element type
+    // (for example, primitive, string, array, pointer or generic parameter) is rejected here
+    // without any debugger and metadata calls.
+    CorElementType elemType = ELEMENT_TYPE_MAX;
+    if (FAILED(pInputType->GetType(&elemType)) ||
+        (elemType != ELEMENT_TYPE_VALUETYPE && elemType != ELEMENT_TYPE_CLASS))
+    {
+        return false;
+    }
+
     mdTypeDef systemEnumTypeDef = mdTypeDefNil;
     CORDB_ADDRESS systemEnumModAddress = 0;
     ToRelease<ICorDebugClass> trEnumClass;
@@ -240,7 +271,9 @@ bool IsEnumeration(ICorDebugType *pInputType)
     return SUCCEEDED(pInputType->GetBase(&trBaseType)) &&
            trBaseType != nullptr &&
            SUCCEEDED(trBaseType->GetClass(&trBaseClass)) &&
+           trBaseClass != nullptr &&
            SUCCEEDED(trBaseClass->GetModule(&trModule)) &&
+           trModule != nullptr &&
            SUCCEEDED(trModule->GetBaseAddress(&modAddress)) &&
            modAddress == systemEnumModAddress &&
            SUCCEEDED(trBaseClass->GetToken(&typeDef)) &&
@@ -258,10 +291,18 @@ bool IsEnumeration(ICorDebugValue *pInputValue)
     }
 
     ToRelease<ICorDebugValue2> trValue2;
+    if (FAILED(trValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2))))
+    {
+        return false;
+    }
+
     ToRelease<ICorDebugType> trType;
-    return SUCCEEDED(trValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2))) &&
-           SUCCEEDED(trValue2->GetExactType(&trType)) &&
-           IsEnumeration(trType);
+    if (FAILED(trValue2->GetExactType(&trType)) || trType == nullptr)
+    {
+        return false;
+    }
+
+    return IsEnumeration(trType);
 }
 
 } // namespace dncdbg::EvalValueHelpers
