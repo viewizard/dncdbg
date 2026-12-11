@@ -56,32 +56,6 @@ ToRelease<ICorDebugFunction> &GetTrSuppressFinalize()
     return trSuppressFinalize;
 }
 
-// Enumerates the type parameters of the type, if any.
-void EnumerateTypeParameters(ICorDebugType *pType, std::vector<ToRelease<ICorDebugType>> &trTypeParams)
-{
-    ToRelease<ICorDebugTypeEnum> trTypeEnum;
-    if (FAILED(pType->EnumerateTypeParameters(&trTypeEnum)))
-    {
-        return;
-    }
-
-    ULONG count = 0;
-    if (FAILED(trTypeEnum->GetCount(&count)) || count == 0)
-    {
-        return;
-    }
-
-    // Note, the count is known in advance, so the storage is allocated once and the type parameters are fetched
-    // into it in a single call. The ToRelease layout is verified by the static_assert above.
-    const size_t firstIndex = trTypeParams.size();
-    trTypeParams.resize(firstIndex + count);
-    ULONG fetched = 0;
-    trTypeEnum->Next(count, reinterpret_cast<ICorDebugType **>(trTypeParams.data() + firstIndex), &fetched);
-
-    // Drop the unfilled tail, if the enumeration returned fewer type parameters than reported.
-    trTypeParams.resize(firstIndex + fetched);
-}
-
 HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigConstant,
                                UVCP_CONSTANT pRawValue, ULONG rawValueLength,
                                ICorDebugValue **ppLiteralValue, std::string &realDisplayTypeName,
@@ -519,7 +493,7 @@ HRESULT CallFunction(ICorDebugThread *pThread, ICorDebugFunction *pFunc, ICorDeb
     std::vector<ToRelease<ICorDebugType>> trTypeParams;
     if (pArgType != nullptr)
     {
-        EnumerateTypeParameters(pArgType, trTypeParams);
+        EvalMetadataHelpers::EnumerateTypeParameters(pArgType, trTypeParams);
     }
     if (pTrMethodGenericTypes != nullptr && !pTrMethodGenericTypes->empty())
     {
@@ -644,7 +618,7 @@ HRESULT CallStaticConstructor(ICorDebugThread *pThread, ICorDebugType *pType, Fo
     IfFailRet(pType->GetType(&elemType));
 
     std::vector<ToRelease<ICorDebugType>> trTypeParams;
-    EnumerateTypeParameters(pType, trTypeParams);
+    EvalMetadataHelpers::EnumerateTypeParameters(pType, trTypeParams);
 
     ToRelease<ICorDebugClass> trClass;
     IfFailRet(pType->GetClass(&trClass));

@@ -23,6 +23,8 @@ Upcoming changes compared to the previous version.
 - Changed `IsPrimitiveType()` to use a `switch`, and `GetPrimitiveData()` and `CreateICorValue()` to skip unneeded lookups and debugger calls.
 - Changed unary operator evaluation to dispatch through a `switch`, build error messages without `std::ostringstream`, and store results in place.
 - Changed element access evaluation to fill array indexes in place instead of by quadratic insertion, and to skip resolving index entries of a short-circuited access on a null object.
+- Changed method invocation evaluation to move identifiers and generic types, fetch imports on demand, and avoid heap allocations when boxing small values.
+- Changed object creation evaluation to fetch generic type arguments in one enumeration call and to avoid temporary error strings.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.

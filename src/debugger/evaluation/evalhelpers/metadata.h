@@ -15,6 +15,7 @@
 #include "debuginfo/pdb.h"
 #include "metadata/sigparse.h"
 #include "types/types.h"
+#include "utils/torelease.h"
 #include "utils/utf.h"
 #include <string>
 #include <vector>
@@ -33,6 +34,9 @@ HRESULT GetFQDisplayTypeName(ICorDebugThread *pThread, FrameLevel frameLevel, st
 
 // Get the fully-qualified "display" method name of the real (user) code, resolving async state-machine methods back to their kickoff method.
 HRESULT GetFQDisplayRealCodeMethodName(ICorDebugFrame *pFrame, std::string &displayName);
+
+// Enumerates the type parameters of the type, if any.
+void EnumerateTypeParameters(ICorDebugType *pType, std::vector<ToRelease<ICorDebugType>> &trTypeParams);
 
 // Note: this is a heavy function, since it is forced to search for the type in all modules to detect the proper CorElementType
 // and the proper "metadata" type name. It provides a result equivalent to a ParseElementType() call with the `addElementTypeName = false` parameter.

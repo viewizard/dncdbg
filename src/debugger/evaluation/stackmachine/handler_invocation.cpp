@@ -15,27 +15,168 @@
 #include "utils/hresult.h"
 #include "utils/int_to_string.h"
 #include <algorithm>
+#include <array>
 #include <cassert>
-#include <iterator>
-#include <list>
-#include <string>
+#include <cstdint>
 #include <utility>
 #include <vector>
 
 namespace dncdbg::EvalStackMachine
 {
 
+namespace
+{
+
+// The largest built-in value type boxed below is 8 bytes (e.g. System.Int64 or System.Double), so such values
+// fit into a stack buffer and no heap allocation is needed in the common case.
+constexpr uint32_t gBoxedValueBufferSize = 8;
+
+// Lazily collected imports and aliases of the current frame. Collecting them requires several
+// debugger, module and PDB calls, so they are fetched only when a type lookup actually needs them.
+class LazyImportsAndAliases
+{
+  public:
+
+    LazyImportsAndAliases(ICorDebugThread *pThread, FrameLevel frameLevel)
+        : m_pThread(pThread),
+          m_frameLevel(frameLevel)
+    {
+    }
+
+    [[nodiscard]] const PDB::ImportsAndAliases &Get()
+    {
+        if (!m_collected)
+        {
+            EvalDebugInfoHelpers::GetImportsAndAliases(m_pThread, m_frameLevel, m_imports);
+            m_collected = true;
+        }
+
+        return m_imports;
+    }
+
+  private:
+
+    ICorDebugThread *m_pThread;
+    FrameLevel m_frameLevel;
+    PDB::ImportsAndAliases m_imports;
+    bool m_collected{false};
+};
+
+// Replace the value with its boxed copy, since methods can be walked only on a boxed value type.
+HRESULT BoxValue(ToRelease<ICorDebugValue> &trValue, ICorDebugClass *pClass, ICorDebugThread *pThread)
+{
+    HRESULT hr = S_OK;
+    uint32_t cbSize = 0;
+    IfFailRet(trValue->GetSize(&cbSize));
+
+    std::array<uint8_t, gBoxedValueBufferSize> stackBuffer{};
+    std::vector<uint8_t> heapBuffer;
+    uint8_t *pValueData = stackBuffer.data();
+    if (cbSize > gBoxedValueBufferSize)
+    {
+        heapBuffer.resize(cbSize);
+        pValueData = heapBuffer.data();
+    }
+
+    ToRelease<ICorDebugGenericValue> trGenericValue;
+    IfFailRet(trValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
+    IfFailRet(trGenericValue->GetValue(pValueData));
+
+    trValue.Free();
+    return EvalExec::CreateValueType(pThread, pClass, pValueData, &trValue);
+}
+
+// Get the type to walk methods on for a value: arrays need a proper System.Array type, built-in element
+// types need boxing (the value itself is replaced by the boxed copy), everything else uses the exact type.
+HRESULT GetValueLookupType(ToRelease<ICorDebugValue> &trValue, CorElementType elemType,
+                           ICorDebugThread *pThread, ICorDebugType **ppType)
+{
+    HRESULT hr = S_OK;
+    if (elemType == ELEMENT_TYPE_SZARRAY || elemType == ELEMENT_TYPE_ARRAY)
+    {
+        // Create a proper System.Array type in order to walk methods.
+        ToRelease<ICorDebugClass> trClass;
+        IfFailRet(SystemTypes::GetClass(SystemTypes::SystemType::Array, &trClass));
+        ToRelease<ICorDebugClass2> trClass2;
+        IfFailRet(trClass->QueryInterface(IID_ICorDebugClass2, reinterpret_cast<void **>(&trClass2)));
+        IfFailRet(trClass2->GetParameterizedType(ELEMENT_TYPE_CLASS, 0, nullptr, ppType));
+    }
+    else
+    {
+        // Boxing a built-in element type into a value type in order to call methods.
+        // Note, ELEMENT_TYPE_STRING is a reference type and does not need boxing.
+        if (elemType != ELEMENT_TYPE_STRING)
+        {
+            ToRelease<ICorDebugClass> trClass;
+            if (SUCCEEDED(SystemTypes::GetClass(elemType, &trClass)))
+            {
+                IfFailRet(BoxValue(trValue, trClass, pThread));
+            }
+        }
+
+        ToRelease<ICorDebugValue2> trValue2;
+        IfFailRet(trValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2)));
+        IfFailRet(trValue2->GetExactType(ppType));
+    }
+
+    if (*ppType == nullptr)
+    {
+        return E_NOTIMPL;
+    }
+
+    return S_OK;
+}
+
+// Determine the type to walk methods on: the type resolved from the identifiers (a static lookup),
+// or the type of the value (an instance lookup).
+HRESULT GetInvocationLookupType(ToRelease<ICorDebugType> &trType, ToRelease<ICorDebugValue> &trValue,
+                                CorElementType &elemType, bool &searchStatic, ICorDebugThread *pThread)
+{
+    HRESULT hr = S_OK;
+    if (trType != nullptr)
+    {
+        searchStatic = true;
+        return trType->GetType(&elemType);
+    }
+
+    IfFailRet(trValue->GetType(&elemType));
+    return GetValueLookupType(trValue, elemType, pThread, &trType);
+}
+
+// Get the identifiers of the type that encloses the code of the current frame. They are used as the
+// invocation target when the stack entry holds no identifiers of its own (e.g. the unqualified call `Calc()`).
+HRESULT GetEnclosingTypeIdentifiers(const EvalData &ed, bool &isInstance, std::vector<std::string> &identifiers)
+{
+    HRESULT hr = S_OK;
+    std::string displayTypeName;
+    IfFailRet(EvalMetadataHelpers::GetFQDisplayTypeName(ed.pThread, ed.frameLevel, displayTypeName, isInstance));
+
+    identifiers.clear();
+    if (isInstance)
+    {
+        identifiers.emplace_back("this");
+    }
+    else
+    {
+        identifiers = MetadataHelpers::SplitFQDisplayTypeName(displayTypeName);
+    }
+
+    return S_OK;
+}
+
+} // unnamed namespace
+
 HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
 {
     const uint32_t argCount = opcode.count;
+    assert(evalStack.size() > argCount); // The entry the invocation is bound to must be on the stack, below the arguments.
 
     HRESULT hr = S_OK;
     std::vector<ToRelease<ICorDebugValue>> trArgs(argCount);
-    uint32_t tmpArgCount = argCount;
-    while (tmpArgCount > 0)
+    // The front stack entry holds the last argument, so the argument values are collected back to front.
+    for (uint32_t argIndex = argCount; argIndex > 0; --argIndex)
     {
-        tmpArgCount--;
-        IfFailRet(GetFrontStackEntryValue(evalStack, ed, &trArgs.at(tmpArgCount), nullptr, output));
+        IfFailRet(GetFrontStackEntryValue(evalStack, ed, &trArgs.at(argIndex - 1), nullptr, output));
         evalStack.pop_front();
     }
 
@@ -46,8 +187,9 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
 
     assert(!evalStack.front().identifiers.empty()); // We must have at least a method name (identifier).
 
+    // Note, the method name is not needed in the entry anymore, so it is moved out instead of copied.
     // TODO: locally defined functions (the compiler will create such functions with names like `<Calc1>g__Calc2|0_0`)
-    const std::string methodDisplayName = evalStack.front().identifiers.back();
+    const std::string methodDisplayName = std::move(evalStack.front().identifiers.back());
     evalStack.front().identifiers.pop_back();
 
     std::string funcName;
@@ -58,50 +200,12 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
         funcName.resize(pos);
     }
 
-    PDB::ImportsAndAliases pdbImports;
-    EvalDebugInfoHelpers::GetImportsAndAliases(ed.pThread, ed.frameLevel, pdbImports);
+    // The imports and aliases are needed only by the type lookups below, so they are collected on demand.
+    LazyImportsAndAliases imports(ed.pThread, ed.frameLevel);
 
     bool idsEmpty = false;
     bool isInstance = true;
     ICorDebugValue *pForcedThisValue = evalStack.front().trValue == nullptr ? ed.pForcedThisValue : evalStack.front().trValue;
-
-    std::vector<std::vector<std::string>> allIdentifiers;
-    allIdentifiers.emplace_back(evalStack.front().identifiers);
-
-    if (pForcedThisValue == nullptr && evalStack.front().identifiers.empty())
-    {
-        idsEmpty = true;
-        std::string displayTypeName;
-        IfFailRet(EvalMetadataHelpers::GetFQDisplayTypeName(ed.pThread, ed.frameLevel, displayTypeName, isInstance));
-        if (isInstance)
-        {
-            allIdentifiers.back().emplace_back("this");
-        }
-        else
-        {
-            allIdentifiers.back() = MetadataHelpers::SplitFQDisplayTypeName(displayTypeName);
-
-            const auto importType = pdbImports.find(PDB::ImportsKind::ImportType);
-            if (importType != pdbImports.cend())
-            {
-                for (const auto &entry : importType->second)
-                {
-                    // Skip entries whose target type display name could not be resolved.
-                    if (entry.displayName.empty())
-                    {
-                        continue;
-                    }
-
-                    std::vector<std::string> typeIdentifiers = MetadataHelpers::SplitFQDisplayTypeName(entry.displayName);
-
-                    if (!typeIdentifiers.empty())
-                    {
-                        allIdentifiers.emplace_back(std::move(typeIdentifiers));
-                    }
-                }
-            }
-        }
-    }
 
     std::vector<SigElementType> funcArgs(argCount);
     for (uint32_t i = 0; i < argCount; ++i)
@@ -111,13 +215,25 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
         IfFailRet(GetArgData(trValueArg, funcArgs.at(i).metadataTypeName, funcArgs.at(i).elemType));
     }
 
+    // The generic method parameters are resolved lazily: looking up a display type name searches all modules,
+    // so it is done only when a method candidate with a matching name and generic arity is found.
     std::vector<SigElementType> genericMethodParameters;
-    genericMethodParameters.reserve(genericMethodFQDisplayTypeNames.size());
-    std::transform(genericMethodFQDisplayTypeNames.cbegin(), genericMethodFQDisplayTypeNames.cend(), std::back_inserter(genericMethodParameters),
-                   [&ed, &pdbImports](const auto &displayTypeName)
-                   {
-                       return EvalMetadataHelpers::GetSigElementTypeByDisplayTypeName(ed.pThread, displayTypeName, pdbImports);
-                   });
+    bool genericMethodParametersCollected = false;
+    const auto getGenericMethodParameters = [&]() -> const std::vector<SigElementType> &
+    {
+        if (!genericMethodParametersCollected)
+        {
+            genericMethodParameters.reserve(genericMethodFQDisplayTypeNames.size());
+            for (const auto &genericMethodFQDisplayTypeName : genericMethodFQDisplayTypeNames)
+            {
+                genericMethodParameters.emplace_back(
+                    EvalMetadataHelpers::GetSigElementTypeByDisplayTypeName(ed.pThread, genericMethodFQDisplayTypeName, imports.Get()));
+            }
+            genericMethodParametersCollected = true;
+        }
+
+        return genericMethodParameters;
+    };
 
     const auto expectedMethodGenParamCount = static_cast<uint32_t>(evalStack.front().trGenericTypeCache.size());
     ToRelease<ICorDebugFunction> trFunc;
@@ -132,14 +248,15 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
         {
             if (pForcedThisValue == nullptr && !testIdentifiers.empty())
             {
+                const auto &pdbImports = imports.Get();
                 const auto importType = pdbImports.find(PDB::ImportsKind::ImportType);
                 if (importType != pdbImports.cend())
                 {
                     for (const auto &entry : importType->second)
                     {
-                        std::vector<std::string> testIdents = testIdentifiers;
-                        const std::vector<std::string> importTypeIdents = MetadataHelpers::SplitFQDisplayTypeName(entry.displayName);
-                        testIdents.insert(testIdents.begin(), importTypeIdents.cbegin(), importTypeIdents.cend());
+                        // The identifiers of the import come first, followed by the identifiers being resolved.
+                        std::vector<std::string> testIdents = MetadataHelpers::SplitFQDisplayTypeName(entry.displayName);
+                        testIdents.insert(testIdents.end(), testIdentifiers.cbegin(), testIdentifiers.cend());
 
                         if (SUCCEEDED(EvalResolver::ResolveIdentifiers(ed.pThread, ed.frameLevel, pForcedThisValue, nullptr,
                                                                        testIdents, ed.specifier, &trValue, nullptr, nullptr, &trType)))
@@ -157,56 +274,8 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
         }
 
         CorElementType elemType = ELEMENT_TYPE_MAX;
-
         bool searchStatic = false;
-        if (trType != nullptr)
-        {
-            searchStatic = true;
-            IfFailRet(trType->GetType(&elemType));
-        }
-        else
-        {
-            IfFailRet(trValue->GetType(&elemType));
-
-            if (elemType == ELEMENT_TYPE_SZARRAY || elemType == ELEMENT_TYPE_ARRAY)
-            {
-                // Create a proper System.Array type in order to walk methods.
-                ToRelease<ICorDebugClass> trClass;
-                IfFailRet(SystemTypes::GetClass(SystemTypes::SystemType::Array, &trClass));
-                ToRelease<ICorDebugClass2> trClass2;
-                IfFailRet(trClass->QueryInterface(IID_ICorDebugClass2, reinterpret_cast<void **>(&trClass2)));
-                IfFailRet(trClass2->GetParameterizedType(ELEMENT_TYPE_CLASS, 0, nullptr, &trType));
-            }
-            else
-            {
-                // Boxing a built-in element type into a value type in order to call methods.
-                // Note, ELEMENT_TYPE_STRING is a reference type and does not need boxing.
-                ToRelease<ICorDebugClass> trClass;
-                if (elemType != ELEMENT_TYPE_STRING &&
-                    SUCCEEDED(SystemTypes::GetClass(elemType, &trClass)))
-                {
-                    uint32_t cbSize = 0;
-                    IfFailRet(trValue->GetSize(&cbSize));
-                    std::vector<uint8_t> elemValue(cbSize, 0);
-
-                    ToRelease<ICorDebugGenericValue> trGenericValue;
-                    IfFailRet(trValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
-                    IfFailRet(trGenericValue->GetValue(static_cast<void *>(elemValue.data())));
-
-                    trValue.Free();
-                    IfFailRet(EvalExec::CreateValueType(ed.pThread, trClass, elemValue.data(), &trValue));
-                }
-
-                ToRelease<ICorDebugValue2> trValue2;
-                IfFailRet(trValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2)));
-                IfFailRet(trValue2->GetExactType(&trType));
-            }
-
-            if (trType == nullptr)
-            {
-                return E_NOTIMPL;
-            }
-        }
+        IfFailRet(GetInvocationLookupType(trType, trValue, elemType, searchStatic, ed.pThread));
 
         ToRelease<ICorDebugType> trResultType;
         IfFailRet(Walkers::WalkMethods(trType, true, &trResultType,
@@ -223,7 +292,7 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
 
                 for (size_t i = 0; i < funcArgs.size(); ++i)
                 {
-                    if (FAILED(ApplyGenericMethodParameters(genericMethodParameters, methodArgs.at(i))) ||
+                    if (FAILED(ApplyGenericMethodParameters(getGenericMethodParameters(), methodArgs.at(i))) ||
                         // TODO: implicit casts must be handled here.
                         funcArgs.at(i) != methodArgs.at(i))
                     {
@@ -282,7 +351,7 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
 
                     for (size_t i = 0; i < funcArgs.size(); ++i)
                     {
-                        if (FAILED(ApplyGenericMethodParameters(genericMethodParameters, methodArgs.at(i + 1))) ||
+                        if (FAILED(ApplyGenericMethodParameters(getGenericMethodParameters(), methodArgs.at(i + 1))) ||
                             // TODO: implicit casts must be handled here.
                             funcArgs.at(i) != methodArgs.at(i + 1))
                         {
@@ -310,11 +379,47 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
         return trFunc != nullptr ? S_OK : E_INVALIDARG;
     };
 
-    for (auto &idents : allIdentifiers)
+    // The identifiers of the entry are consumed by the lookup, so they are moved out instead of copied.
+    std::vector<std::string> testIdentifiers = std::move(evalStack.front().identifiers);
+    idsEmpty = (pForcedThisValue == nullptr) && testIdentifiers.empty();
+
+    // Note, empty identifiers cannot be resolved, so the enclosing type is used instead. The lookup result is
+    // checked by trFunc below.
+    if (!idsEmpty)
     {
-        if (SUCCEEDED(resolveFunc(idents)))
+        resolveFunc(testIdentifiers);
+    }
+    else
+    {
+        IfFailRet(GetEnclosingTypeIdentifiers(ed, isInstance, testIdentifiers));
+
+        if (FAILED(resolveFunc(testIdentifiers)) && !isInstance)
         {
-            break;
+            // Try the types imported by the current file (e.g. `using System.Text;` for `StringBuilder`).
+            const auto &pdbImports = imports.Get();
+            const auto importType = pdbImports.find(PDB::ImportsKind::ImportType);
+            if (importType != pdbImports.cend())
+            {
+                for (const auto &entry : importType->second)
+                {
+                    // Skip entries whose target type display name could not be resolved.
+                    if (entry.displayName.empty())
+                    {
+                        continue;
+                    }
+
+                    testIdentifiers = MetadataHelpers::SplitFQDisplayTypeName(entry.displayName);
+                    if (testIdentifiers.empty())
+                    {
+                        continue;
+                    }
+
+                    if (SUCCEEDED(resolveFunc(testIdentifiers)))
+                    {
+                        break;
+                    }
+                }
+            }
         }
     }
 
@@ -339,18 +444,15 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
         pValueArgs.emplace_back(trArgs.at(i).GetPtr());
     }
 
-    // Prepare the method's generic types, if any.
-    std::vector<ToRelease<ICorDebugType>> trMethodGenericTypes;
-    trMethodGenericTypes.reserve(evalStack.front().trGenericTypeCache.size());
-    for (size_t i = evalStack.front().trGenericTypeCache.size(); i > 0; i--)
-    {
-        // Note: we detach here, since trGenericTypeCache will be cleared at the ResetEntry() call anyway.
-        trMethodGenericTypes.emplace_back(evalStack.front().trGenericTypeCache.at(i - 1).Detach());
-    }
+    // Prepare the method's generic types, if any. Note, the cache is stored in reverse order, so it is taken over
+    // and reversed in place. ResetEntry() would clear it anyway.
+    std::vector<ToRelease<ICorDebugType>> trMethodGenericTypes = std::move(evalStack.front().trGenericTypeCache);
+    std::reverse(trMethodGenericTypes.begin(), trMethodGenericTypes.end());
 
     evalStack.front().ResetEntry();
     hr = EvalExec::CallFunction(ed.pThread, trFunc, trType, trMethodGenericTypes.empty() ? nullptr : &trMethodGenericTypes,
-                                pValueArgs.data(), static_cast<uint32_t>(pValueArgs.size()), ed.specifier, &evalStack.front().trValue);
+                                pValueArgs.empty() ? nullptr : pValueArgs.data(),
+                                static_cast<uint32_t>(pValueArgs.size()), ed.specifier, &evalStack.front().trValue);
 
     // CORDBG_S_FUNC_EVAL_HAS_NO_RESULT: Some Func evals will lack a return value, such as those whose return type is void.
     if (hr == CORDBG_S_FUNC_EVAL_HAS_NO_RESULT)
@@ -371,14 +473,14 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
 HRESULT ObjectCreationExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
 {
     const uint32_t argCount = opcode.count;
-    HRESULT hr = S_OK;
+    assert(evalStack.size() > argCount); // The type entry the creation is bound to must be on the stack, below the arguments.
 
+    HRESULT hr = S_OK;
     std::vector<ToRelease<ICorDebugValue>> trArgs(argCount);
-    uint32_t tmpArgCount = argCount;
-    while (tmpArgCount > 0)
+    // The front stack entry holds the last argument, so the argument values are collected back to front.
+    for (uint32_t argIndex = argCount; argIndex > 0; --argIndex)
     {
-        tmpArgCount--;
-        IfFailRet(GetFrontStackEntryValue(evalStack, ed, &trArgs.at(tmpArgCount), nullptr, output));
+        IfFailRet(GetFrontStackEntryValue(evalStack, ed, &trArgs.at(argIndex - 1), nullptr, output));
         evalStack.pop_front();
     }
 
@@ -436,8 +538,12 @@ HRESULT ObjectCreationExpression(const Parser::Opcode &opcode, std::list<EvalSta
     {
         std::string typeName;
         MetadataHelpers::GetFQDisplayTypeName(trType, typeName);
-        output = "error: '" + typeName + "' has no accessible constructor taking " +
-                 IntegerToString(argCount) + " argument" + (argCount == 1 ? "" : "s");
+        // Note, the argument count is appended directly to the output, since IntegerToString() creates a temporary string.
+        output = "error: '";
+        output += typeName;
+        output += "' has no accessible constructor taking ";
+        AppendInteger(output, argCount);
+        output += (argCount == 1) ? " argument" : " arguments";
         return E_INVALIDARG;
     }
 
@@ -445,16 +551,7 @@ HRESULT ObjectCreationExpression(const Parser::Opcode &opcode, std::list<EvalSta
     // `List<int>`) -- constructor func-evals need these even though the
     // constructor method itself isn't generic.
     std::vector<ToRelease<ICorDebugType>> trTypeParams;
-    ToRelease<ICorDebugTypeEnum> trTypeEnum;
-    if (SUCCEEDED(trType->EnumerateTypeParameters(&trTypeEnum)))
-    {
-        ICorDebugType *pCurType = nullptr;
-        ULONG fetched = 0;
-        while (SUCCEEDED(trTypeEnum->Next(1, &pCurType, &fetched)) && fetched == 1)
-        {
-            trTypeParams.emplace_back(pCurType);
-        }
-    }
+    EvalMetadataHelpers::EnumerateTypeParameters(trType, trTypeParams);
 
     std::vector<ICorDebugValue *> pValueArgs;
     pValueArgs.reserve(argCount);

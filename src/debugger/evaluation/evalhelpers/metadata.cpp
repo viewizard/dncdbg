@@ -13,7 +13,6 @@
 #include "metadata/metadataname.h"
 #include "metadata/modules.h"
 #include "utils/hresult.h"
-#include "utils/torelease.h"
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -530,6 +529,35 @@ static_assert(IsPrimitiveTypeNameTableSorted(primitives),
               "The predefined type name table must be sorted by the C# type name.");
 
 } // unnamed namespace
+
+// ToRelease wraps a single raw COM pointer, so an array of ToRelease can be passed to COM as an array of raw pointers.
+static_assert(sizeof(ToRelease<ICorDebugType>) == sizeof(ICorDebugType *), "ToRelease must wrap a single raw pointer.");
+
+// Enumerates the type parameters of the type, if any.
+void EnumerateTypeParameters(ICorDebugType *pType, std::vector<ToRelease<ICorDebugType>> &trTypeParams)
+{
+    ToRelease<ICorDebugTypeEnum> trTypeEnum;
+    if (FAILED(pType->EnumerateTypeParameters(&trTypeEnum)))
+    {
+        return;
+    }
+
+    ULONG count = 0;
+    if (FAILED(trTypeEnum->GetCount(&count)) || count == 0)
+    {
+        return;
+    }
+
+    // Note, the count is known in advance, so the storage is allocated once and the type parameters are fetched
+    // into it in a single call. The ToRelease layout is verified by the static_assert above.
+    const size_t firstIndex = trTypeParams.size();
+    trTypeParams.resize(firstIndex + count);
+    ULONG fetched = 0;
+    trTypeEnum->Next(count, reinterpret_cast<ICorDebugType **>(trTypeParams.data() + firstIndex), &fetched);
+
+    // Drop the unfilled tail, if the enumeration returned fewer type parameters than reported.
+    trTypeParams.resize(firstIndex + fetched);
+}
 
 HRESULT FindThisProxyFieldValue(IMetaDataImport *pMDImport, ICorDebugClass *pClass, mdTypeDef typeDef,
                                 ICorDebugValue *pInputValue, ICorDebugValue **ppResultValue)
