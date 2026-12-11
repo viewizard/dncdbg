@@ -5,23 +5,35 @@
 #include "debugger/evaluation/primitivetypes/types.h"
 #include "utils/hresult.h"
 #include "utils/torelease.h"
-#include "utils/utf.h"
 #include <array>
 #include <cassert>
 #include <charconv>
-#include <unordered_set>
+#include <cstddef>
+#include <type_traits>
 
 namespace dncdbg::PrimitiveTypes
 {
 
-bool IsPrimitiveType(CorElementType elemType)
+bool IsPrimitiveType(CorElementType elemType) noexcept
 {
-    static const std::unordered_set<CorElementType> supportedElementTypes{
-        ELEMENT_TYPE_BOOLEAN, ELEMENT_TYPE_U1, ELEMENT_TYPE_I1, ELEMENT_TYPE_CHAR,
-        ELEMENT_TYPE_R4,      ELEMENT_TYPE_R8, ELEMENT_TYPE_I4, ELEMENT_TYPE_U4,
-        ELEMENT_TYPE_I2,      ELEMENT_TYPE_U2, ELEMENT_TYPE_I8, ELEMENT_TYPE_U8};
-
-    return supportedElementTypes.find(elemType) != supportedElementTypes.cend();
+    switch (elemType)
+    {
+        case ELEMENT_TYPE_BOOLEAN:
+        case ELEMENT_TYPE_CHAR:
+        case ELEMENT_TYPE_I1:
+        case ELEMENT_TYPE_U1:
+        case ELEMENT_TYPE_I2:
+        case ELEMENT_TYPE_U2:
+        case ELEMENT_TYPE_I4:
+        case ELEMENT_TYPE_U4:
+        case ELEMENT_TYPE_I8:
+        case ELEMENT_TYPE_U8:
+        case ELEMENT_TYPE_R4:
+        case ELEMENT_TYPE_R8:
+            return true;
+        default:
+            return false;
+    }
 }
 
 HRESULT GetPrimitiveData(ICorDebugValue *pValue, PrimitiveValue &primValue)
@@ -30,6 +42,12 @@ HRESULT GetPrimitiveData(ICorDebugValue *pValue, PrimitiveValue &primValue)
 
     CorElementType elemType = ELEMENT_TYPE_MAX;
     IfFailRet(pValue->GetType(&elemType));
+
+    if (!IsPrimitiveType(elemType))
+    {
+        return E_INVALIDARG;
+    }
+
     ToRelease<ICorDebugGenericValue> trGenValue;
     IfFailRet(pValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenValue)));
 
@@ -65,7 +83,7 @@ HRESULT GetPrimitiveData(ICorDebugValue *pValue, PrimitiveValue &primValue)
     }
 }
 
-CorElementType GetCorElementType(const PrimitiveValue &primValue)
+CorElementType GetCorElementType(const PrimitiveValue &primValue) noexcept
 {
     return std::visit([](const auto &arg) -> CorElementType
     {
@@ -87,7 +105,7 @@ CorElementType GetCorElementType(const PrimitiveValue &primValue)
     }, primValue);
 }
 
-std::string_view GetManagedTypeName(const PrimitiveValue &primValue)
+std::string_view GetManagedTypeName(const PrimitiveValue &primValue) noexcept
 {
     return std::visit([](const auto &arg) -> std::string_view
     {
@@ -126,19 +144,19 @@ std::string ToString(const PrimitiveValue &primValue)
         }
         else if constexpr (std::is_same_v<T, WCHAR>)
         {
-            const std::array<WCHAR, 2> tmp{ arg, L'\0' };
+            const std::array<WCHAR, 2> tmp{ arg, WCHAR{0} };
             return to_utf8(tmp.data());
         }
         else
         {
-            static constexpr int maxSymbols = 48;
+            static constexpr std::size_t maxSymbols = 48;
             std::array<char, maxSymbols> buffer{};
 
-            auto [ptr, ec] = std::to_chars(buffer.data(), buffer.data() + buffer.size(), arg);
+            const auto [ptr, ec] = std::to_chars(buffer.data(), buffer.data() + buffer.size(), arg);
 
             if (ec == std::errc{})
             {
-                return std::string(buffer.data(), ptr - buffer.data());
+                return std::string(buffer.data(), ptr);
             }
 
             return std::to_string(arg);
@@ -151,40 +169,43 @@ HRESULT CreateICorValue(ICorDebugThread *pThread, CorElementType elemType, void 
     HRESULT hr = S_OK;
     ToRelease<ICorDebugEval> trEval;
     IfFailRet(pThread->CreateEval(&trEval));
-    IfFailRet(trEval->CreateValue(elemType, nullptr, ppValue));
 
-    if (ptr == nullptr)
+    ToRelease<ICorDebugValue> trValue;
+    IfFailRet(trEval->CreateValue(elemType, nullptr, &trValue));
+
+    if (ptr != nullptr)
     {
-        return S_OK;
+        ToRelease<ICorDebugGenericValue> trGenValue;
+        IfFailRet(trValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenValue)));
+        IfFailRet(trGenValue->SetValue(ptr));
     }
 
-    ToRelease<ICorDebugGenericValue> trGenValue;
-    IfFailRet((*ppValue)->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenValue)));
-    return trGenValue->SetValue(ptr);
+    *ppValue = trValue.Detach();
+    return S_OK;
 }
 
 HRESULT CreateICorValue(ICorDebugThread *pThread, PrimitiveValue &primValue, ICorDebugValue **ppValue)
 {
-    assert(!std::holds_alternative<std::monostate>(primValue) && "primValue not properly initialized.");
-
-    CorElementType elemType = GetCorElementType(primValue);
-
-    if (elemType == ELEMENT_TYPE_BOOLEAN)
+    if (std::holds_alternative<std::monostate>(primValue))
     {
-        assert(std::holds_alternative<bool>(primValue));
-        uint8_t boolValue = std::get<bool>(primValue) ? 1 : 0;
+        assert(false && "primValue not properly initialized.");
+        return E_INVALIDARG;
+    }
+
+    const bool *pBoolValue = std::get_if<bool>(&primValue);
+    if (pBoolValue != nullptr)
+    {
+        uint8_t boolValue = *pBoolValue ? 1 : 0;
         return CreateICorValue(pThread, ELEMENT_TYPE_BOOLEAN, &boolValue, ppValue);
     }
 
-    HRESULT hr = S_OK;
-    std::visit(
-        [&](auto &arg)
+    const CorElementType elemType = GetCorElementType(primValue);
+    return std::visit(
+        [&](auto &arg) -> HRESULT
         {
-            hr = CreateICorValue(pThread, elemType, &arg, ppValue);
+            return CreateICorValue(pThread, elemType, &arg, ppValue);
         },
         primValue);
-
-    return hr;
 }
 
 } // namespace dncdbg::PrimitiveTypes

@@ -20,6 +20,7 @@ Upcoming changes compared to the previous version.
 - Changed binary operator evaluation to dispatch through a `switch` and build errors without `std::ostringstream`, removing allocations and hashing.
 - Changed binary integer `+`, `-` and `*` to wrap around on overflow, and `>>` on negative values to sign-extend, matching C# unchecked semantics.
 - Changed `ImplicitCast()` and `ForceCastToUint()` to skip redundant debugger reads and the primitive type hash set lookup, reducing generated code.
+- Changed `IsPrimitiveType()` to use a `switch`, and `GetPrimitiveData()` and `CreateICorValue()` to skip unneeded lookups and debugger calls.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
@@ -58,6 +59,7 @@ Upcoming changes compared to the previous version.
 - Fixed undefined behavior from signed integer overflow and from signed left shifts and right shifts of negative values in binary operator evaluation.
 - Fixed implementation-defined integer conversions in binary operator shifts (`<<`, `>>` and `>>>`) that could give compiler-dependent results.
 - Fixed integer literal typing to follow C#: unsuffixed decimal literals above `int.MaxValue` become `long`, `U` literals above `uint.MaxValue` become `ulong`, and `L` literals above `long.MaxValue` become `ulong`.
+- Fixed `CreateICorValue()` creating a debugger value with an invalid element type for an uninitialized primitive value in release builds.
 
 <br>
 <br>

@@ -23,11 +23,11 @@ namespace dncdbg::PrimitiveTypes
 using PrimitiveValue = std::variant<std::monostate, bool, uint8_t, int8_t, uint16_t, int16_t,
                                     uint32_t, int32_t, uint64_t, int64_t, float, double, WCHAR>;
 
-bool IsPrimitiveType(CorElementType elemType);
+[[nodiscard]] bool IsPrimitiveType(CorElementType elemType) noexcept;
 HRESULT GetPrimitiveData(ICorDebugValue *pValue, PrimitiveValue &primValue);
-CorElementType GetCorElementType(const PrimitiveValue &primValue);
-std::string_view GetManagedTypeName(const PrimitiveValue &primValue);
-std::string ToString(const PrimitiveValue &primValue);
+[[nodiscard]] CorElementType GetCorElementType(const PrimitiveValue &primValue) noexcept;
+[[nodiscard]] std::string_view GetManagedTypeName(const PrimitiveValue &primValue) noexcept;
+[[nodiscard]] std::string ToString(const PrimitiveValue &primValue);
 HRESULT CreateICorValue(ICorDebugThread *pThread, CorElementType elemType, void *ptr, ICorDebugValue **ppValue);
 HRESULT CreateICorValue(ICorDebugThread *pThread, PrimitiveValue &primValue, ICorDebugValue **ppValue);
 
