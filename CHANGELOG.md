@@ -17,6 +17,8 @@ Upcoming changes compared to the previous version.
 - Changed the `TypeProxy` helpers to use a single cache and reusable buffers, removing per-type lookups and per-part allocations.
 - Changed `GetNullableValue()` to compare the `System.Nullable<T>` field names inside the metadata read and to stop the field walk once both fields are found, removing a second metadata call and a heap allocation per field.
 - Changed `IsEnumeration()` to reject element types other than class and value types before any debugger or metadata calls.
+- Changed binary operator evaluation to dispatch through a `switch` and build errors without `std::ostringstream`, removing allocations and hashing.
+- Changed binary integer `+`, `-` and `*` to wrap around on overflow, and `>>` on negative values to sign-extend, matching C# unchecked semantics.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
@@ -51,6 +53,9 @@ Upcoming changes compared to the previous version.
 - Fixed `GetNullableValue()` reading the metadata of a different value than the one its fields are read from, and silently ignoring a field name metadata read failure.
 - Fixed `GetNullableValue()` and `GetDictionaryItemValue()` leaving their output values unset on entry, so a failed call cannot be confused with a valid result.
 - Fixed `GetArrayElement()` relying on a 64-bit-only assertion instead of the verified array rank when passing the index count to `ICorDebugArrayValue::GetElement()`.
+- Fixed binary integer `/` and `%` crashing the debugger on division by zero or `int.MinValue / -1`; the expression now reports an error.
+- Fixed undefined behavior from signed integer overflow and from signed left shifts and right shifts of negative values in binary operator evaluation.
+- Fixed implementation-defined integer conversions in binary operator shifts (`<<`, `>>` and `>>>`) that could give compiler-dependent results.
 
 <br>
 <br>

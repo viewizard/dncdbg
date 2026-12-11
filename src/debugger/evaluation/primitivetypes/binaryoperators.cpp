@@ -6,10 +6,10 @@
 #include "utils/hresult.h"
 #include <cassert>
 #include <cmath>
-#include <functional>
-#include <sstream>
-#include <string_view>
-#include <unordered_map>
+#include <cstdint>
+#include <limits>
+#include <optional>
+#include <type_traits>
 
 namespace dncdbg::PrimitiveTypes
 {
@@ -17,30 +17,56 @@ namespace dncdbg::PrimitiveTypes
 namespace
 {
 
-constexpr int maxShift4Byte = 32;
-constexpr int maxShift8Byte = 64;
+constexpr uint64_t bitWidth4Byte = 32;
+constexpr uint64_t bitWidth8Byte = 64;
+
+// Error message texts and fragments.
+constexpr std::string_view errorPrefix = "error: Operator '";
+constexpr std::string_view operandsErrorInfix = "' cannot be applied to operands of type '";
+constexpr std::string_view ambiguousErrorInfix = "' is ambiguous on operands of type '";
+constexpr std::string_view operandsSeparator = "' and '";
+constexpr std::string_view convertErrorPrefix = "error: Cannot implicitly convert type '";
+constexpr std::string_view convertErrorSuffix = "' to 'bool'";
+constexpr std::string_view divideByZeroError = "error: Attempted to divide by zero.";
+constexpr std::string_view overflowError = "error: Arithmetic operation resulted in an overflow.";
+
+void FillOperandsErrorOutput(std::string_view opName, std::string_view infix, const PrimitiveValue &leftValue,
+                             const PrimitiveValue &rightValue, std::string &output)
+{
+    const std::string_view leftTypeName = GetManagedTypeName(leftValue);
+    const std::string_view rightTypeName = GetManagedTypeName(rightValue);
+
+    output.clear();
+    output.reserve(errorPrefix.size() + opName.size() + infix.size() +
+                   leftTypeName.size() + operandsSeparator.size() + rightTypeName.size() + 1);
+    output.append(errorPrefix);
+    output.append(opName);
+    output.append(infix);
+    output.append(leftTypeName);
+    output.append(operandsSeparator);
+    output.append(rightTypeName);
+    output.push_back('\'');
+}
 
 void FillErrorOutput(std::string_view opName, const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, std::string &output)
 {
-    std::ostringstream ss;
-    ss << "error: Operator '" << opName << "' cannot be applied to operands of type '" << GetManagedTypeName(leftValue)
-       << "' and '" << GetManagedTypeName(rightValue) << "'";
-    output = ss.str();
+    FillOperandsErrorOutput(opName, operandsErrorInfix, leftValue, rightValue, output);
 }
 
 void FillAmbiguousErrorOutput(std::string_view opName, const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, std::string &output)
 {
-    std::ostringstream ss;
-    ss << "error: Operator '" << opName << "' is ambiguous on operands of type '" << GetManagedTypeName(leftValue)
-       << "' and '" << GetManagedTypeName(rightValue) << "'";
-    output = ss.str();
+    FillOperandsErrorOutput(opName, ambiguousErrorInfix, leftValue, rightValue, output);
 }
 
 void FillConvertErrorOutput(const PrimitiveValue &primValue, std::string &output)
 {
-    std::ostringstream ss;
-    ss << "error: Cannot implicitly convert type '" << GetManagedTypeName(primValue) << "' to 'bool'";
-    output = ss.str();
+    const std::string_view typeName = GetManagedTypeName(primValue);
+
+    output.clear();
+    output.reserve(convertErrorPrefix.size() + typeName.size() + convertErrorSuffix.size());
+    output.append(convertErrorPrefix);
+    output.append(typeName);
+    output.append(convertErrorSuffix);
 }
 
 // Helper template to convert PrimitiveValue to target numeric type.
@@ -61,6 +87,102 @@ TargetType ConvertToNumeric(const PrimitiveValue &value)
             return static_cast<TargetType>(arg); // NOLINT(bugprone-signed-char-misuse,cert-str34-c)
         }
     }, value);
+}
+
+// Converts an unsigned bit pattern to T with two's complement meaning (same as C# unchecked conversion),
+// without implementation-defined conversions.
+template <typename T>
+constexpr T FromUnsigned(std::make_unsigned_t<T> value)
+{
+    using UnsignedT = std::make_unsigned_t<T>;
+    if constexpr (std::is_unsigned_v<T>)
+    {
+        return value;
+    }
+    else if (value <= static_cast<UnsignedT>(std::numeric_limits<T>::max()))
+    {
+        return static_cast<T>(value);
+    }
+    else
+    {
+        // value is in (max, 2^N): value - 2^N == -(~value) - 1, where ~value fits in T.
+        return static_cast<T>(-static_cast<T>(static_cast<UnsignedT>(~value)) - 1);
+    }
+}
+
+// Wrap-around integer arithmetic (C# unchecked semantics). Signed overflow is undefined behavior in C++,
+// so the operation is performed on the unsigned counterpart of T.
+template <typename T>
+constexpr T WrapAdd(T left, T right)
+{
+    using UnsignedT = std::make_unsigned_t<T>;
+    return FromUnsigned<T>(static_cast<UnsignedT>(static_cast<UnsignedT>(left) + static_cast<UnsignedT>(right)));
+}
+
+template <typename T>
+constexpr T WrapSub(T left, T right)
+{
+    using UnsignedT = std::make_unsigned_t<T>;
+    return FromUnsigned<T>(static_cast<UnsignedT>(static_cast<UnsignedT>(left) - static_cast<UnsignedT>(right)));
+}
+
+template <typename T>
+constexpr T WrapMul(T left, T right)
+{
+    using UnsignedT = std::make_unsigned_t<T>;
+    return FromUnsigned<T>(static_cast<UnsignedT>(static_cast<UnsignedT>(left) * static_cast<UnsignedT>(right)));
+}
+
+// C# integer division: division by zero and MinValue / -1 raise exceptions (reported here as errors).
+template <typename T>
+constexpr std::optional<T> SafeDivide(T left, T right)
+{
+    if (right == 0)
+    {
+        return std::nullopt;
+    }
+    if constexpr (std::is_signed_v<T>)
+    {
+        if (right == -1 && left == std::numeric_limits<T>::min())
+        {
+            return std::nullopt;
+        }
+    }
+    return left / right;
+}
+
+// C# integer remainder: division by zero raises an exception, x % -1 is 0 for every x (no overflow).
+template <typename T>
+constexpr std::optional<T> SafeModulo(T left, T right)
+{
+    if (right == 0)
+    {
+        return std::nullopt;
+    }
+    if constexpr (std::is_signed_v<T>)
+    {
+        if (right == -1)
+        {
+            return T{};
+        }
+    }
+    return left % right;
+}
+
+// Integer arithmetic; a nullopt result is an error (division by zero or overflow).
+template <typename T, typename IntOp>
+HRESULT IntegerArithmeticImpl(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue,
+                              std::string &output, IntOp intOp)
+{
+    const T rightNumeric = ConvertToNumeric<T>(rightValue);
+    const std::optional<T> result = intOp(ConvertToNumeric<T>(leftValue), rightNumeric);
+    if (!result)
+    {
+        output.assign(rightNumeric == 0 ? divideByZeroError : overflowError);
+        return E_INVALIDARG;
+    }
+    outputValue.emplace<T>(*result);
+    return S_OK;
 }
 
 // Helper template for arithmetic operations (Add, Subtract, Multiply, Divide, Modulo)
@@ -103,19 +225,19 @@ HRESULT ArithmeticExpressionImpl(const PrimitiveValue &leftValue, const Primitiv
                  std::holds_alternative<int16_t>(leftValue) ||
                  std::holds_alternative<int32_t>(leftValue))))
     {
-        outputValue.emplace<int64_t>(intOp(ConvertToNumeric<int64_t>(leftValue), ConvertToNumeric<int64_t>(rightValue)));
+        hr = IntegerArithmeticImpl<int64_t>(leftValue, rightValue, outputValue, output, intOp);
     }
     else if (std::holds_alternative<uint64_t>(leftValue) || std::holds_alternative<uint64_t>(rightValue))
     {
-        outputValue.emplace<uint64_t>(intOp(ConvertToNumeric<uint64_t>(leftValue), ConvertToNumeric<uint64_t>(rightValue)));
+        hr = IntegerArithmeticImpl<uint64_t>(leftValue, rightValue, outputValue, output, intOp);
     }
     else if (std::holds_alternative<uint32_t>(leftValue) || std::holds_alternative<uint32_t>(rightValue))
     {
-        outputValue.emplace<uint32_t>(intOp(ConvertToNumeric<uint32_t>(leftValue), ConvertToNumeric<uint32_t>(rightValue)));
+        hr = IntegerArithmeticImpl<uint32_t>(leftValue, rightValue, outputValue, output, intOp);
     }
     else
     {
-        outputValue.emplace<int32_t>(intOp(ConvertToNumeric<int32_t>(leftValue), ConvertToNumeric<int32_t>(rightValue)));
+        hr = IntegerArithmeticImpl<int32_t>(leftValue, rightValue, outputValue, output, intOp);
     }
 
     return hr;
@@ -125,38 +247,38 @@ HRESULT AddExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rig
 {
     return ArithmeticExpressionImpl(leftValue, rightValue, outputValue, output, "+",
                                     [](const auto &left, const auto &right) { return left + right; },
-                                    [](const auto &left, const auto &right) { return left + right; });
+                                    [](const auto &left, const auto &right) { return WrapAdd(left, right); });
 }
 
 HRESULT SubtractExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue, std::string &output)
 {
     return ArithmeticExpressionImpl(leftValue, rightValue, outputValue, output, "-",
                                     [](const auto &left, const auto &right) { return left - right; },
-                                    [](const auto &left, const auto &right) { return left - right; });
+                                    [](const auto &left, const auto &right) { return WrapSub(left, right); });
 }
 
 HRESULT MultiplyExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue, std::string &output)
 {
     return ArithmeticExpressionImpl(leftValue, rightValue, outputValue, output, "*",
                                     [](const auto &left, const auto &right) { return left * right; },
-                                    [](const auto &left, const auto &right) { return left * right; });
+                                    [](const auto &left, const auto &right) { return WrapMul(left, right); });
 }
 
 HRESULT DivideExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue, std::string &output)
 {
     return ArithmeticExpressionImpl(leftValue, rightValue, outputValue, output, "/",
                                     [](const auto &left, const auto &right) { return left / right; },
-                                    [](const auto &left, const auto &right) { return left / right; });
+                                    [](const auto &left, const auto &right) { return SafeDivide(left, right); });
 }
 
 HRESULT ModuloExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue, std::string &output)
 {
     return ArithmeticExpressionImpl(leftValue, rightValue, outputValue, output, "%",
                                     [](const auto &left, const auto &right) { return std::fmod(left, right); },
-                                    [](const auto &left, const auto &right) { return left % right; });
+                                    [](const auto &left, const auto &right) { return SafeModulo(left, right); });
 }
 
-// Helper template for shift operations (Left, Right)
+// Helper template for shift operations (Left, Right, Unsigned right)
 template <typename ShiftOp>
 HRESULT ShiftExpressionImpl(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue,
                             std::string &output, std::string_view opName, ShiftOp shiftOp)
@@ -175,47 +297,75 @@ HRESULT ShiftExpressionImpl(const PrimitiveValue &leftValue, const PrimitiveValu
     }
     else if (std::holds_alternative<int64_t>(leftValue))
     {
-        outputValue.emplace<int64_t>(shiftOp(ConvertToNumeric<int64_t>(leftValue), ConvertToNumeric<uint64_t>(rightValue) % maxShift8Byte));
+        outputValue.emplace<int64_t>(shiftOp(ConvertToNumeric<int64_t>(leftValue), ConvertToNumeric<uint64_t>(rightValue) % bitWidth8Byte));
     }
     else if (std::holds_alternative<uint64_t>(leftValue))
     {
-        outputValue.emplace<uint64_t>(shiftOp(ConvertToNumeric<uint64_t>(leftValue), ConvertToNumeric<uint64_t>(rightValue) % maxShift8Byte));
+        outputValue.emplace<uint64_t>(shiftOp(ConvertToNumeric<uint64_t>(leftValue), ConvertToNumeric<uint64_t>(rightValue) % bitWidth8Byte));
     }
     else if (std::holds_alternative<uint32_t>(leftValue))
     {
-        outputValue.emplace<uint32_t>(shiftOp(ConvertToNumeric<uint32_t>(leftValue), ConvertToNumeric<uint64_t>(rightValue) % maxShift4Byte));
+        outputValue.emplace<uint32_t>(shiftOp(ConvertToNumeric<uint32_t>(leftValue), ConvertToNumeric<uint64_t>(rightValue) % bitWidth4Byte));
     }
     else
     {
-        outputValue.emplace<int32_t>(shiftOp(ConvertToNumeric<int32_t>(leftValue), ConvertToNumeric<uint64_t>(rightValue) % maxShift4Byte));
+        outputValue.emplace<int32_t>(shiftOp(ConvertToNumeric<int32_t>(leftValue), ConvertToNumeric<uint64_t>(rightValue) % bitWidth4Byte));
     }
 
     return hr;
 }
 
+// Left shift (C# `<<`). The shift count must be less than the bit width of T (the caller masks it).
+template <typename T>
+constexpr T LeftShift(T value, uint64_t shift)
+{
+    using UnsignedT = std::make_unsigned_t<T>;
+    return FromUnsigned<T>(static_cast<UnsignedT>(static_cast<UnsignedT>(value) << shift));
+}
+
 HRESULT LeftShiftExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue, std::string &output)
 {
     return ShiftExpressionImpl(leftValue, rightValue, outputValue, output, "<<",
-                               [](const auto &left, const uint64_t &right) { return left << right; }); // NOLINT(bugprone-signed-bitwise)
+                               [](const auto &left, uint64_t right) { return LeftShift(left, right); });
+}
+
+// Arithmetic right shift (C# `>>`): the sign bit is shifted in. Computed on the unsigned counterpart of T,
+// so no signed bitwise operations or undefined behavior are involved.
+template <typename T>
+constexpr T ArithmeticRightShift(T value, uint64_t shift)
+{
+    using UnsignedT = std::make_unsigned_t<T>;
+    const auto shifted = static_cast<UnsignedT>(static_cast<UnsignedT>(value) >> shift);
+    if constexpr (std::is_signed_v<T>)
+    {
+        if (value < 0)
+        {
+            // Fill the vacated high bits with ones: the complement of the shifted all-ones mask.
+            const auto signFill = static_cast<UnsignedT>(~(std::numeric_limits<UnsignedT>::max() >> shift));
+            return FromUnsigned<T>(static_cast<UnsignedT>(shifted | signFill));
+        }
+    }
+    return FromUnsigned<T>(shifted);
 }
 
 HRESULT RightShiftExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue, std::string &output)
 {
     return ShiftExpressionImpl(leftValue, rightValue, outputValue, output, ">>",
-                               [](const auto &left, const uint64_t &right) { return left >> right; }); // NOLINT(bugprone-signed-bitwise)
+                               [](const auto &left, uint64_t right) { return ArithmeticRightShift(left, right); });
 }
 
+// Logical right shift (C# `>>>`).
 template <typename T>
-constexpr T UnsignedShiftRight(T value, uint64_t shift)
+constexpr T LogicalRightShift(T value, uint64_t shift)
 {
     using UnsignedT = std::make_unsigned_t<T>;
-    return static_cast<T>(static_cast<UnsignedT>(value) >> shift);
+    return FromUnsigned<T>(static_cast<UnsignedT>(static_cast<UnsignedT>(value) >> shift));
 }
 
 HRESULT UnsignedRightShiftExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue, std::string &output)
 {
     return ShiftExpressionImpl(leftValue, rightValue, outputValue, output, ">>>",
-                               [](const auto &left, const uint64_t &right) { return UnsignedShiftRight(left, right); });
+                               [](const auto &left, uint64_t right) { return LogicalRightShift(left, right); });
 }
 
 // Helper template for bitwise operations (AND, OR, XOR)
@@ -475,38 +625,72 @@ HRESULT CalculateBinary(Parser::SyntaxKind kind, ICorDebugThread *pThread, ICorD
     PrimitiveValue rightValue;
     IfFailRet(GetPrimitiveData(pInputValue2, rightValue));
 
-    static const std::unordered_map<Parser::SyntaxKind, std::function<HRESULT(const PrimitiveValue &, const PrimitiveValue &,
-                                                                              PrimitiveValue &, std::string &)>> OperatorImplementation{
-        {Parser::SyntaxKind::AddExpression, AddExpression},
-        {Parser::SyntaxKind::SubtractExpression, SubtractExpression},
-        {Parser::SyntaxKind::MultiplyExpression, MultiplyExpression},
-        {Parser::SyntaxKind::DivideExpression, DivideExpression},
-        {Parser::SyntaxKind::ModuloExpression, ModuloExpression},
-        {Parser::SyntaxKind::LeftShiftExpression, LeftShiftExpression},
-        {Parser::SyntaxKind::RightShiftExpression, RightShiftExpression},
-        {Parser::SyntaxKind::UnsignedRightShiftExpression, UnsignedRightShiftExpression},
-        {Parser::SyntaxKind::BitwiseAndExpression, BitwiseAndExpression},
-        {Parser::SyntaxKind::BitwiseOrExpression, BitwiseOrExpression},
-        {Parser::SyntaxKind::ExclusiveOrExpression, ExclusiveOrExpression},
-        {Parser::SyntaxKind::LogicalAndExpression, LogicalAndExpression},
-        {Parser::SyntaxKind::LogicalOrExpression, LogicalOrExpression},
-        {Parser::SyntaxKind::EqualsExpression, EqualsExpression},
-        {Parser::SyntaxKind::NotEqualsExpression, NotEqualsExpression},
-        {Parser::SyntaxKind::LessThanExpression, LessThanExpression},
-        {Parser::SyntaxKind::GreaterThanExpression, GreaterThanExpression},
-        {Parser::SyntaxKind::LessThanOrEqualExpression, LessThanOrEqualExpression},
-        {Parser::SyntaxKind::GreaterThanOrEqualExpression, GreaterThanOrEqualExpression}
-    };
+    PrimitiveValue outputValue;
 
-    const auto findOperator = OperatorImplementation.find(kind);
-    if (findOperator == OperatorImplementation.cend())
+    switch (kind)
     {
-        output = "Unknown binary operator.";
-        return E_INVALIDARG;
+        case Parser::SyntaxKind::AddExpression:
+            IfFailRet(AddExpression(leftValue, rightValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::SubtractExpression:
+            IfFailRet(SubtractExpression(leftValue, rightValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::MultiplyExpression:
+            IfFailRet(MultiplyExpression(leftValue, rightValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::DivideExpression:
+            IfFailRet(DivideExpression(leftValue, rightValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::ModuloExpression:
+            IfFailRet(ModuloExpression(leftValue, rightValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::LeftShiftExpression:
+            IfFailRet(LeftShiftExpression(leftValue, rightValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::RightShiftExpression:
+            IfFailRet(RightShiftExpression(leftValue, rightValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::UnsignedRightShiftExpression:
+            IfFailRet(UnsignedRightShiftExpression(leftValue, rightValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::BitwiseAndExpression:
+            IfFailRet(BitwiseAndExpression(leftValue, rightValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::BitwiseOrExpression:
+            IfFailRet(BitwiseOrExpression(leftValue, rightValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::ExclusiveOrExpression:
+            IfFailRet(ExclusiveOrExpression(leftValue, rightValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::LogicalAndExpression:
+            IfFailRet(LogicalAndExpression(leftValue, rightValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::LogicalOrExpression:
+            IfFailRet(LogicalOrExpression(leftValue, rightValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::EqualsExpression:
+            IfFailRet(EqualsExpression(leftValue, rightValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::NotEqualsExpression:
+            IfFailRet(NotEqualsExpression(leftValue, rightValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::LessThanExpression:
+            IfFailRet(LessThanExpression(leftValue, rightValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::GreaterThanExpression:
+            IfFailRet(GreaterThanExpression(leftValue, rightValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::LessThanOrEqualExpression:
+            IfFailRet(LessThanOrEqualExpression(leftValue, rightValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::GreaterThanOrEqualExpression:
+            IfFailRet(GreaterThanOrEqualExpression(leftValue, rightValue, outputValue, output));
+            break;
+        default:
+            output = "Unknown binary operator.";
+            return E_INVALIDARG;
     }
 
-    PrimitiveValue outputValue;
-    IfFailRet(findOperator->second(leftValue, rightValue, outputValue, output));
     return CreateICorValue(pThread, outputValue, ppResultValue);
 }
 
