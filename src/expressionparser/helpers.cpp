@@ -298,71 +298,45 @@ HRESULT DetermineIntegerLiteralTypeAndData(std::string &text, CorElementType &el
         return E_INVALIDARG;
     }
 
-    if (isUnsigned && isLong)
-    {
-        elemType = ELEMENT_TYPE_U8;
-        storeValue(data, static_cast<uint64_t>(value));
-        return S_OK;
-    }
+    // Candidate types follow C# literal typing; the first candidate that can hold the value is used.
+    // Unsuffixed decimal: int, long. Unsuffixed hexadecimal or binary: int, uint, long, ulong.
+    // "U": uint, ulong. "L": long, ulong. "UL": ulong.
+    const bool hasSuffix = isUnsigned || isLong;
+    const bool allowsInt32 = !hasSuffix;
+    const bool allowsUInt32 = !isLong && (isUnsigned || base != decimalRadix);
+    const bool allowsInt64 = !isUnsigned;
+    const bool allowsUInt64 = hasSuffix || base != decimalRadix;
 
-    if (isUnsigned)
+    if (allowsInt32 && value <= static_cast<uint64_t>(std::numeric_limits<int32_t>::max()))
     {
-        if (value > std::numeric_limits<uint32_t>::max())
-        {
-            output = "Conversion error: value is out of range for UInt32.";
-            return E_INVALIDARG;
-        }
-        elemType = ELEMENT_TYPE_U4;
-        storeValue(data, static_cast<uint32_t>(value));
-        return S_OK;
-    }
-
-    if (isLong)
-    {
-        if (value > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
-        {
-            output = "Conversion error: value is out of range for Int64.";
-            return E_INVALIDARG;
-        }
-        elemType = ELEMENT_TYPE_I8;
-        storeValue(data, static_cast<int64_t>(value));
-        return S_OK;
-    }
-
-    if (base == decimalRadix)
-    {
-        if (value > static_cast<uint64_t>(std::numeric_limits<int32_t>::max()))
-        {
-            output = "Conversion error: value is out of range for Int32.";
-            return E_INVALIDARG;
-        }
         elemType = ELEMENT_TYPE_I4;
         storeValue(data, static_cast<int32_t>(value));
         return S_OK;
     }
 
-    // Hexadecimal and binary literals without a suffix take the first type that can hold the value.
-    if (value <= static_cast<uint64_t>(std::numeric_limits<int32_t>::max()))
-    {
-        elemType = ELEMENT_TYPE_I4;
-        storeValue(data, static_cast<int32_t>(value));
-    }
-    else if (value <= std::numeric_limits<uint32_t>::max())
+    if (allowsUInt32 && value <= std::numeric_limits<uint32_t>::max())
     {
         elemType = ELEMENT_TYPE_U4;
         storeValue(data, static_cast<uint32_t>(value));
+        return S_OK;
     }
-    else if (value <= static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
+
+    if (allowsInt64 && value <= static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
     {
         elemType = ELEMENT_TYPE_I8;
         storeValue(data, static_cast<int64_t>(value));
+        return S_OK;
     }
-    else
+
+    if (allowsUInt64)
     {
         elemType = ELEMENT_TYPE_U8;
-        storeValue(data, static_cast<uint64_t>(value));
+        storeValue(data, value);
+        return S_OK;
     }
-    return S_OK;
+
+    output = "Conversion error: value is out of range for Int64.";
+    return E_INVALIDARG;
 }
 
 struct PredefinedTypeEntry

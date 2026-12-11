@@ -57,6 +57,7 @@ Upcoming changes compared to the previous version.
 - Fixed binary integer `/` and `%` crashing the debugger on division by zero or `int.MinValue / -1`; the expression now reports an error.
 - Fixed undefined behavior from signed integer overflow and from signed left shifts and right shifts of negative values in binary operator evaluation.
 - Fixed implementation-defined integer conversions in binary operator shifts (`<<`, `>>` and `>>>`) that could give compiler-dependent results.
+- Fixed integer literal typing to follow C#: unsuffixed decimal literals above `int.MaxValue` become `long`, `U` literals above `uint.MaxValue` become `ulong`, and `L` literals above `long.MaxValue` become `ulong`.
 
 <br>
 <br>
