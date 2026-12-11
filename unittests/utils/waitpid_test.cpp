@@ -15,7 +15,6 @@
 #include <functional>
 #include <memory>
 #include <mutex>
-#include <signal.h>
 #include <sys/time.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -487,11 +486,11 @@ TEST_F(WaitpidTest, TrackingCanBeRestartedAfterCleanup)
 }
 
 // Set by the no-op handler below. It is only used to make a blocking waitpid() return EINTR.
-volatile std::sig_atomic_t gSignalsDelivered = 0;
+volatile std::sig_atomic_t signalsDelivered = 0;
 
 extern "C" void OnSignalDelivered(int) noexcept
 {
-    gSignalsDelivered = gSignalsDelivered + 1;
+    signalsDelivered = signalsDelivered + 1;
 }
 
 // Installs a SIGALRM handler without SA_RESTART, so a blocking system call is interrupted with EINTR.
@@ -532,7 +531,7 @@ TEST_F(WaitpidTest, BlockingWaitpidInterruptedBySignalReturnsEintr)
     dncdbg::WaitpidHook::SetupTrackingPID(child.Pid());
 
     const ScopedInterruptHandler handler;
-    gSignalsDelivered = 0;
+    signalsDelivered = 0;
 
     // A repeating timer keeps interrupting until it is disarmed. The child is released only after
     // the call returns, so the blocking waitpid() is always interrupted: a single signal sent
@@ -553,7 +552,7 @@ TEST_F(WaitpidTest, BlockingWaitpidInterruptedBySignalReturnsEintr)
 
     EXPECT_EQ(result, -1);
     EXPECT_EQ(error, EINTR);
-    EXPECT_GE(static_cast<int>(gSignalsDelivered), 1);
+    EXPECT_GE(static_cast<int>(signalsDelivered), 1);
     EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), 0);
 
     // The interrupted call did not reap the child, so the next call still does.

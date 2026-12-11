@@ -29,7 +29,7 @@ namespace
 
 // The largest built-in value type boxed below is 8 bytes (e.g. System.Int64 or System.Double), so such values
 // fit into a stack buffer and no heap allocation is needed in the common case.
-constexpr uint32_t gBoxedValueBufferSize = 8;
+constexpr uint32_t boxedValueBufferSize = 8;
 
 // Lazily collected imports and aliases of the current frame. Collecting them requires several
 // debugger, module and PDB calls, so they are fetched only when a type lookup actually needs them.
@@ -69,10 +69,10 @@ HRESULT BoxValue(ToRelease<ICorDebugValue> &trValue, ICorDebugClass *pClass, ICo
     uint32_t cbSize = 0;
     IfFailRet(trValue->GetSize(&cbSize));
 
-    std::array<uint8_t, gBoxedValueBufferSize> stackBuffer{};
+    std::array<uint8_t, boxedValueBufferSize> stackBuffer{};
     std::vector<uint8_t> heapBuffer;
     uint8_t *pValueData = stackBuffer.data();
-    if (cbSize > gBoxedValueBufferSize)
+    if (cbSize > boxedValueBufferSize)
     {
         heapBuffer.resize(cbSize);
         pValueData = heapBuffer.data();

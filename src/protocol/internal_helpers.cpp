@@ -44,11 +44,11 @@ uint64_t &GetSeqCounter()
 }
 
 // Number of decimal digits in the largest 64-bit unsigned value (18446744073709551615).
-constexpr std::size_t gMaxSizeDigits = 20;
+constexpr std::size_t maxSizeDigits = 20;
 
 // Largest buffer capacity kept between messages. A bigger buffer (for example after a very large
 // variables response) is released after use, so it does not stay allocated for the whole session.
-constexpr std::size_t gMaxRetainedOutputCapacity = 64 * 1024;
+constexpr std::size_t maxRetainedOutputCapacity = 64 * 1024;
 
 // Serialization buffer shared by all messages. It is only accessed under GetOutMutex(), and its
 // capacity is reused, so hot paths (stopped and output events, variables responses) don't
@@ -60,7 +60,7 @@ std::string &GetOutputBuffer()
 }
 
 // Clears the shared buffer when it goes out of scope (including on exception), and releases its
-// memory if it grew beyond gMaxRetainedOutputCapacity. Caller must hold GetOutMutex().
+// memory if it grew beyond maxRetainedOutputCapacity. Caller must hold GetOutMutex().
 class OutputBufferGuard
 {
   public:
@@ -72,7 +72,7 @@ class OutputBufferGuard
 
     ~OutputBufferGuard()
     {
-        if (m_buffer.capacity() > gMaxRetainedOutputCapacity)
+        if (m_buffer.capacity() > maxRetainedOutputCapacity)
         {
             std::string().swap(m_buffer);
         }
@@ -117,7 +117,7 @@ void EmitMessage(nlohmann::json &message, std::string &output)
     SerializeInto(message, output);
 
     // Build "Content-Length: <size>\r\n\r\n" on the stack (no heap, no stream formatting).
-    std::array<char, CONTENT_LENGTH.size() + gMaxSizeDigits + TWO_CRLF.size()> header{};
+    std::array<char, CONTENT_LENGTH.size() + maxSizeDigits + TWO_CRLF.size()> header{};
     char *cursor = std::copy(CONTENT_LENGTH.begin(), CONTENT_LENGTH.end(), header.data());
     cursor = std::to_chars(cursor, header.data() + header.size(), output.size()).ptr;
     cursor = std::copy(TWO_CRLF.begin(), TWO_CRLF.end(), cursor);
@@ -155,8 +155,8 @@ void AddCapabilitiesTo(json &capabilities)
     capabilities.emplace("supportsExceptionInfoRequest", true);
     capabilities.emplace("supportsExceptionFilterOptions", true);
     json::array_t excFilters;
-    excFilters.reserve(gExceptionFilters.size());
-    for (const auto &entry : gExceptionFilters)
+    excFilters.reserve(exceptionFilters.size());
+    for (const auto &entry : exceptionFilters)
     {
         json excFilter = json::object();
         excFilter.emplace("filter", entry.name);

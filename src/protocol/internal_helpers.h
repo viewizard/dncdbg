@@ -36,7 +36,7 @@ struct ExceptionFilterEntry
 // Exception filters supported by the debugger. Sorted by name (ASCII) for binary-search
 // lookup; the array order also defines the order of the `exceptionBreakpointFilters`
 // array in the capabilities advertised to the client.
-inline constexpr std::array<ExceptionFilterEntry, 3> gExceptionFilters{{
+inline constexpr std::array<ExceptionFilterEntry, 3> exceptionFilters{{
     {"all", ExceptionBreakpointFilter::THROW},
     {"unhandled", ExceptionBreakpointFilter::UNHANDLED},
     {"user-unhandled", ExceptionBreakpointFilter::USER_UNHANDLED}
@@ -72,7 +72,7 @@ constexpr bool IsSortedByName(const std::array<T, Size> &entries, NameGetter get
     return true;
 }
 
-static_assert(IsSortedByName(gExceptionFilters, [](const ExceptionFilterEntry &entry) { return entry.name; }),
+static_assert(IsSortedByName(exceptionFilters, [](const ExceptionFilterEntry &entry) { return entry.name; }),
               "The exception filter table must be strictly sorted by name.");
 
 // ASCII whitespace test. It accepts the same characters as std::isspace() in the "C" locale, but it

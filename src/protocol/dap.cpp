@@ -104,7 +104,7 @@ std::deque<CommandQueueEntry> &GetPendingLaunchAttachQueue()
 // Make sure we continue adding new commands to the queue only after the current command execution is finished.
 // Note: restart, launch and attach prevent a deadlock in the _dup() call during std::getline() from stdin in the main thread.
 // Sorted by name (ASCII) for binary-search lookup (see ContainsSortedName()).
-constexpr std::array<std::string_view, 7> gSyncCommandExecutionSet{{
+constexpr std::array<std::string_view, 7> syncCommandExecutionSet{{
     "attach",
     "configurationDone",
     "detach",
@@ -115,7 +115,7 @@ constexpr std::array<std::string_view, 7> gSyncCommandExecutionSet{{
 }};
 
 // Commands that trigger the command queue cancellation routine.
-constexpr std::array<std::string_view, 9> gCancelCommandQueueSet{{
+constexpr std::array<std::string_view, 9> cancelCommandQueueSet{{
     "continue",
     "detach",
     "disconnect",
@@ -129,7 +129,7 @@ constexpr std::array<std::string_view, 9> gCancelCommandQueueSet{{
 
 // Don't cancel commands related to debugger configuration. For example, breakpoint setup could be done at any time
 // (even if process is not attached at all).
-constexpr std::array<std::string_view, 11> gDebuggerSetupCommandSet{{
+constexpr std::array<std::string_view, 11> debuggerSetupCommandSet{{
     "attach",
     "configurationDone",
     "detach",
@@ -143,11 +143,11 @@ constexpr std::array<std::string_view, 11> gDebuggerSetupCommandSet{{
     "terminate"
 }};
 
-static_assert(IsSortedByName(gSyncCommandExecutionSet, [](std::string_view name) { return name; }),
+static_assert(IsSortedByName(syncCommandExecutionSet, [](std::string_view name) { return name; }),
               "The sync command execution set must be strictly sorted by name.");
-static_assert(IsSortedByName(gCancelCommandQueueSet, [](std::string_view name) { return name; }),
+static_assert(IsSortedByName(cancelCommandQueueSet, [](std::string_view name) { return name; }),
               "The cancel command queue set must be strictly sorted by name.");
-static_assert(IsSortedByName(gDebuggerSetupCommandSet, [](std::string_view name) { return name; }),
+static_assert(IsSortedByName(debuggerSetupCommandSet, [](std::string_view name) { return name; }),
               "The debugger setup command set must be strictly sorted by name.");
 
 std::string ReadData(std::istream &stream)
@@ -469,7 +469,7 @@ void CommandsWorker()
         DAP::EmitMessageWithLog(LOG_RESPONSE, c.response);
 
         // Post command action.
-        if (ContainsSortedName(gSyncCommandExecutionSet, c.command))
+        if (ContainsSortedName(syncCommandExecutionSet, c.command))
         {
             {
                 const std::scoped_lock guardCommandsMutex(commandsMutex);
@@ -594,14 +594,14 @@ void CommandLoop()
             {
                 DAP::EmitCapabilitiesEvent();
             }
-            else if (ContainsSortedName(gCancelCommandQueueSet, queueEntry.command))
+            else if (ContainsSortedName(cancelCommandQueueSet, queueEntry.command))
             {
                 const std::scoped_lock guardCommandsMutex(commandsMutex);
                 ManagedDebugger::CancelEvalRunning();
 
                 for (auto iter = commandsQueue.begin(); iter != commandsQueue.end();)
                 {
-                    if (ContainsSortedName(gDebuggerSetupCommandSet, iter->command))
+                    if (ContainsSortedName(debuggerSetupCommandSet, iter->command))
                     {
                         ++iter;
                     }
@@ -633,7 +633,7 @@ void CommandLoop()
                         continue;
                     }
 
-                    if (ContainsSortedName(gDebuggerSetupCommandSet, iter->command))
+                    if (ContainsSortedName(debuggerSetupCommandSet, iter->command))
                     {
                         break;
                     }
@@ -680,7 +680,7 @@ void CommandLoop()
             }
 
             std::unique_lock lockCommandsMutex(commandsMutex);
-            commandSyncFlag = ContainsSortedName(gSyncCommandExecutionSet, queueEntry.command);
+            commandSyncFlag = ContainsSortedName(syncCommandExecutionSet, queueEntry.command);
             commandsQueue.emplace_back(std::move(queueEntry));
             commandsCV.notify_one(); // notify_one with lock
 
@@ -692,7 +692,7 @@ void CommandLoop()
             // After `configurationDone` is processed, flush pending `launch`/`attach`
             // commands one by one. Each is a sync command, so we wait for it to finish
             // before submitting the next one. This preserves the deadlock protection of
-            // the sync execution mechanism (see the gSyncCommandExecutionSet comment)
+            // the sync execution mechanism (see the syncCommandExecutionSet comment)
             // and guarantees that the real attach/launch status is returned at the proper time.
             if (GetConfigurationDone())
             {

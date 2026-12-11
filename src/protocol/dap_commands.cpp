@@ -56,10 +56,10 @@ std::atomic<bool> &GetInternalConsole()
 }
 
 // 0 means "no server has been initialized yet"; valid ports start at 1.
-constexpr uint32_t gPortNotInitialized = 0;
+constexpr uint32_t portNotInitialized = 0;
 std::atomic<uint32_t> &GetPreviousRemoteConsoleServerPort()
 {
-    static std::atomic<uint32_t> previousRemoteConsoleServerPort{gPortNotInitialized};
+    static std::atomic<uint32_t> previousRemoteConsoleServerPort{portNotInitialized};
     return previousRemoteConsoleServerPort;
 }
 
@@ -761,7 +761,7 @@ HRESULT ParseAndApplyLaunchOptions(const json &arguments, std::map<std::string, 
     if (console != "remoteConsole")
     {
         ManagedDebugger::CloseRemoteConsoleServer();
-        GetPreviousRemoteConsoleServerPort() = gPortNotInitialized;
+        GetPreviousRemoteConsoleServerPort() = portNotInitialized;
     }
 
     if (console == "internalConsole")
@@ -781,7 +781,7 @@ HRESULT ParseAndApplyLaunchOptions(const json &arguments, std::map<std::string, 
             if (!ManagedDebugger::InitializeRemoteConsoleServer(remoteConsolePort))
             {
                 // Reset the sentinel so that a subsequent request retries the server initialization.
-                GetPreviousRemoteConsoleServerPort() = gPortNotInitialized;
+                GetPreviousRemoteConsoleServerPort() = portNotInitialized;
                 return INET_E_CANNOT_CONNECT;
             }
 
@@ -893,15 +893,15 @@ bool ParseHitCondition(std::string_view requestHitCondition, HitCondition &hitCo
     return true;
 }
 
-// Exception filter lookup by name (binary search over gExceptionFilters, see internal_helpers.h).
+// Exception filter lookup by name (binary search over exceptionFilters, see internal_helpers.h).
 const ExceptionFilterEntry *FindExceptionFilter(std::string_view name)
 {
-    const auto entryIt = std::lower_bound(gExceptionFilters.cbegin(), gExceptionFilters.cend(), name,
+    const auto entryIt = std::lower_bound(exceptionFilters.cbegin(), exceptionFilters.cend(), name,
                                           [](const ExceptionFilterEntry &entry, std::string_view filterName)
                                           {
                                               return entry.name < filterName;
                                           });
-    return (entryIt != gExceptionFilters.cend() && entryIt->name == name) ? &*entryIt : nullptr;
+    return (entryIt != exceptionFilters.cend() && entryIt->name == name) ? &*entryIt : nullptr;
 }
 
 // Extract the `frameId` request argument. When the argument is absent, the frame identifier
@@ -936,7 +936,7 @@ struct CommandEntry
 // pre-command action, so it has no entry here. The table is a constexpr array, so no runtime
 // initialization or heap allocation is needed; the captureless lambdas are called through plain
 // function pointers. It is sorted by name (ASCII) for binary-search lookup (see HandleCommand()).
-constexpr std::array<CommandEntry, 32> gCommands{{
+constexpr std::array<CommandEntry, 32> commands{{
     {"attach", [](const json &arguments, json &responseBody)
         {
             if (GetProcessSetupComplete() && GetConfigurationDone())
@@ -1708,7 +1708,7 @@ constexpr std::array<CommandEntry, 32> gCommands{{
             return S_OK;
         }}}};
 
-static_assert(IsSortedByName(gCommands, [](const CommandEntry &entry) { return entry.name; }),
+static_assert(IsSortedByName(commands, [](const CommandEntry &entry) { return entry.name; }),
               "The DAP command table must be strictly sorted by name.");
 
 } // unnamed namespace
@@ -1716,12 +1716,12 @@ static_assert(IsSortedByName(gCommands, [](const CommandEntry &entry) { return e
 HRESULT HandleCommand(const std::string &command, const nlohmann::json &arguments, nlohmann::json &responseBody)
 {
     const std::string_view commandView(command);
-    const auto commandIt = std::lower_bound(gCommands.cbegin(), gCommands.cend(), commandView,
+    const auto commandIt = std::lower_bound(commands.cbegin(), commands.cend(), commandView,
                                             [](const CommandEntry &entry, std::string_view name)
                                             {
                                                 return entry.name < name;
                                             });
-    if (commandIt == gCommands.cend() || commandIt->name != commandView)
+    if (commandIt == commands.cend() || commandIt->name != commandView)
     {
         responseBody.emplace("message", "Request '" + command + "' is not supported.");
         return E_NOTIMPL;
