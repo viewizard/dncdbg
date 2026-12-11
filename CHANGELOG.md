@@ -21,6 +21,7 @@ Upcoming changes compared to the previous version.
 - Changed binary integer `+`, `-` and `*` to wrap around on overflow, and `>>` on negative values to sign-extend, matching C# unchecked semantics.
 - Changed `ImplicitCast()` and `ForceCastToUint()` to skip redundant debugger reads and the primitive type hash set lookup, reducing generated code.
 - Changed `IsPrimitiveType()` to use a `switch`, and `GetPrimitiveData()` and `CreateICorValue()` to skip unneeded lookups and debugger calls.
+- Changed unary operator evaluation to dispatch through a `switch`, build error messages without `std::ostringstream`, and store results in place.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
@@ -57,6 +58,7 @@ Upcoming changes compared to the previous version.
 - Fixed `GetArrayElement()` relying on a 64-bit-only assertion instead of the verified array rank when passing the index count to `ICorDebugArrayValue::GetElement()`.
 - Fixed binary integer `/` and `%` crashing the debugger on division by zero or `int.MinValue / -1`; the expression now reports an error.
 - Fixed undefined behavior from signed integer overflow and from signed left shifts and right shifts of negative values in binary operator evaluation.
+- Fixed undefined behavior when unary `-` is applied to `int.MinValue` or `long.MinValue`; the value now wraps to itself, matching C# unchecked semantics.
 - Fixed implementation-defined integer conversions in binary operator shifts (`<<`, `>>` and `>>>`) that could give compiler-dependent results.
 - Fixed integer literal typing to follow C#: unsuffixed decimal literals above `int.MaxValue` become `long`, `U` literals above `uint.MaxValue` become `ulong`, and `L` literals above `long.MaxValue` become `ulong`.
 - Fixed `CreateICorValue()` creating a debugger value with an invalid element type for an uninitialized primitive value in release builds.

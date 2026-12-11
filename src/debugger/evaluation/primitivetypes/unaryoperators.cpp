@@ -5,11 +5,9 @@
 #include "debugger/evaluation/primitivetypes/types.h"
 #include "utils/hresult.h"
 #include <cassert>
-#include <functional>
-#include <optional>
-#include <sstream>
-#include <string_view>
-#include <unordered_map>
+#include <cstdint>
+#include <limits>
+#include <type_traits>
 
 namespace dncdbg::PrimitiveTypes
 {
@@ -17,11 +15,30 @@ namespace dncdbg::PrimitiveTypes
 namespace
 {
 
+// Error message texts and fragments.
+constexpr std::string_view errorPrefix = "error: Operator '";
+constexpr std::string_view unaryErrorInfix = "' cannot be applied to operand of type '";
+
 void FillErrorOutput(std::string_view opName, const PrimitiveValue &primValue, std::string &output)
 {
-    std::ostringstream ss;
-    ss << "error: Operator '" << opName << "' cannot be applied to operand of type '" << GetManagedTypeName(primValue) << "'";
-    output = ss.str();
+    const std::string_view typeName = GetManagedTypeName(primValue);
+
+    output.clear();
+    output.reserve(errorPrefix.size() + opName.size() + unaryErrorInfix.size() + typeName.size() + 1);
+    output.append(errorPrefix);
+    output.append(opName);
+    output.append(unaryErrorInfix);
+    output.append(typeName);
+    output.push_back('\'');
+}
+
+// C# unchecked negation wraps around, while C++ signed overflow is undefined behavior:
+// the minimum value of the type negates to itself, so it is returned without being negated.
+template <typename T>
+constexpr T WrapNegate(T value)
+{
+    constexpr T minValue = std::numeric_limits<T>::min();
+    return value == minValue ? minValue : static_cast<T>(-value);
 }
 
 template <typename OpFunc>
@@ -35,17 +52,17 @@ HRESULT ExecuteUnaryExpression(const PrimitiveValue &inputValue, PrimitiveValue 
         if constexpr (std::is_same_v<T, std::monostate>)
         {
             assert(false && "inputValue not properly initialized.");
-            FillErrorOutput(opName, arg, output);
+            FillErrorOutput(opName, inputValue, output);
             return E_INVALIDARG;
         }
         else
         {
-            if (auto result = opFunc(arg))
+            if (opFunc(arg, outputValue))
             {
-                outputValue = *result;
                 return S_OK;
             }
-            FillErrorOutput(opName, arg, output);
+
+            FillErrorOutput(opName, inputValue, output);
             return E_INVALIDARG;
         }
     }, inputValue);
@@ -54,64 +71,74 @@ HRESULT ExecuteUnaryExpression(const PrimitiveValue &inputValue, PrimitiveValue 
 HRESULT LogicalNotExpression(const PrimitiveValue &inputValue, PrimitiveValue &outputValue, std::string &output)
 {
     return ExecuteUnaryExpression(inputValue, outputValue, output, "!",
-        [](auto arg) -> std::optional<PrimitiveValue>
+        [](auto arg, PrimitiveValue &result) -> bool
         {
             using T = decltype(arg);
             if constexpr (std::is_same_v<T, bool>)
             {
-                return !arg;
+                result.emplace<bool>(!arg);
+                return true;
             }
-            return std::nullopt;
+            return false;
         });
 }
 
 HRESULT BitwiseNotExpression(const PrimitiveValue &inputValue, PrimitiveValue &outputValue, std::string &output)
 {
     return ExecuteUnaryExpression(inputValue, outputValue, output, "~",
-        [](auto arg) -> std::optional<PrimitiveValue>
+        [](auto arg, PrimitiveValue &result) -> bool
         {
             using T = decltype(arg);
 
             if constexpr (std::is_same_v<T, uint32_t> || std::is_same_v<T, uint64_t> || std::is_same_v<T, int64_t>)
             {
-                return ~arg; // NOLINT(bugprone-signed-bitwise)
+                result.emplace<T>(~arg); // NOLINT(bugprone-signed-bitwise)
+                return true;
             }
             else if constexpr (std::is_integral_v<T> && !std::is_same_v<T, bool>)
             {
-                return ~static_cast<int32_t>(arg); // NOLINT(bugprone-signed-bitwise)
+                result.emplace<int32_t>(~static_cast<int32_t>(arg)); // NOLINT(bugprone-signed-bitwise)
+                return true;
             }
-            return std::nullopt;
+            return false;
         });
 }
 
 HRESULT UnaryMinusExpression(const PrimitiveValue &inputValue, PrimitiveValue &outputValue, std::string &output)
 {
     return ExecuteUnaryExpression(inputValue, outputValue, output, "-",
-        [](auto arg) -> std::optional<PrimitiveValue>
+        [](auto arg, PrimitiveValue &result) -> bool
         {
             using T = decltype(arg);
 
-            if constexpr (std::is_same_v<T, int32_t> || std::is_same_v<T, int64_t> ||
-                          std::is_same_v<T, float>   || std::is_same_v<T, double>)
+            if constexpr (std::is_same_v<T, int32_t> || std::is_same_v<T, int64_t>)
             {
-                return -arg;
+                result.emplace<T>(WrapNegate(arg));
+                return true;
+            }
+            else if constexpr (std::is_same_v<T, float> || std::is_same_v<T, double>)
+            {
+                result.emplace<T>(-arg);
+                return true;
             }
             else if constexpr (std::is_same_v<T, uint32_t>)
             {
-                return -static_cast<int64_t>(arg);
+                result.emplace<int64_t>(-static_cast<int64_t>(arg));
+                return true;
             }
             else if constexpr (std::is_integral_v<T> && !std::is_same_v<T, bool> && !std::is_same_v<T, uint64_t>)
             {
-                return -static_cast<int32_t>(arg);
+                result.emplace<int32_t>(-static_cast<int32_t>(arg));
+                return true;
             }
-            return std::nullopt;
+            return false;
         });
 }
 
 HRESULT UnaryPlusExpression(const PrimitiveValue &inputValue, PrimitiveValue &outputValue, std::string &output)
 {
     return ExecuteUnaryExpression(inputValue, outputValue, output, "+",
-        [](auto arg) -> std::optional<PrimitiveValue>
+        [](auto arg, PrimitiveValue &result) -> bool
         {
             using T = decltype(arg);
 
@@ -119,13 +146,15 @@ HRESULT UnaryPlusExpression(const PrimitiveValue &inputValue, PrimitiveValue &ou
                           std::is_same_v<T, int16_t> || std::is_same_v<T, uint16_t> ||
                           std::is_same_v<T, WCHAR>)
             {
-                return static_cast<int32_t>(arg);
+                result.emplace<int32_t>(static_cast<int32_t>(arg));
+                return true;
             }
             else if constexpr (std::is_arithmetic_v<T> && !std::is_same_v<T, bool>)
             {
-                return arg;
+                result.emplace<T>(arg);
+                return true;
             }
-            return std::nullopt;
+            return false;
         });
 }
 
@@ -138,22 +167,27 @@ HRESULT CalculateUnary(Parser::SyntaxKind kind, ICorDebugThread *pThread, ICorDe
     PrimitiveValue inputValue;
     IfFailRet(GetPrimitiveData(pInputValue, inputValue));
 
-    static const std::unordered_map<Parser::SyntaxKind, std::function<HRESULT(const PrimitiveValue &, PrimitiveValue &, std::string &)>> OperatorImplementation{
-        {Parser::SyntaxKind::UnaryPlusExpression, UnaryPlusExpression},
-        {Parser::SyntaxKind::UnaryMinusExpression, UnaryMinusExpression},
-        {Parser::SyntaxKind::BitwiseNotExpression, BitwiseNotExpression},
-        {Parser::SyntaxKind::LogicalNotExpression, LogicalNotExpression}
-    };
+    PrimitiveValue outputValue;
 
-    const auto findOperator = OperatorImplementation.find(kind);
-    if (findOperator == OperatorImplementation.cend())
+    switch (kind)
     {
-        output = "Unknown unary operator.";
-        return E_INVALIDARG;
+        case Parser::SyntaxKind::UnaryPlusExpression:
+            IfFailRet(UnaryPlusExpression(inputValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::UnaryMinusExpression:
+            IfFailRet(UnaryMinusExpression(inputValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::BitwiseNotExpression:
+            IfFailRet(BitwiseNotExpression(inputValue, outputValue, output));
+            break;
+        case Parser::SyntaxKind::LogicalNotExpression:
+            IfFailRet(LogicalNotExpression(inputValue, outputValue, output));
+            break;
+        default:
+            output = "Unknown unary operator.";
+            return E_INVALIDARG;
     }
 
-    PrimitiveValue outputValue;
-    IfFailRet(findOperator->second(inputValue, outputValue, output));
     return CreateICorValue(pThread, outputValue, ppResultValue);
 }
 
