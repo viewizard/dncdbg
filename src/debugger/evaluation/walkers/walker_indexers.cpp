@@ -95,7 +95,7 @@ HRESULT WalkIndexers(ICorDebugType *pInputType, const WalkIndexersCallback &cb)
 
                 return cb(argElementTypes, getFunction);
             });
-        // Note: The code above was moved out of IfFailRet() due to MSVC error C2121.
+        // Note, the code above was moved out of IfFailRet() due to MSVC error C2121.
         IfFailRet(hr);
         if (hr == S_CAN_EXIT)
         {

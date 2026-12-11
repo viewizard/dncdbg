@@ -704,7 +704,7 @@ HRESULT LaunchProcess(const std::string &fileExec, const std::vector<std::string
         }
 
         // https://github.com/dotnet/diagnostics/blob/3a9d1f8a7ba2a6cae33f6953af77086bfbe02906/src/shared/pal/src/thread/process.cpp#L3898-L3902
-        // Note: dbgshim uses different logic for building arguments compared to Windows.
+        // Note, dbgshim uses different logic for building arguments compared to Windows.
         // dbgshim uses simpler logic and cannot properly handle arguments ending with `\"`, for example "D:\\path\\to to\\dir\\".
         // When wrapped in quotes, dbgshim interprets the trailing `\"` as an escaped quote, resulting in
         // `D:\path\to to\dir\"` which corrupts the next argument parsing.

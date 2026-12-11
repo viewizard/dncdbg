@@ -529,7 +529,7 @@ HRESULT WalkFrames(ICorDebugThread *pThread, const WalkFramesCallback &cb)
     // followed by any regular frame belong to the root end of the stack trace and are reported
     // differently (see AllowInternalFrame()). Since the enumerator is forward-only, internal frames
     // are buffered until the next regular frame is known.
-    // Note: a vector is used here, since clear() keeps its allocated buffer for the next regular frame.
+    // Note, a vector is used here, since clear() keeps its allocated buffer for the next regular frame.
     std::vector<ToRelease<ICorDebugInternalFrame>> trPendingInternalFrames;
     ToRelease<ICorDebugFrameEnum> trFrameEnum;
 
@@ -657,7 +657,7 @@ HRESULT WalkFrames(ICorDebugThread *pThread, const WalkFramesCallback &cb)
             const std::string *pDisplayMethodName = nullptr;
             if (SUCCEEDED(EvalMetadataHelpers::GetFQDisplayRealCodeMethodName(trFrame, displayMethodName)))
             {
-                // Note: starts_with() is C++20, use rfind() for compatibility
+                // Note, starts_with() is C++20, use rfind() for compatibility
                 if (displayMethodName.rfind("System.Runtime.CompilerServices.AsyncMethodBuilderCore", 0) == 0 ||
                     displayMethodName.rfind("System.Runtime.CompilerServices.AsyncTaskMethodBuilder", 0) == 0)
                 {
@@ -777,7 +777,7 @@ HRESULT GetFrameAt(ICorDebugThread *pThread, FrameLevel level, ICorDebugFrame **
     const int frameLevel = static_cast<int>(level);
 
     // Try to get frame 0 (the current active frame) in an efficient way, if possible.
-    // Note: This optimization is only valid when JMC is disabled, because when JMC is enabled,
+    // Note, this optimization is only valid when JMC is disabled, because when JMC is enabled,
     // the active frame might be external code (non-user code) and should not be returned directly.
     if (frameLevel == 0 && !justMyCode && !foreignExceptionFrameDetected() &&
         SUCCEEDED(pThread->GetActiveFrame(ppFrame)) && *ppFrame != nullptr)
@@ -858,7 +858,7 @@ HRESULT GetStackFrames(ICorDebugThread *pThread, ThreadId threadId, FrameLevel s
             {
                 return S_OK; // Return success to continue walking.
             }
-            // Note: currentFrame is not less than startFrameLevel here, so the unsigned difference is used to avoid
+            // Note, currentFrame is not less than startFrameLevel here, so the unsigned difference is used to avoid
             // both the signed/unsigned conversion of `maxFrames` and the overflow of the `startFrame + maxFrames` sum.
             if (maxFrames != 0 && static_cast<unsigned>(currentFrame - startFrameLevel) >= maxFrames)
             {

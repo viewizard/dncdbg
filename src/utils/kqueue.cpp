@@ -237,7 +237,7 @@ int GetExitCode()
         return exitCode().load(std::memory_order_relaxed);
     }
 
-    // Note: This function is triggered by ManagedCallback::ExitProcess() after the
+    // Note, this function is triggered by ManagedCallback::ExitProcess() after the
     // child process has already exited. We use a blocking kevent() call with a
     // 3-second timeout as a fallback mechanism, in case the kevent registration
     // in kqueue is still lagging.

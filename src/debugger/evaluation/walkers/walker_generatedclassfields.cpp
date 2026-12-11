@@ -142,7 +142,7 @@ HRESULT WalkGeneratedClassFields(IMetaDataImport *pMDImport, ICorDebugValue *pIn
         if (generatedNameKind == MetadataHelpers::GeneratedNameKind::DisplayClassLocalOrField)
         {
             // The nested display class is walked before continuing with the remaining fields of the current class.
-            // Note: `frame` is invalidated by the push below, so it must not be used afterwards.
+            // Note, `frame` is invalidated by the push below, so it must not be used afterwards.
             ToRelease<ICorDebugValue> trDisplayClassValue;
             IfFailRet(getValue(&trDisplayClassValue, nullptr));
             // Take the raw pointer before the move: argument evaluation order is unspecified.
@@ -152,7 +152,7 @@ HRESULT WalkGeneratedClassFields(IMetaDataImport *pMDImport, ICorDebugValue *pIn
         else if (generatedNameKind == MetadataHelpers::GeneratedNameKind::HoistedLocalField)
         {
             // Check that the hoisted local is in scope.
-            // Note: if this check fails for any reason, ignore it and show the variable anyway, since it is not a fatal error.
+            // Note, if this check fails for any reason, ignore it and show the variable anyway, since it is not a fatal error.
             int32_t index = 0;
             if (SUCCEEDED(MetadataHelpers::TryParseSlotIndex(mdName, index)) && index >= 0 &&
                 !DebugInfo::IsHoistedLocalInScope(pModule, methodDef, currentIlOffset, static_cast<uint32_t>(index)))

@@ -397,7 +397,7 @@ public struct TestOperators3
         data = data_;
     }
 
-    // Note, in order to test that was used proper operator, we use fixed return here.
+    // Note, in order to test that the proper operator was used, we use a fixed return value here.
 
     public static implicit operator int(TestOperators3 value) => 777;
     public static implicit operator string(TestOperators3 value) => "text";
@@ -450,7 +450,7 @@ class Program
 
     static int TestTimeOut()
     {
-        // Note: CoreCLR 7.0 and newer versions have an issue with abortable internal native code.
+        // Note, CoreCLR 7.0 and newer versions have an issue with abortable internal native code.
         // https://github.com/dotnet/runtime/issues/82422
         // Avoid Sleep() usage with big time intervals.
         for (int i = 0; i < 100; i++)

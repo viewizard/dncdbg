@@ -38,12 +38,12 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugFrame *pFrame, std::string &disp
 // Enumerates the type parameters of the type, if any.
 void EnumerateTypeParameters(ICorDebugType *pType, std::vector<ToRelease<ICorDebugType>> &trTypeParams);
 
-// Note: this is a heavy function, since it is forced to search for the type in all modules to detect the proper CorElementType
+// Note, this is a heavy function, since it is forced to search for the type in all modules to detect the proper CorElementType
 // and the proper "metadata" type name. It provides a result equivalent to a ParseElementType() call with the `addElementTypeName = false` parameter.
 SigElementType GetSigElementTypeByDisplayTypeName(ICorDebugThread *pThread, const std::string &displayTypeName,
                                                   const PDB::ImportsAndAliases &pdbImports);
 
-// Note: `identifiers` contain "display" names and are converted into "metadata" names for lookup inside method logic.
+// Note, `identifiers` contain "display" names and are converted into "metadata" names for lookup inside method logic.
 HRESULT FindType(std::vector<std::string> &identifiers, int &nextIdentifier, ICorDebugThread *pThread,
                  ICorDebugModule *pModule, const PDB::ImportsAndAliases &pdbImports, ICorDebugType **ppType);
 HRESULT FindTypeModule(std::vector<std::string> &identifiers, ICorDebugThread *pThread,

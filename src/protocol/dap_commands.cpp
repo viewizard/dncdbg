@@ -839,7 +839,7 @@ bool ParseHitCondition(std::string_view requestHitCondition, HitCondition &hitCo
     }
 
     // Detect the operator, see HitConditionOp.
-    // Note: an absent operator means `N or >=N`, see HitConditionOp::GreaterOrEqual.
+    // Note, an absent operator means `N or >=N`, see HitConditionOp::GreaterOrEqual.
     HitConditionOp op{HitConditionOp::GreaterOrEqual};
     std::size_t pos{0};
     if (conditionView.compare(pos, 2, "<=") == 0)
@@ -1172,7 +1172,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             ManagedDebugger::InitializeDebugSession();
             AddCapabilitiesTo(responseBody);
 
-            // Note: the `initialize` command starts the sequence of configuration requests.
+            // Note, the `initialize` command starts the sequence of configuration requests.
             GetInitialized() = true;
             GetConfigurationDone() = false;
             GetProcessSetupComplete() = false;
@@ -1381,7 +1381,7 @@ constexpr std::array<CommandEntry, 32> commands{{
         }},
     {"setExceptionBreakpoints", [](const json &arguments, json &/*responseBody*/)
         {
-            // Note: the entries are inspected in place (through JSON references), so no intermediate
+            // Note, the entries are inspected in place (through JSON references), so no intermediate
             // containers are built. A non-array `filters` or `filterOptions` value makes the request fail.
             const json::array_t &filters = GetOptionalArray(arguments, "filters");
             const json::array_t &filterOptions = GetOptionalArray(arguments, "filterOptions");

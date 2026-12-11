@@ -255,8 +255,7 @@ HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult, 
             LOGW(log << "To prevent an unsafe abort when evaluating, all threads were allowed to run. "
                      << "This may have changed the state of the process and any breakpoints and exceptions encountered have been skipped.");
 
-            // Note:
-            // All CoreCLR releases up to at least version 3.1.3 don't have a proper x86 implementation of ICorDebugEval::Abort().
+            // Note, all CoreCLR releases up to at least version 3.1.3 don't have a proper x86 implementation of ICorDebugEval::Abort().
             // The issue is that CoreCLR terminates managed process execution instead of aborting the evaluation.
 
             // In this case we have the same behavior as MS vsdbg and the MSVS C# debugger - run all managed threads and try to abort the eval at any cost.
@@ -389,8 +388,7 @@ void NotifyEvalComplete(ICorDebugThread *pThread, ICorDebugEval *pEval)
 
 HRESULT ManagedCallbackCustomNotification(ICorDebugThread *pThread)
 {
-    // Note:
-    // All CoreCLR releases up to at least version 3.1.3 don't have a proper x86 implementation of ICorDebugEval::Abort().
+    // Note, all CoreCLR releases up to at least version 3.1.3 don't have a proper x86 implementation of ICorDebugEval::Abort().
     // The issue is that CoreCLR terminates managed process execution instead of aborting the evaluation.
 
     // Note, there could be only one eval running, but we need to ignore custom notifications from threads created during eval.

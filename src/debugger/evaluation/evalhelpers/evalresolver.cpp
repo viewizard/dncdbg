@@ -78,7 +78,7 @@ HRESULT FollowIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICorD
 {
     HRESULT hr = S_OK;
 
-    // Note: when (nextIdentifier == identifiers.size()) and pValue is provided, the result is pValue itself,
+    // Note, when (nextIdentifier == identifiers.size()) and pValue is provided, the result is pValue itself,
     // so we are fine here.
     assert(identifiers.size() <= static_cast<size_t>(std::numeric_limits<int>::max()));
     const int identifiersCount = static_cast<int>(identifiers.size());
@@ -90,7 +90,7 @@ HRESULT FollowIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICorD
 
     const bool provideSetterData = (pResultSetterData != nullptr);
 
-    // Note: for ValueKind::Static the members are walked through the type; no instance value is needed.
+    // Note, for ValueKind::Static the members are walked through the type; no instance value is needed.
     ToRelease<ICorDebugValue> trResultValue;
     if (valueKind != ValueKind::Static && pValue != nullptr)
     {
@@ -100,7 +100,7 @@ HRESULT FollowIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICorD
 
     for (int i = nextIdentifier; i < identifiersCount; i++)
     {
-        // Note: the reference stays valid, since `identifiers` is not modified by the walks below.
+        // Note, the reference stays valid, since `identifiers` is not modified by the walks below.
         const std::string &identifier = identifiers.at(i);
         if (identifier.empty())
         {
@@ -287,7 +287,7 @@ HRESULT ResolveIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICor
     int nextIdentifier = 0;
     ToRelease<ICorDebugValue> trResolvedValue;
     ToRelease<ICorDebugValue> trThisValue;
-    // Note: the reference must not be used after the type lookups below, which may modify `identifiers`.
+    // Note, the reference must not be used after the type lookups below, which may modify `identifiers`.
     const std::string &firstIdentifier = identifiers.at(nextIdentifier);
 
     if (firstIdentifier == "$exception")
@@ -456,7 +456,7 @@ HRESULT ResolveIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICor
     }
 
     ToRelease<ICorDebugValue> trResultValue;
-    // Note: exactly one of trResolvedValue and trType is provided here, depending on the valueKind.
+    // Note, exactly one of trResolvedValue and trType is provided here, depending on the valueKind.
     IfFailRet(FollowIdentifiers(pThread, frameLevel, trResolvedValue, trType, valueKind, identifiers,
                                 nextIdentifier, specifier, &trResultValue, pRealDisplayTypeName, pResultSetterData));
 

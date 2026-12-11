@@ -637,7 +637,7 @@ HRESULT CallStaticConstructor(ICorDebugThread *pThread, ICorDebugType *pType, Fo
                                                                    reinterpret_cast<ICorDebugType **>(trTypeParams.data())));
             return S_OK;
         });
-    // Note: The code above was moved out of IfFailRet() due to MSVC error C2121.
+    // Note, the code above was moved out of IfFailRet() due to MSVC error C2121.
     IfFailRet(hr);
 
     if (elemType == ELEMENT_TYPE_CLASS)

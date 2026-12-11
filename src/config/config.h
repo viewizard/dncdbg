@@ -2,7 +2,7 @@
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
-// Note: DEBUGGER_CONFIG_H is used instead of CONFIG_H, which is a fairly common name.
+// Note, DEBUGGER_CONFIG_H is used instead of CONFIG_H, which is a fairly common name.
 #ifndef DEBUGGER_CONFIG_H
 #define DEBUGGER_CONFIG_H
 

@@ -126,7 +126,7 @@ void AddMethodRange(std::map<size_t, std::set<PDB::MethodRange>> &methodRanges,
 void CompactConstructorRanges(std::map<size_t, std::set<PDB::MethodRange>> &inputMethodRanges)
 {
     // Merge constructor parts into ranges on each level.
-    // Note: For constructors, the stored initial input ranges represent separate sequence points
+    // Note, for constructors, the stored initial input ranges represent separate sequence points
     // of the constructor. This is because during PDB data gathering, a sequence point for an
     // individual line (e.g., `int i = 5;`) cannot be distinguished from a constructor sequence point.
     for (auto &[level, methodRanges] : inputMethodRanges)

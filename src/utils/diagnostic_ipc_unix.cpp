@@ -327,7 +327,7 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
     const int connectResult = ::connect(fd, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr));
     if (connectResult < 0 && errno != EINPROGRESS && errno != EINTR)
     {
-        // Note: EINTR on a non-blocking socket means the connection attempt
+        // Note, EINTR on a non-blocking socket means the connection attempt
         // continues in the background; handle it like EINPROGRESS below.
         LOGD(log << "DiagnosticIpc: connect() failed to '" << endpoint << "', errno=" << errno);
         static_cast<void>(::close(fd));

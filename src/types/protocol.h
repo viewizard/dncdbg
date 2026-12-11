@@ -468,8 +468,8 @@ struct ExceptionDetails
     std::string fullTypeName;
     std::string evaluateName;
     std::string stackTrace;
-    // Note, DAP have "innerException" field as array, but in real we don't have array with inner exceptions
-    // here, since exception object have only one exception object reference in InnerException field.
+    // Note, DAP has an "innerException" field as an array, but in practice there is no array of inner exceptions
+    // here, since an exception object has only one reference to an inner exception in the InnerException field.
     std::unique_ptr<ExceptionDetails> innerException;
 
     // not part of DAP specification, but sent by vsdbg in `exceptionInfo` response in VS Code IDE

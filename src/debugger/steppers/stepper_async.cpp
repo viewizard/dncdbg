@@ -307,7 +307,7 @@ HRESULT SetNotificationForWaitCompletion(ICorDebugThread *pThread, ICorDebugValu
 
 // Set up a breakpoint in the System.Threading.Tasks.Task.NotifyDebuggerOfWaitCompletion() method, which will be
 // called at wait completion if notification was enabled by SetNotificationForWaitCompletion().
-// Note: NotifyDebuggerOfWaitCompletion() will be called only once, since the notification flag
+// Note, NotifyDebuggerOfWaitCompletion() will be called only once, since the notification flag
 // will be automatically disabled inside the NotifyDebuggerOfWaitCompletion() method itself.
 HRESULT CreateBreakpointIntoNotifyDebuggerOfWaitCompletion(ICorDebugThread *pThread)
 {

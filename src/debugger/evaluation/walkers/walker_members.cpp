@@ -1072,7 +1072,7 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
 
                     return S_OK; // Return success to continue walking.
                 });
-            // Note: The code above was moved out of IfFailRet() due to MSVC error C2121.
+            // Note, the code above was moved out of IfFailRet() due to MSVC error C2121.
             IfFailRet(hr);
             if (hr == S_CAN_EXIT)
             {
@@ -1452,7 +1452,7 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
 
                     return S_OK; // Return success to continue walking.
                 });
-            // Note: The code above was moved out of IfFailRet() due to MSVC error C2121.
+            // Note, the code above was moved out of IfFailRet() due to MSVC error C2121.
             IfFailRet(hr);
             if (hr == S_CAN_EXIT)
             {

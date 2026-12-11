@@ -36,7 +36,7 @@ std::mutex &GetOutMutex()
     return outMutex;
 }
 
-// Note: this counter must be protected by GetOutMutex().
+// Note, this counter must be protected by GetOutMutex().
 uint64_t &GetSeqCounter()
 {
     static uint64_t seqCounter = 1;
@@ -172,7 +172,7 @@ void AddCapabilitiesTo(json &capabilities)
     capabilities.emplace("supportsSingleThreadExecutionRequests", true);
     capabilities.emplace("supportsLoadedSourcesRequest", true);
     capabilities.emplace("supportsBreakpointLocationsRequest", true);
-    // Note: The VS Code IDE doesn't support restarting a debug session, only restarting the entire debugger.
+    // Note, the VS Code IDE doesn't support restarting a debug session, only restarting the entire debugger.
     if (!Config::IsRunningViaVsDbgUI())
     {
         capabilities.emplace("supportsRestartRequest", true);

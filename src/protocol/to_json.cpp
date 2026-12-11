@@ -12,7 +12,7 @@ using nlohmann::json;
 namespace dncdbg
 {
 
-// Note: objects are built with json::object() + emplace() instead of json{{key, value}, ...}.
+// Note, objects are built with json::object() + emplace() instead of json{{key, value}, ...}.
 // The braced form creates a temporary JSON array (heap allocation) for every key/value pair,
 // which is significant for frequently serialized types (frames, variables, breakpoints).
 

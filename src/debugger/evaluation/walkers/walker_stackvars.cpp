@@ -416,7 +416,7 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
     if (trUserThis != nullptr && trUserThisClass != nullptr && TypeFromToken(userThisTypeDef) == mdtTypeDef)
     {
         IfFailRet(WalkPrimaryConstructorParameterFields(trMDImport, trUserThisClass, userThisTypeDef, trUserThis, usedNames, cb));
-        // Note: WalkPrimaryConstructorParameterFields() could return S_CAN_EXIT.
+        // Note, WalkPrimaryConstructorParameterFields() could return S_CAN_EXIT.
     }
     return S_OK;
 }

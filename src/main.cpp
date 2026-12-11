@@ -233,7 +233,8 @@ int
     // glibc and musl, so it works without the `locales` package) and, as a
     // last resort, to the plain "C" locale, which is guaranteed to succeed by
     // the ISO C standard. Only a failure to select the latter (not expected in
-    // practice) is treated as fatal. Note: with the plain "C" locale,
+    // practice) is treated as fatal.
+    // Note, with the plain "C" locale,
     // ToUppercase() uppercases ASCII letters only and returns non-ASCII input
     // unchanged, so the program keeps working in either case.
     const bool utf8Locale = std::setlocale(LC_ALL, "") != nullptr &&
@@ -317,7 +318,7 @@ int
     }
 
     LOGI(log << "DNCDbg started");
-    // Note: there is no way to know which exception caused the call to std::terminate
+    // Note, there is no way to know which exception caused the call to std::terminate
     std::set_terminate([] { LOGE(log << "DNCDbg is terminated due to call to std::terminate: see stderr..."); });
 
 #ifdef _WIN32

@@ -118,7 +118,7 @@ uint32_t ReadLittleEndianUInt32(const uint8_t *blob, uint32_t offset)
 }
 
 // Returns the size in bytes of a compressed integer at the given offset, or 0 on error.
-// Note: This function only returns the byte count and does not decode the actual value.
+// Note, this function only returns the byte count and does not decode the actual value.
 uint32_t SkipCompressedInteger(const uint8_t *blob, uint32_t offset)
 {
     if (blob == nullptr)
@@ -841,7 +841,7 @@ bool IsHoistedLocalInScope(mdhandle_t pdbHandle, mdMethodDef methodToken, uint32
         }
         const auto offset = static_cast<uint32_t>(entryOffset);
 
-        // Note: startOffset and length are stored as uint32 in PDB and are always non-negative
+        // Note, startOffset and length are stored as uint32 in PDB and are always non-negative
         const uint32_t startOffset = ReadLittleEndianUInt32(hlBlob, offset);
         const uint32_t length = ReadLittleEndianUInt32(hlBlob, offset + uint32Size);
 
@@ -1428,7 +1428,7 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
             const auto endColumn = static_cast<int32_t>(record.sequence_point.rolling_start_column + // NOLINT(cppcoreguidelines-pro-type-union-access)
                                                         record.sequence_point.delta_columns); // NOLINT(cppcoreguidelines-pro-type-union-access)
 
-            // Note: in case of constructors, we must care about source too, since we may have a situation when
+            // Note, in case of constructors, we must care about source too, since we may have a situation when
             // a field/property has the same line in another source.
             if (sourceFileIndex != docIndex ||
                 endLine < sourceLine ||
@@ -1477,7 +1477,7 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
             continue;
         }
 
-        // Note: we don't check whether currentSP was found or not, since we know for sure that sourceLine can be resolved in the method.
+        // Note, we don't check whether currentSP was found or not, since we know for sure that sourceLine can be resolved in the method.
         // Same idea for the nested SequencePoint below: if we have nestedMethodToken - it will be resolved for sure.
 
         if (nestedMethodToken != 0 && nestedMethodToken != mdMethodDefNil)
@@ -1512,7 +1512,7 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
                 break;
             }
 
-            // Note: sequence points can't partially overlap each other, since the same lexemes can't belong to 2 different sequence points.
+            // Note, sequence points can't partially overlap each other, since the same lexemes can't belong to 2 different sequence points.
             // In this case, we can check not the "line" (start line - end line data) but only the "point" (end line data) for
             // the current method sequence point and the first nested method sequence point.
             if (currentSP.endLine > nestedStartSP.endLine || (currentSP.endLine == nestedStartSP.endLine && currentSP.endColumn > nestedStartSP.endColumn))
@@ -2468,7 +2468,7 @@ HRESULT GetBreakpointLocations(mdhandle_t pdbHandle, const std::vector<mdMethodD
                 continue;
             }
 
-            // Note: in case of constructors, we must care about source too, since we may have a situation when
+            // Note, in case of constructors, we must care about source too, since we may have a situation when
             // a field/property has the same line in another source.
             if (sourceFileIndex != docIndex)
             {

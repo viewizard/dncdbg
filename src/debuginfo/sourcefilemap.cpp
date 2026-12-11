@@ -42,7 +42,7 @@ std::string Path(const std::string &path)
         if (oldLocation.size() <= oldPrefixSize ||
             // Check for prefix.
             path.size() < oldLocation.size() ||
-            path.rfind(oldLocation, 0) != 0 || // Note: starts_with() is C++20, use rfind() for compatibility
+            path.rfind(oldLocation, 0) != 0 || // Note, starts_with() is C++20, use rfind() for compatibility
             // In case this is part of path, not a file, delimiter must be the next symbol in path.
             (path.size() > oldLocation.size() && path.at(oldLocation.size()) != '/' && path.at(oldLocation.size()) != '\\'))
         {
@@ -90,7 +90,7 @@ bool IsEmpty()
     return GetMap().empty();
 }
 
-// Note: this module intentionally has no Cleanup(): the map is protocol configuration
+// Note, this module intentionally has no Cleanup(): the map is protocol configuration
 // provided by the `initialize` request (not re-sent on `restart`), so it must survive
 // a debug session restart. SetSourceFileMap() always replaces the whole map, so the
 // state can't go stale between sessions.

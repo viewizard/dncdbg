@@ -3,7 +3,7 @@
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 //
-// Note: this file should be compiled with the following C preprocessor macros defined:
+// Note, this file should be compiled with the following C preprocessor macros defined:
 //
 //   * VERSION -- the version to display (a short string, like x.y.z);
 //

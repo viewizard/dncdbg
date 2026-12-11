@@ -39,7 +39,7 @@ size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcep
         hash = BreakpointHelpers::HashCombine(hash, static_cast<size_t>(expb.categoryHint));
 
         // Hash all conditions in a deterministic order
-        // Note: unordered_set iteration order is not guaranteed, so we need to sort
+        // Note, unordered_set iteration order is not guaranteed, so we need to sort
         // for consistent hash values across different runs.
         std::vector<const std::string *> sortedConditions;
         sortedConditions.reserve(expb.conditions.size());
@@ -61,7 +61,7 @@ size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcep
                                });
 
         // Hash all wildcard conditions in a deterministic order
-        // Note: wildcardConditions preserves the token order of the condition string and
+        // Note, wildcardConditions preserves the token order of the condition string and
         // may contain duplicates, so it is sorted and deduplicated here for consistent
         // hash values across different runs.
         sortedConditions.clear();
@@ -349,7 +349,7 @@ std::unordered_map<DWORD, ExceptionCallbackType> &GetThreadsExceptionCallbackTyp
     return threadsExceptionCallbackType;
 }
 
-// Note: Exception callbacks are called with different exception callback types,
+// Note, exception callbacks are called with different exception callback types,
 // and we need to know the exception type related to the current stop event.
 std::unordered_map<DWORD, ExceptionBreakMode> &GetThreadsExceptionBreakMode()
 {

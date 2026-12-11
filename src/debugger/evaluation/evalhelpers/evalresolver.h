@@ -24,7 +24,7 @@ namespace dncdbg::EvalResolver
 // Resolve identifiers against the current frame: stack variables, "this" and its members,
 // pseudo-variables ($exception, $pid, $tid), and statics of nested classes.
 // Optionally returns the `editable` state and, if the result is a property, setter-related information.
-// Note: an empty `identifiers` list is valid only together with `pForcedThisValue` (returned as the result);
+// Note, an empty `identifiers` list is valid only together with `pForcedThisValue` (returned as the result);
 // otherwise E_INVALIDARG is returned. The list may be modified during the lookup (imports and aliases are expanded).
 HRESULT ResolveIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICorDebugValue *pForcedThisValue,
                            Walkers::SetterData *pInputSetterData, std::vector<std::string> &identifiers,

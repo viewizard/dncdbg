@@ -33,7 +33,7 @@ namespace dncdbg::CallbacksQueue
 namespace
 {
 
-// Note: we have one entry type for both managed and interop callbacks (stop events), since the queue
+// Note, we have one entry type for both managed and interop callbacks (stop events), since the queue
 // almost always contains a single entry, so there is no reason to complicate the code. Probably in
 // the future the Reason and EventType fields could be reused for interop events too.
 // Some fields are unused for a given event.
@@ -595,7 +595,7 @@ HRESULT Pause(ICorDebugProcess *pProcess, ThreadId lastStoppedThread)
     return S_OK;
 }
 
-// Note: caller must hold the callbacks mutex
+// Note, caller must hold the callbacks mutex
 void EmplaceBack(CallbackQueueCall call, ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThread,
                  ICorDebugBreakpoint *pBreakpoint, CorDebugStepReason reason, ExceptionCallbackType eventType)
 {

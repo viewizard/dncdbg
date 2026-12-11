@@ -309,7 +309,7 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
         if (trFunc == nullptr && !searchStatic)
         {
             // Restore the initial array type, since we need the proper type name in WalkExtensionMethods().
-            // Note: in case of a generic extension method call, we also need the proper type parameters.
+            // Note, in case of a generic extension method call, we also need the proper type parameters.
             if (trValue != nullptr && (elemType == ELEMENT_TYPE_SZARRAY || elemType == ELEMENT_TYPE_ARRAY))
             {
                 trType.Free();
@@ -327,7 +327,7 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
                     // Extension methods must provide `this` as the first argument.
                     assert(!isStatic);
 
-                    // Note: extension methods explicitly provide `this` as the first argument in methodArgs.
+                    // Note, extension methods explicitly provide `this` as the first argument in methodArgs.
                     if ((funcArgs.size() + 1) != methodArgs.size() || funcName != methodName)
                     {
                         return S_OK; // Return success to continue walking.

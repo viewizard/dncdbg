@@ -306,7 +306,7 @@ HRESULT CreatePinnedHandle(ICorDebugValue *pValue, ICorDebugHandleValue **ppHand
 
 HRESULT GetMemoryReference(ICorDebugValue *pInputValue, std::string &memoryReference)
 {
-    // Note: in case of error during evaluation, pInputValue could be nullptr. Memory references are
+    // Note, in case of error during evaluation, pInputValue could be nullptr. Memory references are
     // also skipped when the client does not support them, returning success without a reference.
     if (pInputValue == nullptr || !Config::GetSupportsMemoryReferences())
     {
@@ -356,7 +356,7 @@ HRESULT SetValue(ICorDebugThread *pThread, FrameLevel frameLevel, ToRelease<ICor
 
         if (value == "null")
         {
-            // Note: System.Nullable<T> can only wrap value types, so the value field cannot be assigned
+            // Note, System.Nullable<T> can only wrap value types, so the value field cannot be assigned
             // null; zero its storage to reset it to default(T).
             ToRelease<ICorDebugValue> trEditableValue;
             IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(trValueValue, &trEditableValue, nullptr));
@@ -577,7 +577,7 @@ HRESULT AddVariableReference(ICorDebugThread *pThread, Variable &variable, Frame
     }
 
     bool hasChildren = false;
-    // Note: FrameLevel{0} is used here, since we only need to check whether the value has children.
+    // Note, FrameLevel{0} is used here, since we only need to check whether the value has children.
     Walkers::WalkMembers(pValue, pThread, FrameLevel{0}, false, specifier,
         [&](ICorDebugType *, bool isStatic, const std::string &,
             const Walkers::GetValueCallback &, Walkers::SetterData *, std::string *) -> HRESULT

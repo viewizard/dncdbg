@@ -176,7 +176,7 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
     }
     else if (elemType == ELEMENT_TYPE_SZARRAY)
     {
-        // Note: arrays use a metadata type name check, not elemType.
+        // Note, arrays use a metadata type name check, not elemType.
         std::string typeName;
         IfFailRet(MetadataHelpers::GetFQMDTypeNameByICorType(pInputType, typeName));
         allIfaceTypeNames.emplace(std::move(typeName));
@@ -198,7 +198,7 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
     }
     else if (elemType == ELEMENT_TYPE_ARRAY)
     {
-        // Note: arrays use a metadata type name check, not elemType.
+        // Note, arrays use a metadata type name check, not elemType.
         std::string typeName;
         IfFailRet(MetadataHelpers::GetFQMDTypeNameByICorType(pInputType, typeName));
         allIfaceTypeNames.emplace(std::move(typeName));
@@ -215,7 +215,7 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
     }
     else if (elemType == ELEMENT_TYPE_STRING)
     {
-        // Note: strings don't need a metadata type name, since they use elemType for the check.
+        // Note, strings don't need a metadata type name, since they use elemType for the check.
 
         // Base Class Library collection interfaces for strings.
         for (const char *ifaceName : {
@@ -287,7 +287,7 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
             };
 
             // Pass `false` as isStatic - extension methods require `this` as their first parameter.
-            // Note: extension methods explicitly provide `this` as the first argument in argElementTypes.
+            // Note, extension methods explicitly provide `this` as the first argument in argElementTypes.
             IfFailRet(cb(false, funcName, returnElementType, argElementTypes, methodGenParamCount, getFunction));
             if (hr == S_CAN_EXIT)
             {

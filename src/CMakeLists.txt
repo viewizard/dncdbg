@@ -183,7 +183,7 @@ if(UNIX AND NOT APPLE)
 endif()
 
 # By default, build with case-insensitive file name collision for all OSes.
-# Note: test-suite will count on this build option.
+# Note, test-suite will count on this build option.
 if(CASE_SENSITIVE_FILENAME_COLLISION)
     message(STATUS "Added compile option: CASE_SENSITIVE_FILENAME_COLLISION")
     add_compile_definitions(CASE_SENSITIVE_FILENAME_COLLISION)

@@ -186,7 +186,7 @@ public struct TestStruct6
     public int val2
     {
         get {
-            // Note: CoreCLR 7.0 and newer versions have an issue with abortable internal native code.
+            // Note, CoreCLR 7.0 and newer versions have an issue with abortable internal native code.
             // https://github.com/dotnet/runtime/issues/82422
             // Avoid Sleep() usage with big time intervals.
             for (int i = 0; i < 100; i++)

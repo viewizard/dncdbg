@@ -535,7 +535,7 @@ class Context
     {
         SetBreakpointsRequest setBreakpointsRequest = new SetBreakpointsRequest();
         setBreakpointsRequest.arguments.source.name = m_breakpointSourceName;
-        // Note: this code only works with a single source file.
+        // Note, this code only works with a single source file.
         setBreakpointsRequest.arguments.source.path = m_controlInfo.SourceFilesPath!;
         setBreakpointsRequest.arguments.lines.AddRange(m_breakpointLines);
         setBreakpointsRequest.arguments.breakpoints.AddRange(m_breakpointList);
@@ -622,7 +622,7 @@ class Context
                          stackTraceResponse.body.stackFrames[0].column, @"__FILE__:__LINE__" + "\n" + callerTrace);
         }
         Assert.Equal(lbp.FileName, stackTraceResponse.body.stackFrames[0].source!.name, @"__FILE__:__LINE__" + "\n" + callerTrace);
-        // Note: this code works only with one source file.
+        // Note, this code works only with one source file.
         if (checkSourcePath)
         {
             Assert.Equal(m_controlInfo.SourceFilesPath, stackTraceResponse.body.stackFrames[0].source!.path,
@@ -1810,7 +1810,7 @@ class Context
     ExceptionFilterOptions? m_exceptionFilterUnhandledOptions = null;
 
     public int m_currentBpId = 0;
-    // Note: m_srcBreakpoints and m_srcBreakpointIds must have the same order of elements, since we use indexes for mapping.
+    // Note, m_srcBreakpoints and m_srcBreakpointIds must have the same order of elements, since we use indexes for mapping.
     Dictionary<string, List<SourceBreakpoint>> m_srcBreakpoints = new Dictionary<string, List<SourceBreakpoint>>();
     Dictionary<string, List<int?>> m_srcBreakpointIds = new Dictionary<string, List<int?>>();
 

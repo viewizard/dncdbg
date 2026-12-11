@@ -485,7 +485,7 @@ constexpr bool IsPathDelimiter(char c) noexcept
     return c == '/' || c == '\\';
 }
 
-// Note: since assemblies could be built on different OSes, source file paths could use different delimiters.
+// Note, since assemblies could be built on different OSes, source file paths could use different delimiters.
 constexpr bool IsSamePathChar(char a, char b) noexcept
 {
     return (IsPathDelimiter(a) && IsPathDelimiter(b)) || a == b;

@@ -102,7 +102,7 @@ std::deque<CommandQueueEntry> &GetPendingLaunchAttachQueue()
 }
 
 // Make sure we continue adding new commands to the queue only after the current command execution is finished.
-// Note: restart, launch and attach prevent a deadlock in the _dup() call during std::getline() from stdin in the main thread.
+// Note, restart, launch and attach prevent a deadlock in the _dup() call during std::getline() from stdin in the main thread.
 // Sorted by name (ASCII) for binary-search lookup (see ContainsSortedName()).
 constexpr std::array<std::string_view, 7> syncCommandExecutionSet{{
     "attach",
@@ -561,7 +561,7 @@ void CommandLoop()
         {
             json request = json::parse(requestText);
 
-            // Note: `queueEntry.response` is also read by the exception handlers below, so it must
+            // Note, `queueEntry.response` is also read by the exception handlers below, so it must
             // stay consistent at every step. Fields are emplaced in the order the request is parsed,
             // so a failed parse leaves a partially filled but still valid response. Also note,
             // emplace() never overwrites an existing key, so the handlers below only add missing fields.
@@ -611,7 +611,7 @@ void CommandLoop()
                     }
                 }
             }
-            // Note, in case "cancel" this is command implementation itself.
+            // Note, in case of "cancel" this is the command implementation itself.
             else if (queueEntry.command == "cancel")
             {
                 if (!queueEntry.arguments.contains("requestId"))
