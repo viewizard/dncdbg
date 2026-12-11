@@ -25,6 +25,7 @@ Upcoming changes compared to the previous version.
 - Changed element access evaluation to fill array indexes in place instead of by quadratic insertion, and to skip resolving index entries of a short-circuited access on a null object.
 - Changed method invocation evaluation to move identifiers and generic types, fetch imports on demand, and avoid heap allocations when boxing small values.
 - Changed object creation evaluation to fetch generic type arguments in one enumeration call and to avoid temporary error strings.
+- Changed literal evaluation to avoid per-literal allocations and to dispatch predefined types through a `switch`.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
