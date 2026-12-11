@@ -22,6 +22,7 @@ Upcoming changes compared to the previous version.
 - Changed `ImplicitCast()` and `ForceCastToUint()` to skip redundant debugger reads and the primitive type hash set lookup, reducing generated code.
 - Changed `IsPrimitiveType()` to use a `switch`, and `GetPrimitiveData()` and `CreateICorValue()` to skip unneeded lookups and debugger calls.
 - Changed unary operator evaluation to dispatch through a `switch`, build error messages without `std::ostringstream`, and store results in place.
+- Changed element access evaluation to fill array indexes in place instead of by quadratic insertion, and to skip resolving index entries of a short-circuited access on a null object.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
