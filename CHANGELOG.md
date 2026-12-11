@@ -19,6 +19,7 @@ Upcoming changes compared to the previous version.
 - Changed `IsEnumeration()` to reject element types other than class and value types before any debugger or metadata calls.
 - Changed binary operator evaluation to dispatch through a `switch` and build errors without `std::ostringstream`, removing allocations and hashing.
 - Changed binary integer `+`, `-` and `*` to wrap around on overflow, and `>>` on negative values to sign-extend, matching C# unchecked semantics.
+- Changed `ImplicitCast()` and `ForceCastToUint()` to skip redundant debugger reads and the primitive type hash set lookup, reducing generated code.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.

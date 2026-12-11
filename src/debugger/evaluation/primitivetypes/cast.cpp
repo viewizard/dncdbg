@@ -93,13 +93,6 @@ HRESULT ForceCastToUint(ICorDebugValue *pInputValue, uint32_t &number)
         return E_INVALIDARG;
     }
 
-    CorElementType elemType = ELEMENT_TYPE_MAX;
-    IfFailRet(trValue->GetType(&elemType));
-    if (!IsPrimitiveType(elemType))
-    {
-        return E_INVALIDARG;
-    }
-
     PrimitiveValue primValue;
     IfFailRet(GetPrimitiveData(trValue, primValue));
 
@@ -157,6 +150,14 @@ HRESULT ImplicitCastLiteral(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue
     CorElementType elemDstType = ELEMENT_TYPE_MAX;
     IfFailRet(pDstValue->GetType(&elemDstType));
 
+    // A long constant expression can be implicitly converted only to ulong (non-negative
+    // value), float or double; long -> long is an identity conversion.
+    if (elemSrcType == ELEMENT_TYPE_I8 && elemDstType != ELEMENT_TYPE_I8 && elemDstType != ELEMENT_TYPE_U8 &&
+        elemDstType != ELEMENT_TYPE_R4 && elemDstType != ELEMENT_TYPE_R8)
+    {
+        return E_INVALIDARG;
+    }
+
     ToRelease<ICorDebugGenericValue> trSrcGenValue;
     IfFailRet(pSrcValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trSrcGenValue)));
     ToRelease<ICorDebugGenericValue> trDstGenValue;
@@ -174,10 +175,6 @@ HRESULT ImplicitCastLiteral(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue
         IfFailRet(trSrcGenValue->GetValue(&srcData));
     }
 
-    // A long constant expression can be implicitly converted only to ulong (non-negative
-    // value), float or double; long -> long is an identity conversion.
-    const bool isLongConstant = (elemSrcType == ELEMENT_TYPE_I8);
-
     const auto checkAndWrite = [&](auto typeDummy) -> HRESULT
     {
         using T = decltype(typeDummy);
@@ -189,11 +186,6 @@ HRESULT ImplicitCastLiteral(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue
         }
         else
         {
-            if (isLongConstant && !std::is_same_v<T, uint64_t> && !std::is_same_v<T, int64_t>)
-            {
-                return E_INVALIDARG;
-            }
-
             if constexpr (std::is_unsigned_v<T>)
             {
                 if (srcData < 0)
@@ -236,29 +228,54 @@ HRESULT ImplicitCast(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue)
 {
     HRESULT hr = S_OK;
 
+    CorElementType elemDstType = ELEMENT_TYPE_MAX;
+    IfFailRet(pDstValue->GetType(&elemDstType));
+
     PrimitiveValue primSrcValue;
     IfFailRet(GetPrimitiveData(pSrcValue, primSrcValue));
-    PrimitiveValue primDstValue;
-    IfFailRet(GetPrimitiveData(pDstValue, primDstValue));
 
     ToRelease<ICorDebugGenericValue> trDstGenValue;
     IfFailRet(pDstValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trDstGenValue)));
 
-    return std::visit([&](const auto &src, const auto &dst) -> HRESULT
+    return std::visit([&](const auto &src) -> HRESULT
     {
         using FromType = std::decay_t<decltype(src)>;
-        using ToType = std::decay_t<decltype(dst)>;
 
-        if constexpr (IsImplicitCastable<FromType, ToType>())
+        // Each (source, destination) pair is validated at compile time by IsImplicitCastable<>.
+        // Pairs that are not implicitly convertible compile to a plain E_INVALIDARG return,
+        // so no runtime conversion or COM write is performed for them.
+        const auto castAndWrite = [&](auto typeDummy) -> HRESULT
         {
-            auto castedValue = static_cast<ToType>(src); // NOLINT(bugprone-signed-char-misuse,cert-str34-c)
-            return trDstGenValue->SetValue(&castedValue);
-        }
-        else
+            using ToType = decltype(typeDummy);
+
+            if constexpr (IsImplicitCastable<FromType, ToType>())
+            {
+                auto castedValue = static_cast<ToType>(src); // NOLINT(bugprone-signed-char-misuse,cert-str34-c)
+                return trDstGenValue->SetValue(&castedValue);
+            }
+            else
+            {
+                return E_INVALIDARG;
+            }
+        };
+
+        switch (elemDstType)
         {
-            return E_INVALIDARG;
+            case ELEMENT_TYPE_BOOLEAN: return castAndWrite(bool{false});
+            case ELEMENT_TYPE_CHAR:    return castAndWrite(WCHAR{0});
+            case ELEMENT_TYPE_I1:      return castAndWrite(int8_t{0});
+            case ELEMENT_TYPE_U1:      return castAndWrite(uint8_t{0});
+            case ELEMENT_TYPE_I2:      return castAndWrite(int16_t{0});
+            case ELEMENT_TYPE_U2:      return castAndWrite(uint16_t{0});
+            case ELEMENT_TYPE_I4:      return castAndWrite(int32_t{0});
+            case ELEMENT_TYPE_U4:      return castAndWrite(uint32_t{0});
+            case ELEMENT_TYPE_I8:      return castAndWrite(int64_t{0});
+            case ELEMENT_TYPE_U8:      return castAndWrite(uint64_t{0});
+            case ELEMENT_TYPE_R4:      return castAndWrite(float{0});
+            case ELEMENT_TYPE_R8:      return castAndWrite(double{0});
+            default:                   return E_INVALIDARG;
         }
-    }, primSrcValue, primDstValue);
+    }, primSrcValue);
 }
 
 } // namespace dncdbg::PrimitiveTypes
