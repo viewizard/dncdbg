@@ -3,43 +3,36 @@ Upcoming changes compared to the previous version.
 
 #### Added
 - Added trimmed [googletest](https://github.com/google/googletest) sources v1.18.0.
-- Added unit tests for all sources in utils.
 
 #### Changed
 - Changed Diagnostic IPC timeouts from 30 seconds to 2 seconds.
-- Changed import and alias resolution for the current frame, literal constant creation, function call evaluation and nested type lookup to reduce allocations and debugger calls.
-- Changed identifier resolution to collect imports and aliases only when a type lookup is required.
+- Changed identifier resolution to collect imports and aliases only for type lookups, reducing allocations and debugger calls.
 - Changed `EvalWaiter` to use a condition variable instead of `std::promise`/`std::future`, removing heap allocations from every evaluation.
-- Changed `ParseFormatSpecifier()` to binary-search a sorted constexpr table instead of a static hash map, and to copy only the resolved expression.
-- Changed metadata name reading in the evaluation helpers to use a stack buffer and a single metadata call in the common case, removing heap allocations for field, type and method names.
-- Changed the `SystemTypes` cache to use fixed-size constexpr tables instead of a `std::vector` and hash maps, removing heap allocations, hashing and dynamic initialization from the system type and built-in element type lookups.
-- Changed the `EvalTextHelpers` text-with-eval helpers to reuse buffers and reserve the output upfront, removing intermediate strings and allocations.
-- Changed the `TypeProxy` helpers to use a single cache and reusable buffers, removing per-type lookups and per-part allocations.
-- Changed `GetNullableValue()` to compare the `System.Nullable<T>` field names inside the metadata read and to stop the field walk once both fields are found, removing a second metadata call and a heap allocation per field.
+- Changed `ParseFormatSpecifier()` to binary-search a sorted constexpr table instead of a hash map, reducing allocations.
+- Changed metadata name reads to use a stack buffer, removing heap allocations for field, type and method names.
+- Changed the `SystemTypes` cache to use fixed-size constexpr tables, removing heap allocations, hashing and dynamic initialization.
+- Changed the `EvalTextHelpers` text-with-eval helpers to reuse buffers and reserve output upfront, removing intermediate allocations.
+- Changed the `TypeProxy` helpers to use a single cache and reusable buffers, removing per-type lookups and allocations.
+- Changed `GetNullableValue()` to stop the field walk once both fields are found, removing a metadata call and allocation.
 - Changed `IsEnumeration()` to reject element types other than class and value types before any debugger or metadata calls.
-- Changed binary operator evaluation to dispatch through a `switch` and build errors without `std::ostringstream`, removing allocations and hashing.
-- Changed binary integer `+`, `-` and `*` to wrap around on overflow, and `>>` on negative values to sign-extend, matching C# unchecked semantics.
-- Changed `ImplicitCast()` and `ForceCastToUint()` to skip redundant debugger reads and the primitive type hash set lookup, reducing generated code.
+- Changed binary operator evaluation to dispatch through a `switch` and build errors without `std::ostringstream`, removing allocations.
+- Changed `ImplicitCast()` and `ForceCastToUint()` to skip redundant debugger reads and the primitive type hash set lookup.
 - Changed `IsPrimitiveType()` to use a `switch`, and `GetPrimitiveData()` and `CreateICorValue()` to skip unneeded lookups and debugger calls.
 - Changed unary operator evaluation to dispatch through a `switch`, build error messages without `std::ostringstream`, and store results in place.
-- Changed element access evaluation to fill array indexes in place instead of by quadratic insertion, and to skip resolving index entries of a short-circuited access on a null object.
-- Changed method invocation evaluation to move identifiers and generic types, fetch imports on demand, and avoid heap allocations when boxing small values.
+- Changed element access evaluation to fill array indexes in place instead of by quadratic insertion.
+- Changed method invocation evaluation to avoid heap allocations when boxing small values and fetch imports on demand.
 - Changed object creation evaluation to fetch generic type arguments in one enumeration call and to avoid temporary error strings.
 - Changed literal evaluation to avoid per-literal allocations and to dispatch predefined types through a `switch`.
-- Changed generic name evaluation to build type names in one pass and member access evaluation to move the generic cache.
+- Changed generic name evaluation to build type names in one pass, reducing allocations.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
 - Fixed Windows debugger ports being shared with other processes by using exclusive socket binding.
 - Fixed Windows remote console hang when closing while a client is connected and idle.
-- Fixed log messages being affected by stream formatting left by a previous message (for example, `std::hex`, `std::setw`, `std::setfill` or `std::setprecision`), since the log stream is shared by all messages.
-- Fixed the debugger hanging on stdin write or session reset (`Reset()`, `Exec()` or destruction of `IORedirect`) when the child process does not read its stdin: the stdin write is now interruptible on macOS and Linux.
-- Fixed Windows standard handles of the debugger not being restored to their original values after a child process is launched, since the C runtime descriptors were restored after the Win32 handles.
+- Fixed log messages inheriting stream formatting, such as `std::hex` or `std::setw`, left by earlier messages.
+- Fixed the debugger hanging on stdin write or session reset when the child process does not read its stdin.
+- Fixed Windows standard handles not being restored after a child process is launched.
 - Fixed `DLClose()` reporting success instead of failure when `dlclose()` fails on macOS and Linux.
-- Fixed `DLSym()` on Windows using a C-style cast to convert the `GetProcAddress()` result, and `DLClose()` on Windows using an implicit `BOOL` to `bool` conversion; both now use explicit casts.
-- Fixed `ToRelease` releasing the held object on self-assignment or self-move, which left a dangling pointer.
-- Fixed `FunctionRef` with a `void` signature rejecting callables that return a value.
-- Fixed `FunctionRef` rejecting compatible function pointers of a different type.
 - Fixed Linux `DownloadSource()` accepting URLs without a host (e.g. `http:///path`).
 - Fixed Windows `DownloadSource()` not reporting malformed UTF-8 URLs.
 - Fixed Windows `DownloadSource()` ignoring `DNCDBG_HTTP_REQUEST_TIMEOUT`.
@@ -51,21 +44,25 @@ Upcoming changes compared to the previous version.
 - Fixed data races on the `EvalWaiter` evaluation cancel and cross-thread dependency flags by making them atomic.
 - Fixed a null `ICorDebugThreadEnum` dereference crash in `EvalWaiter` when `EnumerateThreads()` fails.
 - Fixed a completed evaluation result being discarded when the process exits before the waiter takes it.
-- Fixed the evaluated method signature starting with a stray `", "` when a parameter's metadata lookup fails, since the separator is now emitted only in front of a printed parameter.
-- Fixed `FindThisProxyFieldValue()` silently ignoring a field name metadata read failure, which is now propagated to the caller.
-- Fixed `SystemTypes::ManagedCallbackLoadModule()` duplicating the cached classes and breaking the cache invariant when the `System.Private.CoreLib` module load callback is reported more than once.
+- Fixed the evaluated method signature starting with a stray `", "` when a parameter's metadata lookup fails.
+- Fixed `FindThisProxyFieldValue()` silently ignoring a field name metadata read failure.
+- Fixed `SystemTypes::ManagedCallbackLoadModule()` duplicating cached classes when the CoreLib load callback repeats.
 - Fixed `SystemTypes::GetClass()` reporting `CORDBG_E_CLASS_NOT_LOADED` instead of `E_INVALIDARG` for an invalid system type.
-- Fixed `TypeProxy` constructor detection using an empty type name when the proxy target class name lookup fails, which could match a constructor without a resolvable argument type.
-- Fixed `TypeProxy::GetDebuggerTypeProxyValue()` throwing `std::out_of_range` when the checked status of a type is reset after its module has been unloaded.
-- Fixed `DereferenceAndUnboxValue()` and `IsEnumeration()` dereferencing a null debugger interface when the debugger reports success without returning a value, and `IsEnumeration()` treating a missing base class as a match.
-- Fixed `GetNullableValue()` reading the metadata of a different value than the one its fields are read from, and silently ignoring a field name metadata read failure.
-- Fixed `GetNullableValue()` and `GetDictionaryItemValue()` leaving their output values unset on entry, so a failed call cannot be confused with a valid result.
-- Fixed `GetArrayElement()` relying on a 64-bit-only assertion instead of the verified array rank when passing the index count to `ICorDebugArrayValue::GetElement()`.
-- Fixed binary integer `/` and `%` crashing the debugger on division by zero or `int.MinValue / -1`; the expression now reports an error.
-- Fixed undefined behavior from signed integer overflow and from signed left shifts and right shifts of negative values in binary operator evaluation.
-- Fixed undefined behavior when unary `-` is applied to `int.MinValue` or `long.MinValue`; the value now wraps to itself, matching C# unchecked semantics.
+- Fixed `TypeProxy` constructor detection using an empty type name when the proxy target class name lookup fails.
+- Fixed `TypeProxy::GetDebuggerTypeProxyValue()` throwing `std::out_of_range` when a type's module has been unloaded.
+- Fixed `DereferenceAndUnboxValue()` and `IsEnumeration()` dereferencing a null debugger interface when the debugger reports success without a value.
+- Fixed `GetNullableValue()` reading the metadata of a different value than the one its fields are read from.
+- Fixed binary integer `/` and `%` crashing the debugger on division by zero or `int.MinValue / -1`.
+- Fixed undefined behavior from signed integer overflow and negative shifts in binary operators, now matching C# unchecked semantics.
+- Fixed undefined behavior when unary `-` is applied to `int.MinValue` or `long.MinValue`.
 - Fixed implementation-defined integer conversions in binary operator shifts (`<<`, `>>` and `>>>`) that could give compiler-dependent results.
-- Fixed integer literal typing to follow C#: unsuffixed decimal literals above `int.MaxValue` become `long`, `U` literals above `uint.MaxValue` become `ulong`, and `L` literals above `long.MaxValue` become `ulong`.
+- Fixed integer literal typing to follow C# suffix rules for values above `int.MaxValue`, `uint.MaxValue` and `long.MaxValue`.
+- Fixed Windows `GetExeAbsPath()` truncating executable paths longer than 1024 characters.
+- Fixed macOS `GetExePathImpl()` returning a relative or symbolic-link executable path instead of the canonical absolute path.
+- Fixed `GetTempDir()` creating temporary files in the working directory when `TMPDIR` is empty.
+- Fixed Windows `GetTempDir()` reading past its buffer for temporary directory paths longer than `MAX_PATH`.
+- Fixed `GetParentPath()` returning the wrong parent for paths with several trailing separators.
+- Fixed `RemoveExtension()` stripping extensions from directory names and from hidden file names such as `.bashrc`.
 - Fixed `CreateICorValue()` creating a debugger value with an invalid element type for an uninitialized primitive value in release builds.
 
 <br>
