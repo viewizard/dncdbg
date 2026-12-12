@@ -37,6 +37,9 @@ Upcoming changes compared to the previous version.
 - Changed `EvaluateExpression()` to move the real display type name to the caller instead of copying it.
 - Changed extension method type name matching to use a sorted vector instead of `std::unordered_set`, removing node allocations and hashing.
 - Changed `WalkExtensionMethods()` to parse the `this` parameter of extension methods at module load, skipping non-matching methods without a signature parse.
+- Changed `WalkGeneratedClassFields()` to read field names with a stack buffer in one metadata call.
+- Changed `WalkGeneratedClassFields()` to enumerate display class fields in batches, removing per-frame field vector allocations.
+- Changed `WalkGeneratedClassFields()` to classify synthesized names first, skipping generated-name scans for normal fields.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
@@ -81,6 +84,7 @@ Upcoming changes compared to the previous version.
 - Fixed `CallBinaryOperator()` using a freed implicit cast operand after a failed overload call.
 - Fixed `WalkExtensionMethods()` throwing `std::out_of_range` for an extension method without parameters.
 - Fixed `ManagedCallbackLoadModule()` leaking a module reference when the load callback repeats for the same module.
+- Fixed `WalkGeneratedClassFields()` duplicating hoisted locals by checking used names with the parsed local name instead of the raw field name.
 
 <br>
 <br>
