@@ -41,6 +41,9 @@ Upcoming changes compared to the previous version.
 - Changed `WalkGeneratedClassFields()` to enumerate display class fields in batches, removing per-frame field vector allocations.
 - Changed `WalkGeneratedClassFields()` to classify synthesized names first, skipping generated-name scans for normal fields.
 - Changed `WalkIndexers()` to reuse signature buffers across properties and base types, removing per-property vector allocations.
+- Changed `WalkMembers()` and `WalkStaticMembers()` to use `std::deque` walk queues, removing per-element node allocations.
+- Changed `WalkMembers()` to resolve metadata type names only for value types, skipping lookups for classes and arrays.
+- Changed `WalkMembers()` and `WalkStaticMembers()` to check browsable attributes after cheaper filters, skipping filtered members' lookups.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
@@ -87,6 +90,7 @@ Upcoming changes compared to the previous version.
 - Fixed `ManagedCallbackLoadModule()` leaking a module reference when the load callback repeats for the same module.
 - Fixed `WalkGeneratedClassFields()` duplicating hoisted locals by checking used names with the parsed local name instead of the raw field name.
 - Fixed `WalkIndexers()` resolving inherited indexer generic parameters against the derived type's arguments instead of the base type's.
+- Fixed `InitializeStaticFields()` marking a type as initialized when its static constructor lookup fails.
 
 <br>
 <br>
