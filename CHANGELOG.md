@@ -32,6 +32,9 @@ Upcoming changes compared to the previous version.
 - Changed `Run()` to dispatch through a compile-time table of function pointers, removing hashing, allocations and dynamic initialization.
 - Changed `Run()` to skip copying the expression when it has no internal names.
 - Changed `Run()` to release each executed opcode immediately, reducing the peak memory of long expressions.
+- Changed `CopyValue()` to copy values up to 16 bytes through a stack buffer, removing a heap allocation for each such copy.
+- Changed `EvaluateExpression()` to collect property setter data only when the caller needs it, avoiding setter lookups and allocations.
+- Changed `EvaluateExpression()` to move the real display type name to the caller instead of copying it.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.

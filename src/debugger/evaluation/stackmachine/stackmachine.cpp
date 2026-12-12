@@ -10,10 +10,10 @@
 #include "metadata/helpers.h"
 #include "utils/hresult.h"
 #include "utils/torelease.h"
+#include <array>
 #include <cassert>
+#include <cstdint>
 #include <list>
-#include <memory>
-#include <string>
 #include <utility>
 #include <vector>
 
@@ -22,6 +22,10 @@ namespace dncdbg::EvalStackMachine
 
 namespace
 {
+
+// Primitives and common small value types (e.g. System.Decimal or System.Guid) fit in this stack buffer,
+// so copying them requires no heap allocation.
+constexpr uint32_t valueCopyBufferSize = 16;
 
 HRESULT CopyValue(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue, CorElementType elemTypeSrc, CorElementType elemTypeDst)
 {
@@ -50,15 +54,23 @@ HRESULT CopyValue(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue, CorEleme
     {
         uint32_t cbSize = 0;
         IfFailRet(pSrcValue->GetSize(&cbSize));
-        std::vector<uint8_t> elemValue(cbSize, 0);
+
+        std::array<uint8_t, valueCopyBufferSize> stackBuffer{};
+        std::vector<uint8_t> heapBuffer;
+        uint8_t *pValueData = stackBuffer.data();
+        if (cbSize > valueCopyBufferSize)
+        {
+            heapBuffer.resize(cbSize);
+            pValueData = heapBuffer.data();
+        }
 
         ToRelease<ICorDebugGenericValue> trGenericValue;
         IfFailRet(pSrcValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
-        IfFailRet(trGenericValue->GetValue(static_cast<void *>(elemValue.data())));
+        IfFailRet(trGenericValue->GetValue(pValueData));
 
         trGenericValue.Free();
         IfFailRet(pDstValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
-        return trGenericValue->SetValue(elemValue.data());
+        return trGenericValue->SetValue(pValueData);
     }
 
     return E_NOTIMPL;
@@ -144,26 +156,28 @@ HRESULT EvaluateExpression(ICorDebugThread *pThread, FrameLevel frameLevel, cons
 {
     HRESULT hr = S_OK;
     std::list<EvalStackEntry> evalStack;
-    EvalData ed;
-    ed.pThread = pThread;
-    ed.frameLevel = frameLevel;
-    ed.specifier = specifier | FormatSpecifier::WalkContainerMembers;
-    ed.pForcedThisValue = pForcedThisValue;
+    const EvalData ed{pThread, frameLevel, specifier | FormatSpecifier::WalkContainerMembers, pForcedThisValue};
     IfFailRet(Run(ed, expression, evalStack, output));
 
     assert(evalStack.size() == 1);
 
+    // Setter data is needed only when the caller asks for the editable state or the setter data itself,
+    // so the member walk does not collect it otherwise.
+    const bool needSetterData = pEditable != nullptr || pResultSetterData != nullptr;
     std::unique_ptr<Walkers::SetterData> setterData;
-    IfFailRet(GetFrontStackEntryValue(evalStack, ed, ppResultValue, &setterData, output));
+    IfFailRet(GetFrontStackEntryValue(evalStack, ed, ppResultValue, needSetterData ? &setterData : nullptr, output));
+
     if (pRealDisplayTypeName != nullptr)
     {
-        *pRealDisplayTypeName = evalStack.front().realDisplayTypeName;
+        // The stack entry is not used after this point, so the name is moved instead of copied.
+        *pRealDisplayTypeName = std::move(evalStack.front().realDisplayTypeName);
     }
 
     if (pEditable != nullptr)
     {
-        *pEditable = (setterData != nullptr) && (setterData->trSetterFunction == nullptr) ? false /*property doesn't have a setter*/
-                                                                                          : evalStack.front().editable;
+        // A property without a setter is not editable.
+        const bool hasSetter = setterData == nullptr || setterData->trSetterFunction != nullptr;
+        *pEditable = hasSetter && evalStack.front().editable;
     }
 
     if (pResultSetterData != nullptr)
@@ -179,11 +193,7 @@ HRESULT SetValueByExpression(ICorDebugThread *pThread, FrameLevel frameLevel, IC
 {
     HRESULT hr = S_OK;
     std::list<EvalStackEntry> evalStack;
-    EvalData ed;
-    ed.pThread = pThread;
-    ed.frameLevel = frameLevel;
-    ed.specifier = FormatSpecifier::None;
-    ed.pForcedThisValue = nullptr;
+    const EvalData ed{pThread, frameLevel, FormatSpecifier::None, nullptr};
     IfFailRet(Run(ed, expression, evalStack, output));
 
     assert(evalStack.size() == 1);
