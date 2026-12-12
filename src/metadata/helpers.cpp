@@ -1752,7 +1752,7 @@ HRESULT TryParseSlotIndex(const WSTRING &mdName, int32_t &index)
 // https://github.com/dotnet/roslyn/blob/3fdd28bc26238f717ec1124efc7e1f9c2158bce2/src/Compilers/CSharp/Portable/Symbols/Synthesized/GeneratedNameParser.cs#L20-L59
 HRESULT TryParseGeneratedName(const WSTRING &mdName, WSTRING &wGeneratedName)
 {
-    if (mdName.length() <= 3)
+    if (mdName.size() <= 3)
     {
         return E_FAIL;
     }
@@ -1843,7 +1843,7 @@ GeneratedNameKind GetLocalOrFieldNameKind(const WSTRING &localOrFieldName)
     //  DisplayClassLocalOrField = '8'
     //  PrimaryConstructorParameter = 'P'
 
-    if (localOrFieldName.length() <= 3)
+    if (localOrFieldName.size() <= 3)
     {
         return GeneratedNameKind::None;
     }
