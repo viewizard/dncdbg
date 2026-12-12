@@ -40,6 +40,7 @@ Upcoming changes compared to the previous version.
 - Changed `WalkGeneratedClassFields()` to read field names with a stack buffer in one metadata call.
 - Changed `WalkGeneratedClassFields()` to enumerate display class fields in batches, removing per-frame field vector allocations.
 - Changed `WalkGeneratedClassFields()` to classify synthesized names first, skipping generated-name scans for normal fields.
+- Changed `WalkIndexers()` to reuse signature buffers across properties and base types, removing per-property vector allocations.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
@@ -85,6 +86,7 @@ Upcoming changes compared to the previous version.
 - Fixed `WalkExtensionMethods()` throwing `std::out_of_range` for an extension method without parameters.
 - Fixed `ManagedCallbackLoadModule()` leaking a module reference when the load callback repeats for the same module.
 - Fixed `WalkGeneratedClassFields()` duplicating hoisted locals by checking used names with the parsed local name instead of the raw field name.
+- Fixed `WalkIndexers()` resolving inherited indexer generic parameters against the derived type's arguments instead of the base type's.
 
 <br>
 <br>

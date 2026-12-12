@@ -18,8 +18,14 @@ HRESULT WalkIndexers(ICorDebugType *pInputType, const WalkIndexersCallback &cb)
     pInputType->AddRef();
     ToRelease<ICorDebugType> trInputType(pInputType);
 
+    // Generic parameters are collected for each type in the base chain, because a base type's VAR numbers
+    // refer to its own type arguments, not to the type arguments of the derived type.
+    // The vector is cleared and refilled for each type, keeping its storage.
     std::vector<SigElementType> genericTypeParameters;
-    IfFailRet(MetadataHelpers::GetGenericTypeParameters(pInputType, genericTypeParameters));
+    // Reused for every property to avoid allocating new containers per property.
+    // ParseMethodSig() clears both outputs before parsing, so no state leaks from the previous property.
+    SigElementType returnElementType;
+    std::vector<SigElementType> argElementTypes;
 
     while (trInputType != nullptr)
     {
@@ -31,6 +37,9 @@ HRESULT WalkIndexers(ICorDebugType *pInputType, const WalkIndexersCallback &cb)
         IfFailRet(trClass->GetToken(&currentTypeDef));
         ToRelease<IMetaDataImport> trMDImport;
         IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
+
+        genericTypeParameters.clear();
+        IfFailRet(MetadataHelpers::GetGenericTypeParameters(trInputType, genericTypeParameters));
 
         hr = MetadataEnumerations::ForEachProperty(trMDImport, currentTypeDef,
             [&](mdProperty propertyDef) -> HRESULT
@@ -67,25 +76,18 @@ HRESULT WalkIndexers(ICorDebugType *pInputType, const WalkIndexersCallback &cb)
                     return S_OK; // Return success to continue walking.
                 }
 
-                SigElementType returnElementType;
-                std::vector<SigElementType> argElementTypes;
                 if (FAILED(ParseMethodSig(trMDImport, mdGetter, pSig, pSig + cbSig, returnElementType,
                                           argElementTypes, false, nullptr)))
                 {
                     return S_OK; // Return success to continue walking.
                 }
 
-                bool applyFailed = false;
                 for (auto &argType : argElementTypes)
                 {
                     if (FAILED(ApplyGenericTypeParameters(genericTypeParameters, argType)))
                     {
-                        applyFailed = true;
+                        return S_OK; // Return success to continue walking.
                     }
-                }
-                if (applyFailed)
-                {
-                    return S_OK; // Return success to continue walking.
                 }
 
                 const auto getFunction = [&](ICorDebugFunction **ppResultFunction) -> HRESULT
