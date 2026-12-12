@@ -14,9 +14,10 @@
 #include "utils/hresult.h"
 #include <array>
 #include <cassert>
-#include <list>
-#include <string>
-#include <unordered_map>
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -26,7 +27,105 @@ namespace dncdbg::EvalStackMachine
 namespace
 {
 
-HRESULT CallUnaryOperator(const std::string &opName, ICorDebugValue *pValue, ICorDebugValue **pResultValue, const EvalData &ed)
+// Error message texts and fragments.
+constexpr std::string_view operatorErrorPrefix = "error: Operator '";
+constexpr std::string_view binaryOperandsInfix = "' cannot be applied to operands of type '";
+constexpr std::string_view unaryOperandInfix = "' cannot be applied to operand of type '";
+constexpr std::string_view operandsSeparator = "' and '";
+constexpr std::string_view convertErrorPrefix = "error: Cannot implicitly convert type '";
+constexpr std::string_view convertErrorSuffix = "' to 'bool'";
+constexpr std::string_view coalesceErrorPrefix = "error CS0019: Operator ?? cannot be applied to operands of type '";
+
+// Assembles an error message from the parts, reserving the output buffer only once.
+void SetErrorOutput(std::string &output, std::initializer_list<std::string_view> parts)
+{
+    std::size_t size = 0;
+    for (const std::string_view part : parts)
+    {
+        size += part.size();
+    }
+
+    output.clear();
+    output.reserve(size);
+    for (const std::string_view part : parts)
+    {
+        output.append(part);
+    }
+}
+
+// The user-defined operator method name and the operator symbol used in error messages.
+struct OperatorNames
+{
+    std::string_view methodName; // For example, "op_Addition". Empty if the syntax kind has no operator method.
+    std::string_view symbol;     // For example, "+".
+};
+
+// https://docs.microsoft.com/en-us/dotnet/csharp/language-reference/operators/operator-overloading
+constexpr OperatorNames GetBinaryOperatorNames(Parser::SyntaxKind kind) noexcept
+{
+    switch (kind)
+    {
+        case Parser::SyntaxKind::AddExpression:
+            return {"op_Addition", "+"};
+        case Parser::SyntaxKind::SubtractExpression:
+            return {"op_Subtraction", "-"};
+        case Parser::SyntaxKind::MultiplyExpression:
+            return {"op_Multiply", "*"};
+        case Parser::SyntaxKind::DivideExpression:
+            return {"op_Division", "/"};
+        case Parser::SyntaxKind::ModuloExpression:
+            return {"op_Modulus", "%"};
+        case Parser::SyntaxKind::RightShiftExpression:
+            return {"op_RightShift", ">>"};
+        case Parser::SyntaxKind::UnsignedRightShiftExpression:
+            return {"op_UnsignedRightShift", ">>>"};
+        case Parser::SyntaxKind::LeftShiftExpression:
+            return {"op_LeftShift", "<<"};
+        case Parser::SyntaxKind::LogicalAndExpression:
+            return {"op_LogicalAnd", "&&"};
+        case Parser::SyntaxKind::LogicalOrExpression:
+            return {"op_LogicalOr", "||"};
+        case Parser::SyntaxKind::ExclusiveOrExpression:
+            return {"op_ExclusiveOr", "^"};
+        case Parser::SyntaxKind::BitwiseAndExpression:
+            return {"op_BitwiseAnd", "&"};
+        case Parser::SyntaxKind::BitwiseOrExpression:
+            return {"op_BitwiseOr", "|"};
+        case Parser::SyntaxKind::EqualsExpression:
+            return {"op_Equality", "=="};
+        case Parser::SyntaxKind::NotEqualsExpression:
+            return {"op_Inequality", "!="};
+        case Parser::SyntaxKind::LessThanExpression:
+            return {"op_LessThan", "<"};
+        case Parser::SyntaxKind::GreaterThanExpression:
+            return {"op_GreaterThan", ">"};
+        case Parser::SyntaxKind::LessThanOrEqualExpression:
+            return {"op_LessThanOrEqual", "<="};
+        case Parser::SyntaxKind::GreaterThanOrEqualExpression:
+            return {"op_GreaterThanOrEqual", ">="};
+        default:
+            return {};
+    }
+}
+
+constexpr OperatorNames GetUnaryOperatorNames(Parser::SyntaxKind kind) noexcept
+{
+    switch (kind)
+    {
+        case Parser::SyntaxKind::LogicalNotExpression:
+            return {"op_LogicalNot", "!"};
+        case Parser::SyntaxKind::BitwiseNotExpression:
+            return {"op_OnesComplement", "~"};
+        case Parser::SyntaxKind::UnaryPlusExpression:
+            return {"op_UnaryPlus", "+"};
+        case Parser::SyntaxKind::UnaryMinusExpression:
+            return {"op_UnaryNegation", "-"};
+        default:
+            return {};
+    }
+}
+
+HRESULT CallUnaryOperator(std::string_view opName, ICorDebugValue *pValue, ICorDebugValue **pResultValue, const EvalData &ed)
 {
     HRESULT hr = S_OK;
     std::string metadataTypeName;
@@ -59,7 +158,7 @@ HRESULT CallUnaryOperator(const std::string &opName, ICorDebugValue *pValue, ICo
                                   1, ed.specifier, pResultValue);
 }
 
-HRESULT CallBinaryOperator(const std::string &opName, ICorDebugValue *pValue, ICorDebugValue *pType1Value,
+HRESULT CallBinaryOperator(std::string_view opName, ICorDebugValue *pValue, ICorDebugValue *pType1Value,
                            ICorDebugValue *pType2Value, ICorDebugValue **pResultValue, const EvalData &ed)
 {
     HRESULT hr = S_OK;
@@ -72,25 +171,43 @@ HRESULT CallBinaryOperator(const std::string &opName, ICorDebugValue *pValue, IC
     // https://docs.microsoft.com/en-us/dotnet/csharp/language-reference/operators/operator-overloading
     // A unary operator has one input parameter. A binary operator has two input parameters. In each case,
     // at least one parameter must have type T or T? where T is the type that contains the operator declaration.
-    std::string typeName;
+    // The base value is one of the operands, so its data is reused instead of being looked up again.
+    std::string baseTypeName;
+    std::string_view typeName;
     CorElementType elemType = ELEMENT_TYPE_MAX;
-    IfFailRet(GetArgData(pValue, typeName, elemType));
+    if (pValue == pType1Value)
+    {
+        typeName = typeName1;
+        elemType = elemType1;
+    }
+    else if (pValue == pType2Value)
+    {
+        typeName = typeName2;
+        elemType = elemType2;
+    }
+    else
+    {
+        IfFailRet(GetArgData(pValue, baseTypeName, elemType));
+        typeName = baseTypeName;
+    }
+
     if ((elemType != elemType1 || typeName != typeName1) && (elemType != elemType2 || typeName != typeName2))
     {
         return E_INVALIDARG;
     }
 
-    ToRelease<ICorDebugValue> trTypeValue;
-    const auto CallOperator =
-        [&](const FunctionRef<HRESULT(std::vector<SigElementType> &)> &cb) -> HRESULT
+    // Each attempt starts from the original operands, so a cast made by a failed attempt is never passed on.
+    const auto callOperator =
+        [&](const FunctionRef<HRESULT(std::vector<SigElementType> &, std::array<ICorDebugValue *, 2> &)> &cb) -> HRESULT
         {
             ToRelease<ICorDebugFunction> trFunc;
+            std::array<ICorDebugValue *, 2> argsValue{pType1Value, pType2Value};
             IfFailRet(Walkers::WalkMethods(pValue, true,
                 [&](bool isStatic, const std::string &methodName, Walkers::ReturnElementType &,
                     std::vector<SigElementType> &methodArgs, uint32_t /*methodGenParamCount*/,
                     const Walkers::GetFunctionCallback &getFunction) -> HRESULT
                 {
-                    if (!isStatic || methodArgs.size() != 2 || opName != methodName || FAILED(cb(methodArgs)))
+                    if (!isStatic || methodArgs.size() != 2 || opName != methodName || FAILED(cb(methodArgs, argsValue)))
                     {
                         return S_OK; // Return success to continue walking.
                     }
@@ -105,13 +222,12 @@ HRESULT CallBinaryOperator(const std::string &opName, ICorDebugValue *pValue, IC
                 return E_INVALIDARG;
             }
 
-            std::array<ICorDebugValue *, 2> argsValue{pType1Value, pType2Value};
             return EvalExec::CallFunction(ed.pThread, trFunc, nullptr, nullptr, argsValue.data(),
                                           2, ed.specifier, pResultValue);
         };
 
     // Try to execute the operator for the exact same type as the provided values.
-    if (SUCCEEDED(CallOperator([&](std::vector<SigElementType> &methodArgs) {
+    if (SUCCEEDED(callOperator([&](std::vector<SigElementType> &methodArgs, std::array<ICorDebugValue *, 2> & /*argsValue*/) {
             return elemType1 != methodArgs.at(0).elemType || typeName1 != methodArgs.at(0).metadataTypeName ||
                    elemType2 != methodArgs.at(1).elemType || typeName2 != methodArgs.at(1).metadataTypeName
                     ? E_FAIL : S_OK;
@@ -120,11 +236,12 @@ HRESULT CallBinaryOperator(const std::string &opName, ICorDebugValue *pValue, IC
         return S_OK;
     }
 
+    ToRelease<ICorDebugValue> trTypeValue;
     // Try to execute the operator with an implicit cast for the second value.
     // Make sure we don't cast the "base" struct/class value for this case,
     // since "... at least one parameter must have type T...".
     if (elemType == elemType1 && typeName == typeName1 &&
-        SUCCEEDED(CallOperator([&](std::vector<SigElementType> &methodArgs) {
+        SUCCEEDED(callOperator([&](std::vector<SigElementType> &methodArgs, std::array<ICorDebugValue *, 2> &argsValue) {
             if (elemType1 != methodArgs.at(0).elemType || typeName1 != methodArgs.at(0).metadataTypeName)
             {
                 return E_FAIL;
@@ -139,10 +256,10 @@ HRESULT CallBinaryOperator(const std::string &opName, ICorDebugValue *pValue, IC
                 return E_FAIL;
             }
 
+            trTypeValue.Free();
             IfFailRet(GetRealValueWithType(trResultValue, &trTypeValue));
-            // The assignment modifies a local variable captured by reference, and
-            // that modified value is used by CallOperator when it calls CallFunction.
-            pType2Value = trTypeValue.GetPtr();
+            // The cast value is passed to CallFunction through argsValue, so the original operands stay unchanged.
+            argsValue.at(1) = trTypeValue.GetPtr();
 
             return S_OK;
         })))
@@ -151,7 +268,7 @@ HRESULT CallBinaryOperator(const std::string &opName, ICorDebugValue *pValue, IC
     }
 
     // Try to execute the operator with an implicit cast for the first value.
-    return CallOperator([&](std::vector<SigElementType> &methodArgs) {
+    return callOperator([&](std::vector<SigElementType> &methodArgs, std::array<ICorDebugValue *, 2> &argsValue) {
         if (elemType2 != methodArgs.at(1).elemType || typeName2 != methodArgs.at(1).metadataTypeName)
         {
             return E_FAIL;
@@ -168,18 +285,40 @@ HRESULT CallBinaryOperator(const std::string &opName, ICorDebugValue *pValue, IC
 
         trTypeValue.Free();
         IfFailRet(GetRealValueWithType(trResultValue, &trTypeValue));
-        // The assignment modifies a local variable captured by reference, and
-        // that modified value is used by CallOperator when it calls CallFunction.
-        pType1Value = trTypeValue.GetPtr();
+        // The cast value is passed to CallFunction through argsValue, so the original operands stay unchanged.
+        argsValue.at(0) = trTypeValue.GetPtr();
 
         return S_OK;
     });
+}
+
+// Gets the text of a string or primitive operand. A null string is left empty.
+HRESULT GetOperandString(ICorDebugValue *pValue, CorElementType elemType, std::string &strValue)
+{
+    HRESULT hr = S_OK;
+    if (elemType == ELEMENT_TYPE_STRING)
+    {
+        ToRelease<ICorDebugValue> trStrValue;
+        BOOL isNull = FALSE;
+        IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(pValue, &trStrValue, &isNull));
+        if (isNull == TRUE)
+        {
+            return S_OK;
+        }
+        return PrintStringValue(trStrValue, strValue);
+    }
+
+    PrimitiveTypes::PrimitiveValue primValue;
+    IfFailRet(PrimitiveTypes::GetPrimitiveData(pValue, primValue));
+    strValue = PrimitiveTypes::ToString(primValue);
+    return S_OK;
 }
 
 } // unnamed namespace
 
 HRESULT BinaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
 {
+    assert(evalStack.size() > 1); // Both operands must be on the stack.
     HRESULT hr = S_OK;
     ToRelease<ICorDebugValue> trValue2;
     IfFailRet(GetFrontStackEntryValue(evalStack, ed, &trValue2, nullptr, output));
@@ -190,34 +329,16 @@ HRESULT BinaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &
 
     ToRelease<ICorDebugValue> trValue1;
     IfFailRet(GetFrontStackEntryValue(evalStack, ed, &trValue1, nullptr, output));
-    evalStack.front().ResetEntry();
+    // The result replaces the left operand, so the entry itself is reused for it.
+    EvalStackEntry &resultEntry = evalStack.front();
+    resultEntry.ResetEntry();
     ToRelease<ICorDebugValue> trRealValue1;
     CorElementType elemType1 = ELEMENT_TYPE_MAX;
     IfFailRet(GetRealValueWithType(trValue1, &trRealValue1, &elemType1));
 
-    static std::unordered_map<Parser::SyntaxKind, std::pair<std::string, std::string>> opMap{
-        {Parser::SyntaxKind::AddExpression, {"op_Addition", "+"}},
-        {Parser::SyntaxKind::SubtractExpression, {"op_Subtraction", "-"}},
-        {Parser::SyntaxKind::MultiplyExpression, {"op_Multiply", "*"}},
-        {Parser::SyntaxKind::DivideExpression, {"op_Division", "/"}},
-        {Parser::SyntaxKind::ModuloExpression, {"op_Modulus", "%"}},
-        {Parser::SyntaxKind::RightShiftExpression, {"op_RightShift", ">>"}},
-        {Parser::SyntaxKind::UnsignedRightShiftExpression, {"op_UnsignedRightShift", ">>>"}},
-        {Parser::SyntaxKind::LeftShiftExpression, {"op_LeftShift", "<<"}},
-        {Parser::SyntaxKind::LogicalAndExpression, {"op_LogicalAnd", "&&"}},
-        {Parser::SyntaxKind::LogicalOrExpression, {"op_LogicalOr", "||"}},
-        {Parser::SyntaxKind::ExclusiveOrExpression, {"op_ExclusiveOr", "^"}},
-        {Parser::SyntaxKind::BitwiseAndExpression, {"op_BitwiseAnd", "&"}},
-        {Parser::SyntaxKind::BitwiseOrExpression, {"op_BitwiseOr", "|"}},
-        {Parser::SyntaxKind::EqualsExpression, {"op_Equality", "=="}},
-        {Parser::SyntaxKind::NotEqualsExpression, {"op_Inequality", "!="}},
-        {Parser::SyntaxKind::LessThanExpression, {"op_LessThan", "<"}},
-        {Parser::SyntaxKind::GreaterThanExpression, {"op_GreaterThan", ">"}},
-        {Parser::SyntaxKind::LessThanOrEqualExpression, {"op_LessThanOrEqual", "<="}},
-        {Parser::SyntaxKind::GreaterThanOrEqualExpression, {"op_GreaterThanOrEqual", ">="}}};
-
-    auto findOpName = opMap.find(opcode.kind);
-    if (findOpName == opMap.cend())
+    const Parser::SyntaxKind kind = opcode.kind;
+    const OperatorNames opNames = GetBinaryOperatorNames(kind);
+    if (opNames.methodName.empty())
     {
         return E_FAIL;
     }
@@ -228,19 +349,19 @@ HRESULT BinaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &
         MetadataHelpers::GetFQDisplayTypeName(trRealValue1, typeName1);
         std::string typeName2 = "unknown";
         MetadataHelpers::GetFQDisplayTypeName(trRealValue2, typeName2);
-        output = "error: Operator '" + findOpName->second.second +
-                    "' cannot be applied to operands of type '" + typeName1 + "' and '" + typeName2 + "'";
+
+        SetErrorOutput(output, {operatorErrorPrefix, opNames.symbol, binaryOperandsInfix, typeName1, operandsSeparator, typeName2, "'"});
     };
 
     if (elemType1 == ELEMENT_TYPE_VALUETYPE || elemType2 == ELEMENT_TYPE_VALUETYPE ||
         elemType1 == ELEMENT_TYPE_CLASS || elemType2 == ELEMENT_TYPE_CLASS)
     {
         if (((elemType1 == ELEMENT_TYPE_VALUETYPE || elemType1 == ELEMENT_TYPE_CLASS) &&
-             SUCCEEDED(CallBinaryOperator(findOpName->second.first, trRealValue1, trRealValue1, trRealValue2,
-                                          &evalStack.front().trValue, ed))) ||
+             SUCCEEDED(CallBinaryOperator(opNames.methodName, trRealValue1, trRealValue1, trRealValue2,
+                                          &resultEntry.trValue, ed))) ||
             ((elemType2 == ELEMENT_TYPE_VALUETYPE || elemType2 == ELEMENT_TYPE_CLASS) &&
-             SUCCEEDED(CallBinaryOperator(findOpName->second.first, trRealValue2, trRealValue1, trRealValue2,
-                                          &evalStack.front().trValue, ed))))
+             SUCCEEDED(CallBinaryOperator(opNames.methodName, trRealValue2, trRealValue1, trRealValue2,
+                                          &resultEntry.trValue, ed))))
         {
             return S_OK;
         }
@@ -276,57 +397,41 @@ HRESULT BinaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &
     if ((elemType1 == ELEMENT_TYPE_STRING && (elemType2 == ELEMENT_TYPE_STRING || PrimitiveTypes::IsPrimitiveType(elemType2))) ||
         (elemType2 == ELEMENT_TYPE_STRING && (elemType1 == ELEMENT_TYPE_STRING || PrimitiveTypes::IsPrimitiveType(elemType1))))
     {
-        const auto getString = [](ICorDebugValue *pValue, CorElementType elemType, std::string &strValue) -> HRESULT
+        // Only string equality and concatenation need the string contents, so other operators skip the debugger reads.
+        const bool isStringEquality = (elemType1 == ELEMENT_TYPE_STRING && elemType2 == ELEMENT_TYPE_STRING) &&
+                                      (kind == Parser::SyntaxKind::EqualsExpression || kind == Parser::SyntaxKind::NotEqualsExpression);
+        if (isStringEquality || kind == Parser::SyntaxKind::AddExpression)
         {
-            HRESULT hr = S_OK;
-            BOOL isNull = FALSE;
-            ToRelease<ICorDebugValue> trStrValue;
-            if (elemType == ELEMENT_TYPE_STRING)
+            std::string string1;
+            IfFailRet(GetOperandString(trRealValue1, elemType1, string1));
+            std::string string2;
+            IfFailRet(GetOperandString(trRealValue2, elemType2, string2));
+
+            if (isStringEquality)
             {
-                IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(pValue, &trStrValue, &isNull));
-                if (isNull == TRUE)
-                {
-                    return S_OK;
-                }
-                return PrintStringValue(trStrValue, strValue);
+                PrimitiveTypes::PrimitiveValue result =
+                    kind == Parser::SyntaxKind::EqualsExpression ? string1 == string2 : string1 != string2;
+                return PrimitiveTypes::CreateICorValue(ed.pThread, result, &resultEntry.trValue);
             }
 
-            PrimitiveTypes::PrimitiveValue primValue;
-            PrimitiveTypes::GetPrimitiveData(pValue, primValue);
-            strValue = PrimitiveTypes::ToString(primValue);
-            return S_OK;
-        };
-
-        std::string string1;
-        IfFailRet(getString(trRealValue1, elemType1, string1));
-        std::string string2;
-        IfFailRet(getString(trRealValue2, elemType2, string2));
-
-        if ((elemType1 == ELEMENT_TYPE_STRING && elemType2 == ELEMENT_TYPE_STRING) &&
-            (opcode.kind == Parser::SyntaxKind::EqualsExpression || opcode.kind == Parser::SyntaxKind::NotEqualsExpression))
-        {
-            PrimitiveTypes::PrimitiveValue result =
-                opcode.kind == Parser::SyntaxKind::EqualsExpression ? string1 == string2 : string1 != string2;
-            return PrimitiveTypes::CreateICorValue(ed.pThread, result, &evalStack.front().trValue);
+            // Reserve the exact result size, so the append doesn't reallocate.
+            string1.reserve(string1.size() + string2.size());
+            string1 += string2;
+            return EvalExec::CreateString(ed.pThread, string1, &resultEntry.trValue);
         }
-        else if (opcode.kind == Parser::SyntaxKind::AddExpression)
-        {
-            return EvalExec::CreateString(ed.pThread, string1 + string2, &evalStack.front().trValue);
-        }
-        else if (elemType1 != ELEMENT_TYPE_BOOLEAN &&
-                 (opcode.kind == Parser::SyntaxKind::LogicalAndExpression ||
-                  opcode.kind == Parser::SyntaxKind::LogicalOrExpression))
+
+        if (elemType1 != ELEMENT_TYPE_BOOLEAN &&
+            (kind == Parser::SyntaxKind::LogicalAndExpression || kind == Parser::SyntaxKind::LogicalOrExpression))
         {
             std::string displayTypeName = "unknown";
             MetadataHelpers::GetFQDisplayTypeName(trRealValue1, displayTypeName);
-            output = "error: Cannot implicitly convert type '" + displayTypeName + "' to 'bool'";
+
+            SetErrorOutput(output, {convertErrorPrefix, displayTypeName, convertErrorSuffix});
             return E_INVALIDARG;
         }
-        else
-        {
-            fillErrorOutput();
-            return E_INVALIDARG;
-        }
+
+        fillErrorOutput();
+        return E_INVALIDARG;
     }
 
     if (!PrimitiveTypes::IsPrimitiveType(elemType1) || !PrimitiveTypes::IsPrimitiveType(elemType2))
@@ -335,27 +440,24 @@ HRESULT BinaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &
         return E_INVALIDARG;
     }
 
-    return PrimitiveTypes::CalculateBinary(opcode.kind, ed.pThread, trRealValue1, trRealValue2, &evalStack.front().trValue, output);
+    return PrimitiveTypes::CalculateBinary(kind, ed.pThread, trRealValue1, trRealValue2, &resultEntry.trValue, output);
 }
 
 HRESULT UnaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
 {
+    assert(!evalStack.empty()); // The operand must be on the stack.
     HRESULT hr = S_OK;
     ToRelease<ICorDebugValue> trValue;
     IfFailRet(GetFrontStackEntryValue(evalStack, ed, &trValue, nullptr, output));
-    evalStack.front().ResetEntry(EvalStackEntry::ResetLiteralStatus::No);
+    // The result replaces the operand, so the entry itself is reused for it.
+    EvalStackEntry &resultEntry = evalStack.front();
+    resultEntry.ResetEntry(EvalStackEntry::ResetLiteralStatus::No);
     ToRelease<ICorDebugValue> trRealValue;
     CorElementType elemType = ELEMENT_TYPE_MAX;
     IfFailRet(GetRealValueWithType(trValue, &trRealValue, &elemType));
 
-    static const std::unordered_map<Parser::SyntaxKind, std::pair<std::string, std::string>> opMap{
-        {Parser::SyntaxKind::LogicalNotExpression, {"op_LogicalNot", "!"}},
-        {Parser::SyntaxKind::BitwiseNotExpression, {"op_OnesComplement", "~"}},
-        {Parser::SyntaxKind::UnaryPlusExpression, {"op_UnaryPlus", "+"}},
-        {Parser::SyntaxKind::UnaryMinusExpression, {"op_UnaryNegation", "-"}}};
-
-    const auto findOpName = opMap.find(opcode.kind);
-    if (findOpName == opMap.cend())
+    const OperatorNames opNames = GetUnaryOperatorNames(opcode.kind);
+    if (opNames.methodName.empty())
     {
         return E_FAIL;
     }
@@ -364,57 +466,60 @@ HRESULT UnaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &e
     {
         std::string displayTypeName = "unknown";
         MetadataHelpers::GetFQDisplayTypeName(trRealValue, displayTypeName);
-        output = "error: Operator '" + findOpName->second.second + "' cannot be applied to operand of type '" + displayTypeName + "'";
+
+        SetErrorOutput(output, {operatorErrorPrefix, opNames.symbol, unaryOperandInfix, displayTypeName, "'"});
     };
 
     if (elemType == ELEMENT_TYPE_VALUETYPE || elemType == ELEMENT_TYPE_CLASS)
     {
-        if (SUCCEEDED(CallUnaryOperator(findOpName->second.first, trRealValue, &evalStack.front().trValue, ed)))
+        if (SUCCEEDED(CallUnaryOperator(opNames.methodName, trRealValue, &resultEntry.trValue, ed)))
         {
             return S_OK;
         }
-        else
-        {
-            fillErrorOutput();
-            return E_INVALIDARG;
-        }
+
+        fillErrorOutput();
+        return E_INVALIDARG;
     }
-    else if (!PrimitiveTypes::IsPrimitiveType(elemType))
+
+    if (!PrimitiveTypes::IsPrimitiveType(elemType))
     {
         fillErrorOutput();
         return E_INVALIDARG;
     }
 
-    return PrimitiveTypes::CalculateUnary(opcode.kind, ed.pThread, trRealValue, &evalStack.front().trValue, output);
+    return PrimitiveTypes::CalculateUnary(opcode.kind, ed.pThread, trRealValue, &resultEntry.trValue, output);
 }
 
 HRESULT CoalesceExpression(const Parser::Opcode &/*opcode*/, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
 {
+    assert(evalStack.size() > 1); // Both operands must be on the stack.
     HRESULT hr = S_OK;
-    ToRelease<ICorDebugValue> trRealValueRightOp;
     ToRelease<ICorDebugValue> trRightOpValue;
-    CorElementType elemTypeRightOp = ELEMENT_TYPE_MAX;
     IfFailRet(GetFrontStackEntryValue(evalStack, ed, &trRightOpValue, nullptr, output));
+    ToRelease<ICorDebugValue> trRealValueRightOp;
+    CorElementType elemTypeRightOp = ELEMENT_TYPE_MAX;
     IfFailRet(GetRealValueWithType(trRightOpValue, &trRealValueRightOp, &elemTypeRightOp));
-    auto rightOperand = std::move(evalStack.front());
+    // The right operand is moved out, since its stack entry is removed from the stack.
+    EvalStackEntry rightOperand = std::move(evalStack.front());
     evalStack.pop_front();
 
-    ToRelease<ICorDebugValue> trRealValueLeftOp;
     ToRelease<ICorDebugValue> trLeftOpValue;
-    CorElementType elemTypeLeftOp = ELEMENT_TYPE_MAX;
     IfFailRet(GetFrontStackEntryValue(evalStack, ed, &trLeftOpValue, nullptr, output));
+    ToRelease<ICorDebugValue> trRealValueLeftOp;
+    CorElementType elemTypeLeftOp = ELEMENT_TYPE_MAX;
     IfFailRet(GetRealValueWithType(trLeftOpValue, &trRealValueLeftOp, &elemTypeLeftOp));
-    std::string typeNameLeft;
-    std::string typeNameRight;
 
     // TODO: implement nullable type support.
 
     // TODO: add an implementation for `object ?? other`.
-    if ((elemTypeRightOp == ELEMENT_TYPE_STRING && elemTypeLeftOp == ELEMENT_TYPE_STRING) ||
-        ((elemTypeRightOp == ELEMENT_TYPE_CLASS && elemTypeLeftOp == ELEMENT_TYPE_CLASS) &&
-         SUCCEEDED(MetadataHelpers::GetFQMDTypeNameByICorValue(trRealValueLeftOp, typeNameLeft)) &&
-         SUCCEEDED(MetadataHelpers::GetFQMDTypeNameByICorValue(trRealValueRightOp, typeNameRight)) &&
-         typeNameLeft == typeNameRight))
+    std::string metadataTypeNameLeft;
+    std::string metadataTypeNameRight;
+    const bool isSameStringType = (elemTypeLeftOp == ELEMENT_TYPE_STRING && elemTypeRightOp == ELEMENT_TYPE_STRING);
+    const bool isSameClassType = (elemTypeLeftOp == ELEMENT_TYPE_CLASS && elemTypeRightOp == ELEMENT_TYPE_CLASS) &&
+                                 SUCCEEDED(MetadataHelpers::GetFQMDTypeNameByICorValue(trRealValueLeftOp, metadataTypeNameLeft)) &&
+                                 SUCCEEDED(MetadataHelpers::GetFQMDTypeNameByICorValue(trRealValueRightOp, metadataTypeNameRight)) &&
+                                 metadataTypeNameLeft == metadataTypeNameRight;
+    if (isSameStringType || isSameClassType)
     {
         ToRelease<ICorDebugReferenceValue> trRefValue;
         IfFailRet(trLeftOpValue->QueryInterface(IID_ICorDebugReferenceValue, reinterpret_cast<void **>(&trRefValue)));
@@ -423,17 +528,19 @@ HRESULT CoalesceExpression(const Parser::Opcode &/*opcode*/, std::list<EvalStack
 
         if (isNull == TRUE)
         {
-            evalStack.pop_front();
-            evalStack.push_front(std::move(rightOperand));
+            // The left operand is replaced in place, so no stack entry is removed and inserted again.
+            evalStack.front() = std::move(rightOperand);
         }
         return S_OK;
     }
+
     // TODO: add handling for parent-child class relationships.
-    std::string typeName1;
-    std::string typeName2;
-    IfFailRet(MetadataHelpers::GetFQDisplayTypeName(trRealValueLeftOp, typeName1));
-    IfFailRet(MetadataHelpers::GetFQDisplayTypeName(trRealValueRightOp, typeName2));
-    output = "error CS0019: Operator ?? cannot be applied to operands of type '" + typeName1 + "' and '" + typeName2 + "'";
+    std::string typeNameLeft;
+    std::string typeNameRight;
+    IfFailRet(MetadataHelpers::GetFQDisplayTypeName(trRealValueLeftOp, typeNameLeft));
+    IfFailRet(MetadataHelpers::GetFQDisplayTypeName(trRealValueRightOp, typeNameRight));
+
+    SetErrorOutput(output, {coalesceErrorPrefix, typeNameLeft, operandsSeparator, typeNameRight, "'"});
     return E_INVALIDARG;
 }
 
@@ -441,59 +548,56 @@ HRESULT SizeOfExpression(const Parser::Opcode &/*opcode*/, std::list<EvalStackEn
 {
     assert(!evalStack.empty());
     HRESULT hr = S_OK;
+    // The result replaces the operand, so the entry itself is reused for it.
+    EvalStackEntry &resultEntry = evalStack.front();
     uint32_t size = 0;
-    void *szPtr = &size;
 
-    if (evalStack.front().trValue != nullptr)
+    if (resultEntry.trValue != nullptr)
     {
         // Predefined type.
         CorElementType elType = ELEMENT_TYPE_MAX;
-        IfFailRet(evalStack.front().trValue->GetType(&elType));
+        IfFailRet(resultEntry.trValue->GetType(&elType));
         if (elType == ELEMENT_TYPE_CLASS)
         {
+            // The size of a class instance is the size of the object the value references.
             ToRelease<ICorDebugValue> trValue;
-            IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(evalStack.front().trValue, &trValue, nullptr));
+            IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(resultEntry.trValue, &trValue, nullptr));
             IfFailRet(trValue->GetSize(&size));
         }
         else
         {
-            IfFailRet(evalStack.front().trValue->GetSize(&size));
+            IfFailRet(resultEntry.trValue->GetSize(&size));
         }
     }
     else
     {
         ToRelease<ICorDebugType> trType;
-        ToRelease<ICorDebugValue> trValue;
-        ToRelease<ICorDebugValue> trValueRef;
-
         IfFailRet(GetFrontStackEntryType(evalStack, ed, &trType, output));
-        if (trType != nullptr)
-        {
-            CorElementType elType = ELEMENT_TYPE_MAX;
-            IfFailRet(trType->GetType(&elType));
-            if (elType == ELEMENT_TYPE_VALUETYPE)
-            {
-                // User-defined type (structure).
-                ToRelease<ICorDebugClass> trClass;
-
-                IfFailRet(trType->GetClass(&trClass));
-                IfFailRet(EvalExec::CreateValueType(ed.pThread, trClass, nullptr, &trValueRef));
-                IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(trValueRef, &trValue, nullptr));
-                IfFailRet(trValue->GetSize(&size));
-            }
-            else
-            {
-                return E_INVALIDARG;
-            }
-        }
-        else
+        if (trType == nullptr)
         {
             // TODO: other cases.
             return E_NOTIMPL;
         }
+
+        CorElementType elType = ELEMENT_TYPE_MAX;
+        IfFailRet(trType->GetType(&elType));
+        if (elType != ELEMENT_TYPE_VALUETYPE)
+        {
+            return E_INVALIDARG;
+        }
+
+        // User-defined type (structure).
+        ToRelease<ICorDebugClass> trClass;
+        IfFailRet(trType->GetClass(&trClass));
+        ToRelease<ICorDebugValue> trValueRef;
+        IfFailRet(EvalExec::CreateValueType(ed.pThread, trClass, nullptr, &trValueRef));
+        ToRelease<ICorDebugValue> trValue;
+        IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(trValueRef, &trValue, nullptr));
+        IfFailRet(trValue->GetSize(&size));
     }
-    evalStack.front().ResetEntry();
-    return PrimitiveTypes::CreateICorValue(ed.pThread, ELEMENT_TYPE_U4, szPtr, &evalStack.front().trValue);
+
+    resultEntry.ResetEntry();
+    return PrimitiveTypes::CreateICorValue(ed.pThread, ELEMENT_TYPE_U4, &size, &resultEntry.trValue);
 }
 
 } // namespace dncdbg::EvalStackMachine

@@ -24,6 +24,8 @@ Upcoming changes compared to the previous version.
 - Changed object creation evaluation to fetch generic type arguments in one enumeration call and to avoid temporary error strings.
 - Changed literal evaluation to avoid per-literal allocations and to dispatch predefined types through a `switch`.
 - Changed generic name evaluation to build type names in one pass, reducing allocations.
+- Changed string concatenation and coalesce evaluation to reuse buffers and stack entries, avoiding temporary allocations.
+- Changed `BinaryOperator()` to read string operands only for `+`, `==` and `!=`, skipping debugger reads for other operators.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
@@ -64,6 +66,8 @@ Upcoming changes compared to the previous version.
 - Fixed `GetParentPath()` returning the wrong parent for paths with several trailing separators.
 - Fixed `RemoveExtension()` stripping extensions from directory names and from hidden file names such as `.bashrc`.
 - Fixed `CreateICorValue()` creating a debugger value with an invalid element type for an uninitialized primitive value in release builds.
+- Fixed `BinaryOperator()` treating a failed primitive operand read as an empty string.
+- Fixed `CallBinaryOperator()` using a freed implicit cast operand after a failed overload call.
 
 <br>
 <br>
