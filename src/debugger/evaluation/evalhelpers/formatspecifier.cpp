@@ -23,17 +23,17 @@ struct FormatSpecifierEntry
 // https://learn.microsoft.com/en-us/visualstudio/debugger/format-specifiers-in-csharp?view=visualstudio
 // The table is sorted by `name`, so ParseFormatSpecifier() binary-searches it. This keeps the parse
 // free of hashing, heap allocations and the dynamic initialization of a lookup container.
-constexpr std::array<FormatSpecifierEntry, 9> formatSpecifiers{{
-    {"ac",      FormatSpecifier::ForceEvaluation},
-    {"d",       FormatSpecifier::DecimalInteger},
-    {"dynamic", FormatSpecifier::Dynamic},
-    {"h",       FormatSpecifier::HexadecimalInteger},
-    {"hidden",  FormatSpecifier::DisplaysHiddenMembers},
-    {"nq",      FormatSpecifier::StringWithNoQuotes},
-    {"nse",     FormatSpecifier::EvaluatesWithNoSideEffects},
-    {"raw",     FormatSpecifier::DisplaysInRawMode},
-    {"results", FormatSpecifier::Results}
-}};
+constexpr std::array formatSpecifiers{
+    FormatSpecifierEntry{"ac",      FormatSpecifier::ForceEvaluation},
+    FormatSpecifierEntry{"d",       FormatSpecifier::DecimalInteger},
+    FormatSpecifierEntry{"dynamic", FormatSpecifier::Dynamic},
+    FormatSpecifierEntry{"h",       FormatSpecifier::HexadecimalInteger},
+    FormatSpecifierEntry{"hidden",  FormatSpecifier::DisplaysHiddenMembers},
+    FormatSpecifierEntry{"nq",      FormatSpecifier::StringWithNoQuotes},
+    FormatSpecifierEntry{"nse",     FormatSpecifier::EvaluatesWithNoSideEffects},
+    FormatSpecifierEntry{"raw",     FormatSpecifier::DisplaysInRawMode},
+    FormatSpecifierEntry{"results", FormatSpecifier::Results}
+};
 
 // Checks at compile time that the table is strictly ascending by name, as std::lower_bound() requires.
 // Starting from an empty `previous` also rejects an empty name, which would otherwise let a trailing

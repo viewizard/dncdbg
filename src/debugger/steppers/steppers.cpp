@@ -11,7 +11,6 @@
 #include "debuginfo/pdb.h"
 #include "metadata/attributes.h"
 #include "metadata/enumerations.h"
-#include "types/types.h"
 #include "utils/hresult.h"
 #include "utils/torelease.h"
 #include "utils/utf.h"
@@ -116,59 +115,59 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugAppDomain *pAppDomain, ICorDebugThrea
 HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason reason)
 {
     // From ECMA-335. Stored as non-owning views, so lookups do not allocate on the stepping hot path.
-    static constexpr std::array<WSTRING_VIEW, 47> operatorMethodNames
-    {{
-    // Cast operators
-        W("op_Implicit"),
-        W("op_Explicit"),
-    // Unary operators
-        W("op_Decrement"),                    // --
-        W("op_Increment"),                    // ++
-        W("op_UnaryNegation"),                // - (unary)
-        W("op_UnaryPlus"),                    // + (unary)
-        W("op_LogicalNot"),                   // !
-        W("op_True"),                         // Not defined
-        W("op_False"),                        // Not defined
-        W("op_AddressOf"),                    // & (unary)
-        W("op_OnesComplement"),               // ~
-        W("op_PointerDereference"),           // * (unary)
-    // Binary operators
-        W("op_Addition"),                     // + (binary)
-        W("op_Subtraction"),                  // - (binary)
-        W("op_Multiply"),                     // * (binary)
-        W("op_Division"),                     // /
-        W("op_Modulus"),                      // %
-        W("op_ExclusiveOr"),                  // ^
-        W("op_BitwiseAnd"),                   // & (binary)
-        W("op_BitwiseOr"),                    // |
-        W("op_LogicalAnd"),                   // &&
-        W("op_LogicalOr"),                    // ||
-        W("op_Assign"),                       // Not defined (= is not the same)
-        W("op_LeftShift"),                    // <<
-        W("op_RightShift"),                   // >>
-        W("op_SignedRightShift"),             // Not defined
-        W("op_UnsignedRightShift"),           // Not defined
-        W("op_Equality"),                     // ==
-        W("op_GreaterThan"),                  // >
-        W("op_LessThan"),                     // <
-        W("op_Inequality"),                   // !=
-        W("op_GreaterThanOrEqual"),           // >=
-        W("op_LessThanOrEqual"),              // <=
-        W("op_UnsignedRightShiftAssignment"), // Not defined
-        W("op_MemberSelection"),              // ->
-        W("op_RightShiftAssignment"),         // >>=
-        W("op_MultiplicationAssignment"),     // *=
-        W("op_PointerToMemberSelection"),     // ->*
-        W("op_SubtractionAssignment"),        // -=
-        W("op_ExclusiveOrAssignment"),        // ^=
-        W("op_LeftShiftAssignment"),          // <<=
-        W("op_ModulusAssignment"),            // %=
-        W("op_AdditionAssignment"),           // +=
-        W("op_BitwiseAndAssignment"),         // &=
-        W("op_BitwiseOrAssignment"),          // |=
-        W("op_Comma"),                        // ,
-        W("op_DivisionAssignment")            // /=
-    }};
+    static constexpr std::array operatorMethodNames
+    {
+        // Cast operators
+        WSTRING_VIEW{W("op_Implicit")},
+        WSTRING_VIEW{W("op_Explicit")},
+        // Unary operators
+        WSTRING_VIEW{W("op_Decrement")},                    // --
+        WSTRING_VIEW{W("op_Increment")},                    // ++
+        WSTRING_VIEW{W("op_UnaryNegation")},                // - (unary)
+        WSTRING_VIEW{W("op_UnaryPlus")},                    // + (unary)
+        WSTRING_VIEW{W("op_LogicalNot")},                   // !
+        WSTRING_VIEW{W("op_True")},                         // Not defined
+        WSTRING_VIEW{W("op_False")},                        // Not defined
+        WSTRING_VIEW{W("op_AddressOf")},                    // & (unary)
+        WSTRING_VIEW{W("op_OnesComplement")},               // ~
+        WSTRING_VIEW{W("op_PointerDereference")},           // * (unary)
+        // Binary operators
+        WSTRING_VIEW{W("op_Addition")},                     // + (binary)
+        WSTRING_VIEW{W("op_Subtraction")},                  // - (binary)
+        WSTRING_VIEW{W("op_Multiply")},                     // * (binary)
+        WSTRING_VIEW{W("op_Division")},                     // /
+        WSTRING_VIEW{W("op_Modulus")},                      // %
+        WSTRING_VIEW{W("op_ExclusiveOr")},                  // ^
+        WSTRING_VIEW{W("op_BitwiseAnd")},                   // & (binary)
+        WSTRING_VIEW{W("op_BitwiseOr")},                    // |
+        WSTRING_VIEW{W("op_LogicalAnd")},                   // &&
+        WSTRING_VIEW{W("op_LogicalOr")},                    // ||
+        WSTRING_VIEW{W("op_Assign")},                       // Not defined (= is not the same)
+        WSTRING_VIEW{W("op_LeftShift")},                    // <<
+        WSTRING_VIEW{W("op_RightShift")},                   // >>
+        WSTRING_VIEW{W("op_SignedRightShift")},             // Not defined
+        WSTRING_VIEW{W("op_UnsignedRightShift")},           // Not defined
+        WSTRING_VIEW{W("op_Equality")},                     // ==
+        WSTRING_VIEW{W("op_GreaterThan")},                  // >
+        WSTRING_VIEW{W("op_LessThan")},                     // <
+        WSTRING_VIEW{W("op_Inequality")},                   // !=
+        WSTRING_VIEW{W("op_GreaterThanOrEqual")},           // >=
+        WSTRING_VIEW{W("op_LessThanOrEqual")},              // <=
+        WSTRING_VIEW{W("op_UnsignedRightShiftAssignment")}, // Not defined
+        WSTRING_VIEW{W("op_MemberSelection")},              // ->
+        WSTRING_VIEW{W("op_RightShiftAssignment")},         // >>=
+        WSTRING_VIEW{W("op_MultiplicationAssignment")},     // *=
+        WSTRING_VIEW{W("op_PointerToMemberSelection")},     // ->*
+        WSTRING_VIEW{W("op_SubtractionAssignment")},        // -=
+        WSTRING_VIEW{W("op_ExclusiveOrAssignment")},        // ^=
+        WSTRING_VIEW{W("op_LeftShiftAssignment")},          // <<=
+        WSTRING_VIEW{W("op_ModulusAssignment")},            // %=
+        WSTRING_VIEW{W("op_AdditionAssignment")},           // +=
+        WSTRING_VIEW{W("op_BitwiseAndAssignment")},         // &=
+        WSTRING_VIEW{W("op_BitwiseOrAssignment")},          // |=
+        WSTRING_VIEW{W("op_Comma")},                        // ,
+        WSTRING_VIEW{W("op_DivisionAssignment")}            // /=
+    };
 
     // All operator method names start with this prefix, so a single comparison rejects any other method name
     // before the operator name lookup.

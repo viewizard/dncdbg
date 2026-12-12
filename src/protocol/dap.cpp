@@ -104,44 +104,44 @@ std::deque<CommandQueueEntry> &GetPendingLaunchAttachQueue()
 // Make sure we continue adding new commands to the queue only after the current command execution is finished.
 // Note, restart, launch and attach prevent a deadlock in the _dup() call during std::getline() from stdin in the main thread.
 // Sorted by name (ASCII) for binary-search lookup (see ContainsSortedName()).
-constexpr std::array<std::string_view, 7> syncCommandExecutionSet{{
-    "attach",
-    "configurationDone",
-    "detach",
-    "disconnect",
-    "launch",
-    "restart",
-    "terminate"
-}};
+constexpr std::array syncCommandExecutionSet{
+    std::string_view{"attach"},
+    std::string_view{"configurationDone"},
+    std::string_view{"detach"},
+    std::string_view{"disconnect"},
+    std::string_view{"launch"},
+    std::string_view{"restart"},
+    std::string_view{"terminate"}
+};
 
 // Commands that trigger the command queue cancellation routine.
-constexpr std::array<std::string_view, 9> cancelCommandQueueSet{{
-    "continue",
-    "detach",
-    "disconnect",
-    "goto",
-    "next",
-    "restart",
-    "stepIn",
-    "stepOut",
-    "terminate"
-}};
+constexpr std::array cancelCommandQueueSet{
+    std::string_view{"continue"},
+    std::string_view{"detach"},
+    std::string_view{"disconnect"},
+    std::string_view{"goto"},
+    std::string_view{"next"},
+    std::string_view{"restart"},
+    std::string_view{"stepIn"},
+    std::string_view{"stepOut"},
+    std::string_view{"terminate"}
+};
 
 // Don't cancel commands related to debugger configuration. For example, breakpoint setup could be done at any time
 // (even if process is not attached at all).
-constexpr std::array<std::string_view, 11> debuggerSetupCommandSet{{
-    "attach",
-    "configurationDone",
-    "detach",
-    "disconnect",
-    "initialize",
-    "launch",
-    "restart",
-    "setBreakpoints",
-    "setExceptionBreakpoints",
-    "setFunctionBreakpoints",
-    "terminate"
-}};
+constexpr std::array debuggerSetupCommandSet{
+    std::string_view{"attach"},
+    std::string_view{"configurationDone"},
+    std::string_view{"detach"},
+    std::string_view{"disconnect"},
+    std::string_view{"initialize"},
+    std::string_view{"launch"},
+    std::string_view{"restart"},
+    std::string_view{"setBreakpoints"},
+    std::string_view{"setExceptionBreakpoints"},
+    std::string_view{"setFunctionBreakpoints"},
+    std::string_view{"terminate"}
+};
 
 static_assert(IsSortedByName(syncCommandExecutionSet, [](std::string_view name) { return name; }),
               "The sync command execution set must be strictly sorted by name.");

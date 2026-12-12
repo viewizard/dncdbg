@@ -346,25 +346,25 @@ struct PredefinedTypeEntry
 };
 
 // The table is sorted by `name` so that ParsePredefinedType() can binary-search it.
-constexpr std::array<PredefinedTypeEntry, 17> predefinedTypes{{
-    {"bool",    ELEMENT_TYPE_BOOLEAN},
-    {"byte",    ELEMENT_TYPE_U1},
-    {"char",    ELEMENT_TYPE_CHAR},
-    {"decimal", ELEMENT_TYPE_VALUETYPE},
-    {"double",  ELEMENT_TYPE_R8},
-    {"float",   ELEMENT_TYPE_R4},
-    {"int",     ELEMENT_TYPE_I4},
-    {"long",    ELEMENT_TYPE_I8},
-    {"nint",    ELEMENT_TYPE_I},
-    {"nuint",   ELEMENT_TYPE_U},
-    {"object",  ELEMENT_TYPE_OBJECT},
-    {"sbyte",   ELEMENT_TYPE_I1},
-    {"short",   ELEMENT_TYPE_I2},
-    {"string",  ELEMENT_TYPE_STRING},
-    {"uint",    ELEMENT_TYPE_U4},
-    {"ulong",   ELEMENT_TYPE_U8},
-    {"ushort",  ELEMENT_TYPE_U2}
-}};
+constexpr std::array predefinedTypes{
+    PredefinedTypeEntry{"bool",    ELEMENT_TYPE_BOOLEAN},
+    PredefinedTypeEntry{"byte",    ELEMENT_TYPE_U1},
+    PredefinedTypeEntry{"char",    ELEMENT_TYPE_CHAR},
+    PredefinedTypeEntry{"decimal", ELEMENT_TYPE_VALUETYPE},
+    PredefinedTypeEntry{"double",  ELEMENT_TYPE_R8},
+    PredefinedTypeEntry{"float",   ELEMENT_TYPE_R4},
+    PredefinedTypeEntry{"int",     ELEMENT_TYPE_I4},
+    PredefinedTypeEntry{"long",    ELEMENT_TYPE_I8},
+    PredefinedTypeEntry{"nint",    ELEMENT_TYPE_I},
+    PredefinedTypeEntry{"nuint",   ELEMENT_TYPE_U},
+    PredefinedTypeEntry{"object",  ELEMENT_TYPE_OBJECT},
+    PredefinedTypeEntry{"sbyte",   ELEMENT_TYPE_I1},
+    PredefinedTypeEntry{"short",   ELEMENT_TYPE_I2},
+    PredefinedTypeEntry{"string",  ELEMENT_TYPE_STRING},
+    PredefinedTypeEntry{"uint",    ELEMENT_TYPE_U4},
+    PredefinedTypeEntry{"ulong",   ELEMENT_TYPE_U8},
+    PredefinedTypeEntry{"ushort",  ELEMENT_TYPE_U2}
+};
 
 // Checks at compile time that the table is sorted, as std::lower_bound() requires.
 constexpr bool IsPredefinedTypeTableSorted()

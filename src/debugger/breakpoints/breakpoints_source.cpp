@@ -314,7 +314,7 @@ enum class SpecialToken : uint8_t
     Callstack,
     Tick,
     HitCount,
-    Count
+    size
 };
 
 constexpr uint32_t ToTokenMask(SpecialToken token) noexcept
@@ -324,16 +324,19 @@ constexpr uint32_t ToTokenMask(SpecialToken token) noexcept
 
 // All special tokens are listed here, in the SpecialToken order, so that the expression parts of
 // a logpoint message can be checked for them.
-constexpr std::array<std::string_view, static_cast<std::size_t>(SpecialToken::Count)> specialTokens{
+constexpr std::array specialTokens{
     filePosToken, functionToken, addressToken, tidToken, pidToken,
     threadNameToken, callerToken, callstackToken, tickToken, hitCountToken};
+
+static_assert(specialTokens.size() == static_cast<std::size_t>(SpecialToken::size),
+              "The special token table must cover all SpecialToken values.");
 
 // Returns the bit mask of the special tokens that occur in the expression parts (the text between
 // curly braces) of the parsed logpoint message. All tokens are searched in a single pass, and the
 // mask is stored in the breakpoint, so the message is scanned only once, when it is parsed.
 uint32_t GetSpecialTokensMask(const std::vector<std::pair<std::string, bool>> &logMessageParts)
 {
-    constexpr uint32_t allTokensMask = ToTokenMask(SpecialToken::Count) - 1U;
+    constexpr uint32_t allTokensMask = ToTokenMask(SpecialToken::size) - 1U;
 
     uint32_t mask = 0;
     for (const auto &[text, isExpression] : logMessageParts)

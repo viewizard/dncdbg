@@ -14,7 +14,6 @@ namespace dncdbg::SystemTypes
 namespace
 {
 
-constexpr size_t systemTypeCount = static_cast<size_t>(SystemType::size);
 constexpr size_t elementTypeCount = static_cast<size_t>(ELEMENT_TYPE_MAX);
 
 struct SystemTypeNameEntry
@@ -27,27 +26,30 @@ struct SystemTypeNameEntry
 // `SystemType` value, so the entries are kept in the enum order and the compile-time check below
 // validates it. Keeping the table compile-time constant avoids hashing, heap allocations and the
 // dynamic initialization of a lookup container.
-constexpr std::array<SystemTypeNameEntry, systemTypeCount> systemTypeNames{{
-    {SystemType::Void,    W("System.Void")},
-    {SystemType::Boolean, W("System.Boolean")},
-    {SystemType::Char,    W("System.Char")},
-    {SystemType::SByte,   W("System.SByte")},
-    {SystemType::Byte,    W("System.Byte")},
-    {SystemType::Int16,   W("System.Int16")},
-    {SystemType::UInt16,  W("System.UInt16")},
-    {SystemType::Int32,   W("System.Int32")},
-    {SystemType::UInt32,  W("System.UInt32")},
-    {SystemType::Int64,   W("System.Int64")},
-    {SystemType::UInt64,  W("System.UInt64")},
-    {SystemType::Single,  W("System.Single")},
-    {SystemType::Double,  W("System.Double")},
-    {SystemType::IntPtr,  W("System.IntPtr")},
-    {SystemType::UIntPtr, W("System.UIntPtr")},
-    {SystemType::Decimal, W("System.Decimal")},
-    {SystemType::Array,   W("System.Array")},
-    {SystemType::Enum,    W("System.Enum")},
-    {SystemType::String,  W("System.String")},
-}};
+constexpr std::array systemTypeNames{
+    SystemTypeNameEntry{SystemType::Void,    W("System.Void")},
+    SystemTypeNameEntry{SystemType::Boolean, W("System.Boolean")},
+    SystemTypeNameEntry{SystemType::Char,    W("System.Char")},
+    SystemTypeNameEntry{SystemType::SByte,   W("System.SByte")},
+    SystemTypeNameEntry{SystemType::Byte,    W("System.Byte")},
+    SystemTypeNameEntry{SystemType::Int16,   W("System.Int16")},
+    SystemTypeNameEntry{SystemType::UInt16,  W("System.UInt16")},
+    SystemTypeNameEntry{SystemType::Int32,   W("System.Int32")},
+    SystemTypeNameEntry{SystemType::UInt32,  W("System.UInt32")},
+    SystemTypeNameEntry{SystemType::Int64,   W("System.Int64")},
+    SystemTypeNameEntry{SystemType::UInt64,  W("System.UInt64")},
+    SystemTypeNameEntry{SystemType::Single,  W("System.Single")},
+    SystemTypeNameEntry{SystemType::Double,  W("System.Double")},
+    SystemTypeNameEntry{SystemType::IntPtr,  W("System.IntPtr")},
+    SystemTypeNameEntry{SystemType::UIntPtr, W("System.UIntPtr")},
+    SystemTypeNameEntry{SystemType::Decimal, W("System.Decimal")},
+    SystemTypeNameEntry{SystemType::Array,   W("System.Array")},
+    SystemTypeNameEntry{SystemType::Enum,    W("System.Enum")},
+    SystemTypeNameEntry{SystemType::String,  W("System.String")},
+};
+
+static_assert(systemTypeNames.size() == static_cast<size_t>(SystemType::size),
+              "The system type names table must cover all SystemType values.");
 
 // Checks at compile time that `systemTypeNames` can be indexed by `SystemType` value.
 constexpr bool IsSystemTypeNamesTableOrdered()
@@ -73,26 +75,26 @@ struct ElementTypeEntry
 
 // Built-in element types that have a system type counterpart. The table is used at compile time to
 // fill the lookup table below.
-constexpr std::array<ElementTypeEntry, 18> elementTypeEntries{{
-    {ELEMENT_TYPE_VOID,    SystemType::Void},
-    {ELEMENT_TYPE_BOOLEAN, SystemType::Boolean},
-    {ELEMENT_TYPE_CHAR,    SystemType::Char},
-    {ELEMENT_TYPE_I1,      SystemType::SByte},
-    {ELEMENT_TYPE_U1,      SystemType::Byte},
-    {ELEMENT_TYPE_I2,      SystemType::Int16},
-    {ELEMENT_TYPE_U2,      SystemType::UInt16},
-    {ELEMENT_TYPE_I4,      SystemType::Int32},
-    {ELEMENT_TYPE_U4,      SystemType::UInt32},
-    {ELEMENT_TYPE_I8,      SystemType::Int64},
-    {ELEMENT_TYPE_U8,      SystemType::UInt64},
-    {ELEMENT_TYPE_R4,      SystemType::Single},
-    {ELEMENT_TYPE_R8,      SystemType::Double},
-    {ELEMENT_TYPE_I,       SystemType::IntPtr},
-    {ELEMENT_TYPE_U,       SystemType::UIntPtr},
-    {ELEMENT_TYPE_ARRAY,   SystemType::Array},
-    {ELEMENT_TYPE_SZARRAY, SystemType::Array},
-    {ELEMENT_TYPE_STRING,  SystemType::String},
-}};
+constexpr std::array elementTypeEntries{
+    ElementTypeEntry{ELEMENT_TYPE_VOID,    SystemType::Void},
+    ElementTypeEntry{ELEMENT_TYPE_BOOLEAN, SystemType::Boolean},
+    ElementTypeEntry{ELEMENT_TYPE_CHAR,    SystemType::Char},
+    ElementTypeEntry{ELEMENT_TYPE_I1,      SystemType::SByte},
+    ElementTypeEntry{ELEMENT_TYPE_U1,      SystemType::Byte},
+    ElementTypeEntry{ELEMENT_TYPE_I2,      SystemType::Int16},
+    ElementTypeEntry{ELEMENT_TYPE_U2,      SystemType::UInt16},
+    ElementTypeEntry{ELEMENT_TYPE_I4,      SystemType::Int32},
+    ElementTypeEntry{ELEMENT_TYPE_U4,      SystemType::UInt32},
+    ElementTypeEntry{ELEMENT_TYPE_I8,      SystemType::Int64},
+    ElementTypeEntry{ELEMENT_TYPE_U8,      SystemType::UInt64},
+    ElementTypeEntry{ELEMENT_TYPE_R4,      SystemType::Single},
+    ElementTypeEntry{ELEMENT_TYPE_R8,      SystemType::Double},
+    ElementTypeEntry{ELEMENT_TYPE_I,       SystemType::IntPtr},
+    ElementTypeEntry{ELEMENT_TYPE_U,       SystemType::UIntPtr},
+    ElementTypeEntry{ELEMENT_TYPE_ARRAY,   SystemType::Array},
+    ElementTypeEntry{ELEMENT_TYPE_SZARRAY, SystemType::Array},
+    ElementTypeEntry{ELEMENT_TYPE_STRING,  SystemType::String},
+};
 
 // Maps a built-in element type to the corresponding system type. `SystemType::size` marks an element
 // type that has no system type counterpart. Building the table at compile time turns the lookup into
@@ -145,7 +147,7 @@ static_assert(elementToSystemTypes.at(static_cast<size_t>(ELEMENT_TYPE_END)) == 
 // either System.Private.CoreLib is not loaded yet or the type was not found in its metadata.
 struct SystemTypesCache
 {
-    std::array<ToRelease<ICorDebugClass>, systemTypeCount> classes;
+    std::array<ToRelease<ICorDebugClass>, systemTypeNames.size()> classes;
     bool isLoaded{false};
 };
 

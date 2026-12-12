@@ -193,20 +193,20 @@ void HandleServerPort(ParseContext &context, std::string_view arg)
     context.serverMode = true;
 }
 
-constexpr std::array<EntireArgument, 5> entireArguments{{
-    {"--help", HandleHelp},
-    {"--buildinfo", HandleBuildinfo},
-    {"--version", HandleVersion},
-    {"--server", HandleServer},
-    {"--interpreter=vscode", HandleInterpreterVsCode}
-}};
+constexpr std::array entireArguments{
+    EntireArgument{"--help", HandleHelp},
+    EntireArgument{"--buildinfo", HandleBuildinfo},
+    EntireArgument{"--version", HandleVersion},
+    EntireArgument{"--server", HandleServer},
+    EntireArgument{"--interpreter=vscode", HandleInterpreterVsCode}
+};
 
-constexpr std::array<PartialArgument, 4> partialArguments{{
-    {logProtocolPrefix, HandleLogProtocol},
-    {logPrefix, HandleLog},
-    {logLevelPrefix, HandleLogLevel},
-    {serverPrefix, HandleServerPort}
-}};
+constexpr std::array partialArguments{
+    PartialArgument{logProtocolPrefix, HandleLogProtocol},
+    PartialArgument{logPrefix, HandleLog},
+    PartialArgument{logLevelPrefix, HandleLogLevel},
+    PartialArgument{serverPrefix, HandleServerPort}
+};
 
 } // unnamed namespace
 

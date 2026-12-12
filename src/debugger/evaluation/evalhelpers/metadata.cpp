@@ -488,25 +488,25 @@ mdMethodDef GetMethodToken(IMetaDataImport *pMDImport, mdTypeDef typeDef, const 
 // C# predefined type name to its CorElementType, sorted by name for std::lower_bound().
 using PrimitiveTypeNamePair = std::pair<std::string_view, CorElementType>;
 
-constexpr std::array<PrimitiveTypeNamePair, 17> primitives{{
-    {"bool",   ELEMENT_TYPE_BOOLEAN},
-    {"byte",   ELEMENT_TYPE_U1},
-    {"char",   ELEMENT_TYPE_CHAR},
-    {"double", ELEMENT_TYPE_R8},
-    {"float",  ELEMENT_TYPE_R4},
-    {"int",    ELEMENT_TYPE_I4},
-    {"long",   ELEMENT_TYPE_I8},
-    {"nint",   ELEMENT_TYPE_I},
-    {"nuint",  ELEMENT_TYPE_U},
-    {"object", ELEMENT_TYPE_OBJECT},
-    {"sbyte",  ELEMENT_TYPE_I1},
-    {"short",  ELEMENT_TYPE_I2},
-    {"string", ELEMENT_TYPE_STRING},
-    {"uint",   ELEMENT_TYPE_U4},
-    {"ulong",  ELEMENT_TYPE_U8},
-    {"ushort", ELEMENT_TYPE_U2},
-    {"void",   ELEMENT_TYPE_VOID}
-}};
+constexpr std::array primitives{
+    PrimitiveTypeNamePair{"bool",   ELEMENT_TYPE_BOOLEAN},
+    PrimitiveTypeNamePair{"byte",   ELEMENT_TYPE_U1},
+    PrimitiveTypeNamePair{"char",   ELEMENT_TYPE_CHAR},
+    PrimitiveTypeNamePair{"double", ELEMENT_TYPE_R8},
+    PrimitiveTypeNamePair{"float",  ELEMENT_TYPE_R4},
+    PrimitiveTypeNamePair{"int",    ELEMENT_TYPE_I4},
+    PrimitiveTypeNamePair{"long",   ELEMENT_TYPE_I8},
+    PrimitiveTypeNamePair{"nint",   ELEMENT_TYPE_I},
+    PrimitiveTypeNamePair{"nuint",  ELEMENT_TYPE_U},
+    PrimitiveTypeNamePair{"object", ELEMENT_TYPE_OBJECT},
+    PrimitiveTypeNamePair{"sbyte",  ELEMENT_TYPE_I1},
+    PrimitiveTypeNamePair{"short",  ELEMENT_TYPE_I2},
+    PrimitiveTypeNamePair{"string", ELEMENT_TYPE_STRING},
+    PrimitiveTypeNamePair{"uint",   ELEMENT_TYPE_U4},
+    PrimitiveTypeNamePair{"ulong",  ELEMENT_TYPE_U8},
+    PrimitiveTypeNamePair{"ushort", ELEMENT_TYPE_U2},
+    PrimitiveTypeNamePair{"void",   ELEMENT_TYPE_VOID}
+};
 
 // Checks at compile time that the table is sorted, as std::lower_bound() requires.
 template <typename Table>

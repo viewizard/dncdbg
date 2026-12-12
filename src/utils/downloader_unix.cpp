@@ -14,7 +14,6 @@
 #include <curl/curl.h>
 #include <dlfcn.h>
 #include <limits>
-#include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -251,7 +250,7 @@ CurlRuntime LoadCurlRuntime()
     // The debugger does not link against libcurl directly; instead, the common
     // library names are probed and the runtime dependency stays optional. The
     // first failure is remembered because it corresponds to the primary name.
-    constexpr std::array<const char *, 3> libraryNames{"libcurl.so.4", "libcurl.so", "libcurl.so.3"};
+    constexpr std::array libraryNames{"libcurl.so.4", "libcurl.so", "libcurl.so.3"};
     std::string loadError;
     void *handle = nullptr;
     for (const char *name : libraryNames)

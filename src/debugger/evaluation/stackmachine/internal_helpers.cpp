@@ -32,11 +32,12 @@ constexpr std::string_view variableAsTypeSuffix = "' is a variable but is used l
 constexpr std::string_view internalReplacementPrefix = "__INTERNAL_DNCDBG_";
 
 // The internal variable names and their temporary replacements used during the C# syntax analysis.
-constexpr std::array<std::pair<std::string_view, std::string_view>, 3> internalNamesMap{{
-    {"$exception", "__INTERNAL_DNCDBG_EXCEPTION_VARIABLE"},
-    {"$pid", "__INTERNAL_DNCDBG_PID_VARIABLE"},
-    {"$tid", "__INTERNAL_DNCDBG_TID_VARIABLE"}
-}};
+using InternalNamePair = std::pair<std::string_view, std::string_view>;
+constexpr std::array internalNamesMap{
+    InternalNamePair{"$exception", "__INTERNAL_DNCDBG_EXCEPTION_VARIABLE"},
+    InternalNamePair{"$pid", "__INTERNAL_DNCDBG_PID_VARIABLE"},
+    InternalNamePair{"$tid", "__INTERNAL_DNCDBG_TID_VARIABLE"}
+};
 
 // Writes the prefix, the dot-separated identifiers and the suffix to the output, reserving the buffer once.
 void BuildIdentifiersMessage(std::string &output, std::string_view prefix, const std::vector<std::string> &identifiers,

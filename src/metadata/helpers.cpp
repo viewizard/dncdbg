@@ -7,19 +7,15 @@
 #include "metadata/attributes.h"
 #include "metadata/enumerations.h"
 #include "metadata/metadataname.h"
-#include "metadata/sigparse.h"
 #include "utils/hresult.h"
 #include "utils/int_to_string.h"
 #include "utils/torelease.h"
-#include "utils/utf.h"
 #include <algorithm>
 #include <array>
 #include <charconv>
 #include <cstdint>
-#include <gsl/span>
 #include <iterator>
 #include <limits>
-#include <string_view>
 #include <system_error>
 #include <utility>
 
@@ -564,47 +560,50 @@ HRESULT ResolveTypeToString(ICorDebugType *pType, std::string &output)
 // and searched with std::lower_bound() instead of a linear scan.
 using TypeNamePair = std::pair<std::string_view, std::string_view>;
 
-constexpr std::array<TypeNamePair, 18> cs2system{{
-    {"bool",    "System.Boolean"},
-    {"byte",    "System.Byte"},
-    {"char",    "System.Char"},
-    {"decimal", "System.Decimal"},
-    {"double",  "System.Double"},
-    {"float",   "System.Single"},
-    {"int",     "System.Int32"},
-    {"long",    "System.Int64"},
-    {"nint",    "System.IntPtr"},
-    {"nuint",   "System.UIntPtr"},
-    {"object",  "System.Object"},
-    {"sbyte",   "System.SByte"},
-    {"short",   "System.Int16"},
-    {"string",  "System.String"},
-    {"uint",    "System.UInt32"},
-    {"ulong",   "System.UInt64"},
-    {"ushort",  "System.UInt16"},
-    {"void",    "System.Void"}
-}};
+constexpr std::array cs2system{
+    TypeNamePair{"bool",    "System.Boolean"},
+    TypeNamePair{"byte",    "System.Byte"},
+    TypeNamePair{"char",    "System.Char"},
+    TypeNamePair{"decimal", "System.Decimal"},
+    TypeNamePair{"double",  "System.Double"},
+    TypeNamePair{"float",   "System.Single"},
+    TypeNamePair{"int",     "System.Int32"},
+    TypeNamePair{"long",    "System.Int64"},
+    TypeNamePair{"nint",    "System.IntPtr"},
+    TypeNamePair{"nuint",   "System.UIntPtr"},
+    TypeNamePair{"object",  "System.Object"},
+    TypeNamePair{"sbyte",   "System.SByte"},
+    TypeNamePair{"short",   "System.Int16"},
+    TypeNamePair{"string",  "System.String"},
+    TypeNamePair{"uint",    "System.UInt32"},
+    TypeNamePair{"ulong",   "System.UInt64"},
+    TypeNamePair{"ushort",  "System.UInt16"},
+    TypeNamePair{"void",    "System.Void"}
+};
 
-constexpr std::array<TypeNamePair, 18> system2cs{{
-    {"System.Boolean", "bool"},
-    {"System.Byte",    "byte"},
-    {"System.Char",    "char"},
-    {"System.Decimal", "decimal"},
-    {"System.Double",  "double"},
-    {"System.Int16",   "short"},
-    {"System.Int32",   "int"},
-    {"System.Int64",   "long"},
-    {"System.IntPtr",  "nint"},
-    {"System.Object",  "object"},
-    {"System.SByte",   "sbyte"},
-    {"System.Single",  "float"},
-    {"System.String",  "string"},
-    {"System.UInt16",  "ushort"},
-    {"System.UInt32",  "uint"},
-    {"System.UInt64",  "ulong"},
-    {"System.UIntPtr", "nuint"},
-    {"System.Void",    "void"}
-}};
+constexpr std::array system2cs{
+    TypeNamePair{"System.Boolean", "bool"},
+    TypeNamePair{"System.Byte",    "byte"},
+    TypeNamePair{"System.Char",    "char"},
+    TypeNamePair{"System.Decimal", "decimal"},
+    TypeNamePair{"System.Double",  "double"},
+    TypeNamePair{"System.Int16",   "short"},
+    TypeNamePair{"System.Int32",   "int"},
+    TypeNamePair{"System.Int64",   "long"},
+    TypeNamePair{"System.IntPtr",  "nint"},
+    TypeNamePair{"System.Object",  "object"},
+    TypeNamePair{"System.SByte",   "sbyte"},
+    TypeNamePair{"System.Single",  "float"},
+    TypeNamePair{"System.String",  "string"},
+    TypeNamePair{"System.UInt16",  "ushort"},
+    TypeNamePair{"System.UInt32",  "uint"},
+    TypeNamePair{"System.UInt64",  "ulong"},
+    TypeNamePair{"System.UIntPtr", "nuint"},
+    TypeNamePair{"System.Void",    "void"}
+};
+
+static_assert(cs2system.size() == system2cs.size(),
+              "The C# and System type name tables must have the same size.");
 
 // Checks at compile time that the table is sorted, as std::lower_bound() requires.
 template <typename Table>

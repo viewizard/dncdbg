@@ -936,8 +936,8 @@ struct CommandEntry
 // pre-command action, so it has no entry here. The table is a constexpr array, so no runtime
 // initialization or heap allocation is needed; the captureless lambdas are called through plain
 // function pointers. It is sorted by name (ASCII) for binary-search lookup (see HandleCommand()).
-constexpr std::array<CommandEntry, 32> commands{{
-    {"attach", [](const json &arguments, json &responseBody)
+constexpr std::array commands{
+    CommandEntry{"attach", [](const json &arguments, json &responseBody)
         {
             if (GetProcessSetupComplete() && GetConfigurationDone())
             {
@@ -972,7 +972,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             GetInitialized() = false;
             return S_OK;
         }},
-    {"breakpointLocations", [](const json &arguments, json &responseBody)
+    CommandEntry{"breakpointLocations", [](const json &arguments, json &responseBody)
         {
             HRESULT hr = S_OK;
 
@@ -1006,13 +1006,13 @@ constexpr std::array<CommandEntry, 32> commands{{
             responseBody.emplace("breakpoints", std::move(locations));
             return S_OK;
         }},
-    {"configurationDone", [](const json &/*arguments*/, json &/*responseBody*/)
+    CommandEntry{"configurationDone", [](const json &/*arguments*/, json &/*responseBody*/)
         {
             assert(!GetProcessSetupComplete());
             GetConfigurationDone() = true;
             return S_OK;
         }},
-    {"continue", [](const json &arguments, json &responseBody)
+    CommandEntry{"continue", [](const json &arguments, json &responseBody)
         {
             const ThreadId threadId{static_cast<int>(arguments.at("threadId"))};
             const bool singleThread = arguments.value("singleThread", false);
@@ -1025,13 +1025,13 @@ constexpr std::array<CommandEntry, 32> commands{{
             responseBody.emplace("threadId", static_cast<int>(threadId));
             return S_OK;
         }},
-    {"detach", [](const json &/*arguments*/, json &/*responseBody*/)
+    CommandEntry{"detach", [](const json &/*arguments*/, json &/*responseBody*/)
         {
             HRESULT hr = S_OK;
             IfFailRet(ManagedDebugger::Disconnect(ManagedDebugger::DisconnectAction::Detach));
             return S_OK;
         }},
-    {"disconnect", [](const json &arguments, json &/*responseBody*/)
+    CommandEntry{"disconnect", [](const json &arguments, json &/*responseBody*/)
         {
             HRESULT hr = S_OK;
             const auto terminateArgIter = arguments.find("terminateDebuggee");
@@ -1045,7 +1045,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             IfFailRet(ManagedDebugger::Disconnect(action));
             return S_OK;
         }},
-    {"evaluate", [](const json &arguments, json &responseBody)
+    CommandEntry{"evaluate", [](const json &arguments, json &responseBody)
         {
             const std::string &expression = GetRequiredStringField(arguments, "expression");
             const FrameId frameId = GetFrameIdFromArguments(arguments);
@@ -1086,7 +1086,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             }
             return S_OK;
         }},
-    {"exceptionInfo", [](const json &arguments, json &responseBody)
+    CommandEntry{"exceptionInfo", [](const json &arguments, json &responseBody)
         {
             HRESULT hr = S_OK;
             const ThreadId threadId{static_cast<int>(arguments.at("threadId"))};
@@ -1099,7 +1099,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             responseBody.emplace("details", FormJsonForExceptionDetails(exceptionInfo.details));
             return S_OK;
         }},
-    {"goto", [](const json &arguments, json &responseBody)
+    CommandEntry{"goto", [](const json &arguments, json &responseBody)
         {
             const ThreadId threadId{static_cast<int>(arguments.at("threadId"))};
             const uint32_t targetId = arguments.at("targetId");
@@ -1116,7 +1116,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             }
             return S_OK;
         }},
-    {"gotoTargets", [](const json &arguments, json &responseBody)
+    CommandEntry{"gotoTargets", [](const json &arguments, json &responseBody)
         {
             HRESULT hr = S_OK;
 
@@ -1142,7 +1142,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             responseBody.emplace("targets", std::move(targets));
             return S_OK;
         }},
-    {"initialize", [](const json &arguments, json &responseBody)
+    CommandEntry{"initialize", [](const json &arguments, json &responseBody)
         {
             // Reject a repeated `initialize` sent in the middle of the initialization sequence (DAP protocol violation).
             if (GetInitialized() && !GetConfigurationDone())
@@ -1178,7 +1178,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             GetProcessSetupComplete() = false;
             return S_OK;
         }},
-    {"launch", [](const json &arguments, json &responseBody)
+    CommandEntry{"launch", [](const json &arguments, json &responseBody)
         {
             if (GetProcessSetupComplete() && GetConfigurationDone())
             {
@@ -1218,7 +1218,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             GetInitialized() = false;
             return S_OK;
         }},
-    {"loadedSources", [](const json &/*arguments*/, json &responseBody)
+    CommandEntry{"loadedSources", [](const json &/*arguments*/, json &responseBody)
         {
             std::vector<Source> sources;
             ManagedDebugger::GetLoadedSources(sources);
@@ -1226,7 +1226,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             responseBody.emplace("sources", std::move(sources));
             return S_OK;
         }},
-    {"modules", [](const json &arguments, json &responseBody)
+    CommandEntry{"modules", [](const json &arguments, json &responseBody)
         {
             std::size_t totalModules = 0;
             std::vector<Module> modules;
@@ -1237,18 +1237,18 @@ constexpr std::array<CommandEntry, 32> commands{{
             responseBody.emplace("totalModules", totalModules);
             return S_OK;
         }},
-    {"next", [](const json &arguments, json &/*responseBody*/)
+    CommandEntry{"next", [](const json &arguments, json &/*responseBody*/)
         {
             const bool singleThread = arguments.value("singleThread", false);
             return ManagedDebugger::StepCommand(ThreadId{static_cast<int>(arguments.at("threadId"))},
                                                 StepType::STEP_OVER, singleThread);
         }},
-    {"pause", [](const json &arguments, json &/*responseBody*/)
+    CommandEntry{"pause", [](const json &arguments, json &/*responseBody*/)
         {
             const ThreadId threadId{static_cast<int>(arguments.at("threadId"))};
             return ManagedDebugger::Pause(threadId);
         }},
-    {"readMemory", [](const json &arguments, json &responseBody)
+    CommandEntry{"readMemory", [](const json &arguments, json &responseBody)
         {
             const std::string &memoryReference = GetRequiredStringField(arguments, "memoryReference");
             const int32_t offset = arguments.value("offset", 0);
@@ -1280,7 +1280,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             responseBody.emplace("unreadableBytes", 0);
             return S_OK;
         }},
-    {"restart", [](const json &arguments, json &responseBody)
+    CommandEntry{"restart", [](const json &arguments, json &responseBody)
         {
             if (!GetProcessSetupComplete() || !GetConfigurationDone())
             {
@@ -1333,7 +1333,7 @@ constexpr std::array<CommandEntry, 32> commands{{
 
             return ManagedDebugger::StartDebugSession();
         }},
-    {"scopes", [](const json &arguments, json &responseBody)
+    CommandEntry{"scopes", [](const json &arguments, json &responseBody)
         {
             HRESULT hr = S_OK;
             std::vector<Scope> scopes;
@@ -1343,7 +1343,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             responseBody.emplace("scopes", std::move(scopes));
             return S_OK;
         }},
-    {"setBreakpoints", [](const json &arguments, json &responseBody)
+    CommandEntry{"setBreakpoints", [](const json &arguments, json &responseBody)
         {
             HRESULT hr = S_OK;
 
@@ -1379,7 +1379,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             responseBody.emplace("breakpoints", std::move(breakpoints));
             return S_OK;
         }},
-    {"setExceptionBreakpoints", [](const json &arguments, json &/*responseBody*/)
+    CommandEntry{"setExceptionBreakpoints", [](const json &arguments, json &/*responseBody*/)
         {
             // Note, the entries are inspected in place (through JSON references), so no intermediate
             // containers are built. A non-array `filters` or `filterOptions` value makes the request fail.
@@ -1496,7 +1496,7 @@ constexpr std::array<CommandEntry, 32> commands{{
 
             return S_OK;
         }},
-    {"setExpression", [](const json &arguments, json &responseBody)
+    CommandEntry{"setExpression", [](const json &arguments, json &responseBody)
         {
             const std::string &expression = GetRequiredStringField(arguments, "expression");
             const std::string &value = GetRequiredStringField(arguments, "value");
@@ -1520,7 +1520,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             responseBody.emplace("value", std::move(output));
             return S_OK;
         }},
-    {"setFunctionBreakpoints", [](const json &arguments, json &responseBody)
+    CommandEntry{"setFunctionBreakpoints", [](const json &arguments, json &responseBody)
         {
             HRESULT hr = S_OK;
 
@@ -1577,7 +1577,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             responseBody.emplace("breakpoints", std::move(breakpoints));
             return hr;
         }},
-    {"setVariable", [](const json &arguments, json &responseBody)
+    CommandEntry{"setVariable", [](const json &arguments, json &responseBody)
         {
             const std::string &name = GetRequiredStringField(arguments, "name");
             const std::string &value = GetRequiredStringField(arguments, "value");
@@ -1594,7 +1594,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             responseBody.emplace("value", std::move(output));
             return S_OK;
         }},
-    {"source", [](const json &arguments, json &responseBody)
+    CommandEntry{"source", [](const json &arguments, json &responseBody)
         {
             HRESULT hr = S_OK;
 
@@ -1627,7 +1627,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             responseBody.emplace("content", std::move(sourceContent));
             return S_OK;
         }},
-    {"stackTrace", [](const json &arguments, json &responseBody)
+    CommandEntry{"stackTrace", [](const json &arguments, json &responseBody)
         {
             HRESULT hr = S_OK;
 
@@ -1649,25 +1649,25 @@ constexpr std::array<CommandEntry, 32> commands{{
             responseBody.emplace("stackFrames", std::move(stackFrames));
             return S_OK;
         }},
-    {"stepIn", [](const json &arguments, json &/*responseBody*/)
+    CommandEntry{"stepIn", [](const json &arguments, json &/*responseBody*/)
         {
             const bool singleThread = arguments.value("singleThread", false);
             return ManagedDebugger::StepCommand(ThreadId{static_cast<int>(arguments.at("threadId"))},
                                                 StepType::STEP_IN, singleThread);
         }},
-    {"stepOut", [](const json &arguments, json &/*responseBody*/)
+    CommandEntry{"stepOut", [](const json &arguments, json &/*responseBody*/)
         {
             const bool singleThread = arguments.value("singleThread", false);
             return ManagedDebugger::StepCommand(ThreadId{static_cast<int>(arguments.at("threadId"))},
                                                 StepType::STEP_OUT, singleThread);
         }},
-    {"terminate", [](const json &/*arguments*/, json &/*responseBody*/)
+    CommandEntry{"terminate", [](const json &/*arguments*/, json &/*responseBody*/)
         {
             HRESULT hr = S_OK;
             IfFailRet(ManagedDebugger::Disconnect(ManagedDebugger::DisconnectAction::Terminate));
             return S_OK;
         }},
-    {"threads", [](const json &/*arguments*/, json &responseBody)
+    CommandEntry{"threads", [](const json &/*arguments*/, json &responseBody)
         {
             HRESULT hr = S_OK;
             std::vector<Thread> threads;
@@ -1676,7 +1676,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             responseBody.emplace("threads", std::move(threads));
             return S_OK;
         }},
-    {"variables", [](const json &arguments, json &responseBody)
+    CommandEntry{"variables", [](const json &arguments, json &responseBody)
         {
             HRESULT hr = S_OK;
             std::vector<Variable> variables;
@@ -1685,7 +1685,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             responseBody.emplace("variables", std::move(variables));
             return S_OK;
         }},
-    {"writeMemory", [](const json &arguments, json &responseBody)
+    CommandEntry{"writeMemory", [](const json &arguments, json &responseBody)
         {
             const std::string &memoryReference = GetRequiredStringField(arguments, "memoryReference");
             const int32_t offset = arguments.value("offset", 0);
@@ -1706,7 +1706,7 @@ constexpr std::array<CommandEntry, 32> commands{{
             HRESULT hr = S_OK;
             IfFailRet(ManagedDebugger::WriteMemory(memoryReference, offset, data));
             return S_OK;
-        }}}};
+        }}};
 
 static_assert(IsSortedByName(commands, [](const CommandEntry &entry) { return entry.name; }),
               "The DAP command table must be strictly sorted by name.");
