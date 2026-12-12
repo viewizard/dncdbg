@@ -11,7 +11,8 @@
 #include "debugger/evaluation/walkers/walkers.h"
 #include "metadata/helpers.h"
 #include "utils/hresult.h"
-#include <sstream>
+#include <array>
+#include <cstddef>
 #include <utility>
 
 namespace dncdbg::EvalStackMachine
@@ -20,9 +21,53 @@ namespace dncdbg::EvalStackMachine
 namespace
 {
 
-void ReplaceAllSubstring(std::string &str, const std::string &from, const std::string &to)
+// Fragments of the error messages for unresolved names and for variables used as types.
+constexpr std::string_view unknownNamePrefix = "error: The name '";
+constexpr std::string_view unknownNameSuffix = "' does not exist in the current context";
+constexpr std::string_view unknownTypePrefix = "error: The type or namespace name '";
+constexpr std::string_view unknownTypeSuffix = "' couldn't be found";
+constexpr std::string_view variableAsTypePrefix = "error: '";
+constexpr std::string_view variableAsTypeSuffix = "' is a variable but is used like a type";
+// Internal names start with `internalNameMarker` and their replacements share `internalReplacementPrefix`.
+constexpr char internalNameMarker = '$';
+constexpr std::string_view internalReplacementPrefix = "__INTERNAL_DNCDBG_";
+
+// The internal variable names and their temporary replacements used during the C# syntax analysis.
+constexpr std::array<std::pair<std::string_view, std::string_view>, 3> internalNamesMap{{
+    {"$exception", "__INTERNAL_DNCDBG_EXCEPTION_VARIABLE"},
+    {"$pid", "__INTERNAL_DNCDBG_PID_VARIABLE"},
+    {"$tid", "__INTERNAL_DNCDBG_TID_VARIABLE"}
+}};
+
+// Writes the prefix, the dot-separated identifiers and the suffix to the output, reserving the buffer once.
+void BuildIdentifiersMessage(std::string &output, std::string_view prefix, const std::vector<std::string> &identifiers,
+                             std::string_view suffix)
 {
-    size_t start = 0;
+    std::size_t messageSize = prefix.size() + suffix.size();
+    for (const std::string &identifier : identifiers)
+    {
+        messageSize += identifier.size() + 1;
+    }
+
+    output.clear();
+    output.reserve(messageSize);
+    output.append(prefix);
+    bool isFirst = true;
+    for (const std::string &identifier : identifiers)
+    {
+        if (!isFirst)
+        {
+            output.push_back('.');
+        }
+        isFirst = false;
+        output.append(identifier);
+    }
+    output.append(suffix);
+}
+
+void ReplaceAllSubstring(std::string &str, std::string_view from, std::string_view to)
+{
+    std::size_t start = 0;
     while (true)
     {
         start = str.find(from, start);
@@ -31,8 +76,9 @@ void ReplaceAllSubstring(std::string &str, const std::string &from, const std::s
             break;
         }
 
-        str.replace(start, from.length(), to);
-        start += from.length();
+        str.replace(start, from.size(), to);
+        // Continue after the replacement, so it is never scanned again.
+        start += to.size();
     }
 }
 
@@ -42,25 +88,26 @@ HRESULT GetFrontStackEntryValue(std::list<EvalStackEntry> &evalStack, const Eval
                                 std::unique_ptr<Walkers::SetterData> *pResultSetterData, std::string &output)
 {
     HRESULT hr = S_OK;
+    EvalStackEntry &entry = evalStack.front();
     Walkers::SetterData *pInputPropertyData = nullptr;
-    if (evalStack.front().editable)
+    if (entry.editable)
     {
-        pInputPropertyData = evalStack.front().setterData.get();
+        pInputPropertyData = entry.setterData.get();
     }
     else
     {
         pResultSetterData = nullptr;
     }
 
-    ICorDebugValue *pForcedThisValue = evalStack.front().trValue == nullptr ? ed.pForcedThisValue : evalStack.front().trValue;
+    ICorDebugValue *pForcedThisValue = entry.trValue == nullptr ? ed.pForcedThisValue : entry.trValue;
     if (SUCCEEDED(hr = EvalResolver::ResolveIdentifiers(ed.pThread, ed.frameLevel, pForcedThisValue, pInputPropertyData,
-                                                        evalStack.front().identifiers, ed.specifier, ppResultValue,
-                                                        &evalStack.front().realDisplayTypeName, pResultSetterData, nullptr)))
+                                                        entry.identifiers, ed.specifier, ppResultValue,
+                                                        &entry.realDisplayTypeName, pResultSetterData, nullptr)))
     {
         return S_OK;
     }
 
-    if (pForcedThisValue == nullptr && !evalStack.front().identifiers.empty())
+    if (pForcedThisValue == nullptr && !entry.identifiers.empty())
     {
         PDB::ImportsAndAliases pdbImports;
         EvalDebugInfoHelpers::GetImportsAndAliases(ed.pThread, ed.frameLevel, pdbImports);
@@ -68,15 +115,16 @@ HRESULT GetFrontStackEntryValue(std::list<EvalStackEntry> &evalStack, const Eval
         const auto importType = pdbImports.find(PDB::ImportsKind::ImportType);
         if (importType != pdbImports.cend())
         {
-            for (const auto &entry : importType->second)
+            // The lookup may modify its list (imports are expanded), so a new list is built for every import.
+            for (const auto &importEntry : importType->second)
             {
-                std::vector<std::string> testIdentifiers = evalStack.front().identifiers;
-                const std::vector<std::string> importTypeIdentifiers = MetadataHelpers::SplitFQDisplayTypeName(entry.displayName);
-                testIdentifiers.insert(testIdentifiers.begin(), importTypeIdentifiers.cbegin(), importTypeIdentifiers.cend());
+                std::vector<std::string> testIdentifiers = MetadataHelpers::SplitFQDisplayTypeName(importEntry.displayName);
+                testIdentifiers.reserve(testIdentifiers.size() + entry.identifiers.size());
+                testIdentifiers.insert(testIdentifiers.end(), entry.identifiers.cbegin(), entry.identifiers.cend());
 
                 if (SUCCEEDED(EvalResolver::ResolveIdentifiers(ed.pThread, ed.frameLevel, pForcedThisValue, pInputPropertyData,
                                                                testIdentifiers, ed.specifier, ppResultValue,
-                                                               &evalStack.front().realDisplayTypeName, pResultSetterData, nullptr)))
+                                                               &entry.realDisplayTypeName, pResultSetterData, nullptr)))
                 {
                     return S_OK;
                 }
@@ -84,18 +132,9 @@ HRESULT GetFrontStackEntryValue(std::list<EvalStackEntry> &evalStack, const Eval
         }
     }
 
-    if (!evalStack.front().identifiers.empty())
+    if (!entry.identifiers.empty())
     {
-        std::ostringstream ss;
-        for (size_t i = 0; i < evalStack.front().identifiers.size(); i++)
-        {
-            if (i != 0)
-            {
-                ss << ".";
-            }
-            ss << evalStack.front().identifiers.at(i);
-        }
-        output = "error: The name '" + ss.str() + "' does not exist in the current context";
+        BuildIdentifiersMessage(output, unknownNamePrefix, entry.identifiers, unknownNameSuffix);
     }
 
     return hr;
@@ -105,38 +144,25 @@ HRESULT GetFrontStackEntryType(std::list<EvalStackEntry> &evalStack, const EvalD
                                ICorDebugType **ppResultType, std::string &output)
 {
     HRESULT hr = S_OK;
+    EvalStackEntry &entry = evalStack.front();
     ToRelease<ICorDebugValue> trValue;
-    ICorDebugValue *pForcedThisValue = evalStack.front().trValue == nullptr ? ed.pForcedThisValue : evalStack.front().trValue;
+    ICorDebugValue *pForcedThisValue = entry.trValue == nullptr ? ed.pForcedThisValue : entry.trValue;
     // ResolveIdentifiers may succeed without producing a type (e.g. when only a
     // value or `this` is resolved and no type identifier is left), leaving *ppResultType
     // null. Treat that as a failure too, otherwise callers would dereference a null pointer.
     if (SUCCEEDED(hr = EvalResolver::ResolveIdentifiers(ed.pThread, ed.frameLevel, pForcedThisValue,
-                                                        nullptr, evalStack.front().identifiers,
+                                                        nullptr, entry.identifiers,
                                                         ed.specifier, &trValue, nullptr, nullptr, ppResultType)) &&
         *ppResultType != nullptr)
     {
         return S_OK;
     }
 
-    if (!evalStack.front().identifiers.empty())
+    if (!entry.identifiers.empty())
     {
-        std::ostringstream ss;
-        for (size_t i = 0; i < evalStack.front().identifiers.size(); i++)
-        {
-            if (i != 0)
-            {
-                ss << ".";
-            }
-            ss << evalStack.front().identifiers.at(i);
-        }
-        if (trValue == nullptr)
-        {
-            output = "error: The type or namespace name '" + ss.str() + "' couldn't be found";
-        }
-        else
-        {
-            output = "error: '" + ss.str() + "' is a variable but is used like a type";
-        }
+        const std::string_view messagePrefix = trValue == nullptr ? unknownTypePrefix : variableAsTypePrefix;
+        const std::string_view messageSuffix = trValue == nullptr ? unknownTypeSuffix : variableAsTypeSuffix;
+        BuildIdentifiersMessage(output, messagePrefix, entry.identifiers, messageSuffix);
     }
 
     if (SUCCEEDED(hr))
@@ -151,16 +177,18 @@ HRESULT GetArgData(ICorDebugValue *pTypeValue, std::string &metadataTypeName, Co
 {
     HRESULT hr = S_OK;
     IfFailRet(pTypeValue->GetType(&elemType));
-    if (elemType == ELEMENT_TYPE_CLASS || elemType == ELEMENT_TYPE_VALUETYPE ||
-        elemType == ELEMENT_TYPE_SZARRAY || elemType == ELEMENT_TYPE_ARRAY)
+    // Only class, value type and array elements have a metadata name, so other types return before any debugger or metadata call.
+    if (elemType != ELEMENT_TYPE_CLASS && elemType != ELEMENT_TYPE_VALUETYPE &&
+        elemType != ELEMENT_TYPE_SZARRAY && elemType != ELEMENT_TYPE_ARRAY)
     {
-        ToRelease<ICorDebugValue2> trTypeValue2;
-        IfFailRet(pTypeValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trTypeValue2)));
-        ToRelease<ICorDebugType> trType;
-        IfFailRet(trTypeValue2->GetExactType(&trType));
-        IfFailRet(MetadataHelpers::GetFQMDTypeNameByICorType(trType, metadataTypeName));
+        return S_OK;
     }
-    return S_OK;
+
+    ToRelease<ICorDebugValue2> trTypeValue2;
+    IfFailRet(pTypeValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trTypeValue2)));
+    ToRelease<ICorDebugType> trType;
+    IfFailRet(trTypeValue2->GetExactType(&trType));
+    return MetadataHelpers::GetFQMDTypeNameByICorType(trType, metadataTypeName);
 }
 
 HRESULT GetRealValueWithType(ICorDebugValue *pValue, ICorDebugValue **ppResultValue, CorElementType *pElemType)
@@ -176,25 +204,22 @@ HRESULT GetRealValueWithType(ICorDebugValue *pValue, ICorDebugValue **ppResultVa
     {
         pValue->AddRef();
         *ppResultValue = pValue;
-        if (pElemType != nullptr)
-        {
-            *pElemType = elemType;
-        }
     }
     else
     {
         *ppResultValue = trRealValue.Detach();
-        if (pElemType != nullptr)
-        {
-            *pElemType = elemType;
-        }
+    }
+
+    if (pElemType != nullptr)
+    {
+        *pElemType = elemType;
     }
 
     return S_OK;
 }
 
-HRESULT CallCastOperator(const std::string &opName, ICorDebugValue *pValue, CorElementType elemRetType,
-                         const std::string &typeRetName, ICorDebugValue *pTypeValue, ICorDebugValue **pResultValue, const EvalData &ed)
+HRESULT CallCastOperator(std::string_view opName, ICorDebugValue *pValue, CorElementType elemRetType,
+                         std::string_view typeRetName, ICorDebugValue *pTypeValue, ICorDebugValue **pResultValue, const EvalData &ed)
 {
     HRESULT hr = S_OK;
     std::string typeName;
@@ -207,9 +232,12 @@ HRESULT CallCastOperator(const std::string &opName, ICorDebugValue *pValue, CorE
             std::vector<SigElementType> &methodArgs, uint32_t /*methodGenParamCount*/,
             const Walkers::GetFunctionCallback &getFunction) -> HRESULT
         {
-            if (!isStatic || methodArgs.size() != 1 || opName != methodName ||
-                elemRetType != methodRet.elemType || typeRetName != methodRet.metadataTypeName ||
-                elemType != methodArgs.at(0).elemType || typeName != methodArgs.at(0).metadataTypeName)
+            // Cheap checks go first, so names are compared only for methods that already match
+            // the static flag and the signature.
+            if (!isStatic || methodArgs.size() != 1 ||
+                elemRetType != methodRet.elemType || elemType != methodArgs.at(0).elemType ||
+                opName != methodName || typeRetName != methodRet.metadataTypeName ||
+                typeName != methodArgs.at(0).metadataTypeName)
             {
                 return S_OK; // Return success to continue walking.
             }
@@ -228,7 +256,7 @@ HRESULT CallCastOperator(const std::string &opName, ICorDebugValue *pValue, CorE
                                   1, ed.specifier, pResultValue);
 }
 
-HRESULT CallCastOperator(const std::string &opName, ICorDebugValue *pValue, ICorDebugValue *pTypeRetValue,
+HRESULT CallCastOperator(std::string_view opName, ICorDebugValue *pValue, ICorDebugValue *pTypeRetValue,
                          ICorDebugValue *pTypeValue, ICorDebugValue **pResultValue, const EvalData &ed)
 {
     HRESULT hr = S_OK;
@@ -241,11 +269,14 @@ HRESULT CallCastOperator(const std::string &opName, ICorDebugValue *pValue, ICor
 
 void ReplaceInternalNames(std::string &expression, bool restore)
 {
-    static const std::vector<std::pair<std::string, std::string>> internalNamesMap{
-        {"$exception", "__INTERNAL_DNCDBG_EXCEPTION_VARIABLE"},
-        {"$pid", "__INTERNAL_DNCDBG_PID_VARIABLE"},
-        {"$tid", "__INTERNAL_DNCDBG_TID_VARIABLE"}
-    };
+    // Most expressions contain no internal names or replacements, so the substring searches
+    // are skipped after a single check for the corresponding marker.
+    const bool hasMarkers = restore ? expression.find(internalReplacementPrefix) != std::string::npos
+                                    : expression.find(internalNameMarker) != std::string::npos;
+    if (!hasMarkers)
+    {
+        return;
+    }
 
     for (const auto &[internalVariable, tmpReplacement] : internalNamesMap)
     {

@@ -26,6 +26,9 @@ Upcoming changes compared to the previous version.
 - Changed generic name evaluation to build type names in one pass, reducing allocations.
 - Changed string concatenation and coalesce evaluation to reuse buffers and stack entries, avoiding temporary allocations.
 - Changed `BinaryOperator()` to read string operands only for `+`, `==` and `!=`, skipping debugger reads for other operators.
+- Changed `GetFrontStackEntryValue()` to append the identifiers after each import name in a reserved list instead of inserting them at the front.
+- Changed `ReplaceInternalNames()` to skip the substring scans when no internal-name markers are present.
+- Changed `CallCastOperator()` to accept `std::string_view` names and to compare method signatures before names.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
