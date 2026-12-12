@@ -7,8 +7,6 @@
 #include "metadata/helpers.h"
 #include "utils/hresult.h"
 #include <cassert>
-#include <list>
-#include <string>
 #include <utility>
 #include <vector>
 
@@ -17,12 +15,13 @@ namespace dncdbg::EvalStackMachine
 
 HRESULT IdentifierName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &/*output*/, const EvalData &/*ed*/)
 {
+    // The internal names are restored in place, since the copy is needed for the stack entry anyway.
     std::string argString = opcode.str;
     ReplaceInternalNames(argString, true);
 
-    evalStack.emplace_front();
-    evalStack.front().identifiers.emplace_back(std::move(argString));
-    evalStack.front().editable = true;
+    EvalStackEntry &entry = evalStack.emplace_front();
+    entry.identifiers.emplace_back(std::move(argString));
+    entry.editable = true;
     return S_OK;
 }
 
@@ -30,18 +29,17 @@ HRESULT GenericName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &eva
 {
     HRESULT hr = S_OK;
     const uint32_t argCount = opcode.count;
-    std::string argString = opcode.str;
+    // Note, the generic types are collected back to front, since the front stack entry holds the last generic argument.
     std::vector<ToRelease<ICorDebugType>> trGenericValues;
-    std::string generics = ">";
     trGenericValues.reserve(argCount);
-    for (uint32_t i = 0; i < argCount; i++)
+    for (uint32_t i = 0; i < argCount; ++i)
     {
         ToRelease<ICorDebugValue> trValue;
         ToRelease<ICorDebugType> trType;
-        ToRelease<ICorDebugValue2> trValue2;
         hr = GetFrontStackEntryValue(evalStack, ed, &trValue, nullptr, output);
         if (hr == S_OK)
         {
+            ToRelease<ICorDebugValue2> trValue2;
             IfFailRet(trValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2)));
             IfFailRet(trValue2->GetExactType(&trType));
         }
@@ -49,18 +47,33 @@ HRESULT GenericName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &eva
         {
             IfFailRet(GetFrontStackEntryType(evalStack, ed, &trType, output));
         }
-        std::string genericType;
-        MetadataHelpers::GetFQDisplayTypeName(trType, genericType);
-        generics.insert(0, "," + genericType);
+
         trGenericValues.emplace_back(trType.Detach());
         evalStack.pop_front();
     }
-    generics.erase(0, 1);
-    argString += "<" + generics;
-    evalStack.emplace_front();
-    evalStack.front().identifiers.emplace_back(std::move(argString));
-    evalStack.front().trGenericTypeCache = std::move(trGenericValues);
-    evalStack.front().editable = true;
+
+    // The identifier must hold the generic type names in source order, which is opposite to the order in
+    // which the types were collected. So the names are generated from the collected types back to front and
+    // appended to the identifier, without repeated insertion at the front.
+    std::string argString = opcode.str;
+    argString.push_back('<');
+    std::string genericTypeName;
+    for (uint32_t i = argCount; i > 0; --i)
+    {
+        if (i != argCount)
+        {
+            argString.push_back(',');
+        }
+
+        IfFailRet(MetadataHelpers::GetFQDisplayTypeName(trGenericValues.at(i - 1).GetPtr(), genericTypeName));
+        argString += genericTypeName;
+    }
+    argString.push_back('>');
+
+    EvalStackEntry &entry = evalStack.emplace_front();
+    entry.identifiers.emplace_back(std::move(argString));
+    entry.trGenericTypeCache = std::move(trGenericValues);
+    entry.editable = true;
     return S_OK;
 }
 
@@ -70,10 +83,12 @@ HRESULT MemberBindingExpression(const Parser::Opcode &/*opcode*/, std::list<Eval
     assert(evalStack.front().identifiers.size() == 1); // Exactly one unresolved identifier must be here.
     assert(!evalStack.front().trValue); // The front element should hold only an unresolved identifier.
 
+    // The identifier is moved out, since the entry holding it is removed from the stack.
     std::string identifier = std::move(evalStack.front().identifiers.at(0));
     evalStack.pop_front();
 
-    if (evalStack.front().preventBinding)
+    EvalStackEntry &resultEntry = evalStack.front();
+    if (resultEntry.preventBinding)
     {
         return S_OK;
     }
@@ -82,23 +97,24 @@ HRESULT MemberBindingExpression(const Parser::Opcode &/*opcode*/, std::list<Eval
     ToRelease<ICorDebugValue> trValue;
     std::unique_ptr<Walkers::SetterData> setterData;
     IfFailRet(GetFrontStackEntryValue(evalStack, ed, &trValue, &setterData, output));
-    evalStack.front().trValue = trValue.Detach();
-    evalStack.front().realDisplayTypeName.clear();
-    evalStack.front().identifiers.clear();
-    evalStack.front().setterData = std::move(setterData);
+    resultEntry.trValue = trValue.Detach();
+    resultEntry.realDisplayTypeName.clear();
+    resultEntry.identifiers.clear();
+    resultEntry.setterData = std::move(setterData);
 
     ToRelease<ICorDebugReferenceValue> trReferenceValue;
-    IfFailRet(evalStack.front().trValue->QueryInterface(IID_ICorDebugReferenceValue, reinterpret_cast<void **>(&trReferenceValue)));
+    IfFailRet(resultEntry.trValue->QueryInterface(IID_ICorDebugReferenceValue, reinterpret_cast<void **>(&trReferenceValue)));
     BOOL isNull = FALSE;
     IfFailRet(trReferenceValue->IsNull(&isNull));
 
     if (isNull == TRUE)
     {
-        evalStack.front().preventBinding = true;
+        // The member of a null object is not bound, so the rest of the expression is short-circuited.
+        resultEntry.preventBinding = true;
     }
     else
     {
-        evalStack.front().identifiers.emplace_back(std::move(identifier));
+        resultEntry.identifiers.emplace_back(std::move(identifier));
     }
 
     return S_OK;
@@ -110,22 +126,16 @@ HRESULT SimpleMemberAccessExpression(const Parser::Opcode &/*opcode*/, std::list
     assert(!evalStack.front().trValue); // The front element should hold only an unresolved identifier.
     assert(evalStack.front().identifiers.size() == 1); // Exactly one unresolved identifier must be here.
 
+    // The identifier is moved out, since the entry holding it is removed from the stack.
     std::string identifier = std::move(evalStack.front().identifiers.at(0));
-    std::vector<ToRelease<ICorDebugType>> trDebugTypes;
-    const size_t genericsCount = evalStack.front().trGenericTypeCache.size();
-    if (genericsCount > 0)
-    {
-        trDebugTypes = std::move(evalStack.front().trGenericTypeCache);
-    }
+    // Only the method's generics are needed, so the cache is moved out and then either moved to the left
+    // operand entry or dropped. Move-assignment replaces (and so releases) any generics cached for the left operand.
+    std::vector<ToRelease<ICorDebugType>> trDebugTypes = std::move(evalStack.front().trGenericTypeCache);
     evalStack.pop_front();
     if (!evalStack.front().preventBinding)
     {
         evalStack.front().identifiers.emplace_back(std::move(identifier));
-        evalStack.front().trGenericTypeCache.clear(); // We need only the method's generics, so remove all previous ones if any exist.
-        if (genericsCount > 0)
-        {
-            evalStack.front().trGenericTypeCache = std::move(trDebugTypes);
-        }
+        evalStack.front().trGenericTypeCache = std::move(trDebugTypes);
     }
     return S_OK;
 }
@@ -137,9 +147,9 @@ HRESULT QualifiedName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &e
 
 HRESULT ThisExpression(const Parser::Opcode &/*opcode*/, std::list<EvalStackEntry> &evalStack, std::string &/*output*/, const EvalData &/*ed*/)
 {
-    evalStack.emplace_front();
-    evalStack.front().identifiers.emplace_back("this");
-    evalStack.front().editable = true;
+    EvalStackEntry &entry = evalStack.emplace_front();
+    entry.identifiers.emplace_back("this");
+    entry.editable = true;
     return S_OK;
 }
 

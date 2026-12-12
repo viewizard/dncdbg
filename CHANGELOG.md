@@ -26,6 +26,7 @@ Upcoming changes compared to the previous version.
 - Changed method invocation evaluation to move identifiers and generic types, fetch imports on demand, and avoid heap allocations when boxing small values.
 - Changed object creation evaluation to fetch generic type arguments in one enumeration call and to avoid temporary error strings.
 - Changed literal evaluation to avoid per-literal allocations and to dispatch predefined types through a `switch`.
+- Changed generic name evaluation to build type names in one pass and member access evaluation to move the generic cache.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
