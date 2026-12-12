@@ -35,6 +35,8 @@ Upcoming changes compared to the previous version.
 - Changed `CopyValue()` to copy values up to 16 bytes through a stack buffer, removing a heap allocation for each such copy.
 - Changed `EvaluateExpression()` to collect property setter data only when the caller needs it, avoiding setter lookups and allocations.
 - Changed `EvaluateExpression()` to move the real display type name to the caller instead of copying it.
+- Changed extension method type name matching to use a sorted vector instead of `std::unordered_set`, removing node allocations and hashing.
+- Changed `WalkExtensionMethods()` to parse the `this` parameter of extension methods at module load, skipping non-matching methods without a signature parse.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
@@ -77,6 +79,8 @@ Upcoming changes compared to the previous version.
 - Fixed `CreateICorValue()` creating a debugger value with an invalid element type for an uninitialized primitive value in release builds.
 - Fixed `BinaryOperator()` treating a failed primitive operand read as an empty string.
 - Fixed `CallBinaryOperator()` using a freed implicit cast operand after a failed overload call.
+- Fixed `WalkExtensionMethods()` throwing `std::out_of_range` for an extension method without parameters.
+- Fixed `ManagedCallbackLoadModule()` leaking a module reference when the load callback repeats for the same module.
 
 <br>
 <br>

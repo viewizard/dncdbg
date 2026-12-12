@@ -11,10 +11,10 @@
 #include "metadata/sigparse.h"
 #include "utils/hresult.h"
 #include "utils/torelease.h"
-#include "utils/utf.h"
+#include <algorithm>
 #include <mutex>
+#include <string_view>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 namespace dncdbg::Walkers
@@ -23,17 +23,32 @@ namespace dncdbg::Walkers
 namespace
 {
 
-struct ModuleExtensionMethods
+// The `this` parameter of an extension method, parsed once when the module is loaded. Only its element type
+// and metadata type name are kept, so a walk can reject a non-matching method without parsing its signature.
+struct ExtensionMethodInfo
 {
-    ToRelease<ICorDebugModule> trModule;
-    std::vector<mdMethodDef> methodDefs;
+    mdMethodDef methodDef{mdTokenNil};
+    CorElementType thisElemType{ELEMENT_TYPE_MAX};
+    std::string thisTypeName;
 
-    ModuleExtensionMethods(ICorDebugModule *pModule, std::vector<mdMethodDef> &&methodDefs_)
-        : trModule(pModule),
-          methodDefs(std::move(methodDefs_))
+    ExtensionMethodInfo(mdMethodDef methodDef_, CorElementType thisElemType_, std::string thisTypeName_)
+        : methodDef(methodDef_),
+          thisElemType(thisElemType_),
+          thisTypeName(std::move(thisTypeName_))
     {
     }
 };
+
+struct ModuleExtensionMethods
+{
+    ToRelease<ICorDebugModule> trModule;
+    // Cached together with the module, so that a lookup does not have to fetch the metadata
+    // interface from the module for each walk.
+    ToRelease<IMetaDataImport> trMDImport;
+    std::vector<ExtensionMethodInfo> methods;
+};
+
+using ExtensionMethodsCache = std::unordered_map<CORDB_ADDRESS, ModuleExtensionMethods>;
 
 std::mutex &GetExtensionMethodsMutex()
 {
@@ -41,10 +56,112 @@ std::mutex &GetExtensionMethodsMutex()
     return extensionMethodsMutex;
 }
 
-std::unordered_map<CORDB_ADDRESS, ModuleExtensionMethods> &GetExtensionMethodsCache()
+ExtensionMethodsCache &GetExtensionMethodsCache()
 {
-    static std::unordered_map<CORDB_ADDRESS, ModuleExtensionMethods> extensionMethodsCache;
+    static ExtensionMethodsCache extensionMethodsCache;
     return extensionMethodsCache;
+}
+
+// Orders type names by their characters, as required by std::lower_bound() and std::binary_search() on a sorted
+// list of type names. The comparator is called with both `std::string` and `std::string_view` operands,
+// so both sides are templated.
+struct NameLess
+{
+    template <typename Lhs, typename Rhs>
+    bool operator()(const Lhs &lhs, const Rhs &rhs) const
+    {
+        return std::string_view(lhs) < std::string_view(rhs);
+    }
+};
+
+// Inserts `name` into the sorted `names` list, skipping duplicates. The number of names is small
+// (the type itself, its base types and their interfaces), so a sorted vector is both faster and
+// more memory efficient than a hash set: no node allocations, no hashing, cache-friendly lookups.
+void AddTypeName(std::vector<std::string> &names, std::string_view name)
+{
+    const auto pos = std::lower_bound(names.cbegin(), names.cend(), name, NameLess{});
+    if (pos == names.cend() || std::string_view(*pos) != name)
+    {
+        names.emplace(pos, name);
+    }
+}
+
+[[nodiscard]] bool HasTypeName(const std::vector<std::string> &names, std::string_view name)
+{
+    return std::binary_search(names.cbegin(), names.cend(), name, NameLess{});
+}
+
+// Checks the cached `this` parameter of an extension method against the input element type.
+// Class-like types and arrays match by the metadata type name, strings by the element type or the name,
+// and all other types by the element type only.
+[[nodiscard]] bool IsThisParamMatch(const ExtensionMethodInfo &method, CorElementType elemType,
+                                    const std::vector<std::string> &ifaceTypeNames)
+{
+    if (elemType == ELEMENT_TYPE_CLASS || elemType == ELEMENT_TYPE_VALUETYPE ||
+        elemType == ELEMENT_TYPE_SZARRAY || elemType == ELEMENT_TYPE_ARRAY)
+    {
+        return HasTypeName(ifaceTypeNames, method.thisTypeName);
+    }
+    if (elemType == ELEMENT_TYPE_STRING)
+    {
+        return method.thisElemType == elemType || HasTypeName(ifaceTypeNames, method.thisTypeName);
+    }
+    return method.thisElemType == elemType;
+}
+
+// Collects the "metadata" type name and the "metadata" names of all implemented interfaces,
+// including the interfaces inherited from base types. This is required for extension method
+// resolution on types whose interfaces are declared on a base class (e.g. CastICollectionIterator<int>,
+// whose IEnumerable<TResult> is implemented by the base Iterator<TResult>).
+// Note, `names` stays sorted (see AddTypeName()).
+HRESULT FillClassAndInterfaceNames(ICorDebugType *pInputType, std::vector<std::string> &names)
+{
+    HRESULT hr = S_OK;
+
+    ToRelease<ICorDebugType> trCurrentType(pInputType);
+    trCurrentType->AddRef();
+    while (trCurrentType != nullptr)
+    {
+        ToRelease<ICorDebugClass> trClass;
+        IfFailRet(trCurrentType->GetClass(&trClass));
+        ToRelease<ICorDebugModule> trModule;
+        IfFailRet(trClass->GetModule(&trModule));
+        mdTypeDef typeDef = mdTypeDefNil;
+        IfFailRet(trClass->GetToken(&typeDef));
+        ToRelease<IMetaDataImport> trMDImport;
+        IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
+        std::string typeName;
+        IfFailRet(MetadataHelpers::GetFQMDTypeNameByToken(typeDef, trMDImport, typeName));
+
+        AddTypeName(names, typeName);
+
+        MetadataEnumerations::ForEachInterfaceImpl(trMDImport, typeDef,
+            [&](mdInterfaceImpl ifaceImpl) -> HRESULT
+            {
+                mdToken tkIface = mdTokenNil;
+                if (FAILED(trMDImport->GetInterfaceImplProps(ifaceImpl, nullptr, &tkIface)))
+                {
+                    return S_OK;
+                }
+
+                std::string ifaceTypeName;
+                if (FAILED(MetadataHelpers::GetFQMDTypeNameByToken(tkIface, trMDImport, ifaceTypeName)))
+                {
+                    return S_OK;
+                }
+
+                AddTypeName(names, ifaceTypeName);
+                return S_OK;
+            });
+
+        ToRelease<ICorDebugType> trBaseType;
+        if (FAILED(trCurrentType->GetBase(&trBaseType)) || trBaseType == nullptr)
+        {
+            break;
+        }
+        trCurrentType = trBaseType.Detach();
+    }
+    return S_OK;
 }
 
 HRESULT FillModuleExtensionMethodsCache(ICorDebugModule *pModule)
@@ -56,6 +173,16 @@ HRESULT FillModuleExtensionMethodsCache(ICorDebugModule *pModule)
 
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
+
+    // The module load callback can be delivered more than once for the same module, so skip the
+    // type enumeration for a module that is already cached.
+    {
+        const std::scoped_lock lock(GetExtensionMethodsMutex());
+        if (GetExtensionMethodsCache().count(modAddress) != 0)
+        {
+            return S_OK;
+        }
+    }
 
     ToRelease<IMetaDataImport> trMDImport;
     IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
@@ -69,7 +196,10 @@ HRESULT FillModuleExtensionMethodsCache(ICorDebugModule *pModule)
         return S_OK;
     }
 
-    std::vector<mdMethodDef> moduleMethodDefs;
+    std::vector<ExtensionMethodInfo> moduleMethods;
+    // Reused between methods: ParseMethodSig() clears them on entry.
+    SigElementType returnElementType;
+    std::vector<SigElementType> argElementTypes;
     IfFailRet(MetadataEnumerations::ForEachTypeDef(trMDImport,
         [&](mdTypeDef typeDef) -> HRESULT
         {
@@ -82,30 +212,54 @@ HRESULT FillModuleExtensionMethodsCache(ICorDebugModule *pModule)
                 [&](mdMethodDef methodDef) -> HRESULT
                 {
                     DWORD methodAttr = 0;
+                    PCCOR_SIGNATURE pSig = nullptr;
+                    ULONG cbSig = 0;
                     if (FAILED(trMDImport->GetMethodProps(methodDef, nullptr, nullptr, 0, nullptr,
-                                                          &methodAttr, nullptr, nullptr, nullptr, nullptr)) ||
+                                                          &methodAttr, &pSig, &cbSig, nullptr, nullptr)) ||
                         (methodAttr & (mdMemberAccessMask | mdStatic)) != (mdPublic | mdStatic) || // NOLINT(bugprone-signed-bitwise)
-                        !HasAttribute(trMDImport, methodDef, extensionAttribute))
+                        !HasAttribute(trMDImport, methodDef, extensionAttribute) ||
+                        pSig == nullptr || cbSig == 0)
                     {
                         return S_OK;
                     }
 
-                    moduleMethodDefs.emplace_back(methodDef);
+                    // Extension methods explicitly provide `this` as the first parameter.
+                    if (FAILED(ParseMethodSig(trMDImport, methodDef, pSig, pSig + cbSig, returnElementType,
+                                              argElementTypes, false)) ||
+                        argElementTypes.empty())
+                    {
+                        return S_OK;
+                    }
+
+                    SigElementType &thisArg = argElementTypes.at(0);
+                    moduleMethods.emplace_back(methodDef, thisArg.elemType, std::move(thisArg.metadataTypeName));
                     return S_OK;
                 }));
 
             return S_OK;
         }));
 
-    if (!moduleMethodDefs.empty())
+    if (moduleMethods.empty())
     {
-        moduleMethodDefs.shrink_to_fit();
-
-        const std::scoped_lock lock(GetExtensionMethodsMutex());
-
-        pModule->AddRef();
-        GetExtensionMethodsCache().emplace(modAddress, ModuleExtensionMethods(pModule, std::move(moduleMethodDefs)));
+        return S_OK;
     }
+
+    moduleMethods.shrink_to_fit();
+
+    const std::scoped_lock lock(GetExtensionMethodsMutex());
+
+    // The module could be loaded (or unloaded and loaded again) while the metadata was enumerated,
+    // so an entry that already exists wins and no module reference is taken for it.
+    auto [cacheEntry, inserted] = GetExtensionMethodsCache().try_emplace(modAddress);
+    if (!inserted)
+    {
+        return S_OK;
+    }
+
+    pModule->AddRef();
+    cacheEntry->second.trModule = pModule;
+    cacheEntry->second.trMDImport = std::move(trMDImport);
+    cacheEntry->second.methods = std::move(moduleMethods);
 
     return S_OK;
 }
@@ -116,70 +270,19 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
 {
     HRESULT hr = S_OK;
 
-    std::unordered_set<std::string> allIfaceTypeNames;
-    const auto fillIfaceTypeNames = [&]() -> HRESULT
-    {
-        // Walk the type and all its base types, collecting the type name and all
-        // implemented interfaces (including those inherited from base types). This is
-        // required for extension method resolution on types whose interfaces are
-        // declared on a base class (e.g. CastICollectionIterator<int>, whose
-        // IEnumerable<TResult> is implemented by the base Iterator<TResult>).
-        ToRelease<ICorDebugType> trCurrentType(pInputType);
-        trCurrentType->AddRef();
-        while (trCurrentType != nullptr)
-        {
-            ToRelease<ICorDebugClass> trClass;
-            IfFailRet(trCurrentType->GetClass(&trClass));
-            ToRelease<ICorDebugModule> trModule;
-            IfFailRet(trClass->GetModule(&trModule));
-            mdTypeDef typeDef = mdTypeDefNil;
-            IfFailRet(trClass->GetToken(&typeDef));
-            ToRelease<IMetaDataImport> trMDImport;
-            IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
-            std::string typeName;
-            IfFailRet(MetadataHelpers::GetFQMDTypeNameByToken(typeDef, trMDImport, typeName));
-
-            allIfaceTypeNames.emplace(std::move(typeName));
-
-            MetadataEnumerations::ForEachInterfaceImpl(trMDImport, typeDef,
-                [&](mdInterfaceImpl ifaceImpl) -> HRESULT
-                {
-                    mdToken tkIface = mdTokenNil;
-                    if (FAILED(trMDImport->GetInterfaceImplProps(ifaceImpl, nullptr, &tkIface)))
-                    {
-                        return S_OK;
-                    }
-
-                    std::string ifaceTypeName;
-                    if (FAILED(MetadataHelpers::GetFQMDTypeNameByToken(tkIface, trMDImport, ifaceTypeName)))
-                    {
-                        return S_OK;
-                    }
-
-                    allIfaceTypeNames.emplace(std::move(ifaceTypeName));
-                    return S_OK;
-                });
-
-            ToRelease<ICorDebugType> trBaseType;
-            if (FAILED(trCurrentType->GetBase(&trBaseType)) || trBaseType == nullptr)
-            {
-                break;
-            }
-            trCurrentType = trBaseType.Detach();
-        }
-        return S_OK;
-    };
+    // Sorted "metadata" type names that the `this` parameter of an extension method can match.
+    std::vector<std::string> ifaceTypeNames;
 
     if (elemType == ELEMENT_TYPE_CLASS || elemType == ELEMENT_TYPE_VALUETYPE)
     {
-        IfFailRet(fillIfaceTypeNames());
+        IfFailRet(FillClassAndInterfaceNames(pInputType, ifaceTypeNames));
     }
     else if (elemType == ELEMENT_TYPE_SZARRAY)
     {
         // Note, arrays use a metadata type name check, not elemType.
         std::string typeName;
         IfFailRet(MetadataHelpers::GetFQMDTypeNameByICorType(pInputType, typeName));
-        allIfaceTypeNames.emplace(std::move(typeName));
+        AddTypeName(ifaceTypeNames, typeName);
 
         // Base Class Library collection interfaces for arrays.
         for (const char *ifaceName : {
@@ -193,7 +296,7 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
                     "System.Collections.IEnumerable"
                 })
         {
-            allIfaceTypeNames.emplace(ifaceName);
+            AddTypeName(ifaceTypeNames, ifaceName);
         }
     }
     else if (elemType == ELEMENT_TYPE_ARRAY)
@@ -201,7 +304,7 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
         // Note, arrays use a metadata type name check, not elemType.
         std::string typeName;
         IfFailRet(MetadataHelpers::GetFQMDTypeNameByICorType(pInputType, typeName));
-        allIfaceTypeNames.emplace(std::move(typeName));
+        AddTypeName(ifaceTypeNames, typeName);
 
         // Base Class Library collection interfaces for arrays.
         for (const char *ifaceName : {
@@ -210,7 +313,7 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
                     "System.Collections.IEnumerable"
                 })
         {
-            allIfaceTypeNames.emplace(ifaceName);
+            AddTypeName(ifaceTypeNames, ifaceName);
         }
     }
     else if (elemType == ELEMENT_TYPE_STRING)
@@ -223,27 +326,53 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
                     "System.Collections.IEnumerable"
                 })
         {
-            allIfaceTypeNames.emplace(ifaceName);
+            AddTypeName(ifaceTypeNames, ifaceName);
         }
     }
 
     const std::scoped_lock lock(GetExtensionMethodsMutex());
 
-    for (const auto &[modAddress, extensionMethods] : GetExtensionMethodsCache())
+    // Reused between methods: ParseMethodSig() clears them on entry, so the buffers stay
+    // allocated while only the methods that can match pay for the parsed data.
+    SigElementType returnElementType;
+    std::vector<SigElementType> argElementTypes;
+
+    for (const auto &cacheEntry : GetExtensionMethodsCache())
     {
+        const ModuleExtensionMethods &extensionMethods = cacheEntry.second;
+        IMetaDataImport *pMDImport = extensionMethods.trMDImport.GetPtr();
         ICorDebugModule *pModule = extensionMethods.trModule.GetPtr();
 
-        ToRelease<IMetaDataImport> trMDImport;
-        IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
-
-        for (const auto &methodDef : extensionMethods.methodDefs)
+        for (const ExtensionMethodInfo &method : extensionMethods.methods)
         {
+            // The `this` parameter was parsed on module load, so the methods that can't match
+            // are rejected here without a metadata call or a signature parse.
+            if (!IsThisParamMatch(method, elemType, ifaceTypeNames))
+            {
+                continue;
+            }
+
             PCCOR_SIGNATURE pSig = nullptr;
             ULONG cbSig = 0;
+            if (FAILED(pMDImport->GetMethodProps(method.methodDef, nullptr, nullptr, 0, nullptr, nullptr,
+                                                 &pSig, &cbSig, nullptr, nullptr)) ||
+                pSig == nullptr || cbSig == 0)
+            {
+                continue;
+            }
+
+            uint32_t methodGenParamCount = 0;
+            if (FAILED(ParseMethodSig(pMDImport, method.methodDef, pSig, pSig + cbSig, returnElementType,
+                                      argElementTypes, false, &methodGenParamCount)) ||
+                argElementTypes.empty())
+            {
+                continue;
+            }
+
             const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
             {
-                return trMDImport->GetMethodProps(methodDef, nullptr, buf, size, pNeeded,
-                                                  nullptr, &pSig, &cbSig, nullptr, nullptr);
+                return pMDImport->GetMethodProps(method.methodDef, nullptr, buf, size, pNeeded,
+                                                 nullptr, nullptr, nullptr, nullptr, nullptr);
             };
             std::string funcName;
             if (FAILED(MetadataName::ReadUtf8(readMethodName, funcName)))
@@ -251,39 +380,9 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
                 continue;
             }
 
-            SigElementType returnElementType;
-            std::vector<SigElementType> argElementTypes;
-            uint32_t methodGenParamCount = 0;
-            if (FAILED(ParseMethodSig(trMDImport, methodDef, pSig, pSig + cbSig, returnElementType,
-                                      argElementTypes, false, &methodGenParamCount)))
-            {
-                continue;
-            }
-
-            if (elemType == ELEMENT_TYPE_CLASS || elemType == ELEMENT_TYPE_VALUETYPE ||
-                elemType == ELEMENT_TYPE_SZARRAY || elemType == ELEMENT_TYPE_ARRAY)
-            {
-                if (allIfaceTypeNames.find(argElementTypes.at(0).metadataTypeName) == allIfaceTypeNames.cend())
-                {
-                    continue; // Type name didn't match, try the next method
-                }
-            }
-            else if (elemType == ELEMENT_TYPE_STRING)
-            {
-                if (elemType != argElementTypes.at(0).elemType &&
-                    allIfaceTypeNames.find(argElementTypes.at(0).metadataTypeName) == allIfaceTypeNames.cend())
-                {
-                    continue; // Type name didn't match, try the next method
-                }
-            }
-            else if (elemType != argElementTypes.at(0).elemType)
-            {
-                continue;
-            }
-
             const auto getFunction = [&](ICorDebugFunction **ppResultFunction) -> HRESULT
             {
-                return pModule->GetFunctionFromToken(methodDef, ppResultFunction);
+                return pModule->GetFunctionFromToken(method.methodDef, ppResultFunction);
             };
 
             // Pass `false` as isStatic - extension methods require `this` as their first parameter.
@@ -301,10 +400,7 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
 
 HRESULT ManagedCallbackLoadModule(ICorDebugModule *pModule)
 {
-    HRESULT hr = S_OK;
-    IfFailRet(FillModuleExtensionMethodsCache(pModule));
-
-    return S_OK;
+    return FillModuleExtensionMethodsCache(pModule);
 }
 
 HRESULT ManagedCallbackUnloadModule(ICorDebugModule *pModule)
@@ -313,10 +409,11 @@ HRESULT ManagedCallbackUnloadModule(ICorDebugModule *pModule)
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 
+    // The removed entry is destroyed after the lock is released, so COM references are not released under it.
+    ExtensionMethodsCache::node_type removedEntry;
     {
         const std::scoped_lock lock(GetExtensionMethodsMutex());
-
-        GetExtensionMethodsCache().erase(modAddress);
+        removedEntry = GetExtensionMethodsCache().extract(modAddress);
     }
 
     return S_OK;
@@ -325,8 +422,12 @@ HRESULT ManagedCallbackUnloadModule(ICorDebugModule *pModule)
 // Cleans up the Walkers internal state. See Cleanup() in evaluation.cpp.
 void WalkExtensionMethodsCleanup()
 {
-    const std::scoped_lock lock(GetExtensionMethodsMutex());
-    GetExtensionMethodsCache().clear();
+    // The removed entries are destroyed after the lock is released, so COM references are not released under it.
+    ExtensionMethodsCache removedEntries;
+    {
+        const std::scoped_lock lock(GetExtensionMethodsMutex());
+        GetExtensionMethodsCache().swap(removedEntries);
+    }
 }
 
 } // namespace dncdbg::Walkers
