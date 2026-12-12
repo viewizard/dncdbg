@@ -29,6 +29,9 @@ Upcoming changes compared to the previous version.
 - Changed `GetFrontStackEntryValue()` to append the identifiers after each import name in a reserved list instead of inserting them at the front.
 - Changed `ReplaceInternalNames()` to skip the substring scans when no internal-name markers are present.
 - Changed `CallCastOperator()` to accept `std::string_view` names and to compare method signatures before names.
+- Changed `Run()` to dispatch through a compile-time table of function pointers, removing hashing, allocations and dynamic initialization.
+- Changed `Run()` to skip copying the expression when it has no internal names.
+- Changed `Run()` to release each executed opcode immediately, reducing the peak memory of long expressions.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.

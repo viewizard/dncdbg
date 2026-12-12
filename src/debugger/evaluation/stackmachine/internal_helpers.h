@@ -94,6 +94,9 @@ HRESULT CallCastOperator(std::string_view opName, ICorDebugValue *pValue, ICorDe
 
 HRESULT GetRealValueWithType(ICorDebugValue *pValue, ICorDebugValue **ppResultValue, CorElementType *pElemType = nullptr);
 
+// Internal names start with `internalNameMarker` and must be replaced before the C# syntax analysis.
+inline constexpr char internalNameMarker = '$';
+
 void ReplaceInternalNames(std::string &expression, bool restore = false);
 
 } // namespace dncdbg::EvalStackMachine
