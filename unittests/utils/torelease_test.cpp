@@ -61,17 +61,17 @@ TEST(ToReleaseTypeTraitsTest, IsMoveOnlyAndNothrowMovable)
 
 TEST(ToReleaseTest, DefaultConstructedHoldsNull)
 {
-    ToRelease<FakeObject> holder;
-    EXPECT_EQ(holder.GetPtr(), nullptr);
-    EXPECT_EQ(static_cast<FakeObject *>(holder), nullptr);
+    ToRelease<FakeObject> trHolder;
+    EXPECT_EQ(trHolder.GetPtr(), nullptr);
+    EXPECT_EQ(static_cast<FakeObject *>(trHolder), nullptr);
 }
 
 TEST(ToReleaseTest, ExplicitConstructorStoresPointerWithoutRelease)
 {
     FakeObject object;
     {
-        ToRelease<FakeObject> holder(&object);
-        EXPECT_EQ(holder.GetPtr(), &object);
+        ToRelease<FakeObject> trHolder(&object);
+        EXPECT_EQ(trHolder.GetPtr(), &object);
         EXPECT_EQ(object.ReleaseCount(), 0U);
     }
     EXPECT_EQ(object.ReleaseCount(), 1U);
@@ -81,7 +81,7 @@ TEST(ToReleaseTest, DestructorOfEmptyHolderDoesNothing)
 {
     FakeObject object;
     {
-        ToRelease<FakeObject> holder;
+        ToRelease<FakeObject> trHolder;
     }
     EXPECT_EQ(object.ReleaseCount(), 0U);
 }
@@ -89,8 +89,8 @@ TEST(ToReleaseTest, DestructorOfEmptyHolderDoesNothing)
 TEST(ToReleaseTest, ConversionToPointerReturnsHeldPointer)
 {
     FakeObject object;
-    ToRelease<FakeObject> holder(&object);
-    FakeObject *const ptr = holder;
+    ToRelease<FakeObject> trHolder(&object);
+    FakeObject *const ptr = trHolder;
     EXPECT_EQ(ptr, &object);
 }
 
@@ -98,8 +98,8 @@ TEST(ToReleaseTest, ArrowOperatorAccessesHeldObject)
 {
     FakeObject object;
     object.SetValue(7);
-    ToRelease<FakeObject> holder(&object);
-    EXPECT_EQ(holder->Value(), 7);
+    ToRelease<FakeObject> trHolder(&object);
+    EXPECT_EQ(trHolder->Value(), 7);
 }
 
 TEST(ToReleaseTest, AssignPointerReleasesPreviousObject)
@@ -107,9 +107,9 @@ TEST(ToReleaseTest, AssignPointerReleasesPreviousObject)
     FakeObject first;
     FakeObject second;
     {
-        ToRelease<FakeObject> holder(&first);
-        holder = &second;
-        EXPECT_EQ(holder.GetPtr(), &second);
+        ToRelease<FakeObject> trHolder(&first);
+        trHolder = &second;
+        EXPECT_EQ(trHolder.GetPtr(), &second);
         EXPECT_EQ(first.ReleaseCount(), 1U);
         EXPECT_EQ(second.ReleaseCount(), 0U);
     }
@@ -121,9 +121,9 @@ TEST(ToReleaseTest, AssignPointerToEmptyHolderDoesNotRelease)
 {
     FakeObject object;
     {
-        ToRelease<FakeObject> holder;
-        holder = &object;
-        EXPECT_EQ(holder.GetPtr(), &object);
+        ToRelease<FakeObject> trHolder;
+        trHolder = &object;
+        EXPECT_EQ(trHolder.GetPtr(), &object);
         EXPECT_EQ(object.ReleaseCount(), 0U);
     }
     EXPECT_EQ(object.ReleaseCount(), 1U);
@@ -132,23 +132,23 @@ TEST(ToReleaseTest, AssignPointerToEmptyHolderDoesNotRelease)
 TEST(ToReleaseTest, AssignNullReleasesPreviousObject)
 {
     FakeObject object;
-    ToRelease<FakeObject> holder(&object);
-    holder = nullptr;
-    EXPECT_EQ(holder.GetPtr(), nullptr);
+    ToRelease<FakeObject> trHolder(&object);
+    trHolder = nullptr;
+    EXPECT_EQ(trHolder.GetPtr(), nullptr);
     EXPECT_EQ(object.ReleaseCount(), 1U);
 }
 
-// Assigning the pointer that is already held (for example, "holder = holder.GetPtr()") must keep the
-// reference: the holder still owns the object, so it must not be released.
+// Assigning the pointer that is already held (for example, "trHolder = trHolder.GetPtr()") must keep the
+// object alive: the holder still owns it, so it must not be released.
 TEST(ToReleaseTest, AssignSamePointerKeepsObjectAlive)
 {
     FakeObject object;
     {
-        ToRelease<FakeObject> holder(&object);
-        holder = holder.GetPtr();
-        EXPECT_EQ(holder.GetPtr(), &object);
+        ToRelease<FakeObject> trHolder(&object);
+        trHolder = trHolder.GetPtr();
+        EXPECT_EQ(trHolder.GetPtr(), &object);
         EXPECT_EQ(object.ReleaseCount(), 0U);
-        EXPECT_EQ(holder->Value(), 42);
+        EXPECT_EQ(trHolder->Value(), 42);
     }
     EXPECT_EQ(object.ReleaseCount(), 1U);
 }
@@ -157,11 +157,11 @@ TEST(ToReleaseTest, MoveConstructorTransfersOwnership)
 {
     FakeObject object;
     {
-        ToRelease<FakeObject> source(&object);
-        ToRelease<FakeObject> target(std::move(source));
-        EXPECT_EQ(target.GetPtr(), &object);
-        // The moved-from state is the contract under test, so the source is intentionally read here.
-        EXPECT_EQ(source.GetPtr(), nullptr); // NOLINT(clang-analyzer-cplusplus.Move)
+        ToRelease<FakeObject> trSource(&object);
+        ToRelease<FakeObject> trTarget(std::move(trSource));
+        EXPECT_EQ(trTarget.GetPtr(), &object);
+        // The moved-from state is the contract under test, so trSource is intentionally read here.
+        EXPECT_EQ(trSource.GetPtr(), nullptr); // NOLINT(clang-analyzer-cplusplus.Move)
         EXPECT_EQ(object.ReleaseCount(), 0U);
     }
     EXPECT_EQ(object.ReleaseCount(), 1U);
@@ -169,10 +169,10 @@ TEST(ToReleaseTest, MoveConstructorTransfersOwnership)
 
 TEST(ToReleaseTest, MoveConstructorFromEmptyCreatesEmpty)
 {
-    ToRelease<FakeObject> source;
-    ToRelease<FakeObject> target(std::move(source));
-    EXPECT_EQ(target.GetPtr(), nullptr);
-    EXPECT_EQ(source.GetPtr(), nullptr); // NOLINT(clang-analyzer-cplusplus.Move)
+    ToRelease<FakeObject> trSource;
+    ToRelease<FakeObject> trTarget(std::move(trSource));
+    EXPECT_EQ(trTarget.GetPtr(), nullptr);
+    EXPECT_EQ(trSource.GetPtr(), nullptr); // NOLINT(clang-analyzer-cplusplus.Move)
 }
 
 TEST(ToReleaseTest, MoveAssignmentReleasesPreviousAndTakesNew)
@@ -180,11 +180,11 @@ TEST(ToReleaseTest, MoveAssignmentReleasesPreviousAndTakesNew)
     FakeObject first;
     FakeObject second;
     {
-        ToRelease<FakeObject> target(&first);
-        ToRelease<FakeObject> source(&second);
-        target = std::move(source);
-        EXPECT_EQ(target.GetPtr(), &second);
-        EXPECT_EQ(source.GetPtr(), nullptr); // NOLINT(clang-analyzer-cplusplus.Move)
+        ToRelease<FakeObject> trTarget(&first);
+        ToRelease<FakeObject> trSource(&second);
+        trTarget = std::move(trSource);
+        EXPECT_EQ(trTarget.GetPtr(), &second);
+        EXPECT_EQ(trSource.GetPtr(), nullptr); // NOLINT(clang-analyzer-cplusplus.Move)
         EXPECT_EQ(first.ReleaseCount(), 1U);
         EXPECT_EQ(second.ReleaseCount(), 0U);
     }
@@ -195,21 +195,21 @@ TEST(ToReleaseTest, MoveAssignmentReleasesPreviousAndTakesNew)
 TEST(ToReleaseTest, MoveAssignmentFromEmptyReleasesTarget)
 {
     FakeObject object;
-    ToRelease<FakeObject> target(&object);
-    ToRelease<FakeObject> source;
-    target = std::move(source);
-    EXPECT_EQ(target.GetPtr(), nullptr);
+    ToRelease<FakeObject> trTarget(&object);
+    ToRelease<FakeObject> trSource;
+    trTarget = std::move(trSource);
+    EXPECT_EQ(trTarget.GetPtr(), nullptr);
     EXPECT_EQ(object.ReleaseCount(), 1U);
 }
 
 TEST(ToReleaseTest, MoveAssignmentToEmptyTargetDoesNotRelease)
 {
     FakeObject object;
-    ToRelease<FakeObject> target;
+    ToRelease<FakeObject> trTarget;
     {
-        ToRelease<FakeObject> source(&object);
-        target = std::move(source);
-        EXPECT_EQ(target.GetPtr(), &object);
+        ToRelease<FakeObject> trSource(&object);
+        trTarget = std::move(trSource);
+        EXPECT_EQ(trTarget.GetPtr(), &object);
         EXPECT_EQ(object.ReleaseCount(), 0U);
     }
     EXPECT_EQ(object.ReleaseCount(), 0U);
@@ -220,30 +220,30 @@ TEST(ToReleaseTest, SelfMoveAssignmentKeepsObjectAlive)
 {
     FakeObject object;
     {
-        ToRelease<FakeObject> holder(&object);
-        // A reference is used so that the self-move is not reported as a compile-time error.
-        ToRelease<FakeObject> &alias = holder;
-        holder = std::move(alias);
-        EXPECT_EQ(holder.GetPtr(), &object);
+        ToRelease<FakeObject> trHolder(&object);
+        // A reference is used so that the self-move is not reported as a compiler warning.
+        ToRelease<FakeObject> &alias = trHolder;
+        trHolder = std::move(alias);
+        EXPECT_EQ(trHolder.GetPtr(), &object);
         EXPECT_EQ(object.ReleaseCount(), 0U);
-        EXPECT_EQ(holder->Value(), 42);
+        EXPECT_EQ(trHolder->Value(), 42);
     }
     EXPECT_EQ(object.ReleaseCount(), 1U);
 }
 
 TEST(ToReleaseTest, SelfMoveAssignmentOfEmptyStaysEmpty)
 {
-    ToRelease<FakeObject> holder;
-    ToRelease<FakeObject> &alias = holder;
-    holder = std::move(alias);
-    EXPECT_EQ(holder.GetPtr(), nullptr);
+    ToRelease<FakeObject> trHolder;
+    ToRelease<FakeObject> &alias = trHolder;
+    trHolder = std::move(alias);
+    EXPECT_EQ(trHolder.GetPtr(), nullptr);
 }
 
 TEST(ToReleaseTest, GetPtrReturnsHeldPointer)
 {
     FakeObject object;
-    ToRelease<FakeObject> holder(&object);
-    EXPECT_EQ(holder.GetPtr(), &object);
+    ToRelease<FakeObject> trHolder(&object);
+    EXPECT_EQ(trHolder.GetPtr(), &object);
 }
 
 TEST(ToReleaseTest, DetachReturnsPointerWithoutRelease)
@@ -251,9 +251,9 @@ TEST(ToReleaseTest, DetachReturnsPointerWithoutRelease)
     FakeObject object;
     FakeObject *detached = nullptr;
     {
-        ToRelease<FakeObject> holder(&object);
-        detached = holder.Detach();
-        EXPECT_EQ(holder.GetPtr(), nullptr);
+        ToRelease<FakeObject> trHolder(&object);
+        detached = trHolder.Detach();
+        EXPECT_EQ(trHolder.GetPtr(), nullptr);
     }
     EXPECT_EQ(detached, &object);
     EXPECT_EQ(object.ReleaseCount(), 0U);
@@ -261,60 +261,60 @@ TEST(ToReleaseTest, DetachReturnsPointerWithoutRelease)
 
 TEST(ToReleaseTest, DetachOnEmptyReturnsNull)
 {
-    ToRelease<FakeObject> holder;
-    EXPECT_EQ(holder.Detach(), nullptr);
+    ToRelease<FakeObject> trHolder;
+    EXPECT_EQ(trHolder.Detach(), nullptr);
 }
 
 TEST(ToReleaseTest, FreeReleasesObjectAndClearsHolder)
 {
     FakeObject object;
-    ToRelease<FakeObject> holder(&object);
-    holder.Free();
-    EXPECT_EQ(holder.GetPtr(), nullptr);
+    ToRelease<FakeObject> trHolder(&object);
+    trHolder.Free();
+    EXPECT_EQ(trHolder.GetPtr(), nullptr);
     EXPECT_EQ(object.ReleaseCount(), 1U);
 }
 
 TEST(ToReleaseTest, FreeTwiceReleasesOnlyOnce)
 {
     FakeObject object;
-    ToRelease<FakeObject> holder(&object);
-    holder.Free();
-    holder.Free();
+    ToRelease<FakeObject> trHolder(&object);
+    trHolder.Free();
+    trHolder.Free();
     EXPECT_EQ(object.ReleaseCount(), 1U);
 }
 
 TEST(ToReleaseTest, FreeOnEmptyDoesNothing)
 {
-    ToRelease<FakeObject> holder;
-    holder.Free();
-    EXPECT_EQ(holder.GetPtr(), nullptr);
+    ToRelease<FakeObject> trHolder;
+    trHolder.Free();
+    EXPECT_EQ(trHolder.GetPtr(), nullptr);
 }
 
 TEST(ToReleaseTest, GetRefWritesIntoEmptyHolder)
 {
     FakeObject object;
-    ToRelease<FakeObject> holder;
-    *holder.GetRef() = &object;
-    EXPECT_EQ(holder.GetPtr(), &object);
+    ToRelease<FakeObject> trHolder;
+    *trHolder.GetRef() = &object;
+    EXPECT_EQ(trHolder.GetPtr(), &object);
     EXPECT_EQ(object.ReleaseCount(), 0U);
 }
 
 TEST(ToReleaseTest, GetRefReturnsAddressOfHeldStorage)
 {
     FakeObject object;
-    ToRelease<FakeObject> holder(&object);
+    ToRelease<FakeObject> trHolder(&object);
     // GetRef() has no assertion, so it is valid on a holder that already contains an object.
-    EXPECT_EQ(*holder.GetRef(), &object);
+    EXPECT_EQ(*trHolder.GetRef(), &object);
 }
 
 TEST(ToReleaseTest, AddressOfOnEmptyHolderWritesIntoHolder)
 {
     FakeObject object;
-    ToRelease<FakeObject> holder;
-    FakeObject **storage = &holder;
+    ToRelease<FakeObject> trHolder;
+    FakeObject **storage = &trHolder;
     EXPECT_EQ(*storage, nullptr);
     *storage = &object;
-    EXPECT_EQ(holder.GetPtr(), &object);
+    EXPECT_EQ(trHolder.GetPtr(), &object);
     EXPECT_EQ(object.ReleaseCount(), 0U);
 }
 
@@ -324,15 +324,15 @@ TEST(ToReleaseTest, AddressOfOnEmptyHolderWritesIntoHolder)
 
 TEST(ToReleaseDeathTest, ArrowOperatorOnEmptyHolderAsserts)
 {
-    ToRelease<FakeObject> holder;
-    EXPECT_DEATH(static_cast<void>(holder->Value()), "");
+    ToRelease<FakeObject> trHolder;
+    EXPECT_DEATH(static_cast<void>(trHolder->Value()), "");
 }
 
 TEST(ToReleaseDeathTest, AddressOfOnHoldingObjectAsserts)
 {
     FakeObject object;
-    ToRelease<FakeObject> holder(&object);
-    EXPECT_DEATH(static_cast<void>(&holder), "");
+    ToRelease<FakeObject> trHolder(&object);
+    EXPECT_DEATH(static_cast<void>(&trHolder), "");
 }
 
 #endif // !defined(NDEBUG) && !defined(_WIN32)

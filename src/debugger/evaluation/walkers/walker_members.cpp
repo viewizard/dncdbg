@@ -947,8 +947,8 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
                             }
                             IfFailRet(staticFieldsInitializationStatus);
 
-                            ToRelease<ICorDebugValue> resultValue;
-                            hr = trType->GetStaticFieldValue(fieldDef, trFrame, &resultValue);
+                            ToRelease<ICorDebugValue> trResultValue;
+                            hr = trType->GetStaticFieldValue(fieldDef, trFrame, &trResultValue);
                             if (hr == CORDBG_E_STATIC_VAR_NOT_AVAILABLE)
                             {
                                 SigElementType sigElementType;
@@ -963,7 +963,7 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
                             }
                             IfFailRet(hr);
 
-                            IfFailRet(RecreateAsPrimitiveValue(pThread, resultValue, ppResultValue));
+                            IfFailRet(RecreateAsPrimitiveValue(pThread, trResultValue, ppResultValue));
                         }
                         else
                         {
@@ -1340,8 +1340,8 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
                             }
                             IfFailRet(staticFieldsInitializationStatus);
 
-                            ToRelease<ICorDebugValue> resultValue;
-                            hr = trType->GetStaticFieldValue(fieldDef, trFrame, &resultValue);
+                            ToRelease<ICorDebugValue> trResultValue;
+                            hr = trType->GetStaticFieldValue(fieldDef, trFrame, &trResultValue);
                             if (hr == CORDBG_E_STATIC_VAR_NOT_AVAILABLE)
                             {
                                 SigElementType sigElementType;
@@ -1356,7 +1356,7 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
                             }
                             IfFailRet(hr);
 
-                            IfFailRet(RecreateAsPrimitiveValue(pThread, resultValue, ppResultValue));
+                            IfFailRet(RecreateAsPrimitiveValue(pThread, trResultValue, ppResultValue));
                         }
 
                         return S_OK;
