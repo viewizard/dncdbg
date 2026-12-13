@@ -15,10 +15,9 @@ Upcoming changes compared to the previous version.
 - Changed the `TypeProxy` helpers to use a single cache and reusable buffers, removing per-type lookups and allocations.
 - Changed `GetNullableValue()` to stop the field walk once both fields are found, removing a metadata call and allocation.
 - Changed `IsEnumeration()` to reject element types other than class and value types before any debugger or metadata calls.
-- Changed binary operator evaluation to dispatch through a `switch` and build errors without `std::ostringstream`, removing allocations.
+- Changed binary and unary operator evaluation to dispatch through a `switch`, build errors without `std::ostringstream`, and store unary results in place, removing allocations.
 - Changed `ImplicitCast()` and `ForceCastToUint()` to skip redundant debugger reads and the primitive type hash set lookup.
 - Changed `IsPrimitiveType()` to use a `switch`, and `GetPrimitiveData()` and `CreateICorValue()` to skip unneeded lookups and debugger calls.
-- Changed unary operator evaluation to dispatch through a `switch`, build error messages without `std::ostringstream`, and store results in place.
 - Changed element access evaluation to fill array indexes in place instead of by quadratic insertion.
 - Changed method invocation evaluation to avoid heap allocations when boxing small values and fetch imports on demand.
 - Changed object creation evaluation to fetch generic type arguments in one enumeration call and to avoid temporary error strings.
@@ -27,25 +26,24 @@ Upcoming changes compared to the previous version.
 - Changed string concatenation and coalesce evaluation to reuse buffers and stack entries, avoiding temporary allocations.
 - Changed `BinaryOperator()` to read string operands only for `+`, `==` and `!=`, skipping debugger reads for other operators.
 - Changed `GetFrontStackEntryValue()` to append the identifiers after each import name in a reserved list instead of inserting them at the front.
-- Changed `ReplaceInternalNames()` to skip the substring scans when no internal-name markers are present.
+- Changed `ReplaceInternalNames()` and `Run()` to skip the substring scans and expression copies when no internal names are present.
 - Changed `CallCastOperator()` to accept `std::string_view` names and to compare method signatures before names.
 - Changed `Run()` to dispatch through a compile-time table of function pointers, removing hashing, allocations and dynamic initialization.
-- Changed `Run()` to skip copying the expression when it has no internal names.
 - Changed `Run()` to release each executed opcode immediately, reducing the peak memory of long expressions.
 - Changed `CopyValue()` to copy values up to 16 bytes through a stack buffer, removing a heap allocation for each such copy.
-- Changed `EvaluateExpression()` to collect property setter data only when the caller needs it, avoiding setter lookups and allocations.
-- Changed `EvaluateExpression()` to move the real display type name to the caller instead of copying it.
+- Changed `EvaluateExpression()` to collect property setter data only when the caller needs it and to move the real display type name to the caller, avoiding setter lookups, allocations and copies.
 - Changed extension method type name matching to use a sorted vector instead of `std::unordered_set`, removing node allocations and hashing.
 - Changed `WalkExtensionMethods()` to parse the `this` parameter of extension methods at module load, skipping non-matching methods without a signature parse.
 - Changed `WalkGeneratedClassFields()` to read field names with a stack buffer in one metadata call.
 - Changed `WalkGeneratedClassFields()` to enumerate display class fields in batches, removing per-frame field vector allocations.
-- Changed `WalkGeneratedClassFields()` to classify synthesized names first, skipping generated-name scans for normal fields.
-- Changed `WalkIndexers()` to reuse signature buffers across properties and base types, removing per-property vector allocations.
-- Changed `WalkMembers()` and `WalkStaticMembers()` to use `std::deque` walk queues, removing per-element node allocations.
+- Changed `WalkGeneratedClassFields()` and `WalkStackVars()` to classify synthesized names first, skipping generated-name scans for normal fields and locals.
+- Changed `WalkIndexers()` and `WalkMethods()` to reuse signature buffers across properties, methods and base types, removing per-member vector allocations.
+- Changed `WalkMembers()` and `WalkStaticMembers()` to use `std::deque` walk queues and check browsable attributes after cheaper filters, removing per-element node allocations and skipping filtered members' lookups.
 - Changed `WalkMembers()` to resolve metadata type names only for value types, skipping lookups for classes and arrays.
-- Changed `WalkMembers()` and `WalkStaticMembers()` to check browsable attributes after cheaper filters, skipping filtered members' lookups.
-- Changed `WalkMethods()` to reuse signature buffers across base types and methods, removing per-method allocations.
 - Changed `WalkMethods()` to convert ASCII method names in place, removing heap allocations for long method names.
+- Changed `WalkStackVars()` to read names with a stack buffer and convert ASCII names in place, removing allocations.
+- Changed `WalkStackVars()` to parse the method signature at most once for unavailable arguments, including after a failed parse, removing repeated parsing and allocations.
+- Changed `WalkStackVars()` to reserve its used-name set and release value enumerators early, reducing allocations and memory.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
@@ -56,44 +54,36 @@ Upcoming changes compared to the previous version.
 - Fixed Windows standard handles not being restored after a child process is launched.
 - Fixed `DLClose()` reporting success instead of failure when `dlclose()` fails on macOS and Linux.
 - Fixed Linux `DownloadSource()` accepting URLs without a host (e.g. `http:///path`).
-- Fixed Windows `DownloadSource()` not reporting malformed UTF-8 URLs.
-- Fixed Windows `DownloadSource()` ignoring `DNCDBG_HTTP_REQUEST_TIMEOUT`.
-- Fixed macOS and Linux Diagnostic IPC I/O timeouts not taking effect.
-- Fixed macOS and Linux Diagnostic IPC writes raising `SIGPIPE` on a closed connection.
+- Fixed Windows `DownloadSource()` not reporting malformed UTF-8 URLs and ignoring `DNCDBG_HTTP_REQUEST_TIMEOUT`.
+- Fixed macOS and Linux Diagnostic IPC I/O timeouts not taking effect and writes raising `SIGPIPE` on a closed connection.
 - Fixed macOS and Linux Diagnostic IPC accepting socket names with a leading zero in the PID.
 - Fixed Diagnostic IPC `ResumeRuntime()` reporting success for an error response with a non-failure HRESULT.
 - Fixed expression evaluation throwing `std::out_of_range` on an empty identifier list: `ResolveIdentifiers()` now fails with `E_INVALIDARG`.
 - Fixed data races on the `EvalWaiter` evaluation cancel and cross-thread dependency flags by making them atomic.
-- Fixed a null `ICorDebugThreadEnum` dereference crash in `EvalWaiter` when `EnumerateThreads()` fails.
-- Fixed a completed evaluation result being discarded when the process exits before the waiter takes it.
+- Fixed a null `ICorDebugThreadEnum` dereference crash in `EvalWaiter` when `EnumerateThreads()` fails, and a completed evaluation result being discarded when the process exits before the waiter takes it.
 - Fixed the evaluated method signature starting with a stray `", "` when a parameter's metadata lookup fails.
 - Fixed `FindThisProxyFieldValue()` silently ignoring a field name metadata read failure.
-- Fixed `SystemTypes::ManagedCallbackLoadModule()` duplicating cached classes when the CoreLib load callback repeats.
-- Fixed `SystemTypes::GetClass()` reporting `CORDBG_E_CLASS_NOT_LOADED` instead of `E_INVALIDARG` for an invalid system type.
+- Fixed `SystemTypes::ManagedCallbackLoadModule()` duplicating cached classes when the CoreLib load callback repeats, and `SystemTypes::GetClass()` reporting `CORDBG_E_CLASS_NOT_LOADED` instead of `E_INVALIDARG` for an invalid system type.
 - Fixed `TypeProxy` constructor detection using an empty type name when the proxy target class name lookup fails.
-- Fixed `TypeProxy::GetDebuggerTypeProxyValue()` throwing `std::out_of_range` when a type's module has been unloaded.
+- Fixed `std::out_of_range` being thrown by `TypeProxy::GetDebuggerTypeProxyValue()` when a type's module has been unloaded, and by `WalkExtensionMethods()` for an extension method without parameters.
 - Fixed `DereferenceAndUnboxValue()` and `IsEnumeration()` dereferencing a null debugger interface when the debugger reports success without a value.
 - Fixed `GetNullableValue()` reading the metadata of a different value than the one its fields are read from.
 - Fixed binary integer `/` and `%` crashing the debugger on division by zero or `int.MinValue / -1`.
-- Fixed undefined behavior from signed integer overflow and negative shifts in binary operators, now matching C# unchecked semantics.
-- Fixed undefined behavior when unary `-` is applied to `int.MinValue` or `long.MinValue`.
-- Fixed implementation-defined integer conversions in binary operator shifts (`<<`, `>>` and `>>>`) that could give compiler-dependent results.
+- Fixed undefined and implementation-defined behavior in binary operators (signed overflow, negative shifts and shift conversions) and in unary `-` applied to `int.MinValue` or `long.MinValue`, now matching C# unchecked semantics.
 - Fixed integer literal typing to follow C# suffix rules for values above `int.MaxValue`, `uint.MaxValue` and `long.MaxValue`.
 - Fixed Windows `GetExeAbsPath()` truncating executable paths longer than 1024 characters.
 - Fixed macOS `GetExePathImpl()` returning a relative or symbolic-link executable path instead of the canonical absolute path.
-- Fixed `GetTempDir()` creating temporary files in the working directory when `TMPDIR` is empty.
-- Fixed Windows `GetTempDir()` reading past its buffer for temporary directory paths longer than `MAX_PATH`.
+- Fixed `GetTempDir()` creating temporary files in the working directory when `TMPDIR` is empty on Unix, and reading past its buffer for paths longer than `MAX_PATH` on Windows.
 - Fixed `GetParentPath()` returning the wrong parent for paths with several trailing separators.
 - Fixed `RemoveExtension()` stripping extensions from directory names and from hidden file names such as `.bashrc`.
 - Fixed `CreateICorValue()` creating a debugger value with an invalid element type for an uninitialized primitive value in release builds.
 - Fixed `BinaryOperator()` treating a failed primitive operand read as an empty string.
 - Fixed `CallBinaryOperator()` using a freed implicit cast operand after a failed overload call.
-- Fixed `WalkExtensionMethods()` throwing `std::out_of_range` for an extension method without parameters.
 - Fixed `ManagedCallbackLoadModule()` leaking a module reference when the load callback repeats for the same module.
 - Fixed `WalkGeneratedClassFields()` duplicating hoisted locals by checking used names with the parsed local name instead of the raw field name.
-- Fixed `WalkIndexers()` resolving inherited indexer generic parameters against the derived type's arguments instead of the base type's.
+- Fixed `WalkIndexers()` and `WalkMethods()` resolving inherited generic parameters against the derived type's arguments instead of the base type's.
 - Fixed `InitializeStaticFields()` marking a type as initialized when its static constructor lookup fails.
-- Fixed `WalkMethods()` resolving inherited method generic parameters against the derived type's arguments instead of the base type's.
+- Fixed `WalkStackVars()` reusing a possibly neutered frame, dereferencing a null IL frame when the frame query fails, and failing the whole locals list when a display class local's value is unavailable.
 
 <br>
 <br>

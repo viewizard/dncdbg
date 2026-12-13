@@ -11,12 +11,12 @@
 #include "debuginfo/debuginfo.h"
 #include "metadata/enumerations.h"
 #include "metadata/helpers.h"
+#include "metadata/metadataname.h"
 #include "metadata/sigparse.h"
 #include "utils/hresult.h"
 #include "utils/torelease.h"
-#include "utils/utf.h"
+#include <cstddef>
 #include <cstdint>
-#include <unordered_set>
 #include <vector>
 
 namespace dncdbg::Walkers
@@ -38,31 +38,35 @@ HRESULT WalkPrimaryConstructorParameterFields(IMetaDataImport *pMDImport, ICorDe
         return S_OK;
     }
 
+    // Reused for every field, so the walk does not allocate name buffers per field.
+    WSTRING fieldName;
+    WSTRING parameterName;
+    std::string parameterNameUtf8;
+
     return MetadataEnumerations::ForEachField(pMDImport, typeDef, [&](mdFieldDef fieldDef) -> HRESULT
     {
-        ULONG nameLen = 0;
-        IfFailRet(pMDImport->GetFieldProps(fieldDef, nullptr, nullptr, 0, &nameLen,
-                                            nullptr, nullptr, nullptr, nullptr, nullptr, nullptr));
-
-        WSTRING mdName(nameLen, '\0');
         DWORD fieldAttr = 0;
-        if (FAILED(pMDImport->GetFieldProps(fieldDef, nullptr, mdName.data(), nameLen, nullptr,
-                                            &fieldAttr, nullptr, nullptr, nullptr, nullptr, nullptr)) ||
-            (fieldAttr & fdStatic) != 0 ||
-            (fieldAttr & fdLiteral) != 0)
+        // Read the field name and attributes together. The common case needs a single metadata call and no
+        // heap allocation, since MetadataName::ReadWString() reads typical names into a stack buffer.
+        const auto readFieldName = [&](WCHAR *pName, ULONG nameSize, ULONG *pNameNeeded) -> HRESULT
+        {
+            return pMDImport->GetFieldProps(fieldDef, nullptr, pName, nameSize, pNameNeeded,
+                                            &fieldAttr, nullptr, nullptr, nullptr, nullptr, nullptr);
+        };
+        if (FAILED(MetadataName::ReadWString(readFieldName, fieldName)))
         {
             return S_OK; // Return success to continue walking.
         }
-        // Remove null terminator that was included in the length
-        if (!mdName.empty() && mdName.back() == '\0')
+        if ((fieldAttr & (fdStatic | fdLiteral)) != 0)
         {
-            mdName.pop_back();
+            return S_OK; // Return success to continue walking.
         }
 
-        WSTRING wParameterName;
-        if (MetadataHelpers::GetLocalOrFieldNameKind(mdName) != MetadataHelpers::GeneratedNameKind::PrimaryConstructorParameterField ||
-            FAILED(MetadataHelpers::TryParseGeneratedName(mdName, wParameterName)) ||
-            usedNames.find(wParameterName) != usedNames.cend())
+        // The cheap synthesized-name check first skips the generated-name kind scan for normal fields.
+        if (!MetadataHelpers::IsSynthesizedLocalName(fieldName) ||
+            MetadataHelpers::GetLocalOrFieldNameKind(fieldName) != MetadataHelpers::GeneratedNameKind::PrimaryConstructorParameterField ||
+            FAILED(MetadataHelpers::TryParseGeneratedName(fieldName, parameterName)) ||
+            usedNames.find(parameterName) != usedNames.cend())
         {
             return S_OK; // Return success to continue walking.
         }
@@ -77,12 +81,13 @@ HRESULT WalkPrimaryConstructorParameterFields(IMetaDataImport *pMDImport, ICorDe
             return S_OK;
         };
 
-        IfFailRet(cb(to_utf8(wParameterName.c_str()), getValue));
+        AssignUtf8Name(parameterName, parameterNameUtf8);
+        IfFailRet(cb(parameterNameUtf8, getValue));
         if (hr == S_CAN_EXIT)
         {
             return S_CAN_EXIT; // Fast exit from the loop.
         }
-        usedNames.insert(wParameterName);
+        usedNames.insert(parameterName);
 
         return S_OK;
     });
@@ -124,16 +129,21 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
         return E_FAIL;
     }
 
-    ToRelease<ICorDebugValueEnum> trLocalsEnum;
-    IfFailRet(trILFrame->EnumerateLocalVariables(&trLocalsEnum));
-
+    // The enumerators are only needed for the counts, so they are released before the walk,
+    // which also avoids holding debugger references during it.
     ULONG cLocals = 0;
-    IfFailRet(trLocalsEnum->GetCount(&cLocals));
+    {
+        ToRelease<ICorDebugValueEnum> trLocalsEnum;
+        IfFailRet(trILFrame->EnumerateLocalVariables(&trLocalsEnum));
+        IfFailRet(trLocalsEnum->GetCount(&cLocals));
+    }
 
     ULONG cArguments = 0;
-    ToRelease<ICorDebugValueEnum> trArgumentEnum;
-    IfFailRet(trILFrame->EnumerateArguments(&trArgumentEnum));
-    IfFailRet(trArgumentEnum->GetCount(&cArguments));
+    {
+        ToRelease<ICorDebugValueEnum> trArgumentEnum;
+        IfFailRet(trILFrame->EnumerateArguments(&trArgumentEnum));
+        IfFailRet(trArgumentEnum->GetCount(&cArguments));
+    }
 
     // Note, we use the same order as vsdbg:
     // 1. "this" (real, or the "this" proxy field for async methods and lambdas).
@@ -141,21 +151,20 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
     // 3. "real" local variables.
     // 4. async/lambda object fields.
 
-    ULONG szMethodLen = 0;
-    IfFailRet(trMDImport->GetMethodProps(methodDef, nullptr, nullptr, 0, &szMethodLen,
-                                         nullptr, nullptr, nullptr, nullptr, nullptr));
-
     DWORD methodAttr = 0;
-    WSTRING szMethod(szMethodLen, '\0');
     PCCOR_SIGNATURE pSig = nullptr;
     ULONG cbSig = 0;
-    IfFailRet(trMDImport->GetMethodProps(methodDef, nullptr, szMethod.data(), szMethodLen, nullptr,
-                                         &methodAttr, &pSig, &cbSig, nullptr, nullptr));
-    // Remove null terminator that was included in the length
-    if (!szMethod.empty() && szMethod.back() == '\0')
+    WSTRING methodName;
+    // Read the method name, attributes and signature together. The common case needs a single metadata
+    // call and no heap allocation, since MetadataName::ReadWString() reads typical names into a stack buffer.
+    const auto readMethodName = [&](WCHAR *pName, ULONG nameSize, ULONG *pNameNeeded) -> HRESULT
     {
-        szMethod.pop_back();
-    }
+        return trMDImport->GetMethodProps(methodDef, nullptr, pName, nameSize, pNameNeeded,
+                                          &methodAttr, &pSig, &cbSig, nullptr, nullptr);
+    };
+    IfFailRet(MetadataName::ReadWString(readMethodName, methodName));
+
+    const bool isStatic = (methodAttr & mdStatic) != 0;
 
     MetadataHelpers::GeneratedCodeKind generatedCodeKind = MetadataHelpers::GeneratedCodeKind::Normal;
     ToRelease<ICorDebugValue> trCurrentThis; // Current "this". Note, for an async method or lambda this is a special object (not the user's "this").
@@ -163,13 +172,13 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
     ToRelease<ICorDebugClass> trUserThisClass;
     mdTypeDef userThisTypeDef = mdTypeDefNil;
     // In case of a static method, this is definitely not an async/lambda case.
-    if ((methodAttr & mdStatic) == 0)
+    if (!isStatic)
     {
         ToRelease<ICorDebugClass> trClass;
         IfFailRet(trFunction->GetClass(&trClass));
         mdTypeDef typeDef = mdTypeDefNil;
         IfFailRet(trClass->GetToken(&typeDef));
-        IfFailRet(MetadataHelpers::GetGeneratedCodeKind(trMDImport, szMethod, typeDef, generatedCodeKind));
+        IfFailRet(MetadataHelpers::GetGeneratedCodeKind(trMDImport, methodName, typeDef, generatedCodeKind));
         hr = trILFrame->GetArgument(0, &trCurrentThis);
         if (hr == CORDBG_E_IL_VAR_NOT_AVAILABLE)
         {
@@ -241,38 +250,48 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
     // Note, usedNames is not used by the 'this' related code above, since it has "find first and return" logic.
     // At the same time, all code below ignores the 'this' argument/field check.
     std::unordered_set<WSTRING> usedNames;
+    // Reserve space for the arguments and locals, so the set does not rehash while they are walked.
+    usedNames.reserve(static_cast<std::size_t>(cArguments) + static_cast<std::size_t>(cLocals));
 
-    for (ULONG i = (methodAttr & mdStatic) == 0 ? 1 : 0; i < cArguments; i++)
+    // Reused for every variable, so the walk does not allocate name buffers per variable.
+    WSTRING variableName;
+    std::string variableNameUtf8;
+    // The method signature is parsed lazily, at most once, when the debugger reports an optimized-away argument.
+    bool signatureParseAttempted = false;
+    bool signatureParsed = false;
+    SigElementType returnElementType;
+    std::vector<SigElementType> argElementTypes;
+
+    for (ULONG i = isStatic ? 0 : 1; i < cArguments; i++)
     {
         // https://docs.microsoft.com/en-us/dotnet/framework/unmanaged-api/metadata/imetadataimport-getparamformethodindex-method
         // The ordinal position in the parameter list where the requested parameter occurs. Parameters are numbered starting from one, with the method's return value in position zero.
         // Note, IMetaDataImport::GetParamForMethodIndex() doesn't include "this", but ICorDebugILFrame::GetArgument() does. This is why we have different logic here.
-        ULONG paramNameLen = 0;
         mdParamDef paramDef = mdParamDefNil;
-        const ULONG idx = ((methodAttr & mdStatic) == 0) ? i : (i + 1);
-        if (FAILED(trMDImport->GetParamForMethodIndex(methodDef, idx, &paramDef)) ||
-            FAILED(trMDImport->GetParamProps(paramDef, nullptr, nullptr, nullptr, 0, &paramNameLen,
-                                             nullptr, nullptr, nullptr, nullptr)))
+        const ULONG idx = isStatic ? (i + 1) : i;
+        if (FAILED(trMDImport->GetParamForMethodIndex(methodDef, idx, &paramDef)))
         {
             continue;
         }
 
-        WSTRING wParamName(paramNameLen, '\0');
-        if (FAILED(trMDImport->GetParamProps(paramDef, nullptr, nullptr, wParamName.data(), paramNameLen,
-                                             nullptr, nullptr, nullptr, nullptr, nullptr)))
+        // Read the parameter name in one metadata call; typical names fit into a stack buffer.
+        const auto readParamName = [&](WCHAR *pName, ULONG nameSize, ULONG *pNameNeeded) -> HRESULT
+        {
+            return trMDImport->GetParamProps(paramDef, nullptr, nullptr, pName, nameSize, pNameNeeded,
+                                             nullptr, nullptr, nullptr, nullptr);
+        };
+        if (FAILED(MetadataName::ReadWString(readParamName, variableName)))
         {
             continue;
-        }
-        // Remove null terminator that was included in the length
-        if (!wParamName.empty() && wParamName.back() == '\0')
-        {
-            wParamName.pop_back();
         }
 
         const auto getValue = [&](ICorDebugValue **ppResultValue, std::string *pFallbackTypeName) -> HRESULT
         {
-            if (trFrame == nullptr) // Force trFrame/trILFrame update.
+            if (trFrame == nullptr || trILFrame == nullptr) // Force trFrame/trILFrame update.
             {
+                // Release both, since trFrame could be non-null when the previous ICorDebugILFrame query failed.
+                trFrame.Free();
+                trILFrame.Free();
                 IfFailRet(GetFrameAt(pThread, frameLevel, &trFrame));
                 if (trFrame == nullptr)
                 {
@@ -284,11 +303,17 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
             hr = trILFrame->GetArgument(i, ppResultValue);
             if (hr == CORDBG_E_IL_VAR_NOT_AVAILABLE && pFallbackTypeName != nullptr)
             {
-                SigElementType returnElementType;
-                std::vector<SigElementType> argElementTypes;
-                if (SUCCEEDED(ParseMethodSig(trMDImport, methodDef, pSig, pSig + cbSig, returnElementType, argElementTypes, true)))
+                // Parse the signature at most once for the method, reusing the buffers across arguments.
+                // Note, a parse failure is not fatal: the fallback type name is best-effort only.
+                if (!signatureParseAttempted)
                 {
-                    const ULONG index = ((methodAttr & mdStatic) == 0) ? (i - 1) : i;
+                    signatureParseAttempted = true;
+                    signatureParsed = SUCCEEDED(ParseMethodSig(trMDImport, methodDef, pSig, pSig + cbSig,
+                                                               returnElementType, argElementTypes, true));
+                }
+                if (signatureParsed)
+                {
+                    const ULONG index = isStatic ? i : (i - 1);
                     if (argElementTypes.size() > index)
                     {
                         *pFallbackTypeName = argElementTypes.at(index).metadataTypeName;
@@ -298,12 +323,13 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
             return hr;
         };
 
-        IfFailRet(cb(to_utf8(wParamName.c_str()), getValue));
+        AssignUtf8Name(variableName, variableNameUtf8);
+        IfFailRet(cb(variableNameUtf8, getValue));
         if (hr == S_CAN_EXIT)
         {
             return S_OK;
         }
-        usedNames.insert(wParamName);
+        usedNames.insert(variableName);
         // Reset trFrame/trILFrame, since they could be neutered by the `cb` call; we need to track this case.
         trFrame.Free();
         trILFrame.Free();
@@ -311,16 +337,18 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
 
     for (uint32_t i = 0; i < cLocals; i++)
     {
-        WSTRING wLocalName;
-        if (FAILED(DebugInfo::GetFrameNamedLocalVariable(trModule, methodDef, currentIlOffset, i, wLocalName)))
+        if (FAILED(DebugInfo::GetFrameNamedLocalVariable(trModule, methodDef, currentIlOffset, i, variableName)))
         {
             continue;
         }
 
         const auto getValue = [&](ICorDebugValue **ppResultValue, std::string *) -> HRESULT
         {
-            if (trFrame == nullptr) // Force trFrame/trILFrame update.
+            if (trFrame == nullptr || trILFrame == nullptr) // Force trFrame/trILFrame update.
             {
+                // Release both, since trFrame could be non-null when the previous ICorDebugILFrame query failed.
+                trFrame.Free();
+                trILFrame.Free();
                 IfFailRet(GetFrameAt(pThread, frameLevel, &trFrame));
                 if (trFrame == nullptr)
                 {
@@ -333,25 +361,35 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
 
         // Note, this method could have lambdas inside; display class local objects must also be checked,
         // since these objects could hold the current method's local variables too.
-        if (MetadataHelpers::GetLocalOrFieldNameKind(wLocalName) == MetadataHelpers::GeneratedNameKind::DisplayClassLocalOrField)
+        // The cheap synthesized-name check first skips the generated-name kind scan for normal locals.
+        if (MetadataHelpers::IsSynthesizedLocalName(variableName) &&
+            MetadataHelpers::GetLocalOrFieldNameKind(variableName) == MetadataHelpers::GeneratedNameKind::DisplayClassLocalOrField)
         {
             ToRelease<ICorDebugValue> trDisplayClassValue;
-            IfFailRet(getValue(&trDisplayClassValue, nullptr));
+            // A display class local could be unavailable (e.g. optimized away); skip it instead of failing the whole walk.
+            if (FAILED(getValue(&trDisplayClassValue, nullptr)))
+            {
+                continue;
+            }
             IfFailRet(WalkGeneratedClassFields(trMDImport, trDisplayClassValue, currentIlOffset, usedNames, methodDef,
                                                trModule, cb));
             if (hr == S_CAN_EXIT)
             {
                 return S_OK;
             }
+            // Reset trFrame/trILFrame, since they could be neutered by the `cb` calls; we need to track this case.
+            trFrame.Free();
+            trILFrame.Free();
             continue;
         }
 
-        IfFailRet(cb(to_utf8(wLocalName.c_str()), getValue));
+        AssignUtf8Name(variableName, variableNameUtf8);
+        IfFailRet(cb(variableNameUtf8, getValue));
         if (hr == S_CAN_EXIT)
         {
             return S_OK;
         }
-        usedNames.insert(wLocalName);
+        usedNames.insert(variableName);
         // Reset trFrame/trILFrame, since they could be neutered by the `cb` call; we need to track this case.
         trFrame.Free();
         trILFrame.Free();
@@ -377,11 +415,11 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
 
                 const auto getValue = [&](ICorDebugValue **ppResultValue, std::string *pFallbackTypeName) -> HRESULT
                 {
-                    PCCOR_SIGNATURE pSig = constant.signature.data();
-                    PCCOR_SIGNATURE pSigEnd = pSig + constant.signature.size();
+                    PCCOR_SIGNATURE pConstSig = constant.signature.data();
+                    PCCOR_SIGNATURE pConstSigEnd = pConstSig + constant.signature.size();
 
                     SigConstant sigConstant;
-                    IfFailRet(ParseLiteralLocalSig(trMDImport, pSig, pSigEnd, sigConstant));
+                    IfFailRet(ParseLiteralLocalSig(trMDImport, pConstSig, pConstSigEnd, sigConstant));
 
                     std::string realDisplayTypeName;
                     IfFailRet(EvalExec::CreateLiteralLocalValue(pThread, sigConstant, ppResultValue, realDisplayTypeName));
@@ -394,7 +432,8 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
                     return S_OK;
                 };
 
-                IfFailRet(cb(to_utf8(constant.name.c_str()), getValue));
+                AssignUtf8Name(constant.name, variableNameUtf8);
+                IfFailRet(cb(variableNameUtf8, getValue));
                 if (hr == S_CAN_EXIT)
                 {
                     return S_OK;
