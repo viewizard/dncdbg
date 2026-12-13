@@ -14,29 +14,6 @@
 namespace dncdbg::Walkers
 {
 
-namespace
-{
-
-constexpr WCHAR maxAsciiChar = 0x7F;
-
-// Assigns the UTF-8 form of a metadata name to `nameUtf8`, reusing its storage.
-// ASCII names, which are the vast majority, are narrowed in place, so no temporary string is created.
-void AssignUtf8Name(const WCHAR *name, std::size_t length, std::string &nameUtf8)
-{
-    nameUtf8.resize(length);
-    for (std::size_t i = 0; i < length; ++i)
-    {
-        if (name[i] > maxAsciiChar)
-        {
-            nameUtf8 = to_utf8(name);
-            return;
-        }
-        nameUtf8.at(i) = static_cast<char>(name[i]);
-    }
-}
-
-} // unnamed namespace
-
 HRESULT WalkMethods(ICorDebugValue *pInputTypeValue, bool walkBaseType, const WalkMethodsCallback &cb)
 {
     HRESULT hr = S_OK;
@@ -67,7 +44,7 @@ HRESULT WalkMethods(ICorDebugType *pInputType, bool walkBaseType, ICorDebugType 
     std::string funcName;
     const auto assignFuncName = [&funcName](const WCHAR *name, std::size_t length)
     {
-        AssignUtf8Name(name, length, funcName);
+        AssignUtf8Name(WSTRING_VIEW(name, length), funcName);
     };
 
     while (trInputType != nullptr)

@@ -908,7 +908,7 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
                         return S_OK; // Return success to continue walking.
                     }
 
-                    name = to_utf8(mdName.c_str());
+                    AssignUtf8Name(mdName, name);
 
                     const auto getValue = [&](ICorDebugValue **ppResultValue, std::string *pFallbackTypeName) -> HRESULT
                     {
@@ -1090,7 +1090,7 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
                         }
                     }
 
-                    propertyName = to_utf8(mdName.c_str());
+                    AssignUtf8Name(mdName, propertyName);
 
                     HasDebuggerAttribute(trMDImport, propertyDef, DebuggerAttribute::Display, textWithEval);
 
@@ -1301,7 +1301,7 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
                         return S_OK; // Return success to continue walking.
                     }
 
-                    name = to_utf8(mdName.c_str());
+                    AssignUtf8Name(mdName, name);
 
                     const auto getValue = [&](ICorDebugValue **ppResultValue, std::string *pFallbackTypeName) -> HRESULT
                     {
@@ -1464,7 +1464,7 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
                         }
                     }
 
-                    propertyName = to_utf8(mdName.c_str());
+                    AssignUtf8Name(mdName, propertyName);
 
                     HasDebuggerAttribute(trMDImport, propertyDef, DebuggerAttribute::Display, textWithEval);
 

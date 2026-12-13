@@ -15,15 +15,12 @@
 #include "utils/torelease.h"
 #include "utils/utf.h"
 #include <array>
-#include <string_view>
 
 namespace dncdbg::Steppers
 {
 
 namespace
 {
-
-using WSTRING_VIEW = std::basic_string_view<WCHAR>;
 
 StepType &GetInitialStepType()
 {

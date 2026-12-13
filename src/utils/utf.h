@@ -26,10 +26,15 @@ using WSTRING = std::u16string;
 using WSTRING = std::wstring;
 #endif
 
+using WSTRING_VIEW = std::basic_string_view<WCHAR>;
+
 // Convert a null-terminated UTF-16 string to UTF-8 (WCHAR is char16_t on Unix).
 // A nullptr input is treated as an empty string.
 // Returns an empty string if the input is empty or cannot be converted.
 [[nodiscard]] std::string to_utf8(const WCHAR *wstr);
+
+// Assign the UTF-8 form of the UTF-16 string view `wstr` to `nameUtf8`, reusing its storage.
+void AssignUtf8Name(WSTRING_VIEW wstr, std::string &nameUtf8);
 
 // Convert a UTF-8 string to UTF-16 (WSTRING is std::u16string on Unix).
 // Returns an empty string if the input is empty or cannot be converted.

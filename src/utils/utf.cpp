@@ -91,23 +91,23 @@ private:
     iconv_t descriptor;
 };
 
-std::u16string utf8_to_utf16(const char *utf8_str, std::size_t utf8_len)
+std::u16string Utf8ToUtf16(const char *utf8Str, std::size_t utf8Len)
 {
 #if BIGENDIAN
-    static constexpr const char *to_code = "UTF-16BE";
+    static constexpr const char *toCode = "UTF-16BE";
 #else
-    static constexpr const char *to_code = "UTF-16LE";
+    static constexpr const char *toCode = "UTF-16LE";
 #endif
     // Convert from UTF-8 to UTF-16; the descriptor is opened once per thread.
-    static thread_local IconvDescriptor conv(to_code, "UTF-8");
+    static thread_local IconvDescriptor conv(toCode, "UTF-8");
 
-    if (utf8_len == 0 || !conv.IsOpen())
+    if (utf8Len == 0 || !conv.IsOpen())
     {
         return {};
     }
 
     // The check rejects sizes that would make the size arithmetic below overflow.
-    if (utf8_len > (std::numeric_limits<std::size_t>::max)() / sizeof(char16_t))
+    if (utf8Len > (std::numeric_limits<std::size_t>::max)() / sizeof(char16_t))
     {
         return {};
     }
@@ -115,11 +115,11 @@ std::u16string utf8_to_utf16(const char *utf8_str, std::size_t utf8_len)
     // UTF-8 never needs more UTF-16 code units than input bytes: a 1-3 byte sequence gives one
     // code unit, and a 4-byte sequence gives two code units. So an upper bound is allocated
     // once, and the conversion never needs more space than that.
-    std::u16string out(utf8_len, u'\0');
+    std::u16string out(utf8Len, u'\0');
     char *outBuf = reinterpret_cast<char *>(out.data());
-    std::size_t outBytesLeft = utf8_len * sizeof(char16_t);
-    const char *inBuf = utf8_str;
-    std::size_t inBytesLeft = utf8_len;
+    std::size_t outBytesLeft = utf8Len * sizeof(char16_t);
+    const char *inBuf = utf8Str;
+    std::size_t inBytesLeft = utf8Len;
 
     if (conv.Convert(inBuf, inBytesLeft, outBuf, outBytesLeft) != ConvResult::Ok)
     {
@@ -127,28 +127,28 @@ std::u16string utf8_to_utf16(const char *utf8_str, std::size_t utf8_len)
     }
 
     // Shrink in place: the buffer is not reallocated, no copy is made.
-    out.resize((utf8_len * sizeof(char16_t) - outBytesLeft) / sizeof(char16_t));
+    out.resize((utf8Len * sizeof(char16_t) - outBytesLeft) / sizeof(char16_t));
     return out;
 }
 
-std::string utf16_to_utf8(const char16_t *utf16_str, std::size_t utf16_len)
+std::string Utf16ToUtf8(const char16_t *utf16Str, std::size_t utf16Len)
 {
 #if BIGENDIAN
-    static constexpr const char *from_code = "UTF-16BE";
+    static constexpr const char *fromCode = "UTF-16BE";
 #else
-    static constexpr const char *from_code = "UTF-16LE";
+    static constexpr const char *fromCode = "UTF-16LE";
 #endif
     // Convert from UTF-16 to UTF-8; the descriptor is opened once per thread.
-    static thread_local IconvDescriptor conv("UTF-8", from_code);
+    static thread_local IconvDescriptor conv("UTF-8", fromCode);
 
-    if (utf16_len == 0 || !conv.IsOpen())
+    if (utf16Len == 0 || !conv.IsOpen())
     {
         return {};
     }
 
     // A UTF-16 code unit gives at most 3 bytes of UTF-8 (a surrogate pair gives 4 bytes for 2 units).
     // The check rejects sizes that would make the size arithmetic below overflow.
-    if (utf16_len > (std::numeric_limits<std::size_t>::max)() / 3)
+    if (utf16Len > (std::numeric_limits<std::size_t>::max)() / 3)
     {
         return {};
     }
@@ -156,9 +156,9 @@ std::string utf16_to_utf8(const char16_t *utf16_str, std::size_t utf16_len)
     // Most text is ASCII, where one UTF-16 code unit gives exactly one byte of UTF-8. The buffer
     // starts with that size and grows only when the conversion reports NoSpace, so typical data
     // does not reserve memory for the worst case.
-    std::string out(utf16_len, '\0');
-    const char *inBuf = reinterpret_cast<const char *>(utf16_str);
-    std::size_t inBytesLeft = utf16_len * sizeof(char16_t);
+    std::string out(utf16Len, '\0');
+    const char *inBuf = reinterpret_cast<const char *>(utf16Str);
+    std::size_t inBytesLeft = utf16Len * sizeof(char16_t);
     std::size_t outUsed = 0;
 
     for (;;)
@@ -191,26 +191,23 @@ std::string utf16_to_utf8(const char16_t *utf16_str, std::size_t utf16_len)
 
 #endif // FEATURE_PAL
 
-} // unnamed namespace
-
-std::string to_utf8(const WCHAR *wstr_)
+// Converts a UTF-16 string view to UTF-8. The view does not need to be null-terminated.
+std::string Utf16ToUtf8(WSTRING_VIEW wstr)
 {
-    if (!wstr_)
+    if (wstr.empty())
     {
         return {};
     }
 
 #ifdef _WIN32
-    // Measure the input in place; copying it into a temporary WSTRING is unnecessary.
-    const std::size_t wstr_len = std::char_traits<WCHAR>::length(wstr_);
-    if (wstr_len == 0 || wstr_len > static_cast<std::size_t>(INT_MAX))
+    if (wstr.size() > static_cast<std::size_t>(INT_MAX))
     {
         return {};
     }
-    const int wstr_units = static_cast<int>(wstr_len);
+    const int wstrUnits = static_cast<int>(wstr.size());
 
     // Ask for the required buffer size first, so the result is allocated exactly once.
-    const int count = WideCharToMultiByte(CP_UTF8, 0, wstr_, wstr_units, nullptr, 0, nullptr, nullptr);
+    const int count = WideCharToMultiByte(CP_UTF8, 0, wstr.data(), wstrUnits, nullptr, 0, nullptr, nullptr);
     if (count <= 0)
     {
         return {};
@@ -219,15 +216,43 @@ std::string to_utf8(const WCHAR *wstr_)
     std::string str(static_cast<std::size_t>(count), '\0');
     // The length is passed explicitly instead of -1, so the terminating null character is
     // not included in the result.
-    if (WideCharToMultiByte(CP_UTF8, 0, wstr_, wstr_units, str.data(), count, nullptr, nullptr) != count)
+    if (WideCharToMultiByte(CP_UTF8, 0, wstr.data(), wstrUnits, str.data(), count, nullptr, nullptr) != count)
     {
         return {};
     }
     return str;
 #else
-    // WCHAR is char16_t here, so the length is measured in place without a temporary WSTRING.
-    return utf16_to_utf8(wstr_, std::char_traits<WCHAR>::length(wstr_));
+    return Utf16ToUtf8(wstr.data(), wstr.size());
 #endif
+}
+
+} // unnamed namespace
+
+std::string to_utf8(const WCHAR *wstr)
+{
+    if (!wstr)
+    {
+        return {};
+    }
+    // The view measures the null-terminated input in place; copying it into a temporary WSTRING is unnecessary.
+    return Utf16ToUtf8(WSTRING_VIEW(wstr));
+}
+
+void AssignUtf8Name(WSTRING_VIEW wstr, std::string &nameUtf8)
+{
+    // ASCII strings, which are the vast majority, are narrowed in place, so no temporary string is created.
+    constexpr WCHAR maxAsciiChar = 0x7F;
+
+    nameUtf8.resize(wstr.size());
+    for (std::size_t i = 0; i < wstr.size(); ++i)
+    {
+        if (wstr.at(i) > maxAsciiChar)
+        {
+            nameUtf8 = Utf16ToUtf8(wstr);
+            return;
+        }
+        nameUtf8.at(i) = static_cast<char>(wstr.at(i));
+    }
 }
 
 WSTRING to_utf16(std::string_view utf8)
@@ -237,24 +262,24 @@ WSTRING to_utf16(std::string_view utf8)
     {
         return {};
     }
-    const int utf8_bytes = static_cast<int>(utf8.size());
+    const int utf8Bytes = static_cast<int>(utf8.size());
 
     // Ask for the required buffer size first, so the result is allocated exactly once.
-    const int count = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), utf8_bytes, nullptr, 0);
+    const int count = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), utf8Bytes, nullptr, 0);
     if (count <= 0)
     {
         return {};
     }
 
     WSTRING wstr(static_cast<std::size_t>(count), L'\0');
-    if (MultiByteToWideChar(CP_UTF8, 0, utf8.data(), utf8_bytes, wstr.data(), count) != count)
+    if (MultiByteToWideChar(CP_UTF8, 0, utf8.data(), utf8Bytes, wstr.data(), count) != count)
     {
         return {};
     }
     return wstr;
 #else
     // The UTF-8 data is passed as a pointer and a length, so no temporary copy is created.
-    return utf8_to_utf16(utf8.data(), utf8.size());
+    return Utf8ToUtf16(utf8.data(), utf8.size());
 #endif
 }
 

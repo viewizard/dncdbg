@@ -13,7 +13,6 @@
 #include "utils/utf.h"
 #include <cstddef>
 #include <string>
-#include <string_view>
 #include <utility>
 
 namespace dncdbg::EvalValueHelpers
@@ -21,8 +20,6 @@ namespace dncdbg::EvalValueHelpers
 
 namespace
 {
-
-using WSTRING_VIEW = std::basic_string_view<WCHAR>;
 
 // Field names of System.Nullable<T> as constexpr views, so no length is computed for each metadata field.
 constexpr WSTRING_VIEW nullableValueFieldName = W("value");
