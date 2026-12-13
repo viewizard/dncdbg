@@ -44,6 +44,8 @@ Upcoming changes compared to the previous version.
 - Changed `WalkMembers()` and `WalkStaticMembers()` to use `std::deque` walk queues, removing per-element node allocations.
 - Changed `WalkMembers()` to resolve metadata type names only for value types, skipping lookups for classes and arrays.
 - Changed `WalkMembers()` and `WalkStaticMembers()` to check browsable attributes after cheaper filters, skipping filtered members' lookups.
+- Changed `WalkMethods()` to reuse signature buffers across base types and methods, removing per-method allocations.
+- Changed `WalkMethods()` to convert ASCII method names in place, removing heap allocations for long method names.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
@@ -91,6 +93,7 @@ Upcoming changes compared to the previous version.
 - Fixed `WalkGeneratedClassFields()` duplicating hoisted locals by checking used names with the parsed local name instead of the raw field name.
 - Fixed `WalkIndexers()` resolving inherited indexer generic parameters against the derived type's arguments instead of the base type's.
 - Fixed `InitializeStaticFields()` marking a type as initialized when its static constructor lookup fails.
+- Fixed `WalkMethods()` resolving inherited method generic parameters against the derived type's arguments instead of the base type's.
 
 <br>
 <br>

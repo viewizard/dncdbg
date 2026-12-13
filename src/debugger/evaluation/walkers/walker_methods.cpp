@@ -10,10 +10,32 @@
 #include "metadata/sigparse.h"
 #include "utils/hresult.h"
 #include "utils/torelease.h"
-#include <vector>
 
 namespace dncdbg::Walkers
 {
+
+namespace
+{
+
+constexpr WCHAR maxAsciiChar = 0x7F;
+
+// Assigns the UTF-8 form of a metadata name to `nameUtf8`, reusing its storage.
+// ASCII names, which are the vast majority, are narrowed in place, so no temporary string is created.
+void AssignUtf8Name(const WCHAR *name, std::size_t length, std::string &nameUtf8)
+{
+    nameUtf8.resize(length);
+    for (std::size_t i = 0; i < length; ++i)
+    {
+        if (name[i] > maxAsciiChar)
+        {
+            nameUtf8 = to_utf8(name);
+            return;
+        }
+        nameUtf8.at(i) = static_cast<char>(name[i]);
+    }
+}
+
+} // unnamed namespace
 
 HRESULT WalkMethods(ICorDebugValue *pInputTypeValue, bool walkBaseType, const WalkMethodsCallback &cb)
 {
@@ -22,9 +44,9 @@ HRESULT WalkMethods(ICorDebugValue *pInputTypeValue, bool walkBaseType, const Wa
     IfFailRet(pInputTypeValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2)));
     ToRelease<ICorDebugType> trType;
     IfFailRet(trValue2->GetExactType(&trType));
-    ToRelease<ICorDebugType> trResultType;
 
-    return WalkMethods(trType, walkBaseType, &trResultType, cb);
+    // The caller does not need the type the walk stops at, so the result type is not requested.
+    return WalkMethods(trType, walkBaseType, nullptr, cb);
 }
 
 HRESULT WalkMethods(ICorDebugType *pInputType, bool walkBaseType, ICorDebugType **ppResultType,
@@ -34,8 +56,19 @@ HRESULT WalkMethods(ICorDebugType *pInputType, bool walkBaseType, ICorDebugType 
     pInputType->AddRef();
     ToRelease<ICorDebugType> trInputType(pInputType);
 
+    // Generic parameters are collected for each type in the base chain, because a base type's VAR numbers
+    // refer to its own type arguments, not to the type arguments of the derived type.
+    // The vector is cleared and refilled for each type, keeping its storage.
     std::vector<SigElementType> genericTypeParameters;
-    IfFailRet(MetadataHelpers::GetGenericTypeParameters(pInputType, genericTypeParameters));
+    // Reused for every method to avoid allocating new containers and strings per method.
+    // ParseMethodSig() clears both outputs before parsing, so no state leaks from the previous method.
+    SigElementType returnElementType;
+    std::vector<SigElementType> argElementTypes;
+    std::string funcName;
+    const auto assignFuncName = [&funcName](const WCHAR *name, std::size_t length)
+    {
+        AssignUtf8Name(name, length, funcName);
+    };
 
     while (trInputType != nullptr)
     {
@@ -48,6 +81,9 @@ HRESULT WalkMethods(ICorDebugType *pInputType, bool walkBaseType, ICorDebugType 
         ToRelease<IMetaDataImport> trMDImport;
         IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 
+        genericTypeParameters.clear();
+        IfFailRet(MetadataHelpers::GetGenericTypeParameters(trInputType, genericTypeParameters));
+
         IfFailRet(MetadataEnumerations::ForEachMethod(trMDImport, currentTypeDef,
             [&](mdMethodDef methodDef) -> HRESULT
             {
@@ -59,37 +95,25 @@ HRESULT WalkMethods(ICorDebugType *pInputType, bool walkBaseType, ICorDebugType 
                     return trMDImport->GetMethodProps(methodDef, nullptr, buf, size, pNeeded,
                                                       &methodAttr, &pSig, &cbSig, nullptr, nullptr);
                 };
-                std::string funcName;
-                if (FAILED(MetadataName::ReadUtf8(readMethodName, funcName)))
+                if (FAILED(MetadataName::ReadName(readMethodName, assignFuncName)))
                 {
                     return S_OK;
                 }
 
-                SigElementType returnElementType;
-                std::vector<SigElementType> argElementTypes;
                 uint32_t methodGenParamCount = 0;
                 if (FAILED(ParseMethodSig(trMDImport, methodDef, pSig, pSig + cbSig, returnElementType,
-                                          argElementTypes, false, &methodGenParamCount)))
+                                          argElementTypes, false, &methodGenParamCount)) ||
+                    FAILED(ApplyGenericTypeParameters(genericTypeParameters, returnElementType)))
                 {
-                    return S_OK;
+                    return S_OK; // Return success to continue walking.
                 }
 
-                if (FAILED(ApplyGenericTypeParameters(genericTypeParameters, returnElementType)))
-                {
-                    return S_OK;
-                }
-
-                bool applyFailed = false;
                 for (auto &argType : argElementTypes)
                 {
                     if (FAILED(ApplyGenericTypeParameters(genericTypeParameters, argType)))
                     {
-                        applyFailed = true;
+                        return S_OK; // Return success to continue walking.
                     }
-                }
-                if (applyFailed)
-                {
-                    return S_OK;
                 }
 
                 const bool isStatic = ((methodAttr & mdStatic) != 0U);
