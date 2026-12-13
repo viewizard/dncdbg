@@ -610,6 +610,7 @@ HRESULT AddVariableReference(ICorDebugThread *pThread, Variable &variable, Frame
 #ifdef BIT64
     assert(references.size() <= static_cast<size_t>(std::numeric_limits<uint32_t>::max()));
 #endif
+
     variable.variablesReference = static_cast<uint32_t>(references.size()) + 1;
 
     ToRelease<ICorDebugHandleValue> trHandleValue;
@@ -727,6 +728,10 @@ HRESULT GetChildren(const VariableReference &ref, ICorDebugThread *pThread, std:
     // is used as the variablesReference, so new references are always added at the end.
     auto &references = GetState().references;
 
+#ifdef BIT64
+    assert(references.size() <= static_cast<size_t>(std::numeric_limits<uint32_t>::max()));
+#endif
+
     for (auto &member : members)
     {
         Variable var;
@@ -735,9 +740,6 @@ HRESULT GetChildren(const VariableReference &ref, ICorDebugThread *pThread, std:
         if (member.extendEntry)
         {
             var.evaluateName = ref.evaluateName;
-#ifdef BIT64
-            assert(references.size() <= static_cast<size_t>(std::numeric_limits<uint32_t>::max()));
-#endif
             var.variablesReference = static_cast<uint32_t>(references.size()) + 1;
 
             ToRelease<ICorDebugHandleValue> trHandleValue;
@@ -872,6 +874,7 @@ HRESULT GetScopes(ICorDebugProcess *pProcess, FrameId frameId, std::vector<Scope
 #ifdef BIT64
         assert(references.size() <= static_cast<size_t>(std::numeric_limits<uint32_t>::max()));
 #endif
+
         variablesReference = static_cast<uint32_t>(references.size()) + 1;
         references.emplace_back(frameId);
     }

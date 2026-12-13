@@ -512,6 +512,10 @@ HRESULT CallFunction(ICorDebugThread *pThread, ICorDebugFunction *pFunc, ICorDeb
         pTrMethodGenericTypes->clear();
     }
 
+#ifdef BIT64
+    assert(trTypeParams.size() <= static_cast<size_t>(std::numeric_limits<uint32_t>::max()));
+#endif
+
     return EvalWaiter::WaitEvalResult(pThread, ppEvalResult,
         [&](ICorDebugEval *pEval) -> HRESULT
         {
@@ -519,9 +523,6 @@ HRESULT CallFunction(ICorDebugThread *pThread, ICorDebugFunction *pFunc, ICorDeb
             HRESULT hr = S_OK;
             ToRelease<ICorDebugEval2> trEval2;
             IfFailRet(pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2)));
-#ifdef BIT64
-            assert(trTypeParams.size() <= static_cast<size_t>(std::numeric_limits<uint32_t>::max()));
-#endif
             IfFailRet(trEval2->CallParameterizedFunction(pFunc, static_cast<uint32_t>(trTypeParams.size()),
                                                          reinterpret_cast<ICorDebugType **>(trTypeParams.data()),
                                                          argsValueCount, ppArgsValue));
@@ -620,25 +621,24 @@ HRESULT CallStaticConstructor(ICorDebugThread *pThread, ICorDebugType *pType, Fo
     std::vector<ToRelease<ICorDebugType>> trTypeParams;
     EvalMetadataHelpers::EnumerateTypeParameters(pType, trTypeParams);
 
+#ifdef BIT64
+    assert(trTypeParams.size() <= static_cast<size_t>(std::numeric_limits<uint32_t>::max()));
+#endif
+
     ToRelease<ICorDebugClass> trClass;
     IfFailRet(pType->GetClass(&trClass));
 
     ToRelease<ICorDebugValue> trTypeObject;
-    hr = EvalWaiter::WaitEvalResult(pThread, &trTypeObject,
+    IfFailRet(EvalWaiter::WaitEvalResult(pThread, &trTypeObject,
         [&](ICorDebugEval *pEval) -> HRESULT
         {
             // Note, this code execution is protected by the EvalWaiter mutex.
             ToRelease<ICorDebugEval2> trEval2;
             IfFailRet(pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2)));
-#ifdef BIT64
-            assert(trTypeParams.size() <= static_cast<size_t>(std::numeric_limits<uint32_t>::max()));
-#endif
             IfFailRet(trEval2->NewParameterizedObjectNoConstructor(trClass, static_cast<uint32_t>(trTypeParams.size()),
                                                                    reinterpret_cast<ICorDebugType **>(trTypeParams.data())));
             return S_OK;
-        });
-    // Note, the code above was moved out of IfFailRet() due to MSVC error C2121.
-    IfFailRet(hr);
+        }));
 
     if (elemType == ELEMENT_TYPE_CLASS)
     {

@@ -58,6 +58,7 @@ HRESULT CreateParameterizedType(ICorDebugModule *pTypeModule, mdTypeDef typeToke
 #ifdef BIT64
     assert(genericTypes.size() <= static_cast<size_t>(std::numeric_limits<uint32_t>::max()));
 #endif
+
     ToRelease<ICorDebugType> trType;
     IfFailRet(trClass2->GetParameterizedType(elemType, static_cast<uint32_t>(genericTypes.size()),
                                              genericTypes.data(), &trType));

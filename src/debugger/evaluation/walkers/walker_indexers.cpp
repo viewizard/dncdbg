@@ -41,7 +41,7 @@ HRESULT WalkIndexers(ICorDebugType *pInputType, const WalkIndexersCallback &cb)
         genericTypeParameters.clear();
         IfFailRet(MetadataHelpers::GetGenericTypeParameters(trInputType, genericTypeParameters));
 
-        hr = MetadataEnumerations::ForEachProperty(trMDImport, currentTypeDef,
+        IfFailRet(MetadataEnumerations::ForEachProperty(trMDImport, currentTypeDef,
             [&](mdProperty propertyDef) -> HRESULT
             {
                 mdMethodDef mdGetter = mdMethodDefNil;
@@ -96,9 +96,7 @@ HRESULT WalkIndexers(ICorDebugType *pInputType, const WalkIndexersCallback &cb)
                 };
 
                 return cb(argElementTypes, getFunction);
-            });
-        // Note, the code above was moved out of IfFailRet() due to MSVC error C2121.
-        IfFailRet(hr);
+            }));
         if (hr == S_CAN_EXIT)
         {
             return S_CAN_EXIT;
