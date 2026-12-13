@@ -80,7 +80,7 @@ HRESULT CharacterLiteralExpression(const Parser::Opcode &opcode, std::list<EvalS
         return E_INVALIDARG;
     }
 
-    const WSTRING wStr = to_utf16(opcode.str);
+    const WSTRING wStr = ToUtf16(opcode.str);
     if (wStr.size() != 1)
     {
         output = "Failed to parse character.";

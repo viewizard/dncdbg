@@ -71,7 +71,7 @@ std::string Win32ErrorMessage(const char *operation, DWORD error)
     if (messageLength != 0 && messageBuffer != nullptr)
     {
         message += ": ";
-        message += to_utf8(messageBuffer);
+        message += ToUtf8(messageBuffer);
         // FormatMessageW() appends a trailing CRLF.
         while (!message.empty() && (message.back() == '\r' || message.back() == '\n'))
         {
@@ -103,7 +103,7 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
         return false;
     }
 
-    // to_utf16() accepts malformed UTF-8 and silently replaces invalid sequences, so the URL is
+    // ToUtf16() accepts malformed UTF-8 and silently replaces invalid sequences, so the URL is
     // converted here with MB_ERR_INVALID_CHARS to make sure that a malformed URL is reported.
     if (urlStr.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
     {

@@ -53,7 +53,7 @@ HRESULT ReadName(const ReadFn &readFn, const ConsumeFn &consume)
 template <typename ReadFn>
 HRESULT ReadUtf8(const ReadFn &readFn, std::string &nameUtf8)
 {
-    return ReadName(readFn, [&nameUtf8](const WCHAR *name, std::size_t /*length*/) { nameUtf8 = to_utf8(name); });
+    return ReadName(readFn, [&nameUtf8](const WCHAR *name, std::size_t /*length*/) { nameUtf8 = ToUtf8(name); });
 }
 
 // Reads a metadata name into `name`, keeping the native UTF-16 representation. See ReadName() for the `readFn` requirements.

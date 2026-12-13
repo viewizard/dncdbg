@@ -744,8 +744,8 @@ HRESULT LaunchProcess(const std::string &fileExec, const std::vector<std::string
         cwd.clear();
     }
 
-    WSTRING wCmdLine{to_utf16(cmdLine)};
-    WSTRING wCwd{to_utf16(cwd)};
+    WSTRING wCmdLine{ToUtf16(cmdLine)};
+    WSTRING wCwd{ToUtf16(cwd)};
 
     GetIORedirect().Exec([&]
         {

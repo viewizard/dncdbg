@@ -546,7 +546,7 @@ HRESULT PrintStringValue(ICorDebugValue *pValue, std::string &output)
     uint32_t cchValueReturned = 0;
     IfFailRet(trStringValue->GetString(cchValue, &cchValueReturned, str.data()));
 
-    output = to_utf8(str.c_str());
+    output = ToUtf8(str.c_str());
 
     return S_OK;
 }
@@ -792,7 +792,7 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
                 assert(cbSize == sizeof(WCHAR));
                 const auto wcharValue = ReadValue<WCHAR>(valueData);
                 const std::array<WCHAR, 2> wstr{wcharValue, '\0'};
-                const std::string printableVal = to_utf8(wstr.data());
+                const std::string printableVal = ToUtf8(wstr.data());
 
                 // Same behavior as MS vsdbg and the MSVS C# debugger - add character escaping for chars.
                 if ((specifier & FormatSpecifier::HexadecimalInteger) == FormatSpecifier::HexadecimalInteger)

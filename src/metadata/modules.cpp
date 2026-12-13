@@ -80,7 +80,7 @@ std::string GetModuleFilePath(ICorDebugModule *pModule)
         return {};
     }
 
-    std::string moduleName = to_utf8(wModName);
+    std::string moduleName = ToUtf8(wModName);
 
     // On Tizen platform module path may look like /proc/self/fd/8/bin/Xamarin.Forms.Platform.dll
     // This path is invalid in debugger process, we should change `self` to `<debugee process id>`

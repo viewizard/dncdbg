@@ -268,7 +268,7 @@ HRESULT WalkGeneratedClassFields(IMetaDataImport *pMDImport, ICorDebugValue *pIn
                     continue; // Continue walking.
                 }
 
-                IfFailRet(cb(to_utf8(wLocalName.c_str()), getValue));
+                IfFailRet(cb(ToUtf8(wLocalName.c_str()), getValue));
                 if (hr == S_CAN_EXIT)
                 {
                     return S_CAN_EXIT; // Fast exit from the loop.
@@ -279,7 +279,7 @@ HRESULT WalkGeneratedClassFields(IMetaDataImport *pMDImport, ICorDebugValue *pIn
         }
         else if (usedNames.find(mdName) == usedNames.cend())
         {
-            IfFailRet(cb(to_utf8(mdName.c_str()), getValue));
+            IfFailRet(cb(ToUtf8(mdName.c_str()), getValue));
             if (hr == S_CAN_EXIT)
             {
                 return S_CAN_EXIT; // Fast exit from the loop.

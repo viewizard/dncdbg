@@ -7,12 +7,10 @@
 #include "utils/filesystem.h"
 #include "utils/utftoupper.h"
 #include <dnmd.h>
-#include <dnmd_pdb.h>
 #define MINIZ_NO_ARCHIVE_APIS
 #include <miniz/miniz.h>
 #include <json/json.hpp>
 #include <array>
-#include <cstddef>
 #include <cstring>
 #include <limits>
 #include <string_view>
@@ -669,7 +667,7 @@ HRESULT GetLocalConstants(mdhandle_t pdbHandle, mdMethodDef methodToken, uint32_
             if (namePtr != nullptr && sigBlob != nullptr && sigLen > 0)
             {
                 PDB::LocalConstant &localConst = localConsts.emplace_back();
-                localConst.name = to_utf16(namePtr);
+                localConst.name = ToUtf16(namePtr);
                 localConst.signature.assign(sigBlob, sigBlob + sigLen);
             }
 
@@ -775,7 +773,7 @@ HRESULT GetLocalVariableName(mdhandle_t pdbHandle, mdMethodDef methodToken, uint
                 return E_FAIL;
             }
 
-            localVarName = to_utf16(namePtr);
+            localVarName = ToUtf16(namePtr);
             return S_OK;
         }
 

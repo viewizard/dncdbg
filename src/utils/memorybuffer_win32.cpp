@@ -30,7 +30,7 @@ bool MemoryBuffer::Open(const std::string &filePath)
     // Release a previously mapped file, so the object can be reused.
     Release();
 
-    const WSTRING wFilePath = to_utf16(filePath);
+    const WSTRING wFilePath = ToUtf16(filePath);
     // FILE_SHARE_WRITE and FILE_SHARE_DELETE let a build process rewrite or
     // replace the file while the debugger keeps it mapped, instead of failing
     // with a sharing violation. FILE_FLAG_RANDOM_ACCESS disables read-ahead,

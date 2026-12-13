@@ -170,7 +170,7 @@ std::vector<WSTRING> ToMetadataIdentifiers(const std::vector<std::string> &ident
     for (const auto &identifier : identifiers)
     {
         MetadataHelpers::ConvertDisplayToMetadataName(identifier, metadataName);
-        metadataIdentifiers.emplace_back(to_utf16(metadataName));
+        metadataIdentifiers.emplace_back(ToUtf16(metadataName));
     }
     return metadataIdentifiers;
 }

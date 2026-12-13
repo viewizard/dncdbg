@@ -341,7 +341,7 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
                     return S_OK;
                 }
 
-                moduleName = to_utf8(wModName.data());
+                moduleName = ToUtf8(wModName.data());
                 if (RemoveExtension(GetBasename(moduleName)) != assemblyName)
                 {
                     return S_OK;
@@ -363,7 +363,7 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
     if (proxyTypeNameParts.size() == 1 && assemblyName.empty() &&
         proxyTypeNameParts.front().find('.') == std::string_view::npos)
     {
-        const WSTRING wProxyTypeName = to_utf16(proxyTypeNameParts.front());
+        const WSTRING wProxyTypeName = ToUtf16(proxyTypeNameParts.front());
         IfFailRet(trMDImport->FindTypeDefByName(wProxyTypeName.c_str(), proxyAttrTypeDef, &typeDef));
     }
 
@@ -372,7 +372,7 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
         mdToken enclosingClass = mdTypeDefNil;
         for (const std::string_view namePart : proxyTypeNameParts)
         {
-            const WSTRING wNamePart = to_utf16(namePart);
+            const WSTRING wNamePart = ToUtf16(namePart);
             IfFailRet(trMDImport->FindTypeDefByName(wNamePart.c_str(), enclosingClass, &typeDef));
             enclosingClass = typeDef;
         }

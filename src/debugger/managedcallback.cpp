@@ -26,7 +26,6 @@
 #include "utils/utf.h"
 #include <cassert>
 #include <string>
-#include <utility>
 
 #if (defined(__APPLE__) && defined(__MACH__))
 #include "utils/kqueue.h"
@@ -388,7 +387,7 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::LogMessage(ICorDebugAppDomain *pAppDo
         return S_OK;
     }
 
-    OutputEvent event(OutputCategory::StdOut, to_utf8(pMessage) + '\n');
+    OutputEvent event(OutputCategory::StdOut, ToUtf8(pMessage) + '\n');
 
     const ThreadId threadId(Threads::GetId(pThread));
     if (threadId)

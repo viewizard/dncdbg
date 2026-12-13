@@ -145,7 +145,7 @@ std::string ToString(const PrimitiveValue &primValue)
         else if constexpr (std::is_same_v<T, WCHAR>)
         {
             const std::array<WCHAR, 2> tmp{ arg, WCHAR{0} };
-            return to_utf8(tmp.data());
+            return ToUtf8(tmp.data());
         }
         else
         {

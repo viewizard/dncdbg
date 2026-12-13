@@ -910,7 +910,7 @@ HRESULT CreateStaticFieldDefaultValue(ICorDebugThread *pThread, const SigElement
 
 HRESULT CreateString(ICorDebugThread *pThread, const std::string &value, ICorDebugValue **ppNewString)
 {
-    const auto value16t = to_utf16(value);
+    const auto value16t = ToUtf16(value);
     return EvalWaiter::WaitEvalResult(pThread, ppNewString,
         [&](ICorDebugEval *pEval) -> HRESULT
         {
