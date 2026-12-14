@@ -4,8 +4,8 @@
 
 #ifdef _WIN32
 
-#include "utils/remote_server.h"
 #include "utils/logger.h"
+#include "utils/remote_server.h"
 #include <limits>
 #include <ws2tcpip.h>
 
@@ -16,15 +16,15 @@ namespace dncdbg
 constexpr DWORD recvPollIntervalMs = 100;
 
 // Static member definitions for WSA reference counting.
-std::mutex RemoteServer::s_wsaMutex;
-int RemoteServer::s_wsaRefCount = 0;
+std::mutex RemoteServer::m_wsaMutex;
+int RemoteServer::m_wsaRefCount = 0;
 
 bool RemoteServer::PlatformStartup()
 {
     try
     {
-        const std::scoped_lock guard(s_wsaMutex);
-        if (s_wsaRefCount == 0)
+        const std::scoped_lock guard(m_wsaMutex);
+        if (m_wsaRefCount == 0)
         {
             WSADATA wsaData{};
             const int rc = WSAStartup(MAKEWORD(2, 2), &wsaData);
@@ -34,7 +34,7 @@ bool RemoteServer::PlatformStartup()
                 return false;
             }
         }
-        ++s_wsaRefCount;
+        ++m_wsaRefCount;
         return true;
     }
     catch (const std::exception &e)
@@ -53,11 +53,11 @@ void RemoteServer::PlatformCleanup()
 {
     try
     {
-        const std::scoped_lock guard(s_wsaMutex);
-        if (s_wsaRefCount > 0)
+        const std::scoped_lock guard(m_wsaMutex);
+        if (m_wsaRefCount > 0)
         {
-            --s_wsaRefCount;
-            if (s_wsaRefCount == 0)
+            --m_wsaRefCount;
+            if (m_wsaRefCount == 0)
             {
                 WSACleanup();
             }
@@ -83,8 +83,8 @@ bool RemoteServer::CreateListener(uint32_t port)
     }
 
     const BOOL exclusive = TRUE;
-    if (::setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE,
-                     reinterpret_cast<const char *>(&exclusive), sizeof(exclusive)) == SOCKET_ERROR)
+    if (::setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char *>(&exclusive),
+                     sizeof(exclusive)) == SOCKET_ERROR)
     {
         // Non-fatal: continue.
         LOGW(log << "RemoteServer: setsockopt(SO_EXCLUSIVEADDRUSE) failed, err=" << WSAGetLastError());
@@ -98,8 +98,7 @@ bool RemoteServer::CreateListener(uint32_t port)
 
     if (::bind(s, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) == SOCKET_ERROR)
     {
-        LOGE(log << "RemoteServer: bind() failed on port " << port
-                 << ", err=" << WSAGetLastError());
+        LOGE(log << "RemoteServer: bind() failed on port " << port << ", err=" << WSAGetLastError());
         ::closesocket(s);
         return false;
     }
@@ -142,8 +141,8 @@ bool RemoteServer::AcceptOne()
     }
 
     const int noDelay = 1;
-    if (::setsockopt(c, IPPROTO_TCP, TCP_NODELAY,
-                     reinterpret_cast<const char *>(&noDelay), sizeof(noDelay)) == SOCKET_ERROR)
+    if (::setsockopt(c, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char *>(&noDelay), sizeof(noDelay)) ==
+        SOCKET_ERROR)
     {
         LOGW(log << "RemoteServer: setsockopt(TCP_NODELAY) failed, err=" << WSAGetLastError());
     }
@@ -151,8 +150,8 @@ bool RemoteServer::AcceptOne()
     // shutdown() is not guaranteed to wake a recv() that is already blocked on Windows, so the
     // receive timeout makes recv() return periodically and RecvBlocking() re-checks the stop flag.
     const DWORD recvTimeoutMs = recvPollIntervalMs;
-    if (::setsockopt(c, SOL_SOCKET, SO_RCVTIMEO,
-                     reinterpret_cast<const char *>(&recvTimeoutMs), sizeof(recvTimeoutMs)) == SOCKET_ERROR)
+    if (::setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char *>(&recvTimeoutMs),
+                     sizeof(recvTimeoutMs)) == SOCKET_ERROR)
     {
         LOGW(log << "RemoteServer: setsockopt(SO_RCVTIMEO) failed, err=" << WSAGetLastError());
     }
@@ -189,7 +188,11 @@ void RemoteServer::CloseClient()
     // then wait for an in-flight SendToClient() to finish, so a recycled descriptor value can
     // never be used by recv() or send(). The lock order is always m_recvMutex, then m_sendMutex.
     std::unique_lock recvLock(m_recvMutex);
-    m_recvCv.wait(recvLock, [this] { return m_recvInFlight == 0; });
+    m_recvCv.wait(recvLock,
+                  [this]
+                  {
+                      return m_recvInFlight == 0;
+                  });
     const std::scoped_lock sendGuard(m_sendMutex);
     ::closesocket(client);
 }
@@ -249,8 +252,7 @@ int RemoteServer::RecvBlocking(gsl::span<char> buffer)
     {
         n = ::recv(client, buffer.data(), chunkSize, 0);
         err = (n == SOCKET_ERROR) ? WSAGetLastError() : 0;
-    }
-    while (n == SOCKET_ERROR && err == WSAETIMEDOUT && !m_stopRequested.load());
+    } while (n == SOCKET_ERROR && err == WSAETIMEDOUT && !m_stopRequested.load());
 
     {
         const std::scoped_lock guard(m_recvMutex);

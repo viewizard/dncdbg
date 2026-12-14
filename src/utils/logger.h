@@ -18,10 +18,10 @@ namespace dncdbg
 
 enum class LogLevel : uint8_t
 {
-    DBG,     // DEBUG
-    INF,     // INFO
-    WRN,     // WARNING
-    ERR      // ERROR
+    DBG, // DEBUG
+    INF, // INFO
+    WRN, // WARNING
+    ERR  // ERROR
 };
 
 class Logger
@@ -60,8 +60,8 @@ constexpr size_t PathLen(std::string_view path)
 {
     for (size_t pos = path.size(); pos > 0; --pos)
     {
-        // Note, std::string_view::at() is not constexpr in C++17 (it became constexpr in C++20).
-        if (path[pos - 1] == '/' || path[pos - 1] == '\\') // NOLINT(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+        const char ch = path.at(pos - 1);
+        if (ch == '/' || ch == '\\')
         {
             return pos;
         }
@@ -72,8 +72,10 @@ constexpr size_t PathLen(std::string_view path)
 
 } // namespace dncdbg
 
+// clang-format off
 // Following macros shouldn't be used directly, they are intended for internal use.
 #define LOG_(prio, cbLog) do { if (dncdbg::Logger::IsEnabled(prio)) { dncdbg::Logger::LogPrint(prio, &__FILE__[dncdbg::PathLen(__FILE__)], __LINE__, __func__, [&](std::ostream &log){ cbLog; }); } } while (0) // NOLINT(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-bounds-constant-array-index)
+// clang-format on
 
 #ifdef DEBUG
 #define LOGD(cbLog) LOG_(dncdbg::LogLevel::DBG, cbLog) // NOLINT(cppcoreguidelines-macro-usage)

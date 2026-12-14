@@ -39,9 +39,12 @@ enum class ConvResult : uint8_t
 // between threads.
 class IconvDescriptor
 {
-public:
+  public:
 
-    IconvDescriptor(const char *toCode, const char *fromCode) noexcept : descriptor(iconv_open(toCode, fromCode)) {}
+    IconvDescriptor(const char *toCode, const char *fromCode) noexcept
+        : descriptor(iconv_open(toCode, fromCode))
+    {
+    }
 
     ~IconvDescriptor()
     {
@@ -66,8 +69,7 @@ public:
     // Converts input from `inBuf` (`inBytesLeft` bytes) into `outBuf` (`outBytesLeft` bytes).
     // On return, the pointers and counters point to the first unconsumed input and the first
     // free output byte, so the conversion can be resumed after ConvResult::NoSpace.
-    [[nodiscard]] ConvResult Convert(const char *&inBuf, size_t &inBytesLeft, char *&outBuf,
-        size_t &outBytesLeft)
+    [[nodiscard]] ConvResult Convert(const char *&inBuf, size_t &inBytesLeft, char *&outBuf, size_t &outBytesLeft)
     {
         char *inPtr = const_cast<char *>(inBuf); // NOLINT(cppcoreguidelines-pro-type-const-cast)
 
@@ -88,7 +90,7 @@ public:
         return ConvResult::Error;
     }
 
-private:
+  private:
 
     iconv_t descriptor;
 };
@@ -184,9 +186,9 @@ std::string Utf16ToUtf8(const char16_t *utf16Str, size_t utf16Len)
             return {};
         }
 
-        // Reserve the worst case for the remaining input, which is at most maxUtf8BytesPerUtf16Unit bytes per code unit.
-        // The bytes already written are kept, and the conversion resumes where it stopped.
-        // Rounding up guarantees room for at least one code unit, so the loop always makes progress.
+        // Reserve the worst case for the remaining input, which is at most maxUtf8BytesPerUtf16Unit bytes per code
+        // unit. The bytes already written are kept, and the conversion resumes where it stopped. Rounding up guarantees
+        // room for at least one code unit, so the loop always makes progress.
         out.resize(outUsed + ((inBytesLeft + sizeof(char16_t) - 1) / sizeof(char16_t)) * maxUtf8BytesPerUtf16Unit);
     }
 

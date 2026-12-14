@@ -13,7 +13,6 @@
 #include <condition_variable>
 #include <cstdlib>
 #include <dlfcn.h>
-#include <functional>
 #include <mutex>
 #include <sys/wait.h>
 #include <system_error>
@@ -204,8 +203,8 @@ void HandleProcessExit(pid_t pid, int status)
     }
     else if (WIFSIGNALED(status))
     {
-        LOGW(log << "Process terminated without exiting, can't get exit code. Killed by signal "
-                 << WTERMSIG(status) << ". Assuming EXIT_FAILURE.");
+        LOGW(log << "Process terminated without exiting, can't get exit code. Killed by signal " << WTERMSIG(status)
+                 << ". Assuming EXIT_FAILURE.");
         SetExitCode(pid, EXIT_FAILURE);
     }
 }
@@ -260,10 +259,11 @@ void WaiterWorker(pid_t pid)
         // The process is still running: wait until the next poll, or until a stop is requested
         // (see Cleanup() and SetExitCode()), whichever comes first.
         mutex_guard.lock();
-        GetStopEvent().wait_for(mutex_guard, pollInterval, []()
-        {
-            return GetStopRequested().load(std::memory_order_acquire);
-        });
+        GetStopEvent().wait_for(mutex_guard, pollInterval,
+                                []
+                                {
+                                    return GetStopRequested().load(std::memory_order_acquire);
+                                });
     }
 }
 
@@ -358,7 +358,8 @@ void Cleanup()
 
 // Note, the `waitpid()` hook is guaranteed to work only during debuggee process execution;
 // it is intended only for intercepting PAL's `waitpid()` calls.
-extern "C" pid_t waitpid(pid_t pid, int *status, int options) // NOLINT(readability-inconsistent-declaration-parameter-name)
+// NOLINTNEXTLINE(readability-inconsistent-declaration-parameter-name)
+extern "C" pid_t waitpid(pid_t pid, int *status, int options)
 {
     const pid_t pidWaitRetval = CallOriginal(pid, status, options);
 

@@ -9,14 +9,14 @@
 #include <crt_externs.h>
 #endif
 
-#include "utils/platform.h"
 #include "utils/logger.h"
-#include <unistd.h>
-#include <csignal>
+#include "utils/platform.h"
 #include <cerrno>
+#include <csignal>
 #include <cstring>
+#include <unistd.h>
 
-//extern char **environ; // unistd.h should have this line
+// extern char **environ; // unistd.h should have this line
 
 namespace dncdbg
 {
@@ -47,7 +47,8 @@ void TerminateChildProcess(pid_t pid)
         // detected and reported by the platform-specific watcher (see WaitpidHook/MacKqueue).
         if (errno != ESRCH)
         {
-            LOGE(log << "kill(SIGTERM) failed for PID " << pid << ", errno=" << errno << " (" << strerror(errno) << ")");
+            LOGE(log << "kill(SIGTERM) failed for PID " << pid << ", errno=" << errno << " (" << strerror(errno)
+                     << ")");
         }
         return;
     }

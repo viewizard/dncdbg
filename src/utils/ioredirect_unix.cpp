@@ -12,7 +12,6 @@
 #include <csignal>
 #include <fcntl.h>
 #include <limits>
-#include <mutex>
 #include <poll.h>
 #include <unistd.h>
 
@@ -27,10 +26,11 @@ bool IORedirect::CreatePipe(PipeHandle &readEnd, PipeHandle &writeEnd, bool /*ov
     // A write to a pipe whose read end is already closed raises SIGPIPE, which by
     // default terminates the debugger. Ignore it once for the whole process.
     static std::once_flag sigpipeOnce;
-    std::call_once(sigpipeOnce, []
-    {
-        static_cast<void>(::signal(SIGPIPE, SIG_IGN));
-    });
+    std::call_once(sigpipeOnce,
+                   []
+                   {
+                       static_cast<void>(::signal(SIGPIPE, SIG_IGN));
+                   });
 
     std::array<int, 2> fds{};
 #if defined(__linux__)
@@ -72,8 +72,7 @@ int IORedirect::ReadPipe(PipeHandle handle, char *buffer, size_t size)
     do
     {
         result = ::read(handle, buffer, size);
-    }
-    while (result < 0 && errno == EINTR && !m_stopWorkers.load());
+    } while (result < 0 && errno == EINTR && !m_stopWorkers.load());
 
     if (result < 0)
     {
@@ -267,8 +266,7 @@ void IORedirect::SignalWakeup()
     do
     {
         result = ::write(m_wakeupWrite, &wakeupByte, sizeof(wakeupByte));
-    }
-    while (result < 0 && errno == EINTR);
+    } while (result < 0 && errno == EINTR);
 
     if (result < 0)
     {
@@ -327,7 +325,7 @@ IORedirect::SavedStdFiles IORedirect::RedirectStdFiles(PipeHandle stdinHandle, P
 
     // Save original file descriptors by duplicating them.
     // F_DUPFD_CLOEXEC keeps the saved copies out of any child forked concurrently.
-    saved.origStdinFd = ::fcntl(STDIN_FILENO, F_DUPFD_CLOEXEC, 0); // NOLINT(cppcoreguidelines-pro-type-vararg)
+    saved.origStdinFd = ::fcntl(STDIN_FILENO, F_DUPFD_CLOEXEC, 0);   // NOLINT(cppcoreguidelines-pro-type-vararg)
     saved.origStdoutFd = ::fcntl(STDOUT_FILENO, F_DUPFD_CLOEXEC, 0); // NOLINT(cppcoreguidelines-pro-type-vararg)
     saved.origStderrFd = ::fcntl(STDERR_FILENO, F_DUPFD_CLOEXEC, 0); // NOLINT(cppcoreguidelines-pro-type-vararg)
 

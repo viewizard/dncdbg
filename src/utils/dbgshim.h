@@ -8,8 +8,10 @@
 
 #include <cor.h>
 #ifdef FEATURE_PAL
+// clang-format off
 #include <specstrings_undef.h>
 #include <pal_mstypes.h>
+// clang-format on
 #else
 #include <palclr.h>
 #include <wtypes.h>
@@ -52,11 +54,14 @@ class DbgShim
             throw std::invalid_argument("Unable to load " + libPath);
         }
 
-        m_createProcessForLaunch = reinterpret_cast<CreateProcessForLaunch_t>(DLSym(m_module, "CreateProcessForLaunch"));
+        m_createProcessForLaunch =
+            reinterpret_cast<CreateProcessForLaunch_t>(DLSym(m_module, "CreateProcessForLaunch"));
         m_resumeProcess = reinterpret_cast<ResumeProcess_t>(DLSym(m_module, "ResumeProcess"));
         m_closeResumeHandle = reinterpret_cast<CloseResumeHandle_t>(DLSym(m_module, "CloseResumeHandle"));
-        m_registerForRuntimeStartup = reinterpret_cast<RegisterForRuntimeStartup_t>(DLSym(m_module, "RegisterForRuntimeStartup"));
-        m_unregisterForRuntimeStartup = reinterpret_cast<UnregisterForRuntimeStartup_t>(DLSym(m_module, "UnregisterForRuntimeStartup"));
+        m_registerForRuntimeStartup =
+            reinterpret_cast<RegisterForRuntimeStartup_t>(DLSym(m_module, "RegisterForRuntimeStartup"));
+        m_unregisterForRuntimeStartup =
+            reinterpret_cast<UnregisterForRuntimeStartup_t>(DLSym(m_module, "UnregisterForRuntimeStartup"));
 
         const bool dlsymSuccess = m_createProcessForLaunch != nullptr &&
                                   m_resumeProcess != nullptr &&

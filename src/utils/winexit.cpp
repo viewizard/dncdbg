@@ -7,7 +7,6 @@
 #include "utils/winexit.h"
 #include "utils/logger.h"
 #include <cstdint>
-#include <functional>
 #include <mutex>
 #include <utility>
 
@@ -144,7 +143,8 @@ void SetupTrackingHook(DWORD pid, std::function<void(int)> exitProcess)
         // Cleanup() could not unregister the wait of the previous session, so its handles must stay
         // open (see Cleanup()). This session cannot be tracked without overwriting them, so tracking
         // is unavailable (see log).
-        LOGE(log << "The previous process exit wait is still pending, the process exit cannot be tracked for PID " << pid);
+        LOGE(log << "The previous process exit wait is still pending, the process exit cannot be tracked for PID "
+                 << pid);
         return;
     }
 
@@ -167,7 +167,8 @@ void SetupTrackingHook(DWORD pid, std::function<void(int)> exitProcess)
     const uintptr_t sessionToken = ++GetSessionToken();
 
     HANDLE wait = nullptr;
-    if (RegisterWaitForSingleObject(&wait, process, ProcessExitCallback, reinterpret_cast<PVOID>(sessionToken), INFINITE, WT_EXECUTEONLYONCE) == FALSE)
+    if (RegisterWaitForSingleObject(&wait, process, ProcessExitCallback, reinterpret_cast<PVOID>(sessionToken),
+                                    INFINITE, WT_EXECUTEONLYONCE) == FALSE)
     {
         const DWORD error = GetLastError();
         LOGE(log << "RegisterWaitForSingleObject failed for PID " << pid << ", error=" << error);

@@ -4,14 +4,13 @@
 
 #if defined(FEATURE_PAL) && !defined(__APPLE__)
 
-#include "utils/utftoupper.h"
 #include "utils/logger.h"
+#include "utils/utftoupper.h"
 #include <algorithm>
 #include <array>
 #include <climits> // MB_LEN_MAX NOLINT(misc-include-cleaner)
 #include <cwchar>
 #include <cwctype>
-#include <string_view>
 
 namespace dncdbg
 {
@@ -28,10 +27,10 @@ std::string ToUppercase(std::string_view input)
     // without invoking the locale-dependent multibyte conversion functions.
     static constexpr unsigned char asciiLimit = 0x80;
     const auto firstNonAscii = std::find_if(input.cbegin(), input.cend(),
-        [](char ch)
-        {
-            return static_cast<unsigned char>(ch) >= asciiLimit;
-        });
+                                            [](char ch)
+                                            {
+                                                return static_cast<unsigned char>(ch) >= asciiLimit;
+                                            });
     const auto asciiLength = static_cast<size_t>(firstNonAscii - input.cbegin());
 
     std::string output;

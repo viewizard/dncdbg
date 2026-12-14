@@ -23,7 +23,7 @@ namespace dncdbg::DiagnosticIpc
 #ifdef _WIN32
 using IpcHandle = void *; // HANDLE; nullptr == invalid
 #else
-using IpcHandle = int;    // file descriptor; -1 == invalid
+using IpcHandle = int; // file descriptor; -1 == invalid
 #endif
 
 #ifdef _WIN32
@@ -66,10 +66,10 @@ constexpr HRESULT DS_IPC_E_ENVVAR_NOT_FOUND = static_cast<HRESULT>(0x800000CB);
 struct IpcHeader
 {
     std::array<uint8_t, magicSize> magic; // ASCII "DOTNET_IPC_V1" + '\0'
-    uint16_t size;                         // total packet size = sizeof(header) + payload size
+    uint16_t size;                        // total packet size = sizeof(header) + payload size
     uint8_t commandSet;
     uint8_t commandId;
-    uint16_t reserved;                     // must be 0x0000 in V1
+    uint16_t reserved; // must be 0x0000 in V1
 };
 static_assert(sizeof(IpcHeader) == headerSize, "IpcHeader must be 20 bytes");
 
@@ -102,7 +102,8 @@ class IpcStreamGuard
 {
   public:
 
-    explicit IpcStreamGuard(IpcHandle handle) : m_handle(handle)
+    explicit IpcStreamGuard(IpcHandle handle)
+        : m_handle(handle)
     {
     }
 
@@ -135,7 +136,8 @@ void SerializeHeader(const IpcHeader &header, std::array<uint8_t, headerSize> &o
 // magic match, size >= headerSize). Returns S_OK or DS_IPC_E_BAD_ENCODING.
 // On success `outHeader` holds the decoded fields and `outPayloadSize` holds
 // the payload size (header.size - headerSize).
-[[nodiscard]] HRESULT DecodeResponseHeader(const std::array<uint8_t, headerSize> &bytes, IpcHeader &outHeader, size_t &outPayloadSize);
+[[nodiscard]] HRESULT DecodeResponseHeader(const std::array<uint8_t, headerSize> &bytes, IpcHeader &outHeader,
+                                           size_t &outPayloadSize);
 
 // Decodes a little-endian int32_t value (server HRESULT in an error response
 // payload). The .NET HRESULT is a 4-byte signed type, which this matches.

@@ -4,8 +4,8 @@
 
 #ifdef FEATURE_PAL
 
-#include "utils/memorybuffer.h"
 #include "utils/logger.h"
+#include "utils/memorybuffer.h"
 #include <cerrno>
 #include <cstdint>
 #include <cstring>
@@ -34,7 +34,8 @@ bool MemoryBuffer::Open(const std::string &filePath)
     // Release a previously mapped file, so the object can be reused.
     Release();
 
-    const int fd = open(filePath.c_str(), O_RDONLY | O_CLOEXEC); // NOLINT(cppcoreguidelines-pro-type-vararg,bugprone-signed-bitwise)
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg,bugprone-signed-bitwise)
+    const int fd = open(filePath.c_str(), O_RDONLY | O_CLOEXEC);
     if (fd == -1)
     {
         return false;

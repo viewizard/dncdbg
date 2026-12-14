@@ -5,11 +5,11 @@
 #ifndef UTILS_REMOTE_CONSOLE_H
 #define UTILS_REMOTE_CONSOLE_H
 
-#include <gsl/span>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <gsl/span>
 #include <mutex>
 #include <thread>
 
@@ -144,8 +144,8 @@ class RemoteConsoleServer
     std::atomic<SOCKET> m_client{INVALID_SOCKET};
     // WSAStartup / WSACleanup are reference counted, so that multiple RemoteConsoleServer
     // instances (if ever created) share a single WSAStartup / WSACleanup pair.
-    static std::mutex s_wsaMutex;
-    static int s_wsaRefCount;
+    static std::mutex m_wsaMutex;
+    static int m_wsaRefCount;
 #elif defined(FEATURE_PAL)
     std::atomic<int> m_listener{-1};
     std::atomic<int> m_client{-1};

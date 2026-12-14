@@ -69,18 +69,18 @@ std::string GetExeAbsPath()
 std::string_view GetTempDir()
 {
     const auto getTmpDir = []
+    {
+        // An empty TMPDIR is treated as unset, otherwise temporary files would be created in the working directory.
+        const char *pPath = std::getenv("TMPDIR");
+        if (pPath != nullptr && *pPath != '\0')
         {
-            // An empty TMPDIR is treated as unset, otherwise temporary files would be created in the working directory.
-            const char *pPath = std::getenv("TMPDIR");
-            if (pPath != nullptr && *pPath != '\0')
-            {
-                return pPath;
-            }
-            else
-            {
-                return P_tmpdir;
-            }
-        };
+            return pPath;
+        }
+        else
+        {
+            return P_tmpdir;
+        }
+    };
 
     static const std::string result{getTmpDir()};
     return result;

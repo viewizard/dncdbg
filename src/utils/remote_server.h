@@ -5,13 +5,13 @@
 #ifndef UTILS_REMOTE_SERVER_H
 #define UTILS_REMOTE_SERVER_H
 
-#include <gsl/span>
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <gsl/span>
 #include <istream>
 #include <mutex>
 #include <ostream>
@@ -436,8 +436,8 @@ class RemoteServer
     std::atomic<SOCKET> m_client{INVALID_SOCKET};
     // WSAStartup / WSACleanup are reference-counted, so repeated Initialize() /
     // Close() cycles share a single WSAStartup / WSACleanup pair.
-    static std::mutex s_wsaMutex;
-    static int s_wsaRefCount;
+    static std::mutex m_wsaMutex;
+    static int m_wsaRefCount;
 #elif defined(FEATURE_PAL)
     std::atomic<int> m_listener{-1};
     std::atomic<int> m_client{-1};

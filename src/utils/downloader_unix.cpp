@@ -4,8 +4,8 @@
 
 #if defined(FEATURE_PAL) && !defined(__APPLE__)
 
-#include "utils/downloader.h"
 #include "config/config.h"
+#include "utils/downloader.h"
 #include "utils/int_to_string.h"
 #include <array>
 #include <charconv>
@@ -155,9 +155,8 @@ size_t HeaderCallback(char *buffer, size_t size, size_t itemCount, void *userDat
     if (result.ec == std::errc{} && result.ptr != cursor)
     {
         // The value comes from the remote server, so it is capped.
-        response.sizeHint = declaredSize < maxPreallocatedResponseSize
-            ? static_cast<size_t>(declaredSize)
-            : maxPreallocatedResponseSize;
+        response.sizeHint = declaredSize < maxPreallocatedResponseSize ? static_cast<size_t>(declaredSize)
+                                                                       : maxPreallocatedResponseSize;
     }
     return byteCount;
 }
@@ -208,12 +207,12 @@ bool LoadCurlApi(void *handle, CurlApi &api)
     api.easyCleanup = reinterpret_cast<CurlEasyCleanup>(LoadSymbol(handle, "curl_easy_cleanup"));
 
     return api.globalInit != nullptr &&
-        api.easyInit != nullptr &&
-        api.easySetopt != nullptr &&
-        api.easyPerform != nullptr &&
-        api.easyGetinfo != nullptr &&
-        api.easyStrerror != nullptr &&
-        api.easyCleanup != nullptr;
+           api.easyInit != nullptr &&
+           api.easySetopt != nullptr &&
+           api.easyPerform != nullptr &&
+           api.easyGetinfo != nullptr &&
+           api.easyStrerror != nullptr &&
+           api.easyCleanup != nullptr;
 }
 
 // Returns true for an absolute http:// or https:// URL that has a host. The host is the
@@ -235,8 +234,7 @@ bool IsAbsoluteHttpUrl(std::string_view url)
 
     const std::string_view afterScheme = url.substr(schemeEnd + 3);
     const size_t authorityEnd = afterScheme.find_first_of("/?#");
-    const size_t authorityLength =
-        authorityEnd == std::string_view::npos ? afterScheme.size() : authorityEnd;
+    const size_t authorityLength = authorityEnd == std::string_view::npos ? afterScheme.size() : authorityEnd;
     return authorityLength != 0;
 }
 
@@ -344,7 +342,8 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
     const struct EasyCleanup
     {
         EasyCleanup(CURL *handleValue, CurlEasyCleanup cleanupFunction)
-            : handle(handleValue), cleanup(cleanupFunction)
+            : handle(handleValue),
+              cleanup(cleanupFunction)
         {
         }
 
@@ -353,7 +352,10 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
         EasyCleanup &operator=(EasyCleanup &&) = delete;
         EasyCleanup &operator=(const EasyCleanup &) = delete;
 
-        ~EasyCleanup() { cleanup(handle); }
+        ~EasyCleanup()
+        {
+            cleanup(handle);
+        }
 
         CURL *handle;
         CurlEasyCleanup cleanup;
@@ -369,10 +371,11 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
     // libcurl uses whole seconds. Round up, so a non-zero sub-second value is
     // not truncated to zero, which would disable the timeout. Zero itself is
     // kept as zero, matching libcurl's "no timeout" convention.
-    const long requestTimeoutSeconds = requestTimeoutMs == 0
-        ? 0L
-        : static_cast<long>((static_cast<uint64_t>(requestTimeoutMs) + millisecondsPerSecond - 1) /
-                            millisecondsPerSecond);
+    const long requestTimeoutSeconds =
+        requestTimeoutMs == 0
+            ? 0L
+            : static_cast<long>((static_cast<uint64_t>(requestTimeoutMs) + millisecondsPerSecond - 1) /
+                                millisecondsPerSecond);
 
     // CURLOPT_NOSIGNAL disables the signal-based name resolution timeouts,
     // which are unsafe in multithreaded applications.

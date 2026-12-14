@@ -4,12 +4,11 @@
 
 #ifdef FEATURE_PAL
 
-#include "utils/remote_server.h"
 #include "utils/logger.h"
+#include "utils/remote_server.h"
 
 #include <cerrno>
 #include <csignal>
-#include <mutex>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <sys/socket.h>
@@ -27,10 +26,11 @@ bool RemoteServer::PlatformStartup()
     // Ignore SIGPIPE so a send() to a closed socket returns EPIPE instead of
     // killing the process. Done once for the whole process.
     static std::once_flag sigpipeOnce;
-    std::call_once(sigpipeOnce, []
-    {
-        static_cast<void>(::signal(SIGPIPE, SIG_IGN));
-    });
+    std::call_once(sigpipeOnce,
+                   []
+                   {
+                       static_cast<void>(::signal(SIGPIPE, SIG_IGN));
+                   });
     return true;
 }
 
@@ -111,8 +111,7 @@ bool RemoteServer::AcceptOne()
 #else
         c = ::accept(listener, nullptr, nullptr);
 #endif
-    }
-    while (c < 0 && errno == EINTR && !m_stopRequested.load());
+    } while (c < 0 && errno == EINTR && !m_stopRequested.load());
 
     if (c < 0)
     {
@@ -175,7 +174,11 @@ void RemoteServer::CloseClient()
     // then wait for an in-flight SendToClient() to finish, so a recycled descriptor number can
     // never be used by recv() or send(). The lock order is always m_recvMutex, then m_sendMutex.
     std::unique_lock recvLock(m_recvMutex);
-    m_recvCv.wait(recvLock, [this] { return m_recvInFlight == 0; });
+    m_recvCv.wait(recvLock,
+                  [this]
+                  {
+                      return m_recvInFlight == 0;
+                  });
     const std::scoped_lock sendGuard(m_sendMutex);
     ::close(client);
 }
@@ -228,8 +231,7 @@ int RemoteServer::RecvBlocking(gsl::span<char> buffer)
     do
     {
         n = ::recv(client, buffer.data(), buffer.size(), 0);
-    }
-    while (n < 0 && errno == EINTR && !m_stopRequested.load());
+    } while (n < 0 && errno == EINTR && !m_stopRequested.load());
     const int err = (n < 0) ? errno : 0;
 
     {
@@ -265,15 +267,13 @@ bool RemoteServer::SendAll(gsl::span<const char> data) const
     size_t sent = 0;
     while (sent < data.size())
     {
-        const ssize_t chunk = ::send(client,
-                                     data.data() + sent,
-                                     data.size() - sent,
+        const ssize_t chunk = ::send(client, data.data() + sent, data.size() - sent,
 #ifdef MSG_NOSIGNAL
                                      MSG_NOSIGNAL
 #else
                                      0
 #endif
-                                     );
+        );
         if (chunk < 0)
         {
             if (errno == EINTR)

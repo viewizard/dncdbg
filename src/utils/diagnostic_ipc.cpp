@@ -17,10 +17,8 @@ namespace
 {
 
 // Wire magic: ASCII "DOTNET_IPC_V1" + '\0' (13 chars + NUL = magicSize bytes).
-constexpr std::array<uint8_t, magicSize> magicFull
-{
-    'D', 'O', 'T', 'N', 'E', 'T', '_', 'I', 'P', 'C', '_', 'V', '1', 0x00
-};
+constexpr std::array<uint8_t, magicSize> magicFull{'D', 'O', 'T', 'N', 'E', 'T', '_',
+                                                   'I', 'P', 'C', '_', 'V', '1', 0x00};
 
 // Field offsets in the little-endian wire representation of IpcHeader.
 constexpr size_t offsetSize = magicSize;                               // uint16_t size
@@ -65,7 +63,8 @@ void SerializeHeader(const IpcHeader &header, std::array<uint8_t, headerSize> &o
     pBytes[offsetCommandSet] = header.commandSet;
     pBytes[offsetCommandId] = header.commandId;
     pBytes[offsetReserved] = static_cast<uint8_t>(static_cast<uint32_t>(header.reserved) & byteMask);
-    pBytes[offsetReserved + 1] = static_cast<uint8_t>((static_cast<uint32_t>(header.reserved) >> byteShiftLow) & byteMask);
+    pBytes[offsetReserved + 1] =
+        static_cast<uint8_t>((static_cast<uint32_t>(header.reserved) >> byteShiftLow) & byteMask);
 }
 
 // Decodes a little-endian wire header from `bytes` and validates it:
@@ -89,8 +88,8 @@ HRESULT DecodeResponseHeader(const std::array<uint8_t, headerSize> &bytes, IpcHe
         return DS_IPC_E_BAD_ENCODING;
     }
 
-    const size_t totalSize = static_cast<size_t>(pBytes[offsetSize]) |
-        (static_cast<size_t>(pBytes[offsetSize + 1]) << byteShiftLow);
+    const size_t totalSize =
+        static_cast<size_t>(pBytes[offsetSize]) | (static_cast<size_t>(pBytes[offsetSize + 1]) << byteShiftLow);
 
     if (totalSize < headerSize)
     {
@@ -104,7 +103,7 @@ HRESULT DecodeResponseHeader(const std::array<uint8_t, headerSize> &bytes, IpcHe
     outHeader.commandSet = pBytes[offsetCommandSet];
     outHeader.commandId = pBytes[offsetCommandId];
     outHeader.reserved = static_cast<uint16_t>(static_cast<uint32_t>(pBytes[offsetReserved]) |
-                         (static_cast<uint32_t>(pBytes[offsetReserved + 1]) << byteShiftLow));
+                                               (static_cast<uint32_t>(pBytes[offsetReserved + 1]) << byteShiftLow));
 
     outPayloadSize = totalSize - headerSize;
     return S_OK;
@@ -115,9 +114,9 @@ HRESULT DecodeResponseHeader(const std::array<uint8_t, headerSize> &bytes, IpcHe
 int32_t DecodeInt32LE(const uint8_t *data)
 {
     const uint32_t value = static_cast<uint32_t>(data[0]) |
-        (static_cast<uint32_t>(data[1]) << byteShiftLow) |
-        (static_cast<uint32_t>(data[2]) << byteShiftMid) |
-        (static_cast<uint32_t>(data[3]) << byteShiftHigh);
+                           (static_cast<uint32_t>(data[1]) << byteShiftLow) |
+                           (static_cast<uint32_t>(data[2]) << byteShiftMid) |
+                           (static_cast<uint32_t>(data[3]) << byteShiftHigh);
 
     return static_cast<int32_t>(value);
 }

@@ -4,12 +4,10 @@
 
 #if (defined(__APPLE__) && defined(__MACH__))
 
-#include "utils/utftoupper.h"
 #include "utils/logger.h"
-#include <algorithm>
+#include "utils/utftoupper.h"
 #include <CoreFoundation/CoreFoundation.h>
-#include <string>
-#include <string_view>
+#include <algorithm>
 
 namespace dncdbg
 {
@@ -25,10 +23,10 @@ std::string ToUppercase(std::string_view input)
     // uppercased directly, without creating any CoreFoundation objects.
     static constexpr unsigned char asciiLimit = 0x80;
     const bool isAscii = std::all_of(input.cbegin(), input.cend(),
-        [](char ch)
-        {
-            return static_cast<unsigned char>(ch) < asciiLimit;
-        });
+                                     [](char ch)
+                                     {
+                                         return static_cast<unsigned char>(ch) < asciiLimit;
+                                     });
 
     if (isAscii)
     {
@@ -47,9 +45,9 @@ std::string ToUppercase(std::string_view input)
     // Step 1: Wrap the UTF-8 input in a CFString without copying it.
     // kCFAllocatorNull tells CoreFoundation not to free the bytes. The string
     // is released before this function returns, so the input data outlives it.
-    CFStringRef cfStr = CFStringCreateWithBytesNoCopy(kCFAllocatorDefault, reinterpret_cast<const UInt8 *>(input.data()),
-                                                      static_cast<CFIndex>(input.size()), kCFStringEncodingUTF8, false,
-                                                      kCFAllocatorNull);
+    CFStringRef cfStr = CFStringCreateWithBytesNoCopy(
+        kCFAllocatorDefault, reinterpret_cast<const UInt8 *>(input.data()), static_cast<CFIndex>(input.size()),
+        kCFStringEncodingUTF8, false, kCFAllocatorNull);
 
     if (cfStr == nullptr)
     {
@@ -83,8 +81,8 @@ std::string ToUppercase(std::string_view input)
     const CFIndex length = CFStringGetLength(cfMutableStr);
     const CFRange range = CFRangeMake(0, length);
     CFIndex bytesNeeded = 0;
-    const CFIndex charsCounted = CFStringGetBytes(cfMutableStr, range, kCFStringEncodingUTF8, 0, false, nullptr, 0,
-                                                  &bytesNeeded);
+    const CFIndex charsCounted =
+        CFStringGetBytes(cfMutableStr, range, kCFStringEncodingUTF8, 0, false, nullptr, 0, &bytesNeeded);
 
     if (charsCounted != length || bytesNeeded <= 0)
     {

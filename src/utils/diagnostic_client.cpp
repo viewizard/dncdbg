@@ -140,18 +140,18 @@ HRESULT ResumeRuntime(uint32_t pid)
         // would make a failed resume look successful, so it is a protocol violation.
         if (!FAILED(serverStatus))
         {
-            LOGE(log << "DiagnosticIpc: error response carries a non-failure HRESULT: " << FormatHexErrorCode(serverStatus));
+            LOGE(log << "DiagnosticIpc: error response carries a non-failure HRESULT: "
+                     << FormatHexErrorCode(serverStatus));
             return DS_IPC_E_BAD_ENCODING;
         }
         // Return the server HRESULT verbatim.
-        LOGE(log << "DiagnosticIpc: ResumeRuntime failed for PID " << pid << ", server HRESULT: "
-                 << FormatHexErrorCode(serverStatus));
+        LOGE(log << "DiagnosticIpc: ResumeRuntime failed for PID " << pid
+                 << ", server HRESULT: " << FormatHexErrorCode(serverStatus));
         return serverStatus;
     }
 
-    LOGE(log << "DiagnosticIpc: unexpected response, command set: 0x"
-             << static_cast<unsigned int>(response.commandSet) << ", command id: 0x"
-             << static_cast<unsigned int>(response.commandId));
+    LOGE(log << "DiagnosticIpc: unexpected response, command set: 0x" << static_cast<unsigned int>(response.commandSet)
+             << ", command id: 0x" << static_cast<unsigned int>(response.commandId));
     return DS_IPC_E_BAD_ENCODING;
 }
 

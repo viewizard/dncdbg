@@ -4,8 +4,8 @@
 
 #if (defined(__APPLE__) && defined(__MACH__))
 
-#include "utils/downloader.h"
 #include "config/config.h"
+#include "utils/downloader.h"
 #include "utils/int_to_string.h"
 #import <Foundation/Foundation.h>
 #include <dispatch/dispatch.h>
@@ -56,8 +56,7 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
         }
 
         NSString *const scheme = url.scheme.lowercaseString;
-        if (url.host == nil ||
-            (![scheme isEqualToString:@"http"] && ![scheme isEqualToString:@"https"]))
+        if (url.host == nil || (![scheme isEqualToString:@"http"] && ![scheme isEqualToString:@"https"]))
         {
             output = "URL must be an absolute HTTP or HTTPS URL";
             return false;
@@ -81,37 +80,37 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
         __block std::string downloadedData;
         __block std::string errorMessage;
 
-        NSURLSessionDataTask *const task = [session dataTaskWithURL:url
-            completionHandler:^(NSData *data, NSURLResponse *response, NSError *error)
-            {
-                if (error != nil)
-                {
-                    errorMessage = "Request error: " + NSStringToString(error.localizedDescription);
-                }
-                else if (![response isKindOfClass:[NSHTTPURLResponse class]])
-                {
-                    errorMessage = "Response is not an HTTP response";
-                }
-                else
-                {
-                    const NSInteger statusCode = [static_cast<NSHTTPURLResponse *>(response) statusCode];
-                    if (statusCode < httpStatusOk || statusCode >= httpStatusMultipleChoices)
-                    {
-                        errorMessage = "HTTP request failed with status code " + IntegerToString(statusCode);
-                    }
-                    else
-                    {
-                        const NSUInteger length = data.length;
-                        if (length != 0)
-                        {
-                            downloadedData.assign(static_cast<const char *>(data.bytes), length);
-                        }
-                        succeeded = true;
-                    }
-                }
+        NSURLSessionDataTask *const task =
+            [session dataTaskWithURL:url
+                   completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+                     if (error != nil)
+                     {
+                         errorMessage = "Request error: " + NSStringToString(error.localizedDescription);
+                     }
+                     else if (![response isKindOfClass:[NSHTTPURLResponse class]])
+                     {
+                         errorMessage = "Response is not an HTTP response";
+                     }
+                     else
+                     {
+                         const NSInteger statusCode = [static_cast<NSHTTPURLResponse *>(response) statusCode];
+                         if (statusCode < httpStatusOk || statusCode >= httpStatusMultipleChoices)
+                         {
+                             errorMessage = "HTTP request failed with status code " + IntegerToString(statusCode);
+                         }
+                         else
+                         {
+                             const NSUInteger length = data.length;
+                             if (length != 0)
+                             {
+                                 downloadedData.assign(static_cast<const char *>(data.bytes), length);
+                             }
+                             succeeded = true;
+                         }
+                     }
 
-                dispatch_semaphore_signal(semaphore);
-            }];
+                     dispatch_semaphore_signal(semaphore);
+                   }];
 
         [task resume];
         // DownloadSource is intentionally synchronous because the downloaded data is returned to the caller.

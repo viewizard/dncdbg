@@ -7,11 +7,11 @@
 #define UTILS_IOREDIRECT_H
 
 #include "utils/function_ref.h"
-#include <gsl/span>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <gsl/span>
 #include <mutex>
 #include <thread>
 
@@ -109,6 +109,7 @@ class IORedirect
     void Reset();
 
   private:
+
     // Default buffer size for reading from stdout/stderr pipes. The buffer itself is
     // allocated on the heap by the worker thread, so it does not increase the size
     // of the thread stack frame.
@@ -147,8 +148,8 @@ class IORedirect
     std::thread m_stderrThread;
 
     // Pipe endpoints for stdin (debugger writes, child reads).
-    PipeHandle m_stdinRead{invalidPipe()};   // Child-side read end (given to child process).
-    PipeHandle m_stdinWrite{invalidPipe()};  // Debugger-side write end.
+    PipeHandle m_stdinRead{invalidPipe()};  // Child-side read end (given to child process).
+    PipeHandle m_stdinWrite{invalidPipe()}; // Debugger-side write end.
 
     // Pipe endpoints for stdout (child writes, debugger reads).
     PipeHandle m_stdoutRead{invalidPipe()};  // Debugger-side read end.

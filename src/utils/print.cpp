@@ -24,7 +24,7 @@ namespace
 // to the same value, formatted the way the default C# floating-point conversion does:
 // fixed-point notation for moderate magnitudes and scientific notation (e.g. "1E+09")
 // for very small and very large ones.
-template<typename T>
+template <typename T>
 std::string PrintFloatingPointValue(const T value)
 {
     if (std::isnan(value))
@@ -53,8 +53,8 @@ std::string PrintFloatingPointValue(const T value)
     const bool isNegative = (str.front() == '-');
     const size_t mantissaBegin = isNegative ? 1U : 0U;
     const size_t expPos = str.find_first_of("eE");
-    const std::string_view mantissa = str.substr(mantissaBegin,
-        (expPos == std::string_view::npos ? str.size() : expPos) - mantissaBegin);
+    const std::string_view mantissa =
+        str.substr(mantissaBegin, (expPos == std::string_view::npos ? str.size() : expPos) - mantissaBegin);
 
     // Mantissa digits without the decimal separator, e.g. "9.9" -> "99".
     std::string digits;
@@ -178,17 +178,20 @@ std::string PrintGUID(const GUID &guid)
     static constexpr uint32_t widthGuid8 = 8;
     static constexpr uint32_t widthGuid4 = 4;
     static constexpr uint32_t widthGuid2 = 2;
+    // clang-format off
     ss << std::hex << std::setfill('0')
         << std::setw(widthGuid8) << guid.Data1 << '-'
         << std::setw(widthGuid4) << guid.Data2 << '-'
         << std::setw(widthGuid4) << guid.Data3 << '-'
         << std::setw(widthGuid2) << static_cast<int>(guid.Data4[0])
         << std::setw(widthGuid2) << static_cast<int>(guid.Data4[1]) << '-';
+    // clang-format on
     static constexpr size_t startIndex = 2;
     static constexpr size_t endIndex = 8;
     for (size_t i = startIndex; i < endIndex; ++i)
     {
-        ss << std::setw(2) << static_cast<int>(guid.Data4[i]); // NOLINT(cppcoreguidelines-pro-bounds-constant-array-index)
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-constant-array-index)
+        ss << std::setw(2) << static_cast<int>(guid.Data4[i]);
     }
 
     return ss.str();

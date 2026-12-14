@@ -170,10 +170,11 @@ void RemoteServer::WorkerThreadMain()
             // the connection (or the server) to end so that Close() can join it
             // cleanly once the protocol session is over.
             std::unique_lock lock(m_stateMutex);
-            m_stateCv.wait(lock, [this]
-            {
-                return m_disconnected.load() || m_stopRequested.load();
-            });
+            m_stateCv.wait(lock,
+                           [this]
+                           {
+                               return m_disconnected.load() || m_stopRequested.load();
+                           });
         }
     }
     catch (const std::exception &e)
@@ -214,10 +215,11 @@ bool RemoteServer::WaitForClient()
     }
 
     std::unique_lock lock(m_stateMutex);
-    m_stateCv.wait(lock, [this]
-    {
-        return m_clientConnected.load() || m_disconnected.load() || m_stopRequested.load();
-    });
+    m_stateCv.wait(lock,
+                   [this]
+                   {
+                       return m_clientConnected.load() || m_disconnected.load() || m_stopRequested.load();
+                   });
     return m_clientConnected.load();
 }
 
@@ -275,7 +277,7 @@ bool RemoteServer::SendToClient(const char *data, size_t size)
 void RemoteServer::SetClientConnected(bool connected)
 {
     // Store the flag and notify with the lock held, so a waiter that already evaluated
-    // the predicate can not miss the wakeup.
+    // the predicate cannot miss the wakeup.
     const std::scoped_lock lock(m_stateMutex);
     m_clientConnected.store(connected);
     m_stateCv.notify_all();

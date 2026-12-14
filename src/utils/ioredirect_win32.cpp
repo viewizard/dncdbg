@@ -8,7 +8,6 @@
 #include "utils/ioredirect.h"
 #include "utils/logger.h"
 #include <array>
-#include <atomic>
 #include <cerrno>
 #include <cstdio>
 #include <fcntl.h>
@@ -57,9 +56,9 @@ bool IORedirect::CreatePipe(PipeHandle &readEnd, PipeHandle &writeEnd, bool over
     static std::atomic<uint32_t> pipeNum{0};
     // The generated name is 33 characters long, so a small stack buffer is enough.
     std::array<char, 64> pipeName{};
-    const int nameLength = snprintf(pipeName.data(), pipeName.size(), "\\\\.\\Pipe\\dncdbg.%08lx.%08lx",
-                                    static_cast<unsigned long>(GetCurrentProcessId()),
-                                    static_cast<unsigned long>(pipeNum.fetch_add(1)));
+    const int nameLength =
+        snprintf(pipeName.data(), pipeName.size(), "\\\\.\\Pipe\\dncdbg.%08lx.%08lx",
+                 static_cast<unsigned long>(GetCurrentProcessId()), static_cast<unsigned long>(pipeNum.fetch_add(1)));
     if (nameLength <= 0 || nameLength >= static_cast<int>(pipeName.size()))
     {
         LOGE(log << "IORedirect::CreatePipe: failed to build the pipe name");
@@ -73,12 +72,10 @@ bool IORedirect::CreatePipe(PipeHandle &readEnd, PipeHandle &writeEnd, bool over
 
     // Create the reading end of the pipe. FILE_FLAG_OVERLAPPED makes ReadFile()
     // asynchronous, so the worker thread can be woken up by the stop event.
-    readEnd = CreateNamedPipeA(pipeName.data(),
-                               PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED,
+    readEnd = CreateNamedPipeA(pipeName.data(), PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED,
                                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
                                1, // Number of instances.
-                               outBufferSize,
-                               pipeBufferSize,
+                               outBufferSize, pipeBufferSize,
                                0, // Default timeout.
                                &saAttr);
     if (readEnd == invalidPipe())
@@ -89,13 +86,9 @@ bool IORedirect::CreatePipe(PipeHandle &readEnd, PipeHandle &writeEnd, bool over
 
     // Create the writing end of the pipe. It belongs to the child process, so it is
     // opened in synchronous mode.
-    writeEnd = CreateFileA(pipeName.data(),
-                           GENERIC_WRITE,
+    writeEnd = CreateFileA(pipeName.data(), GENERIC_WRITE,
                            0, // No sharing.
-                           &saAttr,
-                           OPEN_EXISTING,
-                           FILE_ATTRIBUTE_NORMAL,
-                           nullptr);
+                           &saAttr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (writeEnd == invalidPipe())
     {
         LOGE(log << "IORedirect::CreatePipe: CreateFileA failed, error=" << GetLastError());
@@ -209,8 +202,8 @@ int IORedirect::ReadPipe(PipeHandle handle, PipeHandle ioEvent, char *buffer, si
 
         // Wait for the read to complete or for Reset() to signal the stop event.
         const std::array<PipeHandle, 2> events{ioEvent, m_stopEvent};
-        const DWORD waitResult = WaitForMultipleObjects(static_cast<DWORD>(events.size()), events.data(),
-                                                        FALSE, INFINITE);
+        const DWORD waitResult =
+            WaitForMultipleObjects(static_cast<DWORD>(events.size()), events.data(), FALSE, INFINITE);
         if (waitResult != WAIT_OBJECT_0)
         {
             // The stop was requested (or the wait failed): cancel the read and wait
@@ -224,7 +217,8 @@ int IORedirect::ReadPipe(PipeHandle handle, PipeHandle ioEvent, char *buffer, si
         if (!GetOverlappedResult(handle, &overlapped, &transferred, FALSE))
         {
             const DWORD resultError = GetLastError();
-            if (resultError == ERROR_BROKEN_PIPE || resultError == ERROR_NO_DATA ||
+            if (resultError == ERROR_BROKEN_PIPE ||
+                resultError == ERROR_NO_DATA ||
                 resultError == ERROR_PIPE_NOT_CONNECTED)
             {
                 return 0; // EOF.

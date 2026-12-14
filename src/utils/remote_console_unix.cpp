@@ -4,12 +4,10 @@
 
 #ifdef FEATURE_PAL
 
-#include "utils/remote_console.h"
 #include "utils/logger.h"
-
+#include "utils/remote_console.h"
 #include <cerrno>
 #include <csignal>
-#include <mutex>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <sys/socket.h>
@@ -27,10 +25,11 @@ bool RemoteConsoleServer::PlatformStartup()
     // Ignore SIGPIPE so a send() to a closed socket returns EPIPE instead of
     // killing the process. Done once for the whole process.
     static std::once_flag sigpipeOnce;
-    std::call_once(sigpipeOnce, []
-    {
-        static_cast<void>(::signal(SIGPIPE, SIG_IGN));
-    });
+    std::call_once(sigpipeOnce,
+                   []
+                   {
+                       static_cast<void>(::signal(SIGPIPE, SIG_IGN));
+                   });
     return true;
 }
 
@@ -65,7 +64,9 @@ bool RemoteConsoleServer::CreateListener(uint32_t port)
     const int flags = ::fcntl(s, F_GETFD, 0);
     if (flags >= 0)
     {
-        static_cast<void>(::fcntl(s, F_SETFD, static_cast<int>(static_cast<unsigned int>(flags) | static_cast<unsigned int>(FD_CLOEXEC)))); // NOLINT(cppcoreguidelines-pro-type-vararg)
+        static_cast<void>(
+            ::fcntl(s, F_SETFD, // NOLINT(cppcoreguidelines-pro-type-vararg)
+                    static_cast<int>(static_cast<unsigned int>(flags) | static_cast<unsigned int>(FD_CLOEXEC))));
     }
 #endif
 
@@ -111,8 +112,7 @@ bool RemoteConsoleServer::AcceptOne()
 #else
         c = ::accept(listener, nullptr, nullptr);
 #endif
-    }
-    while (c < 0 && errno == EINTR && !m_stopRequested.load());
+    } while (c < 0 && errno == EINTR && !m_stopRequested.load());
 
     if (c < 0)
     {
@@ -133,7 +133,9 @@ bool RemoteConsoleServer::AcceptOne()
     const int flags = ::fcntl(c, F_GETFD, 0);
     if (flags >= 0)
     {
-        static_cast<void>(::fcntl(c, F_SETFD, static_cast<int>(static_cast<unsigned int>(flags) | static_cast<unsigned int>(FD_CLOEXEC)))); // NOLINT(cppcoreguidelines-pro-type-vararg)
+        static_cast<void>(
+            ::fcntl(c, F_SETFD, // NOLINT(cppcoreguidelines-pro-type-vararg)
+                    static_cast<int>(static_cast<unsigned int>(flags) | static_cast<unsigned int>(FD_CLOEXEC))));
     }
 #endif
 
@@ -214,8 +216,7 @@ int RemoteConsoleServer::RecvBlocking(gsl::span<char> buffer)
     do
     {
         n = ::recv(client, buffer.data(), buffer.size(), 0);
-    }
-    while (n < 0 && errno == EINTR && !m_stopRequested.load());
+    } while (n < 0 && errno == EINTR && !m_stopRequested.load());
 
     if (n < 0)
     {
@@ -241,15 +242,13 @@ bool RemoteConsoleServer::SendAll(gsl::span<const char> data) const
     size_t sent = 0;
     while (sent < data.size())
     {
-        const ssize_t chunk = ::send(client,
-                                     data.data() + sent,
-                                     data.size() - sent,
+        const ssize_t chunk = ::send(client, data.data() + sent, data.size() - sent,
 #ifdef MSG_NOSIGNAL
                                      MSG_NOSIGNAL
 #else
                                      0
 #endif
-                                     );
+        );
         if (chunk < 0)
         {
             if (errno == EINTR)

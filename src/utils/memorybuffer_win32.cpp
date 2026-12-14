@@ -4,8 +4,8 @@
 
 #ifdef _WIN32
 
-#include "utils/memorybuffer.h"
 #include "utils/logger.h"
+#include "utils/memorybuffer.h"
 #include "utils/utf.h"
 #include <cstdint>
 #include <limits>
@@ -35,10 +35,9 @@ bool MemoryBuffer::Open(const std::string &filePath)
     // replace the file while the debugger keeps it mapped, instead of failing
     // with a sharing violation. FILE_FLAG_RANDOM_ACCESS disables read-ahead,
     // since debug info is read in random order.
-    const HANDLE fileHandle = CreateFileW(wFilePath.c_str(), GENERIC_READ,
-                                          FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                                          nullptr, OPEN_EXISTING,
-                                          FILE_ATTRIBUTE_NORMAL | FILE_FLAG_RANDOM_ACCESS, nullptr);
+    const HANDLE fileHandle =
+        CreateFileW(wFilePath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_RANDOM_ACCESS, nullptr);
     if (fileHandle == INVALID_HANDLE_VALUE)
     {
         return false;

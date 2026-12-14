@@ -38,7 +38,8 @@ class FunctionRef<R(Args...)>
     }
 
     // Plain functions have no object to point to, so the function pointer value itself is stored as a data pointer.
-    FunctionRef(FunctionPtr function) noexcept // NOLINT(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
+    // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
+    FunctionRef(FunctionPtr function) noexcept
         : m_callable(ToDataPointer(function)),
           m_invoker(&InvokeFunction<FunctionPtr>)
     {

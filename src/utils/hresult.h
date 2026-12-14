@@ -15,9 +15,11 @@
 namespace dncdbg
 {
 
+// clang-format off
 #ifndef IfFailRet
-#define IfFailRet(EXPR) do { hr = (EXPR); if(FAILED(hr)) { return (hr); } } while (0) // NOLINT(cppcoreguidelines-macro-usage)
+#define IfFailRet(EXPR) do { hr = (EXPR); if (FAILED(hr)) { return (hr); } } while (0) // NOLINT(cppcoreguidelines-macro-usage)
 #endif
+// clang-format on
 
 constexpr HRESULT S_CAN_EXIT = 0x00777001L;
 constexpr HRESULT S_USE_SIMPLE_STEPPER = 0x00777003L;

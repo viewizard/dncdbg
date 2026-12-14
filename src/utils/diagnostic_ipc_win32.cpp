@@ -7,9 +7,9 @@
 #include "utils/diagnostic_ipc.h"
 #include "utils/int_to_string.h"
 #include "utils/logger.h"
-#include <windows.h>
 #include <limits>
 #include <string_view>
+#include <windows.h>
 
 namespace dncdbg::DiagnosticIpc
 {
@@ -57,13 +57,9 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
 
     while (true)
     {
-        HANDLE handle = CreateFileA(endpoint.c_str(),
-            GENERIC_READ | GENERIC_WRITE,
-            0, // no sharing
-            nullptr,
-            OPEN_EXISTING,
-            0,
-            nullptr);
+        HANDLE handle = CreateFileA(endpoint.c_str(), GENERIC_READ | GENERIC_WRITE,
+                                    0, // no sharing
+                                    nullptr, OPEN_EXISTING, 0, nullptr);
 
         if (handle != INVALID_HANDLE_VALUE)
         {

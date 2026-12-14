@@ -5,8 +5,8 @@
 
 #ifdef _WIN32
 
-#include "utils/platform.h"
 #include "utils/logger.h"
+#include "utils/platform.h"
 #include "utils/utf.h"
 #include <cstdlib> // char **environ, EXIT_FAILURE
 
@@ -19,7 +19,8 @@ void USleep(unsigned long usec)
     HANDLE timer;
     LARGE_INTEGER ft;
 
-    ft.QuadPart = -(10 * static_cast<long>(usec)); // Convert to 100 nanosecond interval, negative value indicates relative time
+    // Convert to 100-nanosecond intervals. A negative value indicates relative time.
+    ft.QuadPart = -(10 * static_cast<long>(usec));
 
     timer = CreateWaitableTimer(nullptr, TRUE, nullptr);
     SetWaitableTimer(timer, &ft, 0, nullptr, nullptr, 0);

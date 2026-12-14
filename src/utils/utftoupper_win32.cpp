@@ -4,12 +4,10 @@
 
 #ifdef _WIN32
 
-#include "utils/utftoupper.h"
 #include "utils/logger.h"
+#include "utils/utftoupper.h"
 #include <algorithm>
 #include <climits> // INT_MAX NOLINT(misc-include-cleaner)
-#include <string>
-#include <string_view>
 #include <windows.h>
 
 namespace dncdbg
@@ -26,10 +24,10 @@ std::string ToUppercase(std::string_view input)
     // uppercased directly, without any MultiByteToWideChar()/LCMapStringEx() calls.
     static constexpr unsigned char asciiLimit = 0x80;
     const bool isAscii = std::all_of(input.cbegin(), input.cend(),
-        [](char ch)
-        {
-            return static_cast<unsigned char>(ch) < asciiLimit;
-        });
+                                     [](char ch)
+                                     {
+                                         return static_cast<unsigned char>(ch) < asciiLimit;
+                                     });
 
     if (isAscii)
     {
@@ -68,8 +66,8 @@ std::string ToUppercase(std::string_view input)
         }
 
         std::wstring wideStr(static_cast<size_t>(wideSize), L'\0');
-        const int wideResult = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, input.data(), inputSize,
-                                                   wideStr.data(), wideSize);
+        const int wideResult =
+            MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, input.data(), inputSize, wideStr.data(), wideSize);
 
         if (wideResult <= 0)
         {
@@ -98,8 +96,8 @@ std::string ToUppercase(std::string_view input)
     }
 
     // Step 3: Convert the uppercase wide string back to UTF-8
-    const int resultSize = WideCharToMultiByte(CP_UTF8, 0, upperWideStr.data(), upperResult,
-                                               nullptr, 0, nullptr, nullptr);
+    const int resultSize =
+        WideCharToMultiByte(CP_UTF8, 0, upperWideStr.data(), upperResult, nullptr, 0, nullptr, nullptr);
 
     if (resultSize <= 0)
     {
@@ -108,8 +106,8 @@ std::string ToUppercase(std::string_view input)
     }
 
     std::string result(static_cast<size_t>(resultSize), '\0');
-    const int finalResult = WideCharToMultiByte(CP_UTF8, 0, upperWideStr.data(), upperResult,
-                                                result.data(), resultSize, nullptr, nullptr);
+    const int finalResult =
+        WideCharToMultiByte(CP_UTF8, 0, upperWideStr.data(), upperResult, result.data(), resultSize, nullptr, nullptr);
 
     if (finalResult <= 0)
     {

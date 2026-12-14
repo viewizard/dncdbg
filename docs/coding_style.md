@@ -145,8 +145,7 @@ const std::string &filePath;
 | Functions and methods | `PascalCase` | `Open()`, `GetPtr()`, `ParseEnvNumber()` |
 | Types (`class`, `struct`, `enum`, `enum class`, aliases) | `PascalCase` | `MemoryBuffer`, `StreamType` |
 | Enumerators | `PascalCase` | `Stdout`, `Skipped`, `Ok` |
-| Non-static member variables | `m_` + `camelCase` | `m_fileSize`, `m_mappedData` |
-| Static member variables | `s_` + `camelCase` | `s_wsaMutex`, `s_wsaRefCount` |
+| Member variables | `m_` + `camelCase` | `m_fileSize`, `m_mappedData` |
 | Pointer variables and parameters | `p` + `PascalCase` | `pThread`, `pModule`, `pInputValue` |
 | Pointer-to-pointer variables and parameters | `pp` + `PascalCase` | `ppInterface`, `ppResultValue` |
 | `ToRelease<T>` variables and parameters | `tr` + `PascalCase` | `trModule`, `trFunction`, `trBreakpoint` |

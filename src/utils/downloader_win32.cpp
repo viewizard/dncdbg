@@ -4,20 +4,19 @@
 
 #ifdef _WIN32
 
-#include "utils/downloader.h"
 #include "config/config.h"
+#include "utils/downloader.h"
 #include "utils/int_to_string.h"
 #include "utils/utf.h"
-#include <windows.h>
-#include <winhttp.h>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <memory>
-#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
+#include <windows.h>
+#include <winhttp.h>
 
 namespace dncdbg
 {
@@ -57,14 +56,9 @@ using WinHttpHandle = std::unique_ptr<void, WinHttpHandleDeleter>;
 std::string Win32ErrorMessage(const char *operation, DWORD error)
 {
     LPWSTR messageBuffer = nullptr;
-    const DWORD messageLength = FormatMessageW(
-        FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
-        nullptr,
-        error,
-        0,
-        reinterpret_cast<LPWSTR>(&messageBuffer),
-        0,
-        nullptr);
+    const DWORD messageLength =
+        FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+                       nullptr, error, 0, reinterpret_cast<LPWSTR>(&messageBuffer), 0, nullptr);
 
     std::string message(operation);
     message += " failed";
@@ -118,22 +112,21 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
         return false;
     }
     WSTRING urlWStr(static_cast<size_t>(wideSize), L'\0');
-    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, urlStr.data(), utf8Size,
-            urlWStr.data(), wideSize) != wideSize)
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, urlStr.data(), utf8Size, urlWStr.data(), wideSize) !=
+        wideSize)
     {
         output = "URL is not valid UTF-8";
         return false;
     }
 
     // The status code query below is HTTP-specific, so require HTTP or HTTPS explicitly.
-    const bool isHttp = urlWStr.size() >= 7 &&
-        CompareStringOrdinal(urlWStr.data(), 7, L"http://", 7, TRUE) == CSTR_EQUAL;
-    const bool isHttps = urlWStr.size() >= 8 &&
-        CompareStringOrdinal(urlWStr.data(), 8, L"https://", 8, TRUE) == CSTR_EQUAL;
+    const bool isHttp =
+        urlWStr.size() >= 7 && CompareStringOrdinal(urlWStr.data(), 7, L"http://", 7, TRUE) == CSTR_EQUAL;
+    const bool isHttps =
+        urlWStr.size() >= 8 && CompareStringOrdinal(urlWStr.data(), 8, L"https://", 8, TRUE) == CSTR_EQUAL;
     const size_t authorityStart = isHttp ? 7 : (isHttps ? 8 : 0);
     const size_t authorityEnd = urlWStr.find_first_of(L"/?#", authorityStart);
-    const size_t authorityLength =
-        (authorityEnd == WSTRING::npos ? urlWStr.size() : authorityEnd) - authorityStart;
+    const size_t authorityLength = (authorityEnd == WSTRING::npos ? urlWStr.size() : authorityEnd) - authorityStart;
     if (authorityStart == 0 || authorityLength == 0)
     {
         output = "URL must be an absolute HTTP or HTTPS URL";
@@ -142,8 +135,8 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
 
     // WinHTTP is used instead of WinINet: WinHttpSetTimeouts() bounds every phase of the request,
     // including the wait for response headers, which the WinINet per-handle timeouts did not enforce.
-    WinHttpHandle session(WinHttpOpen(L"dncdbg", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
-        WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
+    WinHttpHandle session(
+        WinHttpOpen(L"dncdbg", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
     if (!session)
     {
         output = Win32ErrorMessage("WinHttpOpen", GetLastError());
@@ -153,8 +146,9 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
     // WinHttpSetTimeouts() takes int milliseconds, so the configured value is capped at INT_MAX.
     // The same value is used for every phase.
     const uint32_t requestTimeoutMs = Config::GetHttpRequestTimeoutMs();
-    const int timeoutMs = requestTimeoutMs > static_cast<uint32_t>(std::numeric_limits<int>::max()) ?
-                          std::numeric_limits<int>::max() : static_cast<int>(requestTimeoutMs);
+    const int timeoutMs = requestTimeoutMs > static_cast<uint32_t>(std::numeric_limits<int>::max())
+                              ? std::numeric_limits<int>::max()
+                              : static_cast<int>(requestTimeoutMs);
     if (!WinHttpSetTimeouts(session.get(), timeoutMs, timeoutMs, timeoutMs, timeoutMs))
     {
         output = Win32ErrorMessage("WinHttpSetTimeouts", GetLastError());
@@ -200,8 +194,8 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
     }
 
     const DWORD requestFlags = isHttps ? WINHTTP_FLAG_SECURE : 0;
-    WinHttpHandle request(WinHttpOpenRequest(connection.get(), L"GET", target.c_str(),
-        nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, requestFlags));
+    WinHttpHandle request(WinHttpOpenRequest(connection.get(), L"GET", target.c_str(), nullptr, WINHTTP_NO_REFERER,
+                                             WINHTTP_DEFAULT_ACCEPT_TYPES, requestFlags));
     if (!request)
     {
         output = Win32ErrorMessage("WinHttpOpenRequest", GetLastError());
@@ -222,7 +216,7 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
     DWORD statusCode = 0;
     DWORD statusCodeLength = sizeof(statusCode);
     if (!WinHttpQueryHeaders(request.get(), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-            WINHTTP_HEADER_NAME_BY_INDEX, &statusCode, &statusCodeLength, WINHTTP_NO_HEADER_INDEX))
+                             WINHTTP_HEADER_NAME_BY_INDEX, &statusCode, &statusCodeLength, WINHTTP_NO_HEADER_INDEX))
     {
         output = Win32ErrorMessage("WinHttpQueryHeaders", GetLastError());
         return false;
@@ -240,11 +234,11 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
     DWORD contentLength = 0;
     DWORD contentLengthBufferSize = sizeof(contentLength);
     if (WinHttpQueryHeaders(request.get(), WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER,
-            WINHTTP_HEADER_NAME_BY_INDEX, &contentLength, &contentLengthBufferSize, WINHTTP_NO_HEADER_INDEX) &&
+                            WINHTTP_HEADER_NAME_BY_INDEX, &contentLength, &contentLengthBufferSize,
+                            WINHTTP_NO_HEADER_INDEX) &&
         contentLength != 0)
     {
-        responseData.reserve(
-            contentLength < maxPreallocatedResponseSize ? contentLength : maxPreallocatedResponseSize);
+        responseData.reserve(contentLength < maxPreallocatedResponseSize ? contentLength : maxPreallocatedResponseSize);
     }
 
     std::vector<char> buffer(readBufferSize);

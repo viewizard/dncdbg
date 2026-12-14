@@ -9,7 +9,6 @@
 #include <chrono>
 #include <cstring>
 #include <limits>
-#include <string_view>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -192,7 +191,8 @@ void Logger::LogPrint(LogLevel level, const char *file, int line, const char *fu
     // characters ('.', ' ', the level symbol, '(', 'P', ',', ' ', 'T', ')', ':', ' ').
     static constexpr size_t headerPrefixNumberCount = 4;
     static constexpr size_t headerPrefixSeparatorCount = 11;
-    static constexpr size_t maxHeaderPrefixLength = (maxDecimalDigits * headerPrefixNumberCount) + headerPrefixSeparatorCount;
+    static constexpr size_t maxHeaderPrefixLength =
+        (maxDecimalDigits * headerPrefixNumberCount) + headerPrefixSeparatorCount;
 
     // Suffix written after the function name and before the user-provided message.
     static constexpr std::string_view funcSuffix("() > ");

@@ -4,8 +4,8 @@
 
 #ifdef _WIN32
 
-#include "utils/remote_console.h"
 #include "utils/logger.h"
+#include "utils/remote_console.h"
 #include <limits>
 #include <ws2tcpip.h>
 
@@ -16,15 +16,15 @@ namespace dncdbg
 constexpr DWORD recvPollIntervalMs = 100;
 
 // Static member definitions for WSA reference counting.
-std::mutex RemoteConsoleServer::s_wsaMutex;
-int RemoteConsoleServer::s_wsaRefCount = 0;
+std::mutex RemoteConsoleServer::m_wsaMutex;
+int RemoteConsoleServer::m_wsaRefCount = 0;
 
 bool RemoteConsoleServer::PlatformStartup()
 {
     try
     {
-        const std::scoped_lock guard(s_wsaMutex);
-        if (s_wsaRefCount == 0)
+        const std::scoped_lock guard(m_wsaMutex);
+        if (m_wsaRefCount == 0)
         {
             WSADATA wsaData{};
             const int rc = WSAStartup(MAKEWORD(2, 2), &wsaData);
@@ -34,7 +34,7 @@ bool RemoteConsoleServer::PlatformStartup()
                 return false;
             }
         }
-        ++s_wsaRefCount;
+        ++m_wsaRefCount;
         return true;
     }
     catch (const std::exception &e)
@@ -53,11 +53,11 @@ void RemoteConsoleServer::PlatformCleanup()
 {
     try
     {
-        const std::scoped_lock guard(s_wsaMutex);
-        if (s_wsaRefCount > 0)
+        const std::scoped_lock guard(m_wsaMutex);
+        if (m_wsaRefCount > 0)
         {
-            --s_wsaRefCount;
-            if (s_wsaRefCount == 0)
+            --m_wsaRefCount;
+            if (m_wsaRefCount == 0)
             {
                 WSACleanup();
             }
@@ -83,8 +83,8 @@ bool RemoteConsoleServer::CreateListener(uint32_t port)
     }
 
     const BOOL exclusive = TRUE;
-    if (::setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE,
-                     reinterpret_cast<const char *>(&exclusive), sizeof(exclusive)) == SOCKET_ERROR)
+    if (::setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char *>(&exclusive),
+                     sizeof(exclusive)) == SOCKET_ERROR)
     {
         // Non-fatal: continue.
         LOGW(log << "RemoteConsoleServer: setsockopt(SO_EXCLUSIVEADDRUSE) failed, err=" << WSAGetLastError());
@@ -98,8 +98,7 @@ bool RemoteConsoleServer::CreateListener(uint32_t port)
 
     if (::bind(s, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) == SOCKET_ERROR)
     {
-        LOGE(log << "RemoteConsoleServer: bind() failed on port " << port
-                 << ", err=" << WSAGetLastError());
+        LOGE(log << "RemoteConsoleServer: bind() failed on port " << port << ", err=" << WSAGetLastError());
         ::closesocket(s);
         return false;
     }
@@ -142,7 +141,8 @@ bool RemoteConsoleServer::AcceptOne()
     }
 
     const int noDelay = 1;
-    if (::setsockopt(c, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char *>(&noDelay), sizeof(noDelay)) == SOCKET_ERROR)
+    if (::setsockopt(c, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char *>(&noDelay), sizeof(noDelay)) ==
+        SOCKET_ERROR)
     {
         LOGW(log << "RemoteConsoleServer: setsockopt(TCP_NODELAY) failed, err=" << WSAGetLastError());
     }
@@ -150,8 +150,8 @@ bool RemoteConsoleServer::AcceptOne()
     // shutdown() is not guaranteed to wake a recv() that is already blocked on Windows, so the
     // receive timeout makes recv() return periodically and RecvBlocking() re-checks the stop flag.
     const DWORD recvTimeoutMs = recvPollIntervalMs;
-    if (::setsockopt(c, SOL_SOCKET, SO_RCVTIMEO,
-                     reinterpret_cast<const char *>(&recvTimeoutMs), sizeof(recvTimeoutMs)) == SOCKET_ERROR)
+    if (::setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char *>(&recvTimeoutMs),
+                     sizeof(recvTimeoutMs)) == SOCKET_ERROR)
     {
         LOGW(log << "RemoteConsoleServer: setsockopt(SO_RCVTIMEO) failed, err=" << WSAGetLastError());
     }
@@ -234,8 +234,7 @@ int RemoteConsoleServer::RecvBlocking(gsl::span<char> buffer)
     {
         n = ::recv(client, buffer.data(), chunkSize, 0);
         err = (n == SOCKET_ERROR) ? WSAGetLastError() : 0;
-    }
-    while (n == SOCKET_ERROR && err == WSAETIMEDOUT && !m_stopRequested.load());
+    } while (n == SOCKET_ERROR && err == WSAETIMEDOUT && !m_stopRequested.load());
 
     if (n == SOCKET_ERROR)
     {

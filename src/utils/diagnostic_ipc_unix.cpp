@@ -6,20 +6,20 @@
 
 #include "utils/diagnostic_ipc.h"
 #include "utils/logger.h"
-#include <dirent.h>
-#include <fcntl.h>
-#include <poll.h>
-#include <sys/socket.h>
-#include <sys/stat.h>
-#include <sys/un.h>
-#include <unistd.h>
 #include <cerrno>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <dirent.h>
+#include <fcntl.h>
 #include <limits>
 #include <palrt.h> // S_OK, E_FAIL, FAILED, HRESULT_FROM_WIN32 (via pal.h chain)
+#include <poll.h>
 #include <string_view>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
+#include <unistd.h>
 
 namespace dncdbg::DiagnosticIpc
 {
@@ -46,9 +46,8 @@ constexpr size_t pidMaxDigits = static_cast<size_t>(std::numeric_limits<uint32_t
 
 // poll() error event mask; POLL* constants are plain int macros by POSIX API
 // definition, hence the unsigned casts.
-constexpr unsigned int pollErrorMask = static_cast<unsigned int>(POLLERR) |
-                                       static_cast<unsigned int>(POLLHUP) |
-                                       static_cast<unsigned int>(POLLNVAL);
+constexpr unsigned int pollErrorMask =
+    static_cast<unsigned int>(POLLERR) | static_cast<unsigned int>(POLLHUP) | static_cast<unsigned int>(POLLNVAL);
 
 // send() flags. Linux suppresses SIGPIPE per call with MSG_NOSIGNAL; macOS has no such flag,
 // so IpcStreamOpen() sets SO_NOSIGPIPE on the socket instead.
@@ -129,8 +128,9 @@ std::string ResolveTempDir()
 // Returns the monotonic clock value in milliseconds (steady_clock never goes backwards).
 uint64_t NowMs()
 {
-    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now().time_since_epoch()).count());
+    return static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
+            .count());
 }
 
 // Waits until the descriptor is ready for `events` or the timeout elapses.
@@ -296,7 +296,8 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
     // sun_path above, so the copy fits and the path stays NUL-terminated.
     sockaddr_un addr{};
     addr.sun_family = AF_UNIX;
-    std::memcpy(addr.sun_path, endpoint.data(), endpoint.size()); // NOLINT(cppcoreguidelines-pro-bounds-array-to-pointer-decay)
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-array-to-pointer-decay)
+    std::memcpy(addr.sun_path, endpoint.data(), endpoint.size());
 
 #ifdef SO_NOSIGPIPE
     // macOS: a write to a closed peer must fail with EPIPE, not raise SIGPIPE.
@@ -315,7 +316,8 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
     // cppcoreguidelines-pro-type-vararg: fcntl is a POSIX variadic function;
     // F_SETFL takes an int argument. bugprone-signed-bitwise: the file status
     // flags are an int bit mask by POSIX API definition.
-    const int nonBlockingFlags = static_cast<int>(static_cast<unsigned int>(flags) | static_cast<unsigned int>(O_NONBLOCK)); // NOLINT(bugprone-signed-bitwise)
+    const int nonBlockingFlags = static_cast<int>(
+        static_cast<unsigned int>(flags) | static_cast<unsigned int>(O_NONBLOCK)); // NOLINT(bugprone-signed-bitwise)
     if (::fcntl(fd, F_SETFL, nonBlockingFlags) < 0) // NOLINT(cppcoreguidelines-pro-type-vararg)
     {
         LOGE(log << "DiagnosticIpc: fcntl(O_NONBLOCK) failed, errno=" << errno);
@@ -339,8 +341,8 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
         const int pollResult = PollReady(fd, POLLOUT, connectTimeoutMs);
         if (pollResult <= 0)
         {
-            LOGD(log << "DiagnosticIpc: connect() "
-                     << (pollResult == 0 ? "timed out" : "failed") << " to '" << endpoint << "'");
+            LOGD(log << "DiagnosticIpc: connect() " << (pollResult == 0 ? "timed out" : "failed") << " to '" << endpoint
+                     << "'");
             static_cast<void>(::close(fd));
             return E_FAIL;
         }
@@ -349,8 +351,8 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
         socklen_t soErrorLen = sizeof(soError);
         if (::getsockopt(fd, SOL_SOCKET, SO_ERROR, &soError, &soErrorLen) < 0 || soError != 0)
         {
-            LOGD(log << "DiagnosticIpc: connect() failed to '" << endpoint << "', SO_ERROR="
-                     << (soErrorLen == sizeof(soError) ? soError : errno));
+            LOGD(log << "DiagnosticIpc: connect() failed to '" << endpoint
+                     << "', SO_ERROR=" << (soErrorLen == sizeof(soError) ? soError : errno));
             static_cast<void>(::close(fd));
             return E_FAIL;
         }

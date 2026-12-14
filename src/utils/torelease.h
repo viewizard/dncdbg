@@ -26,15 +26,18 @@ namespace dncdbg
 //     2. You should never use & to try to get a pointer to a pointer unless
 //        you call Release first, or you will leak whatever this object contains
 //        prior to updating its internal pointer.
-template <class T> class ToRelease
+template <class T>
+class ToRelease
 {
   public:
 
-    ToRelease() : m_ptr(nullptr)
+    ToRelease()
+        : m_ptr(nullptr)
     {
     }
 
-    explicit ToRelease(T *ptr) : m_ptr(ptr)
+    explicit ToRelease(T *ptr)
+        : m_ptr(ptr)
     {
     }
 
@@ -99,7 +102,8 @@ template <class T> class ToRelease
         }
     }
 
-    ToRelease(ToRelease &&other) noexcept : m_ptr(other.m_ptr)
+    ToRelease(ToRelease &&other) noexcept
+        : m_ptr(other.m_ptr)
     {
         other.m_ptr = nullptr;
     }
