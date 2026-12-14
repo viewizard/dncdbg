@@ -5,6 +5,7 @@ Upcoming changes compared to the previous version.
 - Added trimmed [googletest](https://github.com/google/googletest) sources v1.18.0.
 
 #### Changed
+- Updated tree-sitter version to 0.27.3.
 - Changed Diagnostic IPC timeouts from 30 seconds to 2 seconds.
 - Changed identifier resolution to collect imports and aliases only for type lookups, reducing allocations and debugger calls.
 - Changed `EvalWaiter` to use a condition variable instead of `std::promise`/`std::future`, removing heap allocations from every evaluation.
