@@ -470,7 +470,7 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
 HRESULT CheckFuncEvalAllowed(FormatSpecifier specifier)
 {
     if ((specifier & FormatSpecifier::ForceEvaluation) == FormatSpecifier::None &&
-        (Config::GetEvalFlags() & Config::EVAL_NOFUNCEVAL) != 0U)
+        (Config::GetEvalFlags() & Config::evalNoFuncEval) != 0U)
     {
         return CORDBG_E_DEBUGGING_DISABLED;
     }
@@ -532,7 +532,7 @@ HRESULT CallFunction(ICorDebugThread *pThread, ICorDebugFunction *pFunc, ICorDeb
 
 HRESULT CallOverriddenToString(ICorDebugThread *pThread, ICorDebugValue *pInputValue, FormatSpecifier specifier, std::string &output)
 {
-    if ((Config::GetEvalFlags() & Config::EVAL_NOTOSTRING) != 0U)
+    if ((Config::GetEvalFlags() & Config::evalNoToString) != 0U)
     {
         return CORDBG_E_DEBUGGING_DISABLED;
     }

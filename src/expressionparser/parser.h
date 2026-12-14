@@ -74,7 +74,7 @@ enum class SyntaxKind : uint8_t
     TypeOfExpression,
     CoalesceExpression,
     ThisExpression,
-    size
+    Size
 };
 
 struct Opcode

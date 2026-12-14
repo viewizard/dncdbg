@@ -18,7 +18,9 @@ Format only the lines you have changed (recommended before committing):
 git clang-format
 ```
 
-Use a recent `clang-format` release, because older versions may not recognize every option in the configuration. Different versions may format a few edge cases differently, so contributors should not re-format unrelated code in the same change.
+Use a recent `clang-format` release, because older versions may not recognize every option in the configuration. Different versions may format a few edge cases differently.
+
+Do not reformat code unrelated to your change.
 
 ## File layout
 
@@ -184,7 +186,3 @@ int8_t, uint8_t, int16_t, uint16_t, int32_t, uint32_t, int64_t, uint64_t
 - Prefer `const` for values that are not modified, and pass read-only objects by `const` reference.
 - Mark functions `noexcept` when they cannot throw, and `[[nodiscard]]` when their result must not be ignored, as done in the existing code.
 - Keep functions short and focused; prefer early returns over deeply nested blocks.
-
-## Legacy code
-
-Some files inherited from NetCoreDbg predate this guideline and may use older conventions (for example `ALL_CAPS` enumerators). New and modified code must follow the rules in this document. Do not reformat legacy code unrelated to your change.

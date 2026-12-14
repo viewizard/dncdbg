@@ -94,7 +94,7 @@ using CommandHandler = HRESULT (*)(const Parser::Opcode &opcode, std::list<EvalS
 // The commands are indexed by the `Parser::SyntaxKind` value, which is contiguous and starts from zero. Keeping the
 // table compile-time constant turns the dispatch into a single load, without hashing, heap allocations or the
 // dynamic initialization of a lookup container.
-constexpr size_t commandImplementationCount = static_cast<size_t>(Parser::SyntaxKind::size);
+constexpr size_t commandImplementationCount = static_cast<size_t>(Parser::SyntaxKind::Size);
 
 constexpr size_t GetCommandIndex(Parser::SyntaxKind kind) noexcept
 {

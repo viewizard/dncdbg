@@ -152,7 +152,7 @@ HRESULT FillValueAndType(ICorDebugThread *pThread, FormatSpecifier specifier, co
     if (member.trValue == nullptr)
     {
         // A "SUCCEEDED" result: the variable was found, but there was an error obtaining the value itself.
-        // For example, with the `EVAL_NOFUNCEVAL` eval flag and a property.
+        // For example, with the `evalNoFuncEval` eval flag and a property.
         var.value = "<error>";
         return S_FALSE;
     }

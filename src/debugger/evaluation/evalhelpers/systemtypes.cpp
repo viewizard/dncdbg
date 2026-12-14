@@ -48,7 +48,7 @@ constexpr std::array systemTypeNames{
     SystemTypeNameEntry{SystemType::String,  W("System.String")},
 };
 
-static_assert(systemTypeNames.size() == static_cast<size_t>(SystemType::size),
+static_assert(systemTypeNames.size() == static_cast<size_t>(SystemType::Size),
               "The system type names table must cover all SystemType values.");
 
 // Checks at compile time that `systemTypeNames` can be indexed by `SystemType` value.
@@ -96,7 +96,7 @@ constexpr std::array elementTypeEntries{
     ElementTypeEntry{ELEMENT_TYPE_STRING,  SystemType::String},
 };
 
-// Maps a built-in element type to the corresponding system type. `SystemType::size` marks an element
+// Maps a built-in element type to the corresponding system type. `SystemType::Size` marks an element
 // type that has no system type counterpart. Building the table at compile time turns the lookup into
 // a single load, without hashing, heap allocations or the dynamic initialization of a container.
 constexpr std::array<SystemType, elementTypeCount> MakeElementToSystemTypes()
@@ -105,7 +105,7 @@ constexpr std::array<SystemType, elementTypeCount> MakeElementToSystemTypes()
 
     for (SystemType &systemType : elementToSystemTypes)
     {
-        systemType = SystemType::size;
+        systemType = SystemType::Size;
     }
 
     for (const ElementTypeEntry &entry : elementTypeEntries)
@@ -124,7 +124,7 @@ constexpr size_t CountMappedElementTypes()
 
     for (const SystemType systemType : elementToSystemTypes)
     {
-        if (systemType != SystemType::size)
+        if (systemType != SystemType::Size)
         {
             mappedCount++;
         }
@@ -140,7 +140,7 @@ static_assert(CountMappedElementTypes() == elementTypeEntries.size(),
 
 // A zero-valued slot (ELEMENT_TYPE_END) left in `elementTypeEntries` would map to SystemType::Void, so
 // the check verifies that ELEMENT_TYPE_END is not mapped to a system type.
-static_assert(elementToSystemTypes.at(static_cast<size_t>(ELEMENT_TYPE_END)) == SystemType::size,
+static_assert(elementToSystemTypes.at(static_cast<size_t>(ELEMENT_TYPE_END)) == SystemType::Size,
               "ELEMENT_TYPE_END must not be mapped to a system type.");
 
 // Cached ICorDebugClass for each SystemType value. A null slot means that the class is not available:
@@ -195,7 +195,7 @@ HRESULT GetClass(CorElementType elemType, ICorDebugClass **ppClass)
     }
 
     const SystemType systemType = elementToSystemTypes.at(typeIndex);
-    if (systemType == SystemType::size)
+    if (systemType == SystemType::Size)
     {
         return E_INVALIDARG;
     }

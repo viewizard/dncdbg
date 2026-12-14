@@ -613,7 +613,7 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
 
     HRESULT hr = S_OK;
     const bool showInRaw = (specifier & FormatSpecifier::DisplaysInRawMode) != FormatSpecifier::None ||
-                           (Config::GetEvalFlags() & Config::EVAL_SHOWRAWVALUES) != 0U;
+                           (Config::GetEvalFlags() & Config::evalShowRawValues) != 0U;
     const bool showHidden = (specifier & FormatSpecifier::DisplaysHiddenMembers) != FormatSpecifier::None;
     const bool walkContainer = (specifier & FormatSpecifier::WalkContainerMembers) != FormatSpecifier::None;
 
@@ -1181,7 +1181,7 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
     }
 
     const bool showInRaw = (specifier & FormatSpecifier::DisplaysInRawMode) != FormatSpecifier::None ||
-                           (Config::GetEvalFlags() & Config::EVAL_SHOWRAWVALUES) != 0U;
+                           (Config::GetEvalFlags() & Config::evalShowRawValues) != 0U;
     const bool showHidden = (specifier & FormatSpecifier::DisplaysHiddenMembers) != FormatSpecifier::None;
     const bool walkContainer = (specifier & FormatSpecifier::WalkContainerMembers) != FormatSpecifier::None;
 

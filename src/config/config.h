@@ -68,10 +68,10 @@ bool GetSuppressJITOptimizations() noexcept;
 void SetSuppressJITOptimizations(bool state) noexcept;
 
 // Expression evaluation flags, provided by the DAP protocol ("launch" request).
-constexpr uint32_t EVAL_DEFAULT       = 0x0000;
-constexpr uint32_t EVAL_NOFUNCEVAL    = 0x0002;
-constexpr uint32_t EVAL_NOTOSTRING    = 0x0004;
-constexpr uint32_t EVAL_SHOWRAWVALUES = 0x0008;
+constexpr uint32_t evalDefaults = 0x0000;
+constexpr uint32_t evalNoFuncEval = 0x0002;
+constexpr uint32_t evalNoToString = 0x0004;
+constexpr uint32_t evalShowRawValues = 0x0008;
 
 uint32_t GetEvalFlags() noexcept;
 void SetEvalFlags(uint32_t evalFlags) noexcept;

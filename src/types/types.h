@@ -220,9 +220,9 @@ constexpr FormatSpecifier operator & (FormatSpecifier lhs, FormatSpecifier rhs) 
 
 enum class StepType : uint8_t
 {
-    STEP_IN = 0,
-    STEP_OVER,
-    STEP_OUT
+    StepIn,
+    StepOver,
+    StepOut
 };
 
 enum class ValueKind : uint8_t

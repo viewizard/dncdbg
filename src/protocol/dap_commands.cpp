@@ -167,7 +167,7 @@ void ParseAndApplyDebugSessionOptions(const json &arguments, const std::map<std:
     Config::SetStopAtEntry(arguments.value("stopAtEntry", false)); // MS vsdbg has "stopAtEntry" disabled by default.
     Config::SetSuppressJITOptimizations(arguments.value("suppressJITOptimizations", false)); // MS vsdbg has "suppressJITOptimizations" disabled by default.
 
-    uint32_t evalFlags = Config::EVAL_DEFAULT;
+    uint32_t evalFlags = Config::evalDefaults;
     const auto evalOptionsIt = arguments.find("expressionEvaluationOptions");
     if (evalOptionsIt != arguments.cend())
     {
@@ -175,13 +175,13 @@ void ParseAndApplyDebugSessionOptions(const json &arguments, const std::map<std:
         // https://github.com/OmniSharp/omnisharp-vscode/issues/3173
         // https://github.com/dotnet/vscode-csharp/blob/627cb33704ba2a688904313e51b460c8324a34eb/package.nls.json#L456
         const bool allowFuncEval = evalOptions.value("allowImplicitFuncEval", true);
-        evalFlags |= allowFuncEval ? 0 : Config::EVAL_NOFUNCEVAL;
+        evalFlags |= allowFuncEval ? 0 : Config::evalNoFuncEval;
         // https://github.com/dotnet/vscode-csharp/blob/627cb33704ba2a688904313e51b460c8324a34eb/package.nls.json#L462
         const bool allowToString = evalOptions.value("allowToString", true);
-        evalFlags |= (allowToString && allowFuncEval) ? 0 : Config::EVAL_NOTOSTRING;
+        evalFlags |= (allowToString && allowFuncEval) ? 0 : Config::evalNoToString;
         // https://github.com/dotnet/vscode-csharp/blob/627cb33704ba2a688904313e51b460c8324a34eb/package.nls.json#L469
         const bool showRawValues = evalOptions.value("showRawValues", false);
-        evalFlags |= showRawValues ? Config::EVAL_SHOWRAWVALUES : 0;
+        evalFlags |= showRawValues ? Config::evalShowRawValues : 0;
     }
     Config::SetEvalFlags(evalFlags);
 
@@ -1241,7 +1241,7 @@ constexpr std::array commands{
         {
             const bool singleThread = arguments.value("singleThread", false);
             return ManagedDebugger::StepCommand(ThreadId{static_cast<int>(arguments.at("threadId"))},
-                                                StepType::STEP_OVER, singleThread);
+                                                StepType::StepOver, singleThread);
         }},
     CommandEntry{"pause", [](const json &arguments, json &/*responseBody*/)
         {
@@ -1403,7 +1403,7 @@ constexpr std::array commands{
                 }
                 // in case of DAP, we can't set up categoryHint during breakpoint setup,
                 // since this protocol doesn't provide such information
-                exceptionBreakpoints.emplace_back(ExceptionCategory::ANY, filter->filter);
+                exceptionBreakpoints.emplace_back(ExceptionCategory::Any, filter->filter);
             }
 
             for (const json &entry : filterOptions)
@@ -1428,7 +1428,7 @@ constexpr std::array commands{
                 }
                 // in case of DAP, we can't set up categoryHint during breakpoint setup,
                 // since this protocol doesn't provide such information
-                exceptionBreakpoints.emplace_back(ExceptionCategory::ANY, filter->filter);
+                exceptionBreakpoints.emplace_back(ExceptionCategory::Any, filter->filter);
 
                 const auto findCondition = entry.find("condition");
                 if (findCondition == entry.cend() || !findCondition->is_string() ||
@@ -1653,13 +1653,13 @@ constexpr std::array commands{
         {
             const bool singleThread = arguments.value("singleThread", false);
             return ManagedDebugger::StepCommand(ThreadId{static_cast<int>(arguments.at("threadId"))},
-                                                StepType::STEP_IN, singleThread);
+                                                StepType::StepIn, singleThread);
         }},
     CommandEntry{"stepOut", [](const json &arguments, json &/*responseBody*/)
         {
             const bool singleThread = arguments.value("singleThread", false);
             return ManagedDebugger::StepCommand(ThreadId{static_cast<int>(arguments.at("threadId"))},
-                                                StepType::STEP_OUT, singleThread);
+                                                StepType::StepOut, singleThread);
         }},
     CommandEntry{"terminate", [](const json &/*arguments*/, json &/*responseBody*/)
         {

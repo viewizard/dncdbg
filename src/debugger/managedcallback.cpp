@@ -50,11 +50,11 @@ ExceptionCallbackType CorrectedByJMCCatchHandlerEventType(ICorDebugFrame *pFrame
             SUCCEEDED(trFunction->QueryInterface(IID_ICorDebugFunction2, reinterpret_cast<void **>(&trFunction2))) &&
             SUCCEEDED(trFunction2->GetJMCStatus(&jmcStatus)) && jmcStatus == TRUE)
         {
-            return ExceptionCallbackType::USER_CATCH_HANDLER_FOUND;
+            return ExceptionCallbackType::UserCatchHandlerFound;
         }
     }
 
-    return ExceptionCallbackType::CATCH_HANDLER_FOUND;
+    return ExceptionCallbackType::CatchHandlerFound;
 }
 
 // Maps the ICorDebugManagedCallback2::Exception() event type to the corresponding ExceptionCallbackType value.
@@ -64,16 +64,16 @@ ExceptionCallbackType CorrectedExceptionCallbackType(CorDebugExceptionCallbackTy
     switch (dwEventType)
     {
         case DEBUG_EXCEPTION_FIRST_CHANCE:
-            return ExceptionCallbackType::FIRST_CHANCE;
+            return ExceptionCallbackType::FirstChance;
         case DEBUG_EXCEPTION_USER_FIRST_CHANCE:
-            return ExceptionCallbackType::USER_FIRST_CHANCE;
+            return ExceptionCallbackType::UserFirstChance;
         case DEBUG_EXCEPTION_CATCH_HANDLER_FOUND:
             return CorrectedByJMCCatchHandlerEventType(pFrame);
         case DEBUG_EXCEPTION_UNHANDLED:
-            return ExceptionCallbackType::UNHANDLED;
+            return ExceptionCallbackType::Unhandled;
         default:
             assert(false);
-            return ExceptionCallbackType::UNKNOWN;
+            return ExceptionCallbackType::Unknown;
     }
 }
 
@@ -185,7 +185,7 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::Breakpoint(ICorDebugAppDomain *pAppDo
         pThread->AddRef();
         pBreakpoint->AddRef();
         CallbacksQueue::EmplaceBack(CallbacksQueue::CallbackQueueCall::Breakpoint, pAppDomain, pThread, pBreakpoint,
-                                    STEP_NORMAL, ExceptionCallbackType::FIRST_CHANCE);
+                                    STEP_NORMAL, ExceptionCallbackType::FirstChance);
     });
 }
 
@@ -197,7 +197,7 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::StepComplete(ICorDebugAppDomain *pApp
         pAppDomain->AddRef();
         pThread->AddRef();
         CallbacksQueue::EmplaceBack(CallbacksQueue::CallbackQueueCall::StepComplete, pAppDomain, pThread, nullptr, reason,
-                                    ExceptionCallbackType::FIRST_CHANCE);
+                                    ExceptionCallbackType::FirstChance);
     });
 }
 
@@ -208,7 +208,7 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::Break(ICorDebugAppDomain *pAppDomain,
         pAppDomain->AddRef();
         pThread->AddRef();
         CallbacksQueue::EmplaceBack(CallbacksQueue::CallbackQueueCall::Break, pAppDomain, pThread, nullptr, STEP_NORMAL,
-                                    ExceptionCallbackType::FIRST_CHANCE);
+                                    ExceptionCallbackType::FirstChance);
     });
 }
 
@@ -251,7 +251,7 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::CreateProcess(ICorDebugProcess *pProc
             return CallbacksQueue::AddCallbackToQueue(trAppDomain, [&trAppDomain]
             {
                 CallbacksQueue::EmplaceBack(CallbacksQueue::CallbackQueueCall::CreateProcess, trAppDomain.Detach(),
-                                            nullptr, nullptr, STEP_NORMAL, ExceptionCallbackType::FIRST_CHANCE);
+                                            nullptr, nullptr, STEP_NORMAL, ExceptionCallbackType::FirstChance);
             });
         }
     }

@@ -207,18 +207,29 @@ SessionValue &GetRemoteConsolePortState() noexcept
 const auto &GetEnvSettings() noexcept
 {
     static const std::array envSettings{
-        EnvSetting{stackTraceLimitName, &GetStackTraceLimitState(), defaultStackTraceLimit, 0, maxAllowedStackTraceLimit},
-        EnvSetting{dapRequestTimeoutName, &GetDapRequestTimeoutState(), defaultDapRequestTimeoutMs, 0, std::numeric_limits<uint32_t>::max()},
-        EnvSetting{normalEvalTimeoutName, &GetNormalEvalTimeoutState(), defaultNormalEvalTimeoutMs, 0, std::numeric_limits<uint32_t>::max()},
-        EnvSetting{abortEvalTimeoutName, &GetAbortEvalTimeoutState(), defaultAbortEvalTimeoutMs, 0, std::numeric_limits<uint32_t>::max()},
-        EnvSetting{httpRequestTimeoutName, &GetHttpRequestTimeoutState(), defaultHttpRequestTimeoutMs, 0, std::numeric_limits<uint32_t>::max()},
-        EnvSetting{membersPerPageLimitName, &GetMembersPerPageLimitState(), defaultMembersPerPageLimit, 0, std::numeric_limits<uint32_t>::max()},
-        EnvSetting{startupTimeoutName, &GetStartupTimeoutState(), defaultStartupTimeoutMs, 0, std::numeric_limits<uint32_t>::max()},
-        EnvSetting{terminationTimeoutName, &GetTerminationTimeoutState(), defaultTerminationTimeoutMs, 0, std::numeric_limits<uint32_t>::max()},
-        EnvSetting{rootHiddenWalkLimitName, &GetRootHiddenWalkLimitState(), defaultRootHiddenWalkLimit, 0, std::numeric_limits<uint32_t>::max()},
-        EnvSetting{innerExceptionWalkLimitName, &GetInnerExceptionWalkLimitState(), defaultInnerExceptionWalkLimit, 0, std::numeric_limits<uint32_t>::max()},
+        EnvSetting{stackTraceLimitName, &GetStackTraceLimitState(), defaultStackTraceLimit, 0,
+                   maxAllowedStackTraceLimit},
+        EnvSetting{dapRequestTimeoutName, &GetDapRequestTimeoutState(), defaultDapRequestTimeoutMs, 0,
+                   std::numeric_limits<uint32_t>::max()},
+        EnvSetting{normalEvalTimeoutName, &GetNormalEvalTimeoutState(), defaultNormalEvalTimeoutMs, 0,
+                   std::numeric_limits<uint32_t>::max()},
+        EnvSetting{abortEvalTimeoutName, &GetAbortEvalTimeoutState(), defaultAbortEvalTimeoutMs, 0,
+                   std::numeric_limits<uint32_t>::max()},
+        EnvSetting{httpRequestTimeoutName, &GetHttpRequestTimeoutState(), defaultHttpRequestTimeoutMs, 0,
+                   std::numeric_limits<uint32_t>::max()},
+        EnvSetting{membersPerPageLimitName, &GetMembersPerPageLimitState(), defaultMembersPerPageLimit, 0,
+                   std::numeric_limits<uint32_t>::max()},
+        EnvSetting{startupTimeoutName, &GetStartupTimeoutState(), defaultStartupTimeoutMs, 0,
+                   std::numeric_limits<uint32_t>::max()},
+        EnvSetting{terminationTimeoutName, &GetTerminationTimeoutState(), defaultTerminationTimeoutMs, 0,
+                   std::numeric_limits<uint32_t>::max()},
+        EnvSetting{rootHiddenWalkLimitName, &GetRootHiddenWalkLimitState(), defaultRootHiddenWalkLimit, 0,
+                   std::numeric_limits<uint32_t>::max()},
+        EnvSetting{innerExceptionWalkLimitName, &GetInnerExceptionWalkLimitState(), defaultInnerExceptionWalkLimit, 0,
+                   std::numeric_limits<uint32_t>::max()},
         EnvSetting{pdbMmapPolicyName, &GetPdbMmapPolicyState(), defaultPdbMmapPolicy, 0, maxAllowedPdbMmapPolicy},
-        EnvSetting{remoteConsolePortName, &GetRemoteConsolePortState(), defaultRemoteConsolePort, minAllowedRemoteConsolePort, maxAllowedRemoteConsolePort},
+        EnvSetting{remoteConsolePortName, &GetRemoteConsolePortState(), defaultRemoteConsolePort,
+                   minAllowedRemoteConsolePort, maxAllowedRemoteConsolePort},
     };
     return envSettings;
 }
@@ -257,7 +268,7 @@ bool &GetSuppressJITOptimizationsState() noexcept
 
 uint32_t &GetEvalFlagsState() noexcept
 {
-    static uint32_t evalFlags{EVAL_DEFAULT};
+    static uint32_t evalFlags{evalDefaults};
     return evalFlags;
 }
 
@@ -301,8 +312,8 @@ void Initialize()
         // The names are string literals, so data() is null-terminated and can be passed to std::getenv.
         if (const char *envVal = std::getenv(envSetting.name.data()))
         {
-            envSetting.state->SetFromEnv(envVal, envSetting.name, envSetting.defaultValue,
-                                         envSetting.minAllowedValue, envSetting.maxAllowedValue);
+            envSetting.state->SetFromEnv(envVal, envSetting.name, envSetting.defaultValue, envSetting.minAllowedValue,
+                                         envSetting.maxAllowedValue);
         }
         envSetting.state->initial = envSetting.state->current;
     }

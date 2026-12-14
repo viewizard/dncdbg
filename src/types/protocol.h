@@ -444,20 +444,20 @@ struct FunctionBreakpoint
 // https://docs.microsoft.com/en-us/dotnet/framework/unmanaged-api/debugging/cordebugexceptioncallbacktype-enumeration
 enum class ExceptionCallbackType : uint8_t
 {
-    UNKNOWN = 0,
-    FIRST_CHANCE,
-    USER_FIRST_CHANCE,
-    CATCH_HANDLER_FOUND,
-    USER_CATCH_HANDLER_FOUND,
-    UNHANDLED
+    Unknown,
+    FirstChance,
+    UserFirstChance,
+    CatchHandlerFound,
+    UserCatchHandlerFound,
+    Unhandled
 };
 
 enum class ExceptionBreakMode : uint8_t
 {
-    NEVER,          // never stopped on this exception
-    THROW,          // stopped on throw
-    USER_UNHANDLED, // stopped on user-unhandled
-    UNHANDLED       // stopped on unhandled
+    Never,         // never stopped on this exception
+    Throw,         // stopped on throw
+    UserUnhandled, // stopped on user-unhandled
+    Unhandled      // stopped on unhandled
 };
 
 // https://microsoft.github.io/debug-adapter-protocol/specification#Types_ExceptionDetails
@@ -488,18 +488,18 @@ struct ExceptionInfo
 
 enum class ExceptionBreakpointFilter : uint8_t
 {
-    THROW                = 0,
-    USER_UNHANDLED       = 1,
-    THROW_USER_UNHANDLED = 2,
-    UNHANDLED            = 3,
-    Size                 = 4
+    Throw,
+    UserUnhandled,
+    ThrowUserUnhandled,
+    Unhandled,
+    Size
 };
 
 enum class ExceptionCategory : uint8_t
 {
-    CLR,
-    MDA,
-    ANY
+    Clr,
+    Mda,
+    Any
 };
 
 struct ExceptionBreakpoint

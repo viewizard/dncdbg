@@ -113,7 +113,7 @@ void GetExceptionShortDescription(ExceptionBreakMode breakMode, const std::strin
 
     switch (breakMode)
     {
-        case ExceptionBreakMode::THROW:
+        case ExceptionBreakMode::Throw:
             result.reserve(thrownPrefix.size() + excType.size() + thrownInfix.size() + excModule.size());
             result.append(thrownPrefix);
             result.append(excType);
@@ -121,7 +121,7 @@ void GetExceptionShortDescription(ExceptionBreakMode breakMode, const std::strin
             result.append(excModule);
             break;
 
-        case ExceptionBreakMode::USER_UNHANDLED:
+        case ExceptionBreakMode::UserUnhandled:
             result.reserve(userUnhandledPrefix.size() + excType.size() + occurredInfix.size() +
                            excModule.size() + userUnhandledSuffix.size());
             result.append(userUnhandledPrefix);
@@ -131,7 +131,7 @@ void GetExceptionShortDescription(ExceptionBreakMode breakMode, const std::strin
             result.append(userUnhandledSuffix);
             break;
 
-        case ExceptionBreakMode::UNHANDLED:
+        case ExceptionBreakMode::Unhandled:
             result.reserve(unhandledPrefix.size() + excType.size() + occurredInfix.size() + excModule.size());
             result.append(unhandledPrefix);
             result.append(excType);
@@ -149,15 +149,15 @@ void GetExceptionBreakModeName(ExceptionBreakMode breakMode, std::string &result
 {
     switch (breakMode)
     {
-        case ExceptionBreakMode::THROW:
+        case ExceptionBreakMode::Throw:
             result = "always";
             break;
 
-        case ExceptionBreakMode::USER_UNHANDLED:
+        case ExceptionBreakMode::UserUnhandled:
             result = "userUnhandled";
             break;
 
-        case ExceptionBreakMode::UNHANDLED:
+        case ExceptionBreakMode::Unhandled:
             result = "unhandled";
             break;
 
@@ -366,7 +366,7 @@ std::mutex &GetBreakpointsMutex()
 struct ManagedExceptionBreakpoint
 {
     uint32_t id{0};
-    ExceptionCategory categoryHint{ExceptionCategory::ANY};
+    ExceptionCategory categoryHint{ExceptionCategory::Any};
     std::unordered_set<std::string> conditions; // Note, only exception type related conditions are allowed for now.
     std::vector<std::string> wildcardConditions; // Note, wildcard conditions are stored without the trailing '*' and matched as a prefix of the exception type name.
 
@@ -423,11 +423,12 @@ bool IsTopFrameExceptionDispatchInfoThrow(ICorDebugThread *pThread)
 // false - not covered by filter, ignore exception
 bool CoveredByFilter(ExceptionBreakpointFilter filterId, const std::string &excType, ExceptionCategory excCategory)
 {
-    assert(excCategory != ExceptionCategory::ANY); // caller must know category: CLR = Exception() callback, MDA = MDANotification() callback
+    // Caller must know category: CLR = Exception() callback, MDA = MDANotification() callback.
+    assert(excCategory != ExceptionCategory::Any);
     const std::scoped_lock lock(GetBreakpointsMutex());
 
     // Note, in the case of an unhandled exception, the event is emitted by default.
-    bool covered = (filterId == ExceptionBreakpointFilter::UNHANDLED);
+    bool covered = (filterId == ExceptionBreakpointFilter::Unhandled);
     const auto &exceptionBreakpoints = GetExceptionBreakpoints().at(static_cast<size_t>(filterId));
 
     // Note, no breakpoints for this filter means nothing to scan and no negation string to build.
@@ -444,7 +445,7 @@ bool CoveredByFilter(ExceptionBreakpointFilter filterId, const std::string &excT
     for (const auto &expb : exceptionBreakpoints)
     {
         if (expb.second.categoryHint != excCategory &&
-            expb.second.categoryHint != ExceptionCategory::ANY)
+            expb.second.categoryHint != ExceptionCategory::Any)
         {
             continue;
         }
@@ -477,7 +478,7 @@ bool CoveredByFilter(ExceptionBreakpointFilter filterId, const std::string &excT
     for (const auto &expb : exceptionBreakpoints)
     {
         if (expb.second.categoryHint != excCategory &&
-            expb.second.categoryHint != ExceptionCategory::ANY)
+            expb.second.categoryHint != ExceptionCategory::Any)
         {
             continue;
         }
@@ -608,12 +609,12 @@ HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
     DWORD tid = 0;
     IfFailRet(pThread->GetID(&tid));
 
-    ExceptionBreakMode breakMode = ExceptionBreakMode::NEVER;
+    ExceptionBreakMode breakMode = ExceptionBreakMode::Never;
     {
         const std::scoped_lock lock(GetThreadsExceptionMutex());
         const auto &threadsExceptionBreakMode = GetThreadsExceptionBreakMode();
         const auto findBreakMode = threadsExceptionBreakMode.find(tid);
-        if (findBreakMode == threadsExceptionBreakMode.cend() || findBreakMode->second == ExceptionBreakMode::NEVER)
+        if (findBreakMode == threadsExceptionBreakMode.cend() || findBreakMode->second == ExceptionBreakMode::Never)
         {
             return E_FAIL;
         }
@@ -735,10 +736,10 @@ HRESULT ManagedCallbackException(ICorDebugThread *pThread, ExceptionCallbackType
 
     const bool justMyCode = Config::GetJustMyCode();
     std::string displayExcTypeName;
-    if (eventType == ExceptionCallbackType::FIRST_CHANCE ||
-        eventType == ExceptionCallbackType::USER_FIRST_CHANCE ||
-        eventType == ExceptionCallbackType::UNHANDLED ||
-        (eventType == ExceptionCallbackType::CATCH_HANDLER_FOUND && justMyCode))
+    if (eventType == ExceptionCallbackType::FirstChance ||
+        eventType == ExceptionCallbackType::UserFirstChance ||
+        eventType == ExceptionCallbackType::Unhandled ||
+        (eventType == ExceptionCallbackType::CatchHandlerFound && justMyCode))
     {
         if (FAILED(MetadataHelpers::GetFQDisplayTypeName(trExceptionValue, displayExcTypeName)))
         {
@@ -753,65 +754,70 @@ HRESULT ManagedCallbackException(ICorDebugThread *pThread, ExceptionCallbackType
 
     switch (eventType)
     {
-        case ExceptionCallbackType::FIRST_CHANCE:
+        case ExceptionCallbackType::FirstChance:
         {
             // Prevent debugger from breaking on internal async state machine rethrow when user code leaves an exception unhandled.
             if (IsTopFrameExceptionDispatchInfoThrow(pThread))
             {
-                threadsExceptionCallbackType.insert_or_assign(tid, ExceptionCallbackType::FIRST_CHANCE);
+                threadsExceptionCallbackType.insert_or_assign(tid, ExceptionCallbackType::FirstChance);
 
                 return S_IGNORE;
             }
 
             // Important, reset previous stage for this thread.
-            const auto itBreakMode = threadsExceptionBreakMode.try_emplace(tid, ExceptionBreakMode::NEVER).first;
-            itBreakMode->second = ExceptionBreakMode::NEVER;
+            const auto itBreakMode = threadsExceptionBreakMode.try_emplace(tid, ExceptionBreakMode::Never).first;
+            itBreakMode->second = ExceptionBreakMode::Never;
 
-            threadsExceptionCallbackType.insert_or_assign(tid, ExceptionCallbackType::FIRST_CHANCE);
+            threadsExceptionCallbackType.insert_or_assign(tid, ExceptionCallbackType::FirstChance);
 
-            if (!CoveredByFilter(ExceptionBreakpointFilter::THROW, displayExcTypeName, ExceptionCategory::CLR) &&
-                !CoveredByFilter(ExceptionBreakpointFilter::THROW_USER_UNHANDLED, displayExcTypeName, ExceptionCategory::CLR))
+            if (!CoveredByFilter(ExceptionBreakpointFilter::Throw, displayExcTypeName, ExceptionCategory::Clr) &&
+                !CoveredByFilter(ExceptionBreakpointFilter::ThrowUserUnhandled, displayExcTypeName,
+                                 ExceptionCategory::Clr))
             {
                 return S_IGNORE;
             }
 
-            itBreakMode->second = ExceptionBreakMode::THROW;
+            itBreakMode->second = ExceptionBreakMode::Throw;
             break;
         }
 
-        case ExceptionCallbackType::USER_FIRST_CHANCE:
+        case ExceptionCallbackType::UserFirstChance:
         {
-            // In case we already "THROW" at FIRST CHANCE, don't emit "THROW" event again.
-            const auto [itCallbackType, inserted] = threadsExceptionCallbackType.try_emplace(tid, ExceptionCallbackType::USER_FIRST_CHANCE);
+            // If the exception was already reported as "Throw" at first chance, don't emit the "Throw" event again.
+            const auto [itCallbackType, inserted] =
+                threadsExceptionCallbackType.try_emplace(tid, ExceptionCallbackType::UserFirstChance);
             if (!inserted)
             {
-                itCallbackType->second = ExceptionCallbackType::USER_FIRST_CHANCE;
+                itCallbackType->second = ExceptionCallbackType::UserFirstChance;
                 return S_IGNORE;
             }
 
-            if (!CoveredByFilter(ExceptionBreakpointFilter::THROW, displayExcTypeName, ExceptionCategory::CLR) &&
-                !CoveredByFilter(ExceptionBreakpointFilter::THROW_USER_UNHANDLED, displayExcTypeName, ExceptionCategory::CLR))
+            if (!CoveredByFilter(ExceptionBreakpointFilter::Throw, displayExcTypeName, ExceptionCategory::Clr) &&
+                !CoveredByFilter(ExceptionBreakpointFilter::ThrowUserUnhandled, displayExcTypeName,
+                                 ExceptionCategory::Clr))
             {
                 return S_IGNORE;
             }
 
-            threadsExceptionBreakMode.insert_or_assign(tid, ExceptionBreakMode::THROW);
+            threadsExceptionBreakMode.insert_or_assign(tid, ExceptionBreakMode::Throw);
             break;
         }
 
-        case ExceptionCallbackType::CATCH_HANDLER_FOUND:
+        case ExceptionCallbackType::CatchHandlerFound:
         {
             assert(threadsExceptionCallbackType.find(tid) != threadsExceptionCallbackType.cend());
 
             if (!justMyCode ||
-                threadsExceptionCallbackType.at(tid) == ExceptionCallbackType::FIRST_CHANCE)
+                threadsExceptionCallbackType.at(tid) == ExceptionCallbackType::FirstChance)
             {
                 threadsExceptionCallbackType.erase(tid);
                 return S_IGNORE;
             }
 
-            if (!CoveredByFilter(ExceptionBreakpointFilter::USER_UNHANDLED, displayExcTypeName, ExceptionCategory::CLR) &&
-                !CoveredByFilter(ExceptionBreakpointFilter::THROW_USER_UNHANDLED, displayExcTypeName, ExceptionCategory::CLR))
+            if (!CoveredByFilter(ExceptionBreakpointFilter::UserUnhandled, displayExcTypeName,
+                                 ExceptionCategory::Clr) &&
+                !CoveredByFilter(ExceptionBreakpointFilter::ThrowUserUnhandled, displayExcTypeName,
+                                 ExceptionCategory::Clr))
             {
                 threadsExceptionCallbackType.erase(tid);
                 return S_IGNORE;
@@ -819,29 +825,29 @@ HRESULT ManagedCallbackException(ICorDebugThread *pThread, ExceptionCallbackType
 
             threadsExceptionCallbackType.erase(tid);
 
-            threadsExceptionBreakMode.insert_or_assign(tid, ExceptionBreakMode::USER_UNHANDLED);
+            threadsExceptionBreakMode.insert_or_assign(tid, ExceptionBreakMode::UserUnhandled);
             break;
         }
 
-        case ExceptionCallbackType::USER_CATCH_HANDLER_FOUND:
+        case ExceptionCallbackType::UserCatchHandlerFound:
         {
             assert(threadsExceptionCallbackType.find(tid) != threadsExceptionCallbackType.cend());
-            assert(threadsExceptionCallbackType.at(tid) == ExceptionCallbackType::USER_FIRST_CHANCE);
+            assert(threadsExceptionCallbackType.at(tid) == ExceptionCallbackType::UserFirstChance);
 
             threadsExceptionCallbackType.erase(tid);
             return S_IGNORE;
         }
 
-        case ExceptionCallbackType::UNHANDLED:
+        case ExceptionCallbackType::Unhandled:
         {
             threadsExceptionCallbackType.erase(tid);
 
-            if (!CoveredByFilter(ExceptionBreakpointFilter::UNHANDLED, displayExcTypeName, ExceptionCategory::CLR))
+            if (!CoveredByFilter(ExceptionBreakpointFilter::Unhandled, displayExcTypeName, ExceptionCategory::Clr))
             {
                 return S_IGNORE;
             }
 
-            threadsExceptionBreakMode.insert_or_assign(tid, ExceptionBreakMode::UNHANDLED);
+            threadsExceptionBreakMode.insert_or_assign(tid, ExceptionBreakMode::Unhandled);
             break;
         }
 

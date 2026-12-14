@@ -52,7 +52,7 @@ HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType)
     IfFailRet(trStepper2->SetJMC(TRUE));
     trStepper2.Free();
 
-    if (stepType == StepType::STEP_OUT)
+    if (stepType == StepType::StepOut)
     {
         IfFailRet(trStepper->StepOut());
 
@@ -61,7 +61,7 @@ HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType)
         return S_OK;
     }
 
-    const BOOL bStepIn = (stepType == StepType::STEP_IN) ? TRUE : FALSE;
+    const BOOL bStepIn = (stepType == StepType::StepIn) ? TRUE : FALSE;
 
     COR_DEBUG_STEP_RANGE range{};
     if (SUCCEEDED(DebugInfo::GetStepRangeFromCurrentIP(pThread, range)))

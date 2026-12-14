@@ -45,8 +45,8 @@ struct CallbackQueueEntry
     ToRelease<ICorDebugAppDomain> trAppDomain;
     ToRelease<ICorDebugThread> trThread;
     ToRelease<ICorDebugBreakpoint> trBreakpoint;
-    CorDebugStepReason Reason = CorDebugStepReason::STEP_NORMAL; // Initial value in order to suppress static analyzer warnings.
-    ExceptionCallbackType EventType = ExceptionCallbackType::FIRST_CHANCE; // Initial value in order to suppress static analyzer warnings.
+    CorDebugStepReason Reason = CorDebugStepReason::STEP_NORMAL;
+    ExceptionCallbackType EventType = ExceptionCallbackType::FirstChance;
 
     CallbackQueueEntry(CallbackQueueCall call,
                        ICorDebugAppDomain *pAppDomain,

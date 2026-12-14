@@ -29,10 +29,10 @@ namespace dncdbg::AsyncStepper
 namespace
 {
 
-enum class asyncStepStatus : uint8_t
+enum class AsyncStepStatus : uint8_t
 {
-    yieldOffset_breakpoint,
-    resumeOffset_breakpoint
+    YieldOffsetBreakpoint,
+    ResumeOffsetBreakpoint
 };
 
 struct AsyncBreakpoint
@@ -60,9 +60,9 @@ struct AsyncBreakpoint
 struct AsyncStep
 {
     ThreadId m_threadId{ThreadId::Invalid};
-    StepType m_initialStepType{StepType::STEP_OVER};
+    StepType m_initialStepType{StepType::StepOver};
     uint32_t m_resumeOffset{0};
-    asyncStepStatus m_stepStatus{asyncStepStatus::yieldOffset_breakpoint};
+    AsyncStepStatus m_stepStatus{AsyncStepStatus::YieldOffsetBreakpoint};
     AsyncBreakpoint m_breakpoint;
     ToRelease<ICorDebugHandleValue> m_trHandleValueAsyncId;
 };
@@ -376,13 +376,13 @@ HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType)
     // If we are at the end of an async method with await blocks and doing step-in or step-over,
     // switch to step-out, so the whole NotifyDebuggerOfWaitCompletion magic happens.
     uint32_t lastIlOffset = 0;
-    if (stepType != StepType::STEP_OUT &&
+    if (stepType != StepType::StepOut &&
         AsyncInfo::FindLastIlOffsetAwaitInfo(modAddress, methodToken, lastIlOffset) &&
         ipOffset >= lastIlOffset)
     {
-        stepType = StepType::STEP_OUT;
+        stepType = StepType::StepOut;
     }
-    if (stepType == StepType::STEP_OUT)
+    if (stepType == StepType::StepOut)
     {
         ToRelease<ICorDebugValue> trBuilderValue;
         IfFailRet(GetAsyncTBuilder(trFrame, &trBuilderValue));
@@ -394,7 +394,7 @@ HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType)
         IfFailRet(MetadataHelpers::GetFQMDTypeNameByICorValue(trBuilderValue, metadataTypeName));
         if (metadataTypeName == "System.Runtime.CompilerServices.AsyncVoidMethodBuilder")
         {
-            return SimpleStepper::SetupStep(pThread, StepType::STEP_OUT);
+            return SimpleStepper::SetupStep(pThread, StepType::StepOut);
         }
 
         IfFailRet(SetNotificationForWaitCompletion(pThread, trBuilderValue));
@@ -454,7 +454,7 @@ HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType)
     newAsyncStep->m_threadId = Threads::GetId(pThread);
     newAsyncStep->m_initialStepType = stepType;
     newAsyncStep->m_resumeOffset = awaitInfo.resumeOffset;
-    newAsyncStep->m_stepStatus = asyncStepStatus::yieldOffset_breakpoint;
+    newAsyncStep->m_stepStatus = AsyncStepStatus::YieldOffsetBreakpoint;
     newAsyncStep->m_breakpoint.modAddress = modAddress;
     newAsyncStep->m_breakpoint.methodToken = methodToken;
     newAsyncStep->m_breakpoint.ilOffset = awaitInfo.yieldOffset;
@@ -603,7 +603,7 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugThread *pThread)
 
         // Update stepping request to the new thread/frame_count that we are continuing on
         // so continuing with normal step-out works as expected.
-        IfFailRet(SimpleStepper::SetupStep(pThread, StepType::STEP_OUT));
+        IfFailRet(SimpleStepper::SetupStep(pThread, StepType::StepOut));
         return S_IGNORE;
     }
 
@@ -641,7 +641,7 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugThread *pThread)
         return S_OK;
     }
 
-    if (asyncStep->m_stepStatus == asyncStepStatus::yieldOffset_breakpoint)
+    if (asyncStep->m_stepStatus == AsyncStepStatus::YieldOffsetBreakpoint)
     {
         // Note, in case of the first breakpoint for an async step, we must have the same thread.
         if (asyncStep->m_threadId != Threads::GetId(pThread))
@@ -683,7 +683,7 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugThread *pThread)
         }
         asyncStep->m_breakpoint.trFuncBreakpoint = trResumeBreakpoint.Detach();
         asyncStep->m_breakpoint.ilOffset = asyncStep->m_resumeOffset;
-        asyncStep->m_stepStatus = asyncStepStatus::resumeOffset_breakpoint;
+        asyncStep->m_stepStatus = AsyncStepStatus::ResumeOffsetBreakpoint;
 
         // Note, the async ID handle is kept as a local value until the whole setup succeeds,
         // so a failure leaves no stale handle in the async step state.

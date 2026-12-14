@@ -24,7 +24,7 @@ namespace
 
 StepType &GetInitialStepType()
 {
-    static StepType initialStepType{StepType::STEP_OVER};
+    static StepType initialStepType{StepType::StepOver};
     return initialStepType;
 }
 
@@ -260,7 +260,7 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
     // The debugger steps over properties and operators in managed code by default. In most cases, this provides a better debugging experience.
     if (checkStepFiltering && methodShouldBeFiltered())
     {
-        IfFailRet(SimpleStepper::SetupStep(pThread, StepType::STEP_OUT));
+        IfFailRet(SimpleStepper::SetupStep(pThread, StepType::StepOut));
         filteredPrevStep = true;
         return S_IGNORE;
     }
@@ -316,13 +316,13 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
         // Current IL offset is less than the IL offset of the next user code line (for example, step-in into an async method)
         else if (reason == CorDebugStepReason::STEP_CALL && ipOffset < ilNextUserCodeOffset)
         {
-            IfFailRet(SimpleStepper::SetupStep(pThread, StepType::STEP_OVER));
+            IfFailRet(SimpleStepper::SetupStep(pThread, StepType::StepOver));
             return S_IGNORE;
         }
         // returned from filtered method
         else if (reason == CorDebugStepReason::STEP_RETURN && prevFilteredPrevStep)
         {
-            IfFailRet(SimpleStepper::SetupStep(pThread, StepType::STEP_IN));
+            IfFailRet(SimpleStepper::SetupStep(pThread, StepType::StepIn));
             return S_IGNORE;
         }
     }
@@ -346,7 +346,7 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
             HasAttribute(trMDImport, methodDef, DebuggerAttribute::GetHidden()) ||
             HasAttribute(trMDImport, methodDef, stepThrough))
         {
-            IfFailRet(SimpleStepper::SetupStep(pThread, StepType::STEP_IN));
+            IfFailRet(SimpleStepper::SetupStep(pThread, StepType::StepIn));
             // In case step-in will return from the filtered method and no user code was called, step-in again.
             filteredPrevStep = true;
 
@@ -363,7 +363,7 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
 
 void Cleanup()
 {
-    GetInitialStepType() = StepType::STEP_OVER;
+    GetInitialStepType() = StepType::StepOver;
     GetStepStartSP() = PDB::SequencePoint{};
     GetFilteredPrevStep() = false;
 

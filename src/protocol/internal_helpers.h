@@ -37,9 +37,9 @@ struct ExceptionFilterEntry
 // lookup; the array order also defines the order of the `exceptionBreakpointFilters`
 // array in the capabilities advertised to the client.
 inline constexpr std::array exceptionFilters{
-    ExceptionFilterEntry{"all", ExceptionBreakpointFilter::THROW},
-    ExceptionFilterEntry{"unhandled", ExceptionBreakpointFilter::UNHANDLED},
-    ExceptionFilterEntry{"user-unhandled", ExceptionBreakpointFilter::USER_UNHANDLED}
+    ExceptionFilterEntry{"all", ExceptionBreakpointFilter::Throw},
+    ExceptionFilterEntry{"unhandled", ExceptionBreakpointFilter::Unhandled},
+    ExceptionFilterEntry{"user-unhandled", ExceptionBreakpointFilter::UserUnhandled}
 };
 
 // Binary search in a name-sorted array of `std::string_view` entries (ASCII order).

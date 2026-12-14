@@ -37,7 +37,7 @@ enum class SystemType : uint8_t
     Array,
     Enum,
     String,
-    size
+    Size
 };
 
 // Get the cached ICorDebugClass for a system type. The reference is returned with an incremented
