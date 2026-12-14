@@ -7,15 +7,15 @@
 #include <wtypes.h>
 #endif
 
-#include "debugger/managedcallback.h"
 #include "config/config.h"
 #include "debugger/breakpoints/breakpoints.h"
+#include "debugger/callbacksqueue.h"
 #include "debugger/evaluation/evalhelpers/evalwaiter.h"
 #include "debugger/evaluation/evalhelpers/systemtypes.h"
 #include "debugger/evaluation/evalhelpers/typeproxy.h"
-#include "debugger/callbacksqueue.h"
 #include "debugger/evaluation/walkers/walkers.h"
 #include "debugger/frames.h"
+#include "debugger/managedcallback.h"
 #include "debugger/threads.h"
 #include "debuginfo/debuginfo.h"
 #include "metadata/modules.h"
@@ -46,9 +46,11 @@ ExceptionCallbackType CorrectedByJMCCatchHandlerEventType(ICorDebugFrame *pFrame
         BOOL jmcStatus = FALSE;
         ToRelease<ICorDebugFunction> trFunction;
         ToRelease<ICorDebugFunction2> trFunction2;
-        if (pFrame != nullptr && SUCCEEDED(pFrame->GetFunction(&trFunction)) &&
+        if (pFrame != nullptr &&
+            SUCCEEDED(pFrame->GetFunction(&trFunction)) &&
             SUCCEEDED(trFunction->QueryInterface(IID_ICorDebugFunction2, reinterpret_cast<void **>(&trFunction2))) &&
-            SUCCEEDED(trFunction2->GetJMCStatus(&jmcStatus)) && jmcStatus == TRUE)
+            SUCCEEDED(trFunction2->GetJMCStatus(&jmcStatus)) &&
+            jmcStatus == TRUE)
         {
             return ExceptionCallbackType::UserCatchHandlerFound;
         }
@@ -58,7 +60,8 @@ ExceptionCallbackType CorrectedByJMCCatchHandlerEventType(ICorDebugFrame *pFrame
 }
 
 // Maps the ICorDebugManagedCallback2::Exception() event type to the corresponding ExceptionCallbackType value.
-// See https://learn.microsoft.com/en-us/dotnet/framework/unmanaged-api/debugging/icordebugmanagedcallback2-exception-method
+// See
+// https://learn.microsoft.com/en-us/dotnet/framework/unmanaged-api/debugging/icordebugmanagedcallback2-exception-method
 ExceptionCallbackType CorrectedExceptionCallbackType(CorDebugExceptionCallbackType dwEventType, ICorDebugFrame *pFrame)
 {
     switch (dwEventType)
@@ -190,14 +193,14 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::Breakpoint(ICorDebugAppDomain *pAppDo
 }
 
 HRESULT STDMETHODCALLTYPE ManagedCallback::StepComplete(ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThread,
-                                                        ICorDebugStepper */*pStepper*/, CorDebugStepReason reason)
+                                                        ICorDebugStepper * /*pStepper*/, CorDebugStepReason reason)
 {
     return CallbacksQueue::AddCallbackToQueue(pAppDomain, [pAppDomain, pThread, reason]
     {
         pAppDomain->AddRef();
         pThread->AddRef();
-        CallbacksQueue::EmplaceBack(CallbacksQueue::CallbackQueueCall::StepComplete, pAppDomain, pThread, nullptr, reason,
-                                    ExceptionCallbackType::FirstChance);
+        CallbacksQueue::EmplaceBack(CallbacksQueue::CallbackQueueCall::StepComplete, pAppDomain, pThread, nullptr,
+                                    reason, ExceptionCallbackType::FirstChance);
     });
 }
 
@@ -212,19 +215,22 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::Break(ICorDebugAppDomain *pAppDomain,
     });
 }
 
-HRESULT STDMETHODCALLTYPE ManagedCallback::Exception(ICorDebugAppDomain *pAppDomain, ICorDebugThread */*pThread*/, BOOL /*unhandled*/)
+HRESULT STDMETHODCALLTYPE ManagedCallback::Exception(ICorDebugAppDomain *pAppDomain, ICorDebugThread * /*pThread*/,
+                                                     BOOL /*unhandled*/)
 {
     // Obsolete callback
     return CallbacksQueue::ContinueAppDomain(pAppDomain);
 }
 
-HRESULT STDMETHODCALLTYPE ManagedCallback::EvalComplete(ICorDebugAppDomain */*pAppDomain*/, ICorDebugThread *pThread, ICorDebugEval *pEval)
+HRESULT STDMETHODCALLTYPE ManagedCallback::EvalComplete(ICorDebugAppDomain * /*pAppDomain*/, ICorDebugThread *pThread,
+                                                        ICorDebugEval *pEval)
 {
     EvalWaiter::NotifyEvalComplete(pThread, pEval);
     return S_OK; // Eval-related routine - no callbacks queue related code here.
 }
 
-HRESULT STDMETHODCALLTYPE ManagedCallback::EvalException(ICorDebugAppDomain */*pAppDomain*/, ICorDebugThread *pThread, ICorDebugEval *pEval)
+HRESULT STDMETHODCALLTYPE ManagedCallback::EvalException(ICorDebugAppDomain * /*pAppDomain*/, ICorDebugThread *pThread,
+                                                         ICorDebugEval *pEval)
 {
     EvalWaiter::NotifyEvalComplete(pThread, pEval);
     return S_OK; // Eval-related routine - no callbacks queue related code here.
@@ -233,13 +239,15 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::EvalException(ICorDebugAppDomain */*p
 // https://docs.microsoft.com/en-us/dotnet/framework/unmanaged-api/debugging/icordebugmanagedcallback-createprocess-method
 // Notifies the debugger when a process has been attached or started for the first time.
 // Remarks
-// This method is not called until the common language runtime is initialized. Most of the ICorDebug methods will return CORDBG_E_NOTREADY before the CreateProcess callback.
+// This method is not called until the common language runtime is initialized. Most of the ICorDebug methods will return
+// CORDBG_E_NOTREADY before the CreateProcess callback.
 HRESULT STDMETHODCALLTYPE ManagedCallback::CreateProcess(ICorDebugProcess *pProcess)
 {
     // Important! Care about callback queue before NotifyProcessCreated() call.
     // In case of `attach`, NotifyProcessCreated() call will notify debugger that debuggee process attached and debugger
-    // should stop debuggee process by direct `Pause()` call. From another side, callback queue has a bunch of asynchronous
-    // added entries and, for example, `CreateThread()` could be called after this callback and break our debugger logic.
+    // should stop debuggee process by direct `Pause()` call. From another side, callback queue has a bunch of
+    // asynchronous added entries and, for example, `CreateThread()` could be called after this callback and break our
+    // debugger logic.
     ToRelease<ICorDebugAppDomainEnum> trAppDomainEnum;
     if (SUCCEEDED(pProcess->EnumerateAppDomains(&trAppDomainEnum)))
     {
@@ -363,23 +371,24 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::UnloadModule(ICorDebugAppDomain *pApp
     return CallbacksQueue::ContinueAppDomain(pAppDomain);
 }
 
-HRESULT STDMETHODCALLTYPE ManagedCallback::LoadClass(ICorDebugAppDomain *pAppDomain, ICorDebugClass */*pClass*/)
+HRESULT STDMETHODCALLTYPE ManagedCallback::LoadClass(ICorDebugAppDomain *pAppDomain, ICorDebugClass * /*pClass*/)
 {
     return CallbacksQueue::ContinueAppDomain(pAppDomain);
 }
 
-HRESULT STDMETHODCALLTYPE ManagedCallback::UnloadClass(ICorDebugAppDomain *pAppDomain, ICorDebugClass */*pClass*/)
+HRESULT STDMETHODCALLTYPE ManagedCallback::UnloadClass(ICorDebugAppDomain *pAppDomain, ICorDebugClass * /*pClass*/)
 {
     return CallbacksQueue::ContinueAppDomain(pAppDomain);
 }
 
-HRESULT STDMETHODCALLTYPE ManagedCallback::DebuggerError(ICorDebugProcess *pProcess, HRESULT /*errorHR*/, DWORD /*errorCode*/)
+HRESULT STDMETHODCALLTYPE ManagedCallback::DebuggerError(ICorDebugProcess *pProcess, HRESULT /*errorHR*/,
+                                                         DWORD /*errorCode*/)
 {
     return CallbacksQueue::ContinueProcess(pProcess);
 }
 
 HRESULT STDMETHODCALLTYPE ManagedCallback::LogMessage(ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThread,
-                                                      LONG /*lLevel*/, WCHAR */*pLogSwitchName*/, WCHAR *pMessage)
+                                                      LONG /*lLevel*/, WCHAR * /*pLogSwitchName*/, WCHAR *pMessage)
 {
     if (EvalWaiter::IsEvalRunning())
     {
@@ -407,28 +416,33 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::LogMessage(ICorDebugAppDomain *pAppDo
     return CallbacksQueue::ContinueAppDomain(pAppDomain);
 }
 
-HRESULT STDMETHODCALLTYPE ManagedCallback::LogSwitch(ICorDebugAppDomain *pAppDomain, ICorDebugThread */*pThread*/, LONG /*lLevel*/,
-                                                     ULONG /*ulReason*/, WCHAR */*pLogSwitchName*/, WCHAR */*pParentName*/)
+HRESULT STDMETHODCALLTYPE ManagedCallback::LogSwitch(ICorDebugAppDomain *pAppDomain, ICorDebugThread * /*pThread*/,
+                                                     LONG /*lLevel*/, ULONG /*ulReason*/, WCHAR * /*pLogSwitchName*/,
+                                                     WCHAR * /*pParentName*/)
 {
     return CallbacksQueue::ContinueAppDomain(pAppDomain);
 }
 
-HRESULT STDMETHODCALLTYPE ManagedCallback::CreateAppDomain(ICorDebugProcess *pProcess, ICorDebugAppDomain */*pAppDomain*/)
+HRESULT STDMETHODCALLTYPE ManagedCallback::CreateAppDomain(ICorDebugProcess *pProcess,
+                                                           ICorDebugAppDomain * /*pAppDomain*/)
 {
     return CallbacksQueue::ContinueProcess(pProcess);
 }
 
-HRESULT STDMETHODCALLTYPE ManagedCallback::ExitAppDomain(ICorDebugProcess *pProcess, ICorDebugAppDomain */*pAppDomain*/)
+HRESULT STDMETHODCALLTYPE ManagedCallback::ExitAppDomain(ICorDebugProcess *pProcess,
+                                                         ICorDebugAppDomain * /*pAppDomain*/)
 {
     return CallbacksQueue::ContinueProcess(pProcess);
 }
 
-HRESULT STDMETHODCALLTYPE ManagedCallback::LoadAssembly(ICorDebugAppDomain *pAppDomain, ICorDebugAssembly */*pAssembly*/)
+HRESULT STDMETHODCALLTYPE ManagedCallback::LoadAssembly(ICorDebugAppDomain *pAppDomain,
+                                                        ICorDebugAssembly * /*pAssembly*/)
 {
     return CallbacksQueue::ContinueAppDomain(pAppDomain);
 }
 
-HRESULT STDMETHODCALLTYPE ManagedCallback::UnloadAssembly(ICorDebugAppDomain *pAppDomain, ICorDebugAssembly */*pAssembly*/)
+HRESULT STDMETHODCALLTYPE ManagedCallback::UnloadAssembly(ICorDebugAppDomain *pAppDomain,
+                                                          ICorDebugAssembly * /*pAssembly*/)
 {
     return CallbacksQueue::ContinueAppDomain(pAppDomain);
 }
@@ -444,35 +458,40 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::NameChange(ICorDebugAppDomain *pAppDo
     return CallbacksQueue::ContinueAppDomain(pAppDomain);
 }
 
-HRESULT STDMETHODCALLTYPE ManagedCallback::UpdateModuleSymbols(ICorDebugAppDomain *pAppDomain, ICorDebugModule */*pModule*/,
-                                                               IStream */*pSymbolStream*/)
+HRESULT STDMETHODCALLTYPE ManagedCallback::UpdateModuleSymbols(ICorDebugAppDomain *pAppDomain,
+                                                               ICorDebugModule * /*pModule*/,
+                                                               IStream * /*pSymbolStream*/)
 {
     return CallbacksQueue::ContinueAppDomain(pAppDomain);
 }
 
-HRESULT STDMETHODCALLTYPE ManagedCallback::EditAndContinueRemap(ICorDebugAppDomain *pAppDomain, ICorDebugThread */*pThread*/,
-                                                                ICorDebugFunction */*pFunction*/, BOOL /*fAccurate*/)
+HRESULT STDMETHODCALLTYPE ManagedCallback::EditAndContinueRemap(ICorDebugAppDomain *pAppDomain,
+                                                                ICorDebugThread * /*pThread*/,
+                                                                ICorDebugFunction * /*pFunction*/, BOOL /*fAccurate*/)
 {
     return CallbacksQueue::ContinueAppDomain(pAppDomain);
 }
 
-HRESULT STDMETHODCALLTYPE ManagedCallback::BreakpointSetError(ICorDebugAppDomain *pAppDomain, ICorDebugThread */*pThread*/,
-                                                              ICorDebugBreakpoint */*pBreakpoint*/, DWORD /*dwError*/)
+HRESULT STDMETHODCALLTYPE ManagedCallback::BreakpointSetError(ICorDebugAppDomain *pAppDomain,
+                                                              ICorDebugThread * /*pThread*/,
+                                                              ICorDebugBreakpoint * /*pBreakpoint*/, DWORD /*dwError*/)
 {
     return CallbacksQueue::ContinueAppDomain(pAppDomain);
 }
 
 // ICorDebugManagedCallback2
 
-HRESULT STDMETHODCALLTYPE ManagedCallback::FunctionRemapOpportunity(ICorDebugAppDomain *pAppDomain, ICorDebugThread */*pThread*/,
-                                                                    ICorDebugFunction */*pOldFunction*/,
-                                                                    ICorDebugFunction */*pNewFunction*/, uint32_t /*oldILOffset*/)
+HRESULT STDMETHODCALLTYPE ManagedCallback::FunctionRemapOpportunity(ICorDebugAppDomain *pAppDomain,
+                                                                    ICorDebugThread * /*pThread*/,
+                                                                    ICorDebugFunction * /*pOldFunction*/,
+                                                                    ICorDebugFunction * /*pNewFunction*/,
+                                                                    uint32_t /*oldILOffset*/)
 {
     return CallbacksQueue::ContinueAppDomain(pAppDomain);
 }
 
 HRESULT STDMETHODCALLTYPE ManagedCallback::CreateConnection(ICorDebugProcess *pProcess, CONNID /*dwConnectionId*/,
-                                                            WCHAR */*pConnName*/)
+                                                            WCHAR * /*pConnName*/)
 {
     return CallbacksQueue::ContinueProcess(pProcess);
 }
@@ -493,7 +512,8 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::Exception(ICorDebugAppDomain *pAppDom
 {
     return CallbacksQueue::AddCallbackToQueue(pAppDomain, [pAppDomain, pThread, pFrame, dwEventType]
     {
-        // pFrame could be neutered in case of evaluation during break, so all work with pFrame must be done in the callback itself.
+        // pFrame could be neutered in case of evaluation during break, so all work with pFrame must be done in the
+        // callback itself.
         pAppDomain->AddRef();
         pThread->AddRef();
         CallbacksQueue::EmplaceBack(CallbacksQueue::CallbackQueueCall::Exception, pAppDomain, pThread, nullptr,
@@ -501,7 +521,8 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::Exception(ICorDebugAppDomain *pAppDom
     });
 }
 
-HRESULT STDMETHODCALLTYPE ManagedCallback::ExceptionUnwind(ICorDebugAppDomain *pAppDomain, ICorDebugThread */*pThread*/,
+HRESULT STDMETHODCALLTYPE ManagedCallback::ExceptionUnwind(ICorDebugAppDomain *pAppDomain,
+                                                           ICorDebugThread * /*pThread*/,
                                                            CorDebugExceptionUnwindCallbackType /*dwEventType*/,
                                                            DWORD /*dwFlags*/)
 {
@@ -509,13 +530,14 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::ExceptionUnwind(ICorDebugAppDomain *p
 }
 
 HRESULT STDMETHODCALLTYPE ManagedCallback::FunctionRemapComplete(ICorDebugAppDomain *pAppDomain,
-                                                                 ICorDebugThread */*pThread*/, ICorDebugFunction */*pFunction*/)
+                                                                 ICorDebugThread * /*pThread*/,
+                                                                 ICorDebugFunction * /*pFunction*/)
 {
     return CallbacksQueue::ContinueAppDomain(pAppDomain);
 }
 
 HRESULT STDMETHODCALLTYPE ManagedCallback::MDANotification(ICorDebugController *pController, ICorDebugThread *pThread,
-                                                           ICorDebugMDA */*pMDA*/)
+                                                           ICorDebugMDA * /*pMDA*/)
 {
     // Note, the thread is null if the MDA was fired on a native thread or on a managed thread that has not
     // entered managed code yet, so the controller is used instead. The controller is either a process

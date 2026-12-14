@@ -14,7 +14,8 @@ namespace dncdbg::SourceReference
 {
 
 HRESULT GetGlobalIndex(int32_t sourceReference, PDB::GlobalFileIndex &globalIndex);
-HRESULT GetSourceReference(const PDB::GlobalFileIndex &globalIndex, int32_t &sourceReference, std::string &correctSourceFilePath);
+HRESULT GetSourceReference(const PDB::GlobalFileIndex &globalIndex, int32_t &sourceReference,
+                           std::string &correctSourceFilePath);
 HRESULT GetSourceURL(const PDB::GlobalFileIndex &globalIndex, std::string &url);
 void AddLoadedSourcesForModule(mdhandle_t pdbHandle, CORDB_ADDRESS modAddress, std::vector<Source> &sources);
 

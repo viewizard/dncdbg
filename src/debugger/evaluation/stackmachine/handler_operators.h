@@ -14,13 +14,17 @@
 namespace dncdbg::EvalStackMachine
 {
 
-HRESULT BinaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed);
+HRESULT BinaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
+                       const EvalData &ed);
 
-HRESULT UnaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed);
+HRESULT UnaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
+                      const EvalData &ed);
 
-HRESULT CoalesceExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed);
+HRESULT CoalesceExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
+                           const EvalData &ed);
 
-HRESULT SizeOfExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed);
+HRESULT SizeOfExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
+                         const EvalData &ed);
 
 } // namespace dncdbg::EvalStackMachine
 

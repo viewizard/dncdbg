@@ -110,8 +110,10 @@ void ResetEvalState(EvalState &evalState)
 bool WaitForEvalCompletion(uint32_t timeoutMs)
 {
     std::unique_lock lock(GetEvalStateMutex());
-    return GetEvalStateCV().wait_for(lock, std::chrono::milliseconds(timeoutMs),
-                                     [] { return GetEvalState().isCompleted; });
+    return GetEvalStateCV().wait_for(lock, std::chrono::milliseconds(timeoutMs), []
+    {
+        return GetEvalState().isCompleted;
+    });
 }
 
 // Finds the eval that is currently running for the thread. Returns nullptr if there is none.
@@ -188,13 +190,15 @@ HRESULT SetEnableCustomNotification(ICorDebugProcess *pProcess, BOOL fEnable)
 
 } // unnamed namespace
 
-HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult, const WaitEvalResultCallback &cbSetupEval)
+HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult,
+                       const WaitEvalResultCallback &cbSetupEval)
 {
     // Important! Evaluation should be performed for 1 thread only.
     const std::scoped_lock lock(GetWaitEvalResultMutex());
 
-    // During evaluation, user code could be executed implicitly, which could trigger callbacks such as breakpoints, exceptions, etc.
-    // Make sure all managed callbacks ignore the standard logic during evaluation and don't pause/interrupt managed code execution.
+    // During evaluation, user code could be executed implicitly, which could trigger callbacks such as breakpoints,
+    // exceptions, etc. Make sure all managed callbacks ignore the standard logic during evaluation and don't
+    // pause/interrupt managed code execution.
 
     HRESULT hr = S_OK;
     ToRelease<ICorDebugProcess> trProcess;
@@ -206,7 +210,8 @@ HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult, 
     DWORD evalThreadId = 0;
     IfFailRet(pThread->GetID(&evalThreadId));
 
-    // Note, we need to suspend all managed threads that are not used for eval during the eval (delegates, reverse pinvokes, managed threads).
+    // Note, we need to suspend all managed threads that are not used for eval during the eval (delegates, reverse
+    // pinvokes, managed threads).
     auto ChangeThreadsState = [&](CorDebugThreadState state)
     {
         ToRelease<ICorDebugThreadEnum> trThreadEnum;
@@ -221,14 +226,13 @@ HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult, 
         while (SUCCEEDED(trThreadEnum->Next(1, &trThread, &fetched)) && fetched == 1)
         {
             DWORD tid = 0;
-            if (SUCCEEDED(trThread->GetID(&tid)) &&
-                evalThreadId != tid &&
-                FAILED(trThread->SetDebugState(state)))
+            if (SUCCEEDED(trThread->GetID(&tid)) && evalThreadId != tid && FAILED(trThread->SetDebugState(state)))
             {
                 if (state == THREAD_SUSPEND)
                 {
                     LOGW(log << "SetDebugState(THREAD_SUSPEND) during eval setup failed. "
-                             << "This may change the state of the process and any breakpoints and exceptions encountered will be skipped.");
+                             << "This may change the state of the process and any breakpoints and exceptions "
+                                "encountered will be skipped.");
                 }
                 else
                 {
@@ -253,13 +257,15 @@ HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult, 
         {
             LOGW(log << "Evaluation timed out.");
             LOGW(log << "To prevent an unsafe abort when evaluating, all threads were allowed to run. "
-                     << "This may have changed the state of the process and any breakpoints and exceptions encountered have been skipped.");
+                     << "This may have changed the state of the process and any breakpoints and exceptions encountered "
+                        "have been skipped.");
 
-            // Note, all CoreCLR releases up to at least version 3.1.3 don't have a proper x86 implementation of ICorDebugEval::Abort().
-            // The issue is that CoreCLR terminates managed process execution instead of aborting the evaluation.
+            // Note, all CoreCLR releases up to at least version 3.1.3 don't have a proper x86 implementation of
+            // ICorDebugEval::Abort(). The issue is that CoreCLR terminates managed process execution instead of
+            // aborting the evaluation.
 
-            // In this case we have the same behavior as MS vsdbg and the MSVS C# debugger - run all managed threads and try to abort the eval at any cost.
-            // Ignore errors here, this is our last chance to prevent debugger hangs.
+            // In this case we have the same behavior as MS vsdbg and the MSVS C# debugger - run all managed threads and
+            // try to abort the eval at any cost. Ignore errors here, this is our last chance to prevent debugger hangs.
             trProcess->Stop(0);
             ChangeThreadsState(THREAD_RUN);
 
@@ -278,7 +284,8 @@ HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult, 
             // Wait for the abort timeout, giving `Abort()` a chance.
             if (!WaitForEvalCompletion(Config::GetAbortEvalTimeoutMs()))
             {
-                // Looks like it can't be aborted; this is a fatal error for the debugger (the debuggee has an inconsistent state now).
+                // Looks like it can't be aborted; this is a fatal error for the debugger (the debuggee has an
+                // inconsistent state now).
                 trProcess->Stop(0);
                 {
                     const std::scoped_lock lock(GetEvalStateMutex());
@@ -331,7 +338,8 @@ HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult, 
             hr = GetEvalCanceled() ? COR_E_OPERATIONCANCELED : COR_E_TIMEOUT;
         }
     }
-    // In this case we have the same behavior as MS vsdbg and the MSVS C# debugger - in case it was aborted by timeout, show a proper error.
+    // In this case we have the same behavior as MS vsdbg and the MSVS C# debugger - in case it was aborted by timeout,
+    // show a proper error.
     else if (evalTimeOut)
     {
         hr = (hr == E_UNEXPECTED) ? E_UNEXPECTED : COR_E_TIMEOUT;
@@ -373,7 +381,8 @@ void NotifyEvalComplete(ICorDebugThread *pThread, ICorDebugEval *pEval)
         ResetEvalState(evalState);
         if (pEval != nullptr)
         {
-            // CORDBG_S_FUNC_EVAL_HAS_NO_RESULT: Some Func evals will lack a return value, such as those whose return type is void.
+            // CORDBG_S_FUNC_EVAL_HAS_NO_RESULT: Some Func evals will lack a return value, such as those whose return
+            // type is void.
             evalState.result.hr = pEval->GetResult(&evalState.result.trEval);
         }
     }
@@ -388,11 +397,13 @@ void NotifyEvalComplete(ICorDebugThread *pThread, ICorDebugEval *pEval)
 
 HRESULT ManagedCallbackCustomNotification(ICorDebugThread *pThread)
 {
-    // Note, all CoreCLR releases up to at least version 3.1.3 don't have a proper x86 implementation of ICorDebugEval::Abort().
-    // The issue is that CoreCLR terminates managed process execution instead of aborting the evaluation.
+    // Note, all CoreCLR releases up to at least version 3.1.3 don't have a proper x86 implementation of
+    // ICorDebugEval::Abort(). The issue is that CoreCLR terminates managed process execution instead of aborting the
+    // evaluation.
 
-    // Note, there could be only one eval running, but we need to ignore custom notifications from threads created during eval.
-    // In this case we have the same behavior as the MSVS C# debugger (ATM vsdbg doesn't support Debugger.NotifyOfCrossThreadDependency).
+    // Note, there could be only one eval running, but we need to ignore custom notifications from threads created
+    // during eval. In this case we have the same behavior as the MSVS C# debugger (ATM vsdbg doesn't support
+    // Debugger.NotifyOfCrossThreadDependency).
     ICorDebugEval *pEval = FindEvalForThread(pThread);
     if (pEval == nullptr)
     {

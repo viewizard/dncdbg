@@ -121,9 +121,9 @@ INSTANTIATE_TEST_SUITE_P(
                       FloatCase{"PositiveInfinity", std::numeric_limits<float>::infinity(), "Infinity"},
                       FloatCase{"NegativeInfinity", -std::numeric_limits<float>::infinity(), "-Infinity"}),
     [](const ::testing::TestParamInfo<FloatCase> &info)
-    {
-        return info.param.name;
-    });
+{
+    return info.param.name;
+});
 
 class PrintDoubleTest : public ::testing::TestWithParam<DoubleCase>
 {
@@ -159,9 +159,9 @@ INSTANTIATE_TEST_SUITE_P(
                       DoubleCase{"PositiveInfinity", std::numeric_limits<double>::infinity(), "Infinity"},
                       DoubleCase{"NegativeInfinity", -std::numeric_limits<double>::infinity(), "-Infinity"}),
     [](const ::testing::TestParamInfo<DoubleCase> &info)
-    {
-        return info.param.name;
-    });
+{
+    return info.param.name;
+});
 
 // The output is the shortest string that round-trips, so parsing it back gives the same value.
 TEST(PrintFloatingPointTest, FloatOutputRoundTrips)
@@ -234,9 +234,9 @@ INSTANTIATE_TEST_SUITE_P(HResultCases, FormatHexErrorCodeTest,
                                            HResultCase{"AllBitsSetIsNegativeOne", 0xFFFFFFFF, "0xffffffff"},
                                            HResultCase{"MixedDigitsAreLowercase", 0xDEADBEEF, "0xdeadbeef"}),
                          [](const ::testing::TestParamInfo<HResultCase> &info)
-                         {
-                             return info.param.name;
-                         });
+{
+    return info.param.name;
+});
 
 TEST(FormatHexErrorCodeTest, NegativeHResultMatchesItsBitPattern)
 {

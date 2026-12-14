@@ -27,17 +27,20 @@ namespace dncdbg
 // Basically, these types support equality comparison operators and operator<
 // (to allow using such types with STL containers).
 
-template <typename T> struct CustomScalarType
+template <typename T>
+struct CustomScalarType
 {
     friend bool operator==(T a, T b) noexcept
     {
         return static_cast<typename T::ScalarType>(a) == static_cast<typename T::ScalarType>(b);
     }
-    template <typename U> friend bool operator==(T a, U b) noexcept
+    template <typename U>
+    friend bool operator==(T a, U b) noexcept
     {
         return static_cast<typename T::ScalarType>(a) == b;
     }
-    template <typename U> friend bool operator==(U a, T b) noexcept
+    template <typename U>
+    friend bool operator==(U a, T b) noexcept
     {
         return a == static_cast<typename T::ScalarType>(b);
     }
@@ -45,11 +48,13 @@ template <typename T> struct CustomScalarType
     {
         return !(a == b);
     }
-    template <typename U> friend bool operator!=(T a, U b) noexcept
+    template <typename U>
+    friend bool operator!=(T a, U b) noexcept
     {
         return !(a == b);
     }
-    template <typename U> friend bool operator!=(U a, T b) noexcept
+    template <typename U>
+    friend bool operator!=(U a, T b) noexcept
     {
         return !(a == b);
     }
@@ -130,7 +135,8 @@ class FrameLevel : public CustomScalarType<FrameLevel>
 
     static constexpr int maxFrameLevel = SHRT_MAX;
 
-    FrameLevel() noexcept : m_level(-1)
+    FrameLevel() noexcept
+        : m_level(-1)
     {
     }
 
@@ -166,7 +172,8 @@ class FrameId : public CustomScalarType<FrameId>
 
     static constexpr int32_t maxFrameId = INT32_MAX;
 
-    FrameId() noexcept : m_id(-1)
+    FrameId() noexcept
+        : m_id(-1)
     {
     }
     FrameId(ThreadId thread, FrameLevel level);
@@ -193,6 +200,7 @@ class FrameId : public CustomScalarType<FrameId>
 
 enum class FormatSpecifier : uint16_t
 {
+    // clang-format off
     None                       = 0,
     ForceEvaluation            = 1U,
     DecimalInteger             = 1U << 1U,
@@ -204,15 +212,16 @@ enum class FormatSpecifier : uint16_t
     DisplaysInRawMode          = 1U << 7U,
     Results                    = 1U << 8U,
     WalkContainerMembers       = 1U << 9U
+    // clang-format on
 };
 
-constexpr FormatSpecifier operator | (FormatSpecifier lhs, FormatSpecifier rhs) noexcept
+constexpr FormatSpecifier operator|(FormatSpecifier lhs, FormatSpecifier rhs) noexcept
 {
     using T = std::underlying_type_t<FormatSpecifier>;
     return static_cast<FormatSpecifier>(static_cast<T>(lhs) | static_cast<T>(rhs));
 }
 
-constexpr FormatSpecifier operator & (FormatSpecifier lhs, FormatSpecifier rhs) noexcept
+constexpr FormatSpecifier operator&(FormatSpecifier lhs, FormatSpecifier rhs) noexcept
 {
     using T = std::underlying_type_t<FormatSpecifier>;
     return static_cast<FormatSpecifier>(static_cast<T>(lhs) & static_cast<T>(rhs));

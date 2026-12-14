@@ -47,18 +47,17 @@ size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcep
         {
             sortedConditions.emplace_back(&condition);
         }
-        std::sort(sortedConditions.begin(), sortedConditions.end(),
-                  [](const std::string *lhs, const std::string *rhs)
-                  {
-                      return *lhs < *rhs;
-                  });
+        std::sort(sortedConditions.begin(), sortedConditions.end(), [](const std::string *lhs, const std::string *rhs)
+        {
+            return *lhs < *rhs;
+        });
 
         const std::hash<std::string> stringHasher;
         hash = std::accumulate(sortedConditions.cbegin(), sortedConditions.cend(), hash,
                                [&stringHasher](size_t h, const std::string *condition)
-                               {
-                                   return BreakpointHelpers::HashCombine(h, stringHasher(*condition));
-                               });
+        {
+            return BreakpointHelpers::HashCombine(h, stringHasher(*condition));
+        });
 
         // Hash all wildcard conditions in a deterministic order
         // Note, wildcardConditions preserves the token order of the condition string and
@@ -70,23 +69,22 @@ size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcep
         {
             sortedConditions.emplace_back(&wildcardCondition);
         }
-        std::sort(sortedConditions.begin(), sortedConditions.end(),
-                  [](const std::string *lhs, const std::string *rhs)
-                  {
-                      return *lhs < *rhs;
-                  });
+        std::sort(sortedConditions.begin(), sortedConditions.end(), [](const std::string *lhs, const std::string *rhs)
+        {
+            return *lhs < *rhs;
+        });
         sortedConditions.erase(std::unique(sortedConditions.begin(), sortedConditions.end(),
                                            [](const std::string *lhs, const std::string *rhs)
-                                           {
-                                               return *lhs == *rhs;
-                                           }),
+        {
+            return *lhs == *rhs;
+        }),
                                sortedConditions.end());
 
         hash = std::accumulate(sortedConditions.cbegin(), sortedConditions.cend(), hash,
                                [&stringHasher](size_t h, const std::string *condition)
-                               {
-                                   return BreakpointHelpers::HashCombine(h, stringHasher(*condition));
-                               });
+        {
+            return BreakpointHelpers::HashCombine(h, stringHasher(*condition));
+        });
 
         return hash;
     }
@@ -100,7 +98,8 @@ size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcep
     }
 }
 
-void GetExceptionShortDescription(ExceptionBreakMode breakMode, const std::string &excType, const std::string &excModule, std::string &result)
+void GetExceptionShortDescription(ExceptionBreakMode breakMode, const std::string &excType,
+                                  const std::string &excModule, std::string &result)
 {
     static constexpr std::string_view thrownPrefix = "Exception thrown: '";
     static constexpr std::string_view thrownInfix = "' in ";
@@ -122,8 +121,11 @@ void GetExceptionShortDescription(ExceptionBreakMode breakMode, const std::strin
             break;
 
         case ExceptionBreakMode::UserUnhandled:
-            result.reserve(userUnhandledPrefix.size() + excType.size() + occurredInfix.size() +
-                           excModule.size() + userUnhandledSuffix.size());
+            result.reserve(userUnhandledPrefix.size() +
+                           excType.size() +
+                           occurredInfix.size() +
+                           excModule.size() +
+                           userUnhandledSuffix.size());
             result.append(userUnhandledPrefix);
             result.append(excType);
             result.append(occurredInfix);
@@ -180,8 +182,7 @@ HRESULT FindExceptionDispatchInfoThrow(ICorDebugThread *pThread, CORDB_ADDRESS &
     ToRelease<ICorDebugModule> trModule;
     IfFailRet(trFunction->GetModule(&trModule));
 
-    if (FAILED(hr = trModule->GetBaseAddress(&modAddress)) ||
-        FAILED(hr = trFunction->GetToken(&methodDef)))
+    if (FAILED(hr = trModule->GetBaseAddress(&modAddress)) || FAILED(hr = trFunction->GetToken(&methodDef)))
     {
         modAddress = 0;
         methodDef = mdMethodDefNil;
@@ -224,78 +225,84 @@ HRESULT GetExceptionDetails(ICorDebugThread *pThread, ICorDebugValue *pException
         pDetails->evaluateName = "$exception";
 
         Walkers::WalkMembers(trExceptionValue, pThread, FrameLevel{0}, false, FormatSpecifier::ForceEvaluation,
-            [&](ICorDebugType *, bool, const std::string &memberName,
-                const Walkers::GetValueCallback &getValue, Walkers::SetterData *, std::string *) -> HRESULT
+                             [&](ICorDebugType *, bool, const std::string &memberName,
+                                 const Walkers::GetValueCallback &getValue, Walkers::SetterData *,
+                                 std::string *) -> HRESULT
+        {
+            const std::string_view memberNameView(memberName);
+            const auto getMemberValue = [&](std::string_view name, bool expectString,
+                                            ToRelease<ICorDebugValue> &trValue) -> bool
             {
-                const std::string_view memberNameView(memberName);
-                const auto getMemberValue =
-                    [&](std::string_view name, bool expectString, ToRelease<ICorDebugValue> &trValue) -> bool
+                if (memberNameView != name)
+                {
+                    return false;
+                }
+
+                if (FAILED(getValue(&trValue, nullptr)) || trValue == nullptr)
+                {
+                    trValue.Free();
+                    return false;
+                }
+
+                BOOL isNull = TRUE;
+                ToRelease<ICorDebugReferenceValue> trReferenceValue;
+                if (FAILED(trValue->QueryInterface(IID_ICorDebugReferenceValue,
+                                                   reinterpret_cast<void **>(&trReferenceValue))) ||
+                    FAILED(trReferenceValue->IsNull(&isNull)) ||
+                    isNull == TRUE)
+                {
+                    trValue.Free();
+                    return false;
+                }
+
+                if (expectString)
+                {
+                    ToRelease<ICorDebugValue> trDereferencedValue;
+                    if (FAILED(EvalValueHelpers::DereferenceAndUnboxValue(trValue, &trDereferencedValue, nullptr)))
                     {
-                        if (memberNameView != name)
-                        {
-                            return false;
-                        }
+                        trValue.Free();
+                        return false;
+                    }
 
-                        if (FAILED(getValue(&trValue, nullptr)) || trValue == nullptr)
-                        {
-                            trValue.Free();
-                            return false;
-                        }
-
-                        BOOL isNull = TRUE;
-                        ToRelease<ICorDebugReferenceValue> trReferenceValue;
-                        if (FAILED(trValue->QueryInterface(IID_ICorDebugReferenceValue, reinterpret_cast<void **>(&trReferenceValue))) ||
-                            FAILED(trReferenceValue->IsNull(&isNull)) || isNull == TRUE)
-                        {
-                            trValue.Free();
-                            return false;
-                        }
-
-                        if (expectString)
-                        {
-                            ToRelease<ICorDebugValue> trDereferencedValue;
-                            if (FAILED(EvalValueHelpers::DereferenceAndUnboxValue(trValue, &trDereferencedValue, nullptr)))
-                            {
-                                trValue.Free();
-                                return false;
-                            }
-
-                            CorElementType corElemType = ELEMENT_TYPE_MAX;
-                            if (FAILED(trDereferencedValue->GetType(&corElemType)) || corElemType != ELEMENT_TYPE_STRING)
-                            {
-                                trValue.Free();
-                                return false;
-                            }
-                        }
-
-                        return true;
-                    };
-
-                ToRelease<ICorDebugValue> trMemberValue;
-                if (getMemberValue("_message", true, trMemberValue))
-                {
-                    PrintValue(pThread, trMemberValue, FormatSpecifier::StringWithNoQuotes, pDetails->message);
-                }
-                else if (getMemberValue("StackTrace", true, trMemberValue))
-                {
-                    PrintValue(pThread, trMemberValue, FormatSpecifier::StringWithNoQuotes, pDetails->stackTrace);
-                }
-                else if (getMemberValue("Source", true, trMemberValue))
-                {
-                    PrintValue(pThread, trMemberValue, FormatSpecifier::StringWithNoQuotes, pDetails->source);
-                }
-                else if (getMemberValue("InnerException", false, trMemberValue))
-                {
-                    trInnerExceptionValue = trMemberValue.Detach();
+                    CorElementType corElemType = ELEMENT_TYPE_MAX;
+                    if (FAILED(trDereferencedValue->GetType(&corElemType)) || corElemType != ELEMENT_TYPE_STRING)
+                    {
+                        trValue.Free();
+                        return false;
+                    }
                 }
 
-                return S_OK; // Return success to continue walking.
-            });
+                return true;
+            };
+
+            ToRelease<ICorDebugValue> trMemberValue;
+            if (getMemberValue("_message", true, trMemberValue))
+            {
+                PrintValue(pThread, trMemberValue, FormatSpecifier::StringWithNoQuotes, pDetails->message);
+            }
+            else if (getMemberValue("StackTrace", true, trMemberValue))
+            {
+                PrintValue(pThread, trMemberValue, FormatSpecifier::StringWithNoQuotes, pDetails->stackTrace);
+            }
+            else if (getMemberValue("Source", true, trMemberValue))
+            {
+                PrintValue(pThread, trMemberValue, FormatSpecifier::StringWithNoQuotes, pDetails->source);
+            }
+            else if (getMemberValue("InnerException", false, trMemberValue))
+            {
+                trInnerExceptionValue = trMemberValue.Detach();
+            }
+
+            return S_OK; // Return success to continue walking.
+        });
 
         pDetails->formattedDescription.clear();
-        pDetails->formattedDescription.reserve(descriptionMark.size() + pDetails->fullTypeName.size() +
-                                               descriptionMark.size() + formattedMessageOpen.size() +
-                                               pDetails->message.size() + messageClose.size());
+        pDetails->formattedDescription.reserve(descriptionMark.size() +
+                                               pDetails->fullTypeName.size() +
+                                               descriptionMark.size() +
+                                               formattedMessageOpen.size() +
+                                               pDetails->message.size() +
+                                               messageClose.size());
         pDetails->formattedDescription.append(descriptionMark);
         pDetails->formattedDescription.append(pDetails->fullTypeName);
         pDetails->formattedDescription.append(descriptionMark);
@@ -308,8 +315,7 @@ HRESULT GetExceptionDetails(ICorDebugThread *pThread, ICorDebugValue *pException
 
         // Append the next inner exception only while the walk stays below the limit, so the last
         // node in the chain is always fully populated and no empty inner exception is left behind.
-        if (trInnerExceptionValue != nullptr &&
-            innerExceptionCount < innerExceptionWalkLimit)
+        if (trInnerExceptionValue != nullptr && innerExceptionCount < innerExceptionWalkLimit)
         {
             pDetails->innerException = std::make_unique<ExceptionDetails>();
             pDetails = pDetails->innerException.get();
@@ -367,8 +373,9 @@ struct ManagedExceptionBreakpoint
 {
     uint32_t id{0};
     ExceptionCategory categoryHint{ExceptionCategory::Any};
-    std::unordered_set<std::string> conditions; // Note, only exception type related conditions are allowed for now.
-    std::vector<std::string> wildcardConditions; // Note, wildcard conditions are stored without the trailing '*' and matched as a prefix of the exception type name.
+    std::unordered_set<std::string> conditions;  // Note, only exception type related conditions are allowed for now.
+    std::vector<std::string> wildcardConditions; // Note, wildcard conditions are stored without the trailing '*' and
+                                                 // matched as a prefix of the exception type name.
 
     ManagedExceptionBreakpoint() = default;
     void ToBreakpoint(Breakpoint &breakpoint) const;
@@ -397,7 +404,8 @@ std::vector<std::unordered_multimap<size_t, ManagedExceptionBreakpoint>> &GetExc
 bool IsTopFrameExceptionDispatchInfoThrow(ICorDebugThread *pThread)
 {
     if ((GetPrivateCoreLibModAddress() == 0 || GetExceptionDispatchInfoThrowMethodDef() == mdMethodDefNil) &&
-        FAILED(FindExceptionDispatchInfoThrow(pThread, GetPrivateCoreLibModAddress(), GetExceptionDispatchInfoThrowMethodDef())))
+        FAILED(FindExceptionDispatchInfoThrow(pThread, GetPrivateCoreLibModAddress(),
+                                              GetExceptionDispatchInfoThrowMethodDef())))
     {
         return false;
     }
@@ -444,8 +452,7 @@ bool CoveredByFilter(ExceptionBreakpointFilter filterId, const std::string &excT
     // Check wildcard conditions first.
     for (const auto &expb : exceptionBreakpoints)
     {
-        if (expb.second.categoryHint != excCategory &&
-            expb.second.categoryHint != ExceptionCategory::Any)
+        if (expb.second.categoryHint != excCategory && expb.second.categoryHint != ExceptionCategory::Any)
         {
             continue;
         }
@@ -477,8 +484,7 @@ bool CoveredByFilter(ExceptionBreakpointFilter filterId, const std::string &excT
 
     for (const auto &expb : exceptionBreakpoints)
     {
-        if (expb.second.categoryHint != excCategory &&
-            expb.second.categoryHint != ExceptionCategory::Any)
+        if (expb.second.categoryHint != excCategory && expb.second.categoryHint != ExceptionCategory::Any)
         {
             continue;
         }
@@ -642,8 +648,10 @@ HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
     {
         static constexpr std::string_view messagePrefix = ": '";
         static constexpr std::string_view messageClose = "'";
-        exceptionInfo.description.reserve(exceptionInfo.description.size() + messagePrefix.size() +
-                                          exceptionInfo.details.message.size() + messageClose.size());
+        exceptionInfo.description.reserve(exceptionInfo.description.size() +
+                                          messagePrefix.size() +
+                                          exceptionInfo.details.message.size() +
+                                          messageClose.size());
         exceptionInfo.description.append(messagePrefix);
         exceptionInfo.description.append(exceptionInfo.details.message);
         exceptionInfo.description.append(messageClose);
@@ -658,10 +666,13 @@ HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
             innermost = innermost->innerException.get();
         }
 
-        static constexpr std::string_view innerFound = "\n Inner exceptions found, see $exception in variables window for more details.";
+        static constexpr std::string_view innerFound =
+            "\n Inner exceptions found, see $exception in variables window for more details.";
         static constexpr std::string_view innermostPrefix = "\n Innermost exception: ";
-        exceptionInfo.description.reserve(exceptionInfo.description.size() + innerFound.size() +
-                                          innermostPrefix.size() + innermost->fullTypeName.size());
+        exceptionInfo.description.reserve(exceptionInfo.description.size() +
+                                          innerFound.size() +
+                                          innermostPrefix.size() +
+                                          innermost->fullTypeName.size());
         exceptionInfo.description.append(innerFound);
         exceptionInfo.description.append(innermostPrefix);
         exceptionInfo.description.append(innermost->fullTypeName);
@@ -669,7 +680,8 @@ HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
 
     GetExceptionBreakModeName(breakMode, exceptionInfo.breakMode);
     // CLR only for now, MDA not implemented
-    // TODO: need to store info about the category too (not only BreakMode) during Exception() (CLR) and MDANotification() (MDA) callbacks.
+    // TODO: need to store info about the category too (not only BreakMode) during Exception() (CLR) and
+    // MDANotification() (MDA) callbacks.
     static constexpr std::string_view idClrPrefix = "CLR/";
     exceptionInfo.exceptionId.reserve(idClrPrefix.size() + exceptionInfo.details.fullTypeName.size());
     exceptionInfo.exceptionId = idClrPrefix;
@@ -678,7 +690,9 @@ HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
     return S_OK;
 }
 
+// clang-format off
 /*
+
     Implemented exception callback logic by dwEventType (CorDebugExceptionCallbackType):
 
                   DEBUG_EXCEPTION_FIRST_CHANCE -> DEBUG_EXCEPTION_CATCH_HANDLER_FOUND
@@ -721,6 +735,8 @@ HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
     https://github.com/OmniSharp/omnisharp-vscode/blob/master/debugger.md#exception-settings
     https://docs.microsoft.com/en-us/visualstudio/debugger/managing-exceptions-with-the-debugger
 */
+// clang-format on
+
 HRESULT ManagedCallbackException(ICorDebugThread *pThread, ExceptionCallbackType eventType)
 {
     HRESULT hr = S_OK;
@@ -756,7 +772,8 @@ HRESULT ManagedCallbackException(ICorDebugThread *pThread, ExceptionCallbackType
     {
         case ExceptionCallbackType::FirstChance:
         {
-            // Prevent debugger from breaking on internal async state machine rethrow when user code leaves an exception unhandled.
+            // Prevent debugger from breaking on internal async state machine rethrow when user code leaves an exception
+            // unhandled.
             if (IsTopFrameExceptionDispatchInfoThrow(pThread))
             {
                 threadsExceptionCallbackType.insert_or_assign(tid, ExceptionCallbackType::FirstChance);
@@ -807,8 +824,7 @@ HRESULT ManagedCallbackException(ICorDebugThread *pThread, ExceptionCallbackType
         {
             assert(threadsExceptionCallbackType.find(tid) != threadsExceptionCallbackType.cend());
 
-            if (!justMyCode ||
-                threadsExceptionCallbackType.at(tid) == ExceptionCallbackType::FirstChance)
+            if (!justMyCode || threadsExceptionCallbackType.at(tid) == ExceptionCallbackType::FirstChance)
             {
                 threadsExceptionCallbackType.erase(tid);
                 return S_IGNORE;

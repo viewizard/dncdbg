@@ -315,18 +315,17 @@ TEST(UtfRoundTripTest, ConcurrentConversionsAreThreadSafe)
 
     for (size_t t = 0; t < countThreads; ++t)
     {
-        threads.emplace_back(
-            [t, &results]()
+        threads.emplace_back([t, &results]()
+        {
+            bool ok = true;
+            for (size_t i = 0; i < iterations && ok; ++i)
             {
-                bool ok = true;
-                for (size_t i = 0; i < iterations && ok; ++i)
-                {
-                    const Sample sample = BuildMixedSample(t + 1);
-                    const WSTRING utf16 = ToWSTRING(sample.utf16);
-                    ok = dncdbg::ToUtf16(sample.utf8) == utf16 && dncdbg::ToUtf8(utf16.c_str()) == sample.utf8;
-                }
-                results[t] = ok ? 1 : 0;
-            });
+                const Sample sample = BuildMixedSample(t + 1);
+                const WSTRING utf16 = ToWSTRING(sample.utf16);
+                ok = dncdbg::ToUtf16(sample.utf8) == utf16 && dncdbg::ToUtf8(utf16.c_str()) == sample.utf8;
+            }
+            results[t] = ok ? 1 : 0;
+        });
     }
 
     for (std::thread &thread : threads)

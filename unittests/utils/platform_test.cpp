@@ -102,9 +102,9 @@ TEST_P(PlatformUSleepDurationTest, SleepsAtLeastRequestedDuration)
 
 INSTANTIATE_TEST_SUITE_P(Durations, PlatformUSleepDurationTest, ::testing::Values(1UL, 1000UL, 20000UL),
                          [](const ::testing::TestParamInfo<unsigned long> &info)
-                         {
-                             return "Usec" + std::to_string(info.param);
-                         });
+{
+    return "Usec" + std::to_string(info.param);
+});
 
 // ---------------------------------------------------------------------------
 // GetSystemEnvironment

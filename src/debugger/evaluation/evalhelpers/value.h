@@ -32,8 +32,8 @@ HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, 
 
 // Get the `Value` property of a dictionary item (System.Collections.Generic.KeyValuePair`2).
 // `ppItemValue` is reset to nullptr on entry.
-HRESULT GetDictionaryItemValue(ICorDebugThread *pThread, ICorDebugValue *pValue,
-                               FormatSpecifier specifier, ICorDebugValue **ppItemValue);
+HRESULT GetDictionaryItemValue(ICorDebugThread *pThread, ICorDebugValue *pValue, FormatSpecifier specifier,
+                               ICorDebugValue **ppItemValue);
 
 // Get the array element at `indexes`, which must hold one index per array rank.
 // The indexes are not modified: the non-const reference is required by ICorDebugArrayValue::GetElement().

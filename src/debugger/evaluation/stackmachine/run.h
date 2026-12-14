@@ -13,7 +13,8 @@
 namespace dncdbg::EvalStackMachine
 {
 
-HRESULT Run(const EvalData &ed, const std::string &expression, std::list<EvalStackEntry> &evalStack, std::string &output);
+HRESULT Run(const EvalData &ed, const std::string &expression, std::list<EvalStackEntry> &evalStack,
+            std::string &output);
 
 } // namespace dncdbg::EvalStackMachine
 

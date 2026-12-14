@@ -19,25 +19,21 @@ namespace dncdbg
 namespace
 {
 
-// Upper bound for the initial bucket count of the per-class cache, so a big token set does not preallocate a large table.
+// Upper bound for the initial bucket count of the per-class cache, so a big token set does not preallocate a large
+// table.
 constexpr size_t maxTypeCacheHint = 256;
 
 const std::vector<WSTRING> &GetTypeAttrNames()
 {
-    static const std::vector<WSTRING> typeAttrNames{
-        DebuggerAttribute::GetNonUserCode(),
-        DebuggerAttribute::GetStepThrough()
-    };
+    static const std::vector<WSTRING> typeAttrNames{DebuggerAttribute::GetNonUserCode(),
+                                                    DebuggerAttribute::GetStepThrough()};
     return typeAttrNames;
 }
 
 const std::vector<WSTRING> &GetMethodAttrNames()
 {
     static const std::vector<WSTRING> methodAttrNames{
-        DebuggerAttribute::GetNonUserCode(),
-        DebuggerAttribute::GetStepThrough(),
-        DebuggerAttribute::GetHidden()
-    };
+        DebuggerAttribute::GetNonUserCode(), DebuggerAttribute::GetStepThrough(), DebuggerAttribute::GetHidden()};
     return methodAttrNames;
 }
 
@@ -45,15 +41,14 @@ HRESULT GetNonJMCMethodsForTypeDef(IMetaDataImport *pMDImport, mdTypeDef typeDef
 {
     HRESULT hr = S_OK;
 
-    IfFailRet(MetadataEnumerations::ForEachMethod(pMDImport, typeDef,
-        [&](mdMethodDef methodDef) -> HRESULT
+    IfFailRet(MetadataEnumerations::ForEachMethod(pMDImport, typeDef, [&](mdMethodDef methodDef) -> HRESULT
+    {
+        if (HasAttribute(pMDImport, methodDef, GetMethodAttrNames()))
         {
-            if (HasAttribute(pMDImport, methodDef, GetMethodAttrNames()))
-            {
-                excludeMethods.push_back(methodDef);
-            }
-            return S_OK;
-        }));
+            excludeMethods.push_back(methodDef);
+        }
+        return S_OK;
+    }));
 
     return S_OK;
 }
@@ -65,19 +60,18 @@ HRESULT GetNonJMCClassesAndMethods(ICorDebugModule *pModule, std::vector<mdToken
     ToRelease<IMetaDataImport> trMDImport;
     IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 
-    IfFailRet(MetadataEnumerations::ForEachTypeDef(trMDImport,
-        [&](mdTypeDef typeDef) -> HRESULT
+    IfFailRet(MetadataEnumerations::ForEachTypeDef(trMDImport, [&](mdTypeDef typeDef) -> HRESULT
+    {
+        if (HasAttribute(trMDImport, typeDef, GetTypeAttrNames()))
         {
-            if (HasAttribute(trMDImport, typeDef, GetTypeAttrNames()))
-            {
-                excludeTokens.push_back(typeDef);
-            }
-            else
-            {
-                GetNonJMCMethodsForTypeDef(trMDImport, typeDef, excludeTokens);
-            }
-            return S_OK;
-        }));
+            excludeTokens.push_back(typeDef);
+        }
+        else
+        {
+            GetNonJMCMethodsForTypeDef(trMDImport, typeDef, excludeTokens);
+        }
+        return S_OK;
+    }));
 
     return S_OK;
 }
@@ -143,14 +137,14 @@ HRESULT DisableJMCByAttributes(ICorDebugModule *pModule, const std::unordered_se
     {
         // Note, in case of a method, we need to check the class attributes first, since the class could also have them.
         mdToken typeToken = mdTokenNil;
-        IfFailRet(trMDImport->GetMethodProps(methodToken, &typeToken, nullptr, 0, nullptr,
-                                             nullptr, nullptr, nullptr, nullptr, nullptr));
+        IfFailRet(trMDImport->GetMethodProps(methodToken, &typeToken, nullptr, 0, nullptr, nullptr, nullptr, nullptr,
+                                             nullptr, nullptr));
 
         auto [typeIt, isNewType] = typeIsNonUserCode.try_emplace(typeToken, false);
         if (isNewType)
         {
-            // In case the class has a "non-user code" related attribute, there is no reason to set JMC to false for each method;
-            // setting it on the class will be enough.
+            // In case the class has a "non-user code" related attribute, there is no reason to set JMC to false for
+            // each method; setting it on the class will be enough.
             typeIt->second = HasAttribute(trMDImport, typeToken, GetTypeAttrNames());
             if (typeIt->second)
             {

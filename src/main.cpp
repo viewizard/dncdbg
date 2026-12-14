@@ -98,7 +98,7 @@ void PrintBuildinfo()
     std::cout << "DNCDbg version " << BuildInfo::version << "\n\n"
               << "Build info:\n"
               << "      Build type:  " << BuildInfo::buildType << "\n"
-              << "      Build date:  " << BuildInfo::date << " " << BuildInfo::time <<"\n"
+              << "      Build date:  " << BuildInfo::date << " " << BuildInfo::time << "\n"
               << "      Target OS:   " << BuildInfo::osName << "\n"
               << "      Target arch: " << BuildInfo::cpuArch << "\n\n"
 
@@ -185,28 +185,28 @@ void HandleServerPort(ParseContext &context, std::string_view arg)
     }
     if (port < minAllowedServerPort || port > maxAllowedServerPort)
     {
-        std::cerr << "Error: server port " << port << " is out of range ("
-                  << minAllowedServerPort << "-" << maxAllowedServerPort << ").\n";
+        std::cerr << "Error: server port " << port << " is out of range (" << minAllowedServerPort << "-"
+                  << maxAllowedServerPort << ").\n";
         std::exit(EXIT_FAILURE);
     }
     context.serverPort = port;
     context.serverMode = true;
 }
 
+// clang-format off
 constexpr std::array entireArguments{
     EntireArgument{"--help", HandleHelp},
     EntireArgument{"--buildinfo", HandleBuildinfo},
     EntireArgument{"--version", HandleVersion},
     EntireArgument{"--server", HandleServer},
-    EntireArgument{"--interpreter=vscode", HandleInterpreterVsCode}
-};
+    EntireArgument{"--interpreter=vscode", HandleInterpreterVsCode}};
 
 constexpr std::array partialArguments{
     PartialArgument{logProtocolPrefix, HandleLogProtocol},
     PartialArgument{logPrefix, HandleLog},
     PartialArgument{logLevelPrefix, HandleLogLevel},
-    PartialArgument{serverPrefix, HandleServerPort}
-};
+    PartialArgument{serverPrefix, HandleServerPort}};
+// clang-format on
 
 } // unnamed namespace
 
@@ -237,8 +237,7 @@ int
     // Note, with the plain "C" locale,
     // ToUppercase() uppercases ASCII letters only and returns non-ASCII input
     // unchanged, so the program keeps working in either case.
-    const bool utf8Locale = std::setlocale(LC_ALL, "") != nullptr &&
-                            std::strcmp(nl_langinfo(CODESET), "UTF-8") == 0;
+    const bool utf8Locale = std::setlocale(LC_ALL, "") != nullptr && std::strcmp(nl_langinfo(CODESET), "UTF-8") == 0;
     if (!utf8Locale && std::setlocale(LC_ALL, "C.UTF-8") == nullptr)
     {
         if (std::setlocale(LC_ALL, "C") == nullptr)
@@ -268,25 +267,25 @@ int
         for (int i = 1; i < argc; ++i)
         {
             const std::string_view arg(argv[i]);
-            const auto findEntire = std::find_if(entireArguments.cbegin(), entireArguments.cend(),
-                [arg](const EntireArgument &entry)
-                {
-                    return arg == entry.name;
-                });
+            const auto findEntire =
+                std::find_if(entireArguments.cbegin(), entireArguments.cend(), [arg](const EntireArgument &entry)
+            {
+                return arg == entry.name;
+            });
             if (findEntire != entireArguments.cend())
             {
                 findEntire->handler(context);
             }
             else
             {
-                const auto it = std::find_if(partialArguments.cbegin(), partialArguments.cend(),
-                    [arg](const PartialArgument &entry)
-                    {
-                        // starts_with() requires C++20, so compare the leading characters instead.
-                        // substr() does not allocate and clamps the length to the argument size,
-                        // so short arguments are handled safely.
-                        return arg.substr(0, entry.prefix.size()) == entry.prefix;
-                    });
+                const auto it =
+                    std::find_if(partialArguments.cbegin(), partialArguments.cend(), [arg](const PartialArgument &entry)
+                {
+                    // starts_with() requires C++20, so compare the leading characters
+                    // instead. substr() does not allocate and clamps the length to the
+                    // argument size, so short arguments are handled safely.
+                    return arg.substr(0, entry.prefix.size()) == entry.prefix;
+                });
                 if (it != partialArguments.cend())
                 {
                     it->handler(context, arg);
@@ -319,7 +318,10 @@ int
 
     LOGI(log << "DNCDbg started");
     // Note, there is no way to know which exception caused the call to std::terminate
-    std::set_terminate([] { LOGE(log << "DNCDbg is terminated due to call to std::terminate: see stderr..."); });
+    std::set_terminate([]
+    {
+        LOGE(log << "DNCDbg is terminated due to call to std::terminate: see stderr...");
+    });
 
 #ifdef _WIN32
     _setmode(_fileno(stdin), _O_BINARY);

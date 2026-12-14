@@ -74,12 +74,14 @@ HRESULT PrintDebuggerDisplayAttribute(ICorDebugThread *pThread, ICorDebugValue *
         bool found = false;
         ToRelease<IMetaDataAssemblyImport> trAssemblyImport;
         mdAssembly assemblyToken = mdAssemblyNil;
-        if (SUCCEEDED(trModule->GetMetaDataInterface(IID_IMetaDataAssemblyImport, reinterpret_cast<IUnknown **>(&trAssemblyImport))) &&
+        if (SUCCEEDED(trModule->GetMetaDataInterface(IID_IMetaDataAssemblyImport,
+                                                     reinterpret_cast<IUnknown **>(&trAssemblyImport))) &&
             SUCCEEDED(trAssemblyImport->GetAssemblyFromScope(&assemblyToken)))
         {
             std::string detectTypeName;
             if (SUCCEEDED(MetadataHelpers::GetFQMDTypeNameByToken(currentTypeDef, trMDImport, detectTypeName)) &&
-                HasAssemblyDebuggerAttribute(trMDImport, assemblyToken, DebuggerAttribute::Display, detectTypeName, textWithEval))
+                HasAssemblyDebuggerAttribute(trMDImport, assemblyToken, DebuggerAttribute::Display, detectTypeName,
+                                             textWithEval))
             {
                 found = true;
             }
@@ -118,27 +120,27 @@ HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *enumValue, std::
     ToRelease<IMetaDataImport> trMDImport;
     IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 
-    // First, we need to figure out the underlying enum type so that we can correctly type cast the raw values of each enum constant.
-    // We get that from the non-static field of the enum variable (I think the field is called "value__" or something similar).
+    // First, we need to figure out the underlying enum type so that we can correctly type cast the raw values of each
+    // enum constant. We get that from the non-static field of the enum variable (I think the field is called "value__"
+    // or something similar).
     CorElementType enumUnderlyingType = ELEMENT_TYPE_MAX;
-    IfFailRet(MetadataEnumerations::ForEachField(trMDImport, currentTypeDef,
-        [&](mdFieldDef fieldDef) -> HRESULT
+    IfFailRet(MetadataEnumerations::ForEachField(trMDImport, currentTypeDef, [&](mdFieldDef fieldDef) -> HRESULT
+    {
+        DWORD fieldAttr = 0;
+        PCCOR_SIGNATURE pSig = nullptr;
+        ULONG cbSig = 0;
+        if (FAILED(trMDImport->GetFieldProps(fieldDef, nullptr, nullptr, 0, nullptr, &fieldAttr, &pSig, &cbSig, nullptr,
+                                             nullptr, nullptr)) ||
+            (fieldAttr & fdStatic) != 0)
         {
-            DWORD fieldAttr = 0;
-            PCCOR_SIGNATURE pSig = nullptr;
-            ULONG cbSig = 0;
-            if (FAILED(trMDImport->GetFieldProps(fieldDef, nullptr, nullptr, 0, nullptr, &fieldAttr,
-                                                 &pSig, &cbSig, nullptr, nullptr, nullptr)) ||
-                (fieldAttr & fdStatic) != 0)
-            {
-                return S_OK; // Return success to continue walking.
-            }
+            return S_OK; // Return success to continue walking.
+        }
 
-            SigElementType sigElementType;
-            IfFailRet(ParseFieldSig(trMDImport, pSig, pSig + cbSig, sigElementType));
-            enumUnderlyingType = sigElementType.elemType;
-            return S_CAN_EXIT; // Fast exit from the loop.
-        }));
+        SigElementType sigElementType;
+        IfFailRet(ParseFieldSig(trMDImport, pSig, pSig + cbSig, sigElementType));
+        enumUnderlyingType = sigElementType.elemType;
+        return S_CAN_EXIT; // Fast exit from the loop.
+    }));
 
     const auto getValue = [&enumUnderlyingType](const void *data) -> uint64_t
     {
@@ -173,7 +175,8 @@ HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *enumValue, std::
         }
     };
 
-    // An enum can have any integral numeric type explicitly specified. The enumValue type is the same as enumUnderlyingType.
+    // An enum can have any integral numeric type explicitly specified. The enumValue type is the same as
+    // enumUnderlyingType.
     const uint64_t curValue = getValue(enumValue);
 
     // Check the Flags attribute (https://docs.microsoft.com/en-us/dotnet/api/system.flagsattribute),
@@ -183,53 +186,53 @@ HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *enumValue, std::
     uint64_t remainingValue = curValue;
     std::vector<std::pair<uint64_t, std::string>> orderedFlags;
     bool exactMatchFound = false;
-    IfFailRet(MetadataEnumerations::ForEachField(trMDImport, currentTypeDef,
-        [&](mdFieldDef fieldDef) -> HRESULT
+    IfFailRet(MetadataEnumerations::ForEachField(trMDImport, currentTypeDef, [&](mdFieldDef fieldDef) -> HRESULT
+    {
+        DWORD fieldAttr = 0;
+        UVCP_CONSTANT pRawValue = nullptr;
+        ULONG rawValueLength = 0;
+        const auto readFieldName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
         {
-            DWORD fieldAttr = 0;
-            UVCP_CONSTANT pRawValue = nullptr;
-            ULONG rawValueLength = 0;
-            const auto readFieldName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
-            {
-                return trMDImport->GetFieldProps(fieldDef, nullptr, buf, size, pNeeded, &fieldAttr,
-                                                 nullptr, nullptr, nullptr, &pRawValue, &rawValueLength);
-            };
-            std::string fieldName;
-            if (FAILED(MetadataName::ReadUtf8(readFieldName, fieldName)))
-            {
-                return S_OK; // Return success to continue walking.
-            }
-
-            static constexpr DWORD enumValueRequiredAttributes = fdPublic | fdStatic | fdLiteral | fdHasDefault; // NOLINT(bugprone-signed-bitwise)
-            if ((fieldAttr & enumValueRequiredAttributes) != enumValueRequiredAttributes || pRawValue == nullptr)
-            {
-                return S_OK; // Return success to continue walking.
-            }
-
-            const uint64_t currentConstValue = getValue(pRawValue);
-            if (currentConstValue == curValue)
-            {
-                exactMatchFound = true;
-                output = std::move(fieldName);
-                return S_CAN_EXIT; // Fast exit from the loop.
-            }
-            if (foundFlagsAttr)
-            {
-                // A flag enumerated constant whose value is zero must be excluded from the OR-ed expression.
-                if (currentConstValue == 0)
-                {
-                    return S_OK; // Return success to continue walking.
-                }
-
-                if ((currentConstValue & remainingValue) == currentConstValue)
-                {
-                    orderedFlags.emplace_back(currentConstValue, std::move(fieldName));
-                    remainingValue &= ~currentConstValue;
-                }
-            }
-
+            return trMDImport->GetFieldProps(fieldDef, nullptr, buf, size, pNeeded, &fieldAttr, nullptr, nullptr,
+                                             nullptr, &pRawValue, &rawValueLength);
+        };
+        std::string fieldName;
+        if (FAILED(MetadataName::ReadUtf8(readFieldName, fieldName)))
+        {
             return S_OK; // Return success to continue walking.
-        }));
+        }
+
+        // NOLINTNEXTLINE(bugprone-signed-bitwise)
+        static constexpr DWORD enumValueRequiredAttributes = fdPublic | fdStatic | fdLiteral | fdHasDefault;
+        if ((fieldAttr & enumValueRequiredAttributes) != enumValueRequiredAttributes || pRawValue == nullptr)
+        {
+            return S_OK; // Return success to continue walking.
+        }
+
+        const uint64_t currentConstValue = getValue(pRawValue);
+        if (currentConstValue == curValue)
+        {
+            exactMatchFound = true;
+            output = std::move(fieldName);
+            return S_CAN_EXIT; // Fast exit from the loop.
+        }
+        if (foundFlagsAttr)
+        {
+            // A flag enumerated constant whose value is zero must be excluded from the OR-ed expression.
+            if (currentConstValue == 0)
+            {
+                return S_OK; // Return success to continue walking.
+            }
+
+            if ((currentConstValue & remainingValue) == currentConstValue)
+            {
+                orderedFlags.emplace_back(currentConstValue, std::move(fieldName));
+                remainingValue &= ~currentConstValue;
+            }
+        }
+
+        return S_OK; // Return success to continue walking.
+    }));
     if (exactMatchFound)
     {
         return S_OK;
@@ -238,8 +241,10 @@ HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *enumValue, std::
     // Don't lose data; provide the number as-is instead.
     if (!orderedFlags.empty() && (remainingValue == 0U))
     {
-        std::sort(orderedFlags.begin(), orderedFlags.end(),
-                  [](const auto &lhs, const auto &rhs) { return lhs.first < rhs.first; });
+        std::sort(orderedFlags.begin(), orderedFlags.end(), [](const auto &lhs, const auto &rhs)
+        {
+            return lhs.first < rhs.first;
+        });
 
         output.clear();
         const char *sep = "";
@@ -551,7 +556,8 @@ HRESULT PrintStringValue(ICorDebugValue *pValue, std::string &output)
     return S_OK;
 }
 
-HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, FormatSpecifier specifier, std::string &output)
+HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, FormatSpecifier specifier,
+                   std::string &output)
 {
     HRESULT hr = S_OK;
 
@@ -580,7 +586,8 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
 
             // Same behavior as MS vsdbg and the MSVS C# debugger - add character escaping in strings.
             output.clear();
-            const bool withQuotes = (specifier & FormatSpecifier::StringWithNoQuotes) != FormatSpecifier::StringWithNoQuotes;
+            const bool withQuotes =
+                (specifier & FormatSpecifier::StringWithNoQuotes) != FormatSpecifier::StringWithNoQuotes;
             if (withQuotes)
             {
                 output.push_back('"');
@@ -605,8 +612,8 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
             return E_INVALIDARG;
         }
 
-        // Values of primitive types, System.Decimal and System.Guid fit into the stack buffer, so the common case needs no heap allocation.
-        // Bigger values (structs) are read into a heap buffer of the exact size.
+        // Values of primitive types, System.Decimal and System.Guid fit into the stack buffer, so the common case needs
+        // no heap allocation. Bigger values (structs) are read into a heap buffer of the exact size.
         static constexpr uint32_t inlineValueSize = 16;
         std::array<uint8_t, inlineValueSize> inlineValue{};
         std::vector<uint8_t> heapValue;
@@ -674,7 +681,8 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
             {
                 CORDB_ADDRESS addr = 0;
                 ToRelease<ICorDebugReferenceValue> trReferenceValue;
-                if (SUCCEEDED(trValue->QueryInterface(IID_ICorDebugReferenceValue, reinterpret_cast<void **>(&trReferenceValue))))
+                if (SUCCEEDED(trValue->QueryInterface(IID_ICorDebugReferenceValue,
+                                                      reinterpret_cast<void **>(&trReferenceValue))))
                 {
                     trReferenceValue->GetValue(&addr);
                 }
@@ -719,7 +727,8 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
                 {
                     if (cbSize == sizeof(GUID))
                     {
-                        // The value has already been read into the buffer above, so there is no need to request it again.
+                        // The value has already been read into the buffer above, so there is no need to request it
+                        // again.
                         const auto guid = ReadValue<GUID>(valueData);
                         output = '{';
                         output += PrintGUID(guid);
@@ -728,7 +737,8 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
                     else
                     {
                         std::string valueToString;
-                        if (SUCCEEDED(EvalExec::CallOverriddenToString(pThread, trCurrentValue, specifier, valueToString)))
+                        if (SUCCEEDED(
+                                EvalExec::CallOverriddenToString(pThread, trCurrentValue, specifier, valueToString)))
                         {
                             output = '{';
                             output += valueToString;

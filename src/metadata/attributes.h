@@ -13,8 +13,8 @@
 #endif
 
 #include "utils/utf.h"
-#include <string_view>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace dncdbg
@@ -39,10 +39,10 @@ struct DebuggerAttribute
         return stepThrough;
     }
     // https://docs.microsoft.com/en-us/dotnet/api/system.diagnostics.debuggerhiddenattribute
-    // ... debugger does not stop in a method marked with this attribute and does not allow a breakpoint to be set in the method.
-    // https://docs.microsoft.com/en-us/dotnet/visual-basic/misc/bc40051
-    // System.Diagnostics.DebuggerHiddenAttribute does not affect 'Get' or 'Set' when applied to the Property definition.
-    // Apply the attribute directly to the 'Get' and 'Set' procedures as appropriate.
+    // ... debugger does not stop in a method marked with this attribute and does not allow a breakpoint to be set in
+    // the method. https://docs.microsoft.com/en-us/dotnet/visual-basic/misc/bc40051
+    // System.Diagnostics.DebuggerHiddenAttribute does not affect 'Get' or 'Set' when applied to the Property
+    // definition. Apply the attribute directly to the 'Get' and 'Set' procedures as appropriate.
     static const WSTRING &GetHidden()
     {
         static const WSTRING hidden = W("System.Diagnostics.DebuggerHiddenAttribute");

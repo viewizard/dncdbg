@@ -86,11 +86,14 @@ struct SessionValue
     uint32_t current;
     uint32_t initial;
 
-    void SetFromEnv(std::string_view envVal, std::string_view envName, uint32_t defaultValue, uint32_t minAllowed, uint32_t maxAllowed)
+    void SetFromEnv(std::string_view envVal, std::string_view envName, uint32_t defaultValue, uint32_t minAllowed,
+                    uint32_t maxAllowed)
     {
         static constexpr std::string_view envVarNameMessagePrefix = "Environment variable ";
-        static constexpr std::string_view exceedsMaxValueMessageSuffix = " exceeds the maximum allowed value, using the default value.";
-        static constexpr std::string_view belowMinValueMessageSuffix = " is below the minimum allowed value, using the default value.";
+        static constexpr std::string_view exceedsMaxValueMessageSuffix =
+            " exceeds the maximum allowed value, using the default value.";
+        static constexpr std::string_view belowMinValueMessageSuffix =
+            " is below the minimum allowed value, using the default value.";
         static constexpr std::string_view parseFailureMessagePrefix = "Failed to parse environment variable ";
         static constexpr std::string_view parseFailureMessageSuffix = " as a number, using the default value.";
 
@@ -247,7 +250,8 @@ bool &GetJustMyCodeState() noexcept
 }
 
 // https://docs.microsoft.com/en-us/visualstudio/debugger/navigating-through-code-with-the-debugger?view=vs-2019#BKMK_Step_into_properties_and_operators_in_managed_code
-// The debugger steps over properties and operators in managed code by default. In most cases, this provides a better debugging experience.
+// The debugger steps over properties and operators in managed code by default. In most cases, this provides a better
+// debugging experience.
 bool &GetStepFilteringState() noexcept
 {
     static bool stepFilteringState{true};
@@ -334,8 +338,11 @@ void Initialize(const std::map<std::string, std::string> &env)
     {
         // Structured bindings cannot be captured by a lambda in C++17, so copy the name into a plain variable first.
         const std::string_view envNameView{envName};
-        const auto findSetting = std::find_if(envSettings.cbegin(), envSettings.cend(),
-                                              [envNameView](const EnvSetting &envSetting) { return envSetting.name == envNameView; });
+        const auto findSetting =
+            std::find_if(envSettings.cbegin(), envSettings.cend(), [envNameView](const EnvSetting &envSetting)
+        {
+            return envSetting.name == envNameView;
+        });
         if (findSetting == envSettings.cend())
         {
             continue;

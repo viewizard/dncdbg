@@ -13,7 +13,8 @@
 namespace dncdbg::EvalTextHelpers
 {
 
-void CreateTextWithEvalParts(const std::string &textWithEval, std::vector<std::pair<std::string, bool>> &textWithEvalParts)
+void CreateTextWithEvalParts(const std::string &textWithEval,
+                             std::vector<std::pair<std::string, bool>> &textWithEvalParts)
 {
     const size_t textSize = textWithEval.size();
 

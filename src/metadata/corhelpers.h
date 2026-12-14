@@ -32,8 +32,7 @@ inline HRESULT CheckBounds(PCCOR_SIGNATURE pSig, PCCOR_SIGNATURE pSigEnd)
     return S_OK;
 }
 
-inline HRESULT CorSigUncompressSkipOneByte_EndPtr(PCCOR_SIGNATURE &pSig,
-                                                  PCCOR_SIGNATURE  pSigEnd)
+inline HRESULT CorSigUncompressSkipOneByte_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd)
 {
     HRESULT hr = S_OK;
     IfFailRet(CheckBounds(pSig, pSigEnd));
@@ -42,9 +41,7 @@ inline HRESULT CorSigUncompressSkipOneByte_EndPtr(PCCOR_SIGNATURE &pSig,
     return S_OK;
 }
 
-inline HRESULT CorSigUncompressCallingConv_EndPtr(PCCOR_SIGNATURE &pSig,
-                                                  PCCOR_SIGNATURE  pSigEnd,
-                                                  ULONG           &convOut)
+inline HRESULT CorSigUncompressCallingConv_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd, ULONG &convOut)
 {
     HRESULT hr = S_OK;
     IfFailRet(CheckBounds(pSig, pSigEnd));
@@ -57,9 +54,7 @@ inline HRESULT CorSigUncompressCallingConv_EndPtr(PCCOR_SIGNATURE &pSig,
 }
 
 // part of diagnostics/src/shared/inc/corhlprpriv.h
-inline HRESULT CorSigUncompressData_EndPtr(PCCOR_SIGNATURE &pSig,
-                                           PCCOR_SIGNATURE  pSigEnd,
-                                           DWORD           &nDataOut)
+inline HRESULT CorSigUncompressData_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd, DWORD &nDataOut)
 {
     HRESULT hr = S_OK;
     IfFailRet(CheckBounds(pSig, pSigEnd));
@@ -86,9 +81,8 @@ inline HRESULT CorSigUncompressData_EndPtr(PCCOR_SIGNATURE &pSig,
 }
 
 // part of diagnostics/src/shared/inc/corhlprpriv.h
-inline HRESULT CorSigUncompressElementType_EndPtr(PCCOR_SIGNATURE &pSig,
-                                                  PCCOR_SIGNATURE  pSigEnd,
-                                                  CorElementType  &typeOut)
+inline HRESULT CorSigUncompressElementType_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd,
+                                                  CorElementType &typeOut)
 {
     HRESULT hr = S_OK;
     IfFailRet(CheckBounds(pSig, pSigEnd));
@@ -101,9 +95,7 @@ inline HRESULT CorSigUncompressElementType_EndPtr(PCCOR_SIGNATURE &pSig,
 }
 
 // part of diagnostics/src/shared/inc/corhlprpriv.h
-inline HRESULT CorSigUncompressToken_EndPtr(PCCOR_SIGNATURE &pSig,
-                                            PCCOR_SIGNATURE  pSigEnd,
-                                            mdToken         &tkTokenOut)
+inline HRESULT CorSigUncompressToken_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd, mdToken &tkTokenOut)
 {
     HRESULT hr = S_OK;
     IfFailRet(CheckBounds(pSig, pSigEnd));
@@ -118,9 +110,7 @@ inline HRESULT CorSigUncompressToken_EndPtr(PCCOR_SIGNATURE &pSig,
     return S_OK;
 }
 
-inline HRESULT CorSigUncompressSignedInt_EndPtr(PCCOR_SIGNATURE &pSig,
-                                                PCCOR_SIGNATURE  pSigEnd,
-                                                int             &intOut)
+inline HRESULT CorSigUncompressSignedInt_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd, int &intOut)
 {
     HRESULT hr = S_OK;
     IfFailRet(CheckBounds(pSig, pSigEnd));

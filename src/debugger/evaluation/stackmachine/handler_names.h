@@ -14,17 +14,23 @@
 namespace dncdbg::EvalStackMachine
 {
 
-HRESULT IdentifierName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed);
+HRESULT IdentifierName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
+                       const EvalData &ed);
 
-HRESULT GenericName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed);
+HRESULT GenericName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
+                    const EvalData &ed);
 
-HRESULT MemberBindingExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed);
+HRESULT MemberBindingExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
+                                const EvalData &ed);
 
-HRESULT SimpleMemberAccessExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed);
+HRESULT SimpleMemberAccessExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack,
+                                     std::string &output, const EvalData &ed);
 
-HRESULT QualifiedName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed);
+HRESULT QualifiedName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
+                      const EvalData &ed);
 
-HRESULT ThisExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed);
+HRESULT ThisExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
+                       const EvalData &ed);
 
 } // namespace dncdbg::EvalStackMachine
 

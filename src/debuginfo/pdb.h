@@ -17,8 +17,8 @@
 #include <array>
 #include <cstdint>
 #include <dnmd.h>
-#include <vector>
 #include <unordered_map>
+#include <vector>
 
 namespace dncdbg
 {
@@ -36,12 +36,8 @@ struct MethodRange
     bool isCtor{false};     // whether method data is constructor-related
 
     MethodRange() = default;
-    MethodRange(mdMethodDef methodToken_,
-                int32_t startLine_,
-                int32_t endLine_,
-                int32_t startColumn_,
-                int32_t endColumn_,
-                bool isCtor_)
+    MethodRange(mdMethodDef methodToken_, int32_t startLine_, int32_t endLine_, int32_t startColumn_,
+                int32_t endColumn_, bool isCtor_)
         : methodToken(methodToken_),
           startLine(startLine_),
           endLine(endLine_),
@@ -63,8 +59,11 @@ struct MethodRange
 
     bool operator==(const MethodRange &other) const
     {
-        return methodToken == other.methodToken && startLine == other.startLine && endLine == other.endLine &&
-               startColumn == other.startColumn && endColumn == other.endColumn;
+        return methodToken == other.methodToken &&
+               startLine == other.startLine &&
+               endLine == other.endLine &&
+               startColumn == other.startColumn &&
+               endColumn == other.endColumn;
     }
 
     [[nodiscard]] bool NestedInto(const MethodRange &other) const
@@ -113,14 +112,14 @@ struct ResolvedBreakpoint
     uint32_t ilOffset{0};
     ToRelease<ICorDebugModule> trModule;
 
-    ResolvedBreakpoint(mdMethodDef method, int32_t startLine, int32_t startColumn,
-                       int32_t endLine, int32_t endColumn, uint32_t offset)
-        : methodToken(method),
-          startLine(startLine),
-          startColumn(startColumn),
-          endLine(endLine),
-          endColumn(endColumn),
-          ilOffset(offset)
+    ResolvedBreakpoint(mdMethodDef method_, int32_t startLine_, int32_t startColumn_, int32_t endLine_,
+                       int32_t endColumn_, uint32_t offset_)
+        : methodToken(method_),
+          startLine(startLine_),
+          startColumn(startColumn_),
+          endLine(endLine_),
+          endColumn(endColumn_),
+          ilOffset(offset_)
     {
     }
 };
@@ -132,8 +131,7 @@ struct GlobalFileIndex
 
     bool operator==(const GlobalFileIndex &other) const
     {
-        return modAddress == other.modAddress &&
-               sourceFileIndex == other.sourceFileIndex;
+        return modAddress == other.modAddress && sourceFileIndex == other.sourceFileIndex;
     }
 };
 

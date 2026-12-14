@@ -26,11 +26,10 @@ bool IORedirect::CreatePipe(PipeHandle &readEnd, PipeHandle &writeEnd, bool /*ov
     // A write to a pipe whose read end is already closed raises SIGPIPE, which by
     // default terminates the debugger. Ignore it once for the whole process.
     static std::once_flag sigpipeOnce;
-    std::call_once(sigpipeOnce,
-                   []
-                   {
-                       static_cast<void>(::signal(SIGPIPE, SIG_IGN));
-                   });
+    std::call_once(sigpipeOnce, []
+    {
+        static_cast<void>(::signal(SIGPIPE, SIG_IGN));
+    });
 
     std::array<int, 2> fds{};
 #if defined(__linux__)

@@ -59,13 +59,13 @@ HRESULT GetAsyncMethodSteppingInfo(CORDB_ADDRESS modAddress, mdMethodDef methodT
 
     asyncMethodSteppingInfo.modAddress = modAddress;
     asyncMethodSteppingInfo.methodToken = methodToken;
-    asyncMethodSteppingInfo.hr = DebugInfo::GetPDBInfo(modAddress,
-        [&](const PDBInfo &pdbInfo) -> HRESULT
-        {
-            HRESULT hr = S_OK;
-            IfFailRet(PDBReader::GetAsyncMethodSteppingInfo(pdbInfo.m_pdbHandle, methodToken, asyncMethodSteppingInfo.awaits));
-            return PDBReader::GetLastIlOffset(pdbInfo.m_pdbHandle, methodToken, asyncMethodSteppingInfo.lastIlOffset);
-        });
+    asyncMethodSteppingInfo.hr = DebugInfo::GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
+    {
+        HRESULT hr = S_OK;
+        IfFailRet(
+            PDBReader::GetAsyncMethodSteppingInfo(pdbInfo.m_pdbHandle, methodToken, asyncMethodSteppingInfo.awaits));
+        return PDBReader::GetLastIlOffset(pdbInfo.m_pdbHandle, methodToken, asyncMethodSteppingInfo.lastIlOffset);
+    });
 
     return asyncMethodSteppingInfo.hr;
 }
@@ -83,12 +83,12 @@ bool IsMethodHaveAwait(CORDB_ADDRESS modAddress, mdMethodDef methodToken)
 }
 
 // Find an await block after the IL offset in a particular async method and return the await info, if present.
-// For async stepping, we need await info from the PDB to set up breakpoints in the proper places (yield and resume offsets).
-// [in] modAddress - module address;
-// [in] methodToken - method token (from module with address modAddress).
+// For async stepping, we need await info from the PDB to set up breakpoints in the proper places (yield and resume
+// offsets). [in] modAddress - module address; [in] methodToken - method token (from module with address modAddress).
 // [in] ipOffset - IL offset;
 // [out] awaitInfo - result, next await info.
-bool FindNextAwaitInfo(CORDB_ADDRESS modAddress, mdMethodDef methodToken, uint32_t ipOffset, PDB::AsyncAwaitInfoBlock &awaitInfo)
+bool FindNextAwaitInfo(CORDB_ADDRESS modAddress, mdMethodDef methodToken, uint32_t ipOffset,
+                       PDB::AsyncAwaitInfoBlock &awaitInfo)
 {
     const std::scoped_lock lock(GetAsyncMethodSteppingInfoMutex());
 

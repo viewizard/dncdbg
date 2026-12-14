@@ -70,92 +70,90 @@ HRESULT ExecuteUnaryExpression(const PrimitiveValue &inputValue, PrimitiveValue 
 
 HRESULT LogicalNotExpression(const PrimitiveValue &inputValue, PrimitiveValue &outputValue, std::string &output)
 {
-    return ExecuteUnaryExpression(inputValue, outputValue, output, "!",
-        [](auto arg, PrimitiveValue &result) -> bool
+    return ExecuteUnaryExpression(inputValue, outputValue, output, "!", [](auto arg, PrimitiveValue &result) -> bool
+    {
+        using T = decltype(arg);
+        if constexpr (std::is_same_v<T, bool>)
         {
-            using T = decltype(arg);
-            if constexpr (std::is_same_v<T, bool>)
-            {
-                result.emplace<bool>(!arg);
-                return true;
-            }
-            return false;
-        });
+            result.emplace<bool>(!arg);
+            return true;
+        }
+        return false;
+    });
 }
 
 HRESULT BitwiseNotExpression(const PrimitiveValue &inputValue, PrimitiveValue &outputValue, std::string &output)
 {
-    return ExecuteUnaryExpression(inputValue, outputValue, output, "~",
-        [](auto arg, PrimitiveValue &result) -> bool
-        {
-            using T = decltype(arg);
+    return ExecuteUnaryExpression(inputValue, outputValue, output, "~", [](auto arg, PrimitiveValue &result) -> bool
+    {
+        using T = decltype(arg);
 
-            if constexpr (std::is_same_v<T, uint32_t> || std::is_same_v<T, uint64_t> || std::is_same_v<T, int64_t>)
-            {
-                result.emplace<T>(~arg); // NOLINT(bugprone-signed-bitwise)
-                return true;
-            }
-            else if constexpr (std::is_integral_v<T> && !std::is_same_v<T, bool>)
-            {
-                result.emplace<int32_t>(~static_cast<int32_t>(arg)); // NOLINT(bugprone-signed-bitwise)
-                return true;
-            }
-            return false;
-        });
+        if constexpr (std::is_same_v<T, uint32_t> || std::is_same_v<T, uint64_t> || std::is_same_v<T, int64_t>)
+        {
+            result.emplace<T>(~arg); // NOLINT(bugprone-signed-bitwise)
+            return true;
+        }
+        else if constexpr (std::is_integral_v<T> && !std::is_same_v<T, bool>)
+        {
+            result.emplace<int32_t>(~static_cast<int32_t>(arg)); // NOLINT(bugprone-signed-bitwise)
+            return true;
+        }
+        return false;
+    });
 }
 
 HRESULT UnaryMinusExpression(const PrimitiveValue &inputValue, PrimitiveValue &outputValue, std::string &output)
 {
-    return ExecuteUnaryExpression(inputValue, outputValue, output, "-",
-        [](auto arg, PrimitiveValue &result) -> bool
-        {
-            using T = decltype(arg);
+    return ExecuteUnaryExpression(inputValue, outputValue, output, "-", [](auto arg, PrimitiveValue &result) -> bool
+    {
+        using T = decltype(arg);
 
-            if constexpr (std::is_same_v<T, int32_t> || std::is_same_v<T, int64_t>)
-            {
-                result.emplace<T>(WrapNegate(arg));
-                return true;
-            }
-            else if constexpr (std::is_same_v<T, float> || std::is_same_v<T, double>)
-            {
-                result.emplace<T>(-arg);
-                return true;
-            }
-            else if constexpr (std::is_same_v<T, uint32_t>)
-            {
-                result.emplace<int64_t>(-static_cast<int64_t>(arg));
-                return true;
-            }
-            else if constexpr (std::is_integral_v<T> && !std::is_same_v<T, bool> && !std::is_same_v<T, uint64_t>)
-            {
-                result.emplace<int32_t>(-static_cast<int32_t>(arg));
-                return true;
-            }
-            return false;
-        });
+        if constexpr (std::is_same_v<T, int32_t> || std::is_same_v<T, int64_t>)
+        {
+            result.emplace<T>(WrapNegate(arg));
+            return true;
+        }
+        else if constexpr (std::is_same_v<T, float> || std::is_same_v<T, double>)
+        {
+            result.emplace<T>(-arg);
+            return true;
+        }
+        else if constexpr (std::is_same_v<T, uint32_t>)
+        {
+            result.emplace<int64_t>(-static_cast<int64_t>(arg));
+            return true;
+        }
+        else if constexpr (std::is_integral_v<T> && !std::is_same_v<T, bool> && !std::is_same_v<T, uint64_t>)
+        {
+            result.emplace<int32_t>(-static_cast<int32_t>(arg));
+            return true;
+        }
+        return false;
+    });
 }
 
 HRESULT UnaryPlusExpression(const PrimitiveValue &inputValue, PrimitiveValue &outputValue, std::string &output)
 {
-    return ExecuteUnaryExpression(inputValue, outputValue, output, "+",
-        [](auto arg, PrimitiveValue &result) -> bool
-        {
-            using T = decltype(arg);
+    return ExecuteUnaryExpression(inputValue, outputValue, output, "+", [](auto arg, PrimitiveValue &result) -> bool
+    {
+        using T = decltype(arg);
 
-            if constexpr (std::is_same_v<T, int8_t>  || std::is_same_v<T, uint8_t> ||
-                          std::is_same_v<T, int16_t> || std::is_same_v<T, uint16_t> ||
-                          std::is_same_v<T, WCHAR>)
-            {
-                result.emplace<int32_t>(static_cast<int32_t>(arg));
-                return true;
-            }
-            else if constexpr (std::is_arithmetic_v<T> && !std::is_same_v<T, bool>)
-            {
-                result.emplace<T>(arg);
-                return true;
-            }
-            return false;
-        });
+        if constexpr (std::is_same_v<T, int8_t> ||
+                      std::is_same_v<T, uint8_t> ||
+                      std::is_same_v<T, int16_t> ||
+                      std::is_same_v<T, uint16_t> ||
+                      std::is_same_v<T, WCHAR>)
+        {
+            result.emplace<int32_t>(static_cast<int32_t>(arg));
+            return true;
+        }
+        else if constexpr (std::is_arithmetic_v<T> && !std::is_same_v<T, bool>)
+        {
+            result.emplace<T>(arg);
+            return true;
+        }
+        return false;
+    });
 }
 
 } // unnamed namespace

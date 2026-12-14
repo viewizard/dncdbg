@@ -27,7 +27,8 @@ namespace
 // so copying them requires no heap allocation.
 constexpr uint32_t valueCopyBufferSize = 16;
 
-HRESULT CopyValue(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue, CorElementType elemTypeSrc, CorElementType elemTypeDst)
+HRESULT CopyValue(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue, CorElementType elemTypeSrc,
+                  CorElementType elemTypeDst)
 {
     if (elemTypeSrc != elemTypeDst)
     {
@@ -49,8 +50,7 @@ HRESULT CopyValue(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue, CorEleme
     }
 
     // Copy data.
-    if (PrimitiveTypes::IsPrimitiveType(elemTypeDst) ||
-        elemTypeDst == ELEMENT_TYPE_VALUETYPE)
+    if (PrimitiveTypes::IsPrimitiveType(elemTypeDst) || elemTypeDst == ELEMENT_TYPE_VALUETYPE)
     {
         uint32_t cbSize = 0;
         IfFailRet(pSrcValue->GetSize(&cbSize));
@@ -113,12 +113,16 @@ HRESULT ImplicitCast(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue, bool 
         haveSameType = false;
     }
 
-    if (!haveSameType && (elemType1 == ELEMENT_TYPE_VALUETYPE || elemType2 == ELEMENT_TYPE_VALUETYPE ||
-                          elemType1 == ELEMENT_TYPE_CLASS || elemType2 == ELEMENT_TYPE_CLASS ||
-                          elemType1 == ELEMENT_TYPE_STRING || elemType2 == ELEMENT_TYPE_STRING))
+    if (!haveSameType && (elemType1 == ELEMENT_TYPE_VALUETYPE ||
+                          elemType2 == ELEMENT_TYPE_VALUETYPE ||
+                          elemType1 == ELEMENT_TYPE_CLASS ||
+                          elemType2 == ELEMENT_TYPE_CLASS ||
+                          elemType1 == ELEMENT_TYPE_STRING ||
+                          elemType2 == ELEMENT_TYPE_STRING))
     {
         ToRelease<ICorDebugValue> trResultValue;
-        if (FAILED(hr = CallCastOperator("op_Implicit", trRealValue1, trRealValue2, trRealValue1, &trResultValue, ed)) &&
+        if (FAILED(hr =
+                       CallCastOperator("op_Implicit", trRealValue1, trRealValue2, trRealValue1, &trResultValue, ed)) &&
             FAILED(hr = CallCastOperator("op_Implicit", trRealValue2, trRealValue2, trRealValue1, &trResultValue, ed)))
         {
             return hr;
@@ -142,17 +146,17 @@ HRESULT ImplicitCast(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue, bool 
 
     // Both int (ELEMENT_TYPE_I4) and long (ELEMENT_TYPE_I8) constant expressions follow
     // the implicit constant expression conversion rules (ECMA-334).
-    return (srcLiteral && (elemType1 == ELEMENT_TYPE_I4 || elemType1 == ELEMENT_TYPE_I8)) ?
-        PrimitiveTypes::ImplicitCastLiteral(trRealValue1, trRealValue2) :
-        PrimitiveTypes::ImplicitCast(trRealValue1, trRealValue2);
+    return (srcLiteral && (elemType1 == ELEMENT_TYPE_I4 || elemType1 == ELEMENT_TYPE_I8))
+               ? PrimitiveTypes::ImplicitCastLiteral(trRealValue1, trRealValue2)
+               : PrimitiveTypes::ImplicitCast(trRealValue1, trRealValue2);
 }
 
 } // unnamed namespace
 
 HRESULT EvaluateExpression(ICorDebugThread *pThread, FrameLevel frameLevel, const std::string &expression,
-                           FormatSpecifier specifier, ICorDebugValue *pForcedThisValue,
-                           ICorDebugValue **ppResultValue, std::string *pRealDisplayTypeName, std::string &output,
-                           bool *pEditable, std::unique_ptr<Walkers::SetterData> *pResultSetterData)
+                           FormatSpecifier specifier, ICorDebugValue *pForcedThisValue, ICorDebugValue **ppResultValue,
+                           std::string *pRealDisplayTypeName, std::string &output, bool *pEditable,
+                           std::unique_ptr<Walkers::SetterData> *pResultSetterData)
 {
     HRESULT hr = S_OK;
     std::list<EvalStackEntry> evalStack;

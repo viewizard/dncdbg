@@ -40,6 +40,7 @@ AllowShortLambdasOnASingleLine: None
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: false
 AllowShortCaseLabelsOnASingleLine: false
+LambdaBodyIndentation: OuterScope
 
 # ---------------------------------------------------------------------------
 # Pointers and references bind to the name ("Type *name", "Type &name")

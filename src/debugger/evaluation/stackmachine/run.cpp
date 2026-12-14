@@ -149,8 +149,7 @@ constexpr std::array commandEntries{
     CommandEntry{Parser::SyntaxKind::NullLiteralExpression, NullLiteralExpression},
     CommandEntry{Parser::SyntaxKind::SizeOfExpression, SizeOfExpression},
     CommandEntry{Parser::SyntaxKind::CoalesceExpression, CoalesceExpression},
-    CommandEntry{Parser::SyntaxKind::ThisExpression, ThisExpression}
-};
+    CommandEntry{Parser::SyntaxKind::ThisExpression, ThisExpression}};
 
 constexpr std::array<CommandHandler, commandImplementationCount> MakeCommandImplementations()
 {
@@ -175,7 +174,8 @@ constexpr CommandHandler GetCommandImplementation(Parser::SyntaxKind kind)
 
 } // unnamed namespace
 
-HRESULT Run(const EvalData &ed, const std::string &expression, std::list<EvalStackEntry> &evalStack, std::string &output)
+HRESULT Run(const EvalData &ed, const std::string &expression, std::list<EvalStackEntry> &evalStack,
+            std::string &output)
 {
     HRESULT hr = S_OK;
     std::list<Parser::Opcode> stackProgram;

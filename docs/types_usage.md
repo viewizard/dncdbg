@@ -44,7 +44,7 @@ As an exception, `LPWSTR` usage allowed in order to prevent `WCHAR ***` (`LPWSTR
 `LONG64` => `int64_t`  
 `PLONG64` => `int64_t *`  
 `ULONG64`, => `uint64_t`  
-`PULONG64` => `uint64_t*`  
+`PULONG64` => `uint64_t *`  
 
 `UINT8` => `uint8_t`  
 `INT8` => `int8_t`  

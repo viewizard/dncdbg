@@ -99,8 +99,8 @@ class OutputBufferGuard
 void SerializeInto(const nlohmann::json &message, std::string &output)
 {
     output.clear();
-    nlohmann::detail::serializer<nlohmann::json> writer(
-        nlohmann::detail::output_adapter<char, std::string>(output), ' ');
+    nlohmann::detail::serializer<nlohmann::json> writer(nlohmann::detail::output_adapter<char, std::string>(output),
+                                                        ' ');
     writer.dump(message, false, false, 0);
 }
 

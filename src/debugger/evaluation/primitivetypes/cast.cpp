@@ -2,8 +2,8 @@
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
-#include "debugger/evaluation/primitivetypes/types.h"
 #include "debugger/evaluation/evalhelpers/value.h"
+#include "debugger/evaluation/primitivetypes/types.h"
 #include "utils/hresult.h"
 #include "utils/torelease.h"
 #include <limits>
@@ -36,9 +36,12 @@ constexpr bool IsImplicitCastable()
 
     if constexpr (std::is_same_v<From, WCHAR>)
     {
-        return std::is_same_v<To, uint16_t> || std::is_same_v<To, int32_t> ||
-               std::is_same_v<To, uint32_t> || std::is_same_v<To, int64_t> ||
-               std::is_same_v<To, uint64_t> || std::is_same_v<To, float> ||
+        return std::is_same_v<To, uint16_t> ||
+               std::is_same_v<To, int32_t> ||
+               std::is_same_v<To, uint32_t> ||
+               std::is_same_v<To, int64_t> ||
+               std::is_same_v<To, uint64_t> ||
+               std::is_same_v<To, float> ||
                std::is_same_v<To, double>;
     }
     if constexpr (std::is_same_v<To, WCHAR>)
@@ -100,9 +103,7 @@ HRESULT ForceCastToUint(ICorDebugValue *pInputValue, uint32_t &number)
     {
         using T = std::decay_t<decltype(arg)>;
 
-        if constexpr (std::is_same_v<T, std::monostate> ||
-                      std::is_same_v<T, bool> ||
-                      std::is_floating_point_v<T>)
+        if constexpr (std::is_same_v<T, std::monostate> || std::is_same_v<T, bool> || std::is_floating_point_v<T>)
         {
             return E_INVALIDARG;
         }
@@ -152,8 +153,11 @@ HRESULT ImplicitCastLiteral(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue
 
     // A long constant expression can be implicitly converted only to ulong (non-negative
     // value), float or double; long -> long is an identity conversion.
-    if (elemSrcType == ELEMENT_TYPE_I8 && elemDstType != ELEMENT_TYPE_I8 && elemDstType != ELEMENT_TYPE_U8 &&
-        elemDstType != ELEMENT_TYPE_R4 && elemDstType != ELEMENT_TYPE_R8)
+    if (elemSrcType == ELEMENT_TYPE_I8 &&
+        elemDstType != ELEMENT_TYPE_I8 &&
+        elemDstType != ELEMENT_TYPE_U8 &&
+        elemDstType != ELEMENT_TYPE_R4 &&
+        elemDstType != ELEMENT_TYPE_R8)
     {
         return E_INVALIDARG;
     }
@@ -210,17 +214,28 @@ HRESULT ImplicitCastLiteral(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue
 
     switch (elemDstType)
     {
-        case ELEMENT_TYPE_I1:   return checkAndWrite(int8_t{0});
-        case ELEMENT_TYPE_U1:   return checkAndWrite(uint8_t{0});
-        case ELEMENT_TYPE_I2:   return checkAndWrite(int16_t{0});
-        case ELEMENT_TYPE_U2:   return checkAndWrite(uint16_t{0});
-        case ELEMENT_TYPE_I4:   return checkAndWrite(int32_t{0});
-        case ELEMENT_TYPE_U4:   return checkAndWrite(uint32_t{0});
-        case ELEMENT_TYPE_I8:   return checkAndWrite(int64_t{0});
-        case ELEMENT_TYPE_U8:   return checkAndWrite(uint64_t{0});
-        case ELEMENT_TYPE_R4:   return checkAndWrite(float{0});
-        case ELEMENT_TYPE_R8:   return checkAndWrite(double{0});
-        default:                return E_INVALIDARG;
+        case ELEMENT_TYPE_I1:
+            return checkAndWrite(int8_t{0});
+        case ELEMENT_TYPE_U1:
+            return checkAndWrite(uint8_t{0});
+        case ELEMENT_TYPE_I2:
+            return checkAndWrite(int16_t{0});
+        case ELEMENT_TYPE_U2:
+            return checkAndWrite(uint16_t{0});
+        case ELEMENT_TYPE_I4:
+            return checkAndWrite(int32_t{0});
+        case ELEMENT_TYPE_U4:
+            return checkAndWrite(uint32_t{0});
+        case ELEMENT_TYPE_I8:
+            return checkAndWrite(int64_t{0});
+        case ELEMENT_TYPE_U8:
+            return checkAndWrite(uint64_t{0});
+        case ELEMENT_TYPE_R4:
+            return checkAndWrite(float{0});
+        case ELEMENT_TYPE_R8:
+            return checkAndWrite(double{0});
+        default:
+            return E_INVALIDARG;
     }
 }
 
@@ -261,19 +276,32 @@ HRESULT ImplicitCast(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue)
 
         switch (elemDstType)
         {
-            case ELEMENT_TYPE_BOOLEAN: return castAndWrite(bool{false});
-            case ELEMENT_TYPE_CHAR:    return castAndWrite(WCHAR{0});
-            case ELEMENT_TYPE_I1:      return castAndWrite(int8_t{0});
-            case ELEMENT_TYPE_U1:      return castAndWrite(uint8_t{0});
-            case ELEMENT_TYPE_I2:      return castAndWrite(int16_t{0});
-            case ELEMENT_TYPE_U2:      return castAndWrite(uint16_t{0});
-            case ELEMENT_TYPE_I4:      return castAndWrite(int32_t{0});
-            case ELEMENT_TYPE_U4:      return castAndWrite(uint32_t{0});
-            case ELEMENT_TYPE_I8:      return castAndWrite(int64_t{0});
-            case ELEMENT_TYPE_U8:      return castAndWrite(uint64_t{0});
-            case ELEMENT_TYPE_R4:      return castAndWrite(float{0});
-            case ELEMENT_TYPE_R8:      return castAndWrite(double{0});
-            default:                   return E_INVALIDARG;
+            case ELEMENT_TYPE_BOOLEAN:
+                return castAndWrite(bool{false});
+            case ELEMENT_TYPE_CHAR:
+                return castAndWrite(WCHAR{0});
+            case ELEMENT_TYPE_I1:
+                return castAndWrite(int8_t{0});
+            case ELEMENT_TYPE_U1:
+                return castAndWrite(uint8_t{0});
+            case ELEMENT_TYPE_I2:
+                return castAndWrite(int16_t{0});
+            case ELEMENT_TYPE_U2:
+                return castAndWrite(uint16_t{0});
+            case ELEMENT_TYPE_I4:
+                return castAndWrite(int32_t{0});
+            case ELEMENT_TYPE_U4:
+                return castAndWrite(uint32_t{0});
+            case ELEMENT_TYPE_I8:
+                return castAndWrite(int64_t{0});
+            case ELEMENT_TYPE_U8:
+                return castAndWrite(uint64_t{0});
+            case ELEMENT_TYPE_R4:
+                return castAndWrite(float{0});
+            case ELEMENT_TYPE_R8:
+                return castAndWrite(double{0});
+            default:
+                return E_INVALIDARG;
         }
     }, primSrcValue);
 }

@@ -82,17 +82,20 @@ HRESULT DisableAll(ICorDebugProcess *pProcess)
 HRESULT SetFunctionBreakpoints(bool haveProcess, const std::vector<FunctionBreakpoint> &functionBreakpoints,
                                std::vector<Breakpoint> &breakpoints)
 {
-    return FunctionBreakpoints::SetFunctionBreakpoints(haveProcess, functionBreakpoints, breakpoints, GetNewBreakpointId);
+    return FunctionBreakpoints::SetFunctionBreakpoints(haveProcess, functionBreakpoints, breakpoints,
+                                                       GetNewBreakpointId);
 }
 
 HRESULT SetSourceBreakpoints(bool haveProcess, const Source &source,
                              const std::vector<SourceBreakpoint> &sourceBreakpoints,
                              std::vector<Breakpoint> &breakpoints)
 {
-    return SourceBreakpoints::SetSourceBreakpoints(haveProcess, source, sourceBreakpoints, breakpoints, GetNewBreakpointId);
+    return SourceBreakpoints::SetSourceBreakpoints(haveProcess, source, sourceBreakpoints, breakpoints,
+                                                   GetNewBreakpointId);
 }
 
-HRESULT SetExceptionBreakpoints(const std::vector<ExceptionBreakpoint> &exceptionBreakpoints, std::vector<Breakpoint> &breakpoints)
+HRESULT SetExceptionBreakpoints(const std::vector<ExceptionBreakpoint> &exceptionBreakpoints,
+                                std::vector<Breakpoint> &breakpoints)
 {
     return ExceptionBreakpoints::SetExceptionBreakpoints(exceptionBreakpoints, breakpoints, GetNewBreakpointId);
 }
@@ -114,8 +117,7 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugThread *pThread, ICorDebugBreakpoint 
 
     HRESULT hr = S_OK;
     atEntry = false;
-    if (SUCCEEDED(hr = EntryBreakpoint::CheckBreakpointHit(pBreakpoint)) &&
-        hr == S_OK) // S_FALSE - no breakpoint hit
+    if (SUCCEEDED(hr = EntryBreakpoint::CheckBreakpointHit(pBreakpoint)) && hr == S_OK) // S_FALSE - no breakpoint hit
     {
         atEntry = true;
         return S_OK;
@@ -128,7 +130,8 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugThread *pThread, ICorDebugBreakpoint 
         ToRelease<ICorDebugFunction> trFunction;
         ToRelease<ICorDebugFunction2> trFunction2;
         BOOL JMCStatus = FALSE;
-        if (SUCCEEDED(pThread->GetActiveFrame(&trFrame)) && trFrame != nullptr &&
+        if (SUCCEEDED(pThread->GetActiveFrame(&trFrame)) &&
+            trFrame != nullptr &&
             SUCCEEDED(trFrame->GetFunction(&trFunction)) &&
             SUCCEEDED(trFunction->QueryInterface(IID_ICorDebugFunction2, reinterpret_cast<void **>(&trFunction2))) &&
             SUCCEEDED(trFunction2->GetJMCStatus(&JMCStatus)) &&
@@ -181,8 +184,7 @@ HRESULT ManagedCallbackExitThread(ICorDebugThread *pThread)
 #ifdef DEBUG_INTERNAL_TESTS
 size_t GetBreakpointsCount()
 {
-    return FunctionBreakpoints::GetBreakpointsCount() +
-           SourceBreakpoints::GetBreakpointsCount();
+    return FunctionBreakpoints::GetBreakpointsCount() + SourceBreakpoints::GetBreakpointsCount();
 }
 #endif // DEBUG_INTERNAL_TESTS
 

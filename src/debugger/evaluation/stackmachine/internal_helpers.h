@@ -41,14 +41,16 @@ struct EvalStackEntry
     // (e.g. for literal array types). Empty when the type should be obtained via regular metadata lookup.
     std::string realDisplayTypeName;
     // Generic types cache. Note, in the end we only need the method's generic types, i.e. the last element of
-    // the identifiers vector. The generics of the other (class) types can easily be obtained from the corresponding ICorDebugType.
+    // the identifiers vector. The generics of the other (class) types can easily be obtained from the corresponding
+    // ICorDebugType.
     std::vector<ToRelease<ICorDebugType>> trGenericTypeCache;
     // Prevent further binding in case of conditional access on a null object (`a?.b`, `a?[1]`, ...).
     // Note, this state relates to trValue only (trValue must be checked for null first).
     bool preventBinding{false};
     // This is a literal entry (the value was created from a literal).
     bool literal{false};
-    // This entry is a real variable (not a literal, not the result of an expression, not the result of a function call, ...).
+    // This entry is a real variable (not a literal, not the result of an expression, not the result of a function call,
+    // ...).
     bool editable{false};
     // If trValue is an editable property, we need extra data in order to set the value.
     // Note, this data is directly connected to `trValue` and is available only when `editable` is true.
@@ -78,21 +80,24 @@ struct EvalData
     ICorDebugValue *pForcedThisValue{nullptr};
 };
 
-HRESULT GetFrontStackEntryValue(std::list<EvalStackEntry> &evalStack, const EvalData &ed, ICorDebugValue **ppResultValue,
-                                std::unique_ptr<Walkers::SetterData> *pResultSetterData, std::string &output);
+HRESULT GetFrontStackEntryValue(std::list<EvalStackEntry> &evalStack, const EvalData &ed,
+                                ICorDebugValue **ppResultValue, std::unique_ptr<Walkers::SetterData> *pResultSetterData,
+                                std::string &output);
 
-HRESULT GetFrontStackEntryType(std::list<EvalStackEntry> &evalStack, const EvalData &ed,
-                               ICorDebugType **ppResultType, std::string &output);
+HRESULT GetFrontStackEntryType(std::list<EvalStackEntry> &evalStack, const EvalData &ed, ICorDebugType **ppResultType,
+                               std::string &output);
 
 HRESULT GetArgData(ICorDebugValue *pTypeValue, std::string &metadataTypeName, CorElementType &elemType);
 
 HRESULT CallCastOperator(std::string_view opName, ICorDebugValue *pValue, CorElementType elemRetType,
-                         std::string_view typeRetName, ICorDebugValue *pTypeValue, ICorDebugValue **pResultValue, const EvalData &ed);
+                         std::string_view typeRetName, ICorDebugValue *pTypeValue, ICorDebugValue **pResultValue,
+                         const EvalData &ed);
 
 HRESULT CallCastOperator(std::string_view opName, ICorDebugValue *pValue, ICorDebugValue *pTypeRetValue,
                          ICorDebugValue *pTypeValue, ICorDebugValue **pResultValue, const EvalData &ed);
 
-HRESULT GetRealValueWithType(ICorDebugValue *pValue, ICorDebugValue **ppResultValue, CorElementType *pElemType = nullptr);
+HRESULT GetRealValueWithType(ICorDebugValue *pValue, ICorDebugValue **ppResultValue,
+                             CorElementType *pElemType = nullptr);
 
 // Internal names start with `internalNameMarker` and must be replaced before the C# syntax analysis.
 inline constexpr char internalNameMarker = '$';

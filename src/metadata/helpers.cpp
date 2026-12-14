@@ -32,8 +32,8 @@ std::string MakeUnhandledElementTypeName(CorElementType elemType)
     // A 32-bit value has at most 8 hexadecimal digits.
     static constexpr size_t maxHexDigits = 2 * sizeof(uint32_t);
     std::array<char, maxHexDigits> digits{};
-    const auto conv = std::to_chars(digits.data(), digits.data() + digits.size(),
-                                    static_cast<uint32_t>(elemType), hexBase);
+    const auto conv =
+        std::to_chars(digits.data(), digits.data() + digits.size(), static_cast<uint32_t>(elemType), hexBase);
 
     // Reserve the exact worst-case size upfront, so the name is built with a single allocation.
     std::string name;
@@ -80,7 +80,9 @@ void AppendConsumedGenericArgs(std::string &out, std::string_view name, gsl::spa
     const std::string_view digits = name.substr(offset + 1);
     unsigned long numArgs = 0;
     const auto result = std::from_chars(digits.data(), digits.data() + digits.size(), numArgs);
-    if (result.ec != std::errc{} || numArgs == 0 || numArgs > maxGenericArity ||
+    if (result.ec != std::errc{} ||
+        numArgs == 0 ||
+        numArgs > maxGenericArity ||
         (pArgs != nullptr && numArgs > pArgs->size()))
     {
         out.append(name.data(), name.size());
@@ -168,6 +170,7 @@ HRESULT ResolveSingleType(ICorDebugType *pType, std::string &elementTypeName, st
 
         switch (elemType)
         {
+                // clang-format off
             // List of unsupported CorElementTypes:
             // ELEMENT_TYPE_END            = 0x0,
             // ELEMENT_TYPE_VAR            = 0x13,     // a class type variable VAR <U1>
@@ -183,6 +186,8 @@ HRESULT ResolveSingleType(ICorDebugType *pType, std::string &elementTypeName, st
             // ELEMENT_TYPE_PINNED         = 0x05 | ELEMENT_TYPE_MODIFIER,
             // ELEMENT_TYPE_R4_HFA         = 0x06 | ELEMENT_TYPE_MODIFIER, // used only internally for R4 HFA types
             // ELEMENT_TYPE_R8_HFA         = 0x07 | ELEMENT_TYPE_MODIFIER, // used only internally for R8 HFA types
+                // clang-format on
+
             default:
             {
                 elementTypeName = MakeUnhandledElementTypeName(elemType);
@@ -197,13 +202,13 @@ HRESULT ResolveSingleType(ICorDebugType *pType, std::string &elementTypeName, st
 
                 mdTypeDef typeDef = mdTypeDefNil;
                 ToRelease<ICorDebugClass> trClass;
-                if (SUCCEEDED(trCurrentType->GetClass(&trClass)) &&
-                    SUCCEEDED(trClass->GetToken(&typeDef)))
+                if (SUCCEEDED(trCurrentType->GetClass(&trClass)) && SUCCEEDED(trClass->GetToken(&typeDef)))
                 {
                     ToRelease<ICorDebugModule> trModule;
                     IfFailRet(trClass->GetModule(&trModule));
                     ToRelease<IMetaDataImport> trMDImport;
-                    IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
+                    IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport,
+                                                             reinterpret_cast<IUnknown **>(&trMDImport)));
 
                     // Collect generic type parameters without resolving them to strings.
                     // The caller will resolve each parameter and replace the placeholders.
@@ -239,7 +244,8 @@ HRESULT ResolveSingleType(ICorDebugType *pType, std::string &elementTypeName, st
                         const size_t closePos = displayTypeName.rfind('>');
                         if (displayTypeName.rfind(nullablePattern, 0) == 0 && closePos != std::string::npos)
                         {
-                            elementTypeName.assign(displayTypeName, nullablePattern.size(), closePos - nullablePattern.size());
+                            elementTypeName.assign(displayTypeName, nullablePattern.size(),
+                                                   closePos - nullablePattern.size());
                             elementTypeName += '?';
                         }
                         else
@@ -366,7 +372,8 @@ HRESULT ResolveMDSingleType(ICorDebugType *pType, std::string &elementTypeName, 
                 ToRelease<ICorDebugModule> trModule;
                 IfFailRet(trClass->GetModule(&trModule));
                 ToRelease<IMetaDataImport> trMDImport;
-                IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
+                IfFailRet(
+                    trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
                 mdToken token = mdTokenNil;
                 IfFailRet(trClass->GetToken(&token));
                 IfFailRet(GetFQMDTypeNameByToken(token, trMDImport, elementTypeName));
@@ -487,8 +494,8 @@ HRESULT ResolveTypeToString(ICorDebugType *pType, std::string &output)
         std::string baseString;                           // elementType + arrayType with placeholders
         std::vector<ToRelease<ICorDebugType>> typeParams; // generic type params to resolve
         std::vector<std::string> resolvedParams;          // resolved strings for each param
-        size_t nextParamIdx = 0;                     // next param index to resolve
-        std::string *pResultSlot = nullptr;                // where to write the final result
+        size_t nextParamIdx = 0;                          // next param index to resolve
+        std::string *pResultSlot = nullptr;               // where to write the final result
     };
 
     std::vector<StackFrame> stack;
@@ -560,6 +567,7 @@ HRESULT ResolveTypeToString(ICorDebugType *pType, std::string &output)
 // and searched with std::lower_bound() instead of a linear scan.
 using TypeNamePair = std::pair<std::string_view, std::string_view>;
 
+// clang-format off
 constexpr std::array cs2system{
     TypeNamePair{"bool",    "System.Boolean"},
     TypeNamePair{"byte",    "System.Byte"},
@@ -601,9 +609,9 @@ constexpr std::array system2cs{
     TypeNamePair{"System.UIntPtr", "nuint"},
     TypeNamePair{"System.Void",    "void"}
 };
+// clang-format on
 
-static_assert(cs2system.size() == system2cs.size(),
-              "The C# and System type name tables must have the same size.");
+static_assert(cs2system.size() == system2cs.size(), "The C# and System type name tables must have the same size.");
 
 // Checks at compile time that the table is sorted, as std::lower_bound() requires.
 template <typename Table>
@@ -622,8 +630,7 @@ constexpr bool IsTypeNameTableSorted(const Table &table)
     return true;
 }
 
-static_assert(IsTypeNameTableSorted(cs2system),
-              "The C# to System type name table must be sorted by the C# type name.");
+static_assert(IsTypeNameTableSorted(cs2system), "The C# to System type name table must be sorted by the C# type name.");
 static_assert(IsTypeNameTableSorted(system2cs),
               "The System to C# type name table must be sorted by the System type name.");
 
@@ -632,7 +639,9 @@ void RenameToSystem(std::string &typeName)
     const std::string_view nameView(typeName);
     const auto renamed = std::lower_bound(cs2system.cbegin(), cs2system.cend(), nameView,
                                           [](const TypeNamePair &entry, std::string_view name)
-                                          { return entry.first < name; });
+    {
+        return entry.first < name;
+    });
     if (renamed != cs2system.cend() && renamed->first == nameView)
     {
         typeName.assign(renamed->second.data(), renamed->second.size());
@@ -644,7 +653,9 @@ void RenameToCSharp(std::string &typeName)
     const std::string_view nameView(typeName);
     const auto renamed = std::lower_bound(system2cs.cbegin(), system2cs.cend(), nameView,
                                           [](const TypeNamePair &entry, std::string_view name)
-                                          { return entry.first < name; });
+    {
+        return entry.first < name;
+    });
     if (renamed != system2cs.cend() && renamed->first == nameView)
     {
         typeName.assign(renamed->second.data(), renamed->second.size());
@@ -757,11 +768,11 @@ bool HasGenericParamsInTypeChain(IMetaDataImport *pMDImport, IMetaDataImport2 *p
     {
         bool hasGenericParams = false;
         if (FAILED(MetadataEnumerations::ForEachGenericParam(pMDImport2, currentType,
-            [&hasGenericParams](mdGenericParam /*genParam*/) -> HRESULT
-            {
-                hasGenericParams = true;
-                return S_CAN_EXIT; // A single generic parameter is enough.
-            })))
+                                                             [&hasGenericParams](mdGenericParam /*genParam*/) -> HRESULT
+        {
+            hasGenericParams = true;
+            return S_CAN_EXIT; // A single generic parameter is enough.
+        })))
         {
             return true;
         }
@@ -801,30 +812,28 @@ std::vector<std::string> GetGenericParamNames(IMetaDataImport2 *pMDImport2, mdTo
 {
     std::vector<std::string> names;
 
-    MetadataEnumerations::ForEachGenericParam(pMDImport2, token,
-        [&](mdGenericParam genParam) -> HRESULT
+    MetadataEnumerations::ForEachGenericParam(pMDImport2, token, [&](mdGenericParam genParam) -> HRESULT
+    {
+        // Generic parameter names are short ("T", "TKey", ...), so the stack buffer of
+        // MetadataName::ReadUtf8() is used and no scratch buffer is kept between iterations.
+        const auto readGenName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
         {
-            // Generic parameter names are short ("T", "TKey", ...), so the stack buffer of
-            // MetadataName::ReadUtf8() is used and no scratch buffer is kept between iterations.
-            const auto readGenName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
-            {
-                return pMDImport2->GetGenericParamProps(genParam, nullptr, nullptr, nullptr, nullptr,
-                                                        buf, size, pNeeded);
-            };
-            std::string name;
-            if (SUCCEEDED(MetadataName::ReadUtf8(readGenName, name)))
-            {
-                names.emplace_back(std::move(name));
-            }
-            return S_OK;
-        });
+            return pMDImport2->GetGenericParamProps(genParam, nullptr, nullptr, nullptr, nullptr, buf, size, pNeeded);
+        };
+        std::string name;
+        if (SUCCEEDED(MetadataName::ReadUtf8(readGenName, name)))
+        {
+            names.emplace_back(std::move(name));
+        }
+        return S_OK;
+    });
 
     return names;
 }
 
 // Get fully-qualified display name for typedef token.
-HRESULT GetFQDisplayNameForTypeDef(mdTypeDef tkTypeDef, IMetaDataImport *pMDImport,
-                                   std::string &displayTypeName, gsl::span<std::string> *pArgs)
+HRESULT GetFQDisplayNameForTypeDef(mdTypeDef tkTypeDef, IMetaDataImport *pMDImport, std::string &displayTypeName,
+                                   gsl::span<std::string> *pArgs)
 {
     HRESULT hr = S_OK;
     mdTypeDef currentType = tkTypeDef;
@@ -891,8 +900,8 @@ HRESULT GetFQDisplayNameForTypeDef(mdTypeDef tkTypeDef, IMetaDataImport *pMDImpo
     return S_OK;
 }
 
-HRESULT GetDisplayTypeAndMethodName(ICorDebugFrame *pFrame, mdMethodDef methodDef,
-                                    std::string &displayTypeName, std::string &displayMethodName)
+HRESULT GetDisplayTypeAndMethodName(ICorDebugFrame *pFrame, mdMethodDef methodDef, std::string &displayTypeName,
+                                    std::string &displayMethodName)
 {
     HRESULT hr = S_OK;
 
@@ -909,19 +918,18 @@ HRESULT GetDisplayTypeAndMethodName(ICorDebugFrame *pFrame, mdMethodDef methodDe
     mdTypeDef typeDef = mdTypeDefNil;
     const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
     {
-        return trMDImport->GetMethodProps(methodDef, &typeDef, buf, size, pNeeded,
-                                          nullptr, nullptr, nullptr, nullptr, nullptr);
+        return trMDImport->GetMethodProps(methodDef, &typeDef, buf, size, pNeeded, nullptr, nullptr, nullptr, nullptr,
+                                          nullptr);
     };
     std::string funcName;
     IfFailRet(MetadataName::ReadUtf8(readMethodName, funcName));
 
     ULONG methodGenericsCount = 0;
-    MetadataEnumerations::ForEachGenericParam(trMDImport2, methodDef,
-        [&](mdGenericParam /*genParam*/) -> HRESULT
-        {
-            methodGenericsCount++;
-            return S_OK;
-        });
+    MetadataEnumerations::ForEachGenericParam(trMDImport2, methodDef, [&](mdGenericParam /*genParam*/) -> HRESULT
+    {
+        methodGenericsCount++;
+        return S_OK;
+    });
 
     if (funcName == ".ctor" || funcName == ".cctor")
     {
@@ -964,8 +972,8 @@ HRESULT GetDisplayTypeAndMethodName(ICorDebugFrame *pFrame, mdMethodDef methodDe
     return S_OK;
 }
 
-HRESULT GetDisplayTypeAndMethodName(ICorDebugModule *pModule, mdMethodDef methodDef,
-                                    std::string &displayTypeName, std::string &displayMethodName)
+HRESULT GetDisplayTypeAndMethodName(ICorDebugModule *pModule, mdMethodDef methodDef, std::string &displayTypeName,
+                                    std::string &displayMethodName)
 {
     HRESULT hr = S_OK;
 
@@ -977,8 +985,8 @@ HRESULT GetDisplayTypeAndMethodName(ICorDebugModule *pModule, mdMethodDef method
     mdTypeDef typeDef = mdTypeDefNil;
     const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
     {
-        return trMDImport->GetMethodProps(methodDef, &typeDef, buf, size, pNeeded,
-                                          nullptr, nullptr, nullptr, nullptr, nullptr);
+        return trMDImport->GetMethodProps(methodDef, &typeDef, buf, size, pNeeded, nullptr, nullptr, nullptr, nullptr,
+                                          nullptr);
     };
     std::string funcName;
     IfFailRet(MetadataName::ReadUtf8(readMethodName, funcName));
@@ -1088,8 +1096,8 @@ HRESULT GetFQDisplayNameForToken(mdToken token, IMetaDataImport *pMDImport, std:
         mdTypeDef typeDef = mdTypeDefNil;
         const auto readMemberName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
         {
-            return pMDImport->GetMemberProps(token, &typeDef, buf, size, pNeeded, nullptr, nullptr,
-                                             nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+            return pMDImport->GetMemberProps(token, &typeDef, buf, size, pNeeded, nullptr, nullptr, nullptr, nullptr,
+                                             nullptr, nullptr, nullptr, nullptr);
         };
         std::string memberName;
         IfFailRet(MetadataName::ReadUtf8(readMemberName, memberName));
@@ -1105,8 +1113,8 @@ HRESULT GetFQDisplayNameForToken(mdToken token, IMetaDataImport *pMDImport, std:
         mdTypeDef typeDef = mdTypeDefNil;
         const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
         {
-            return pMDImport->GetMethodProps(token, &typeDef, buf, size, pNeeded,
-                                             nullptr, nullptr, nullptr, nullptr, nullptr);
+            return pMDImport->GetMethodProps(token, &typeDef, buf, size, pNeeded, nullptr, nullptr, nullptr, nullptr,
+                                             nullptr);
         };
         std::string methodName;
         IfFailRet(MetadataName::ReadUtf8(readMethodName, methodName));
@@ -1482,8 +1490,10 @@ HRESULT GetGenericTypeParameters(ICorDebugType *pType, std::vector<SigElementTyp
         {
             SigElementType argElType;
             trCurrentTypeParam->GetType(&argElType.elemType);
-            if (argElType.elemType == ELEMENT_TYPE_VALUETYPE || argElType.elemType == ELEMENT_TYPE_CLASS ||
-                argElType.elemType == ELEMENT_TYPE_SZARRAY || argElType.elemType == ELEMENT_TYPE_ARRAY)
+            if (argElType.elemType == ELEMENT_TYPE_VALUETYPE ||
+                argElType.elemType == ELEMENT_TYPE_CLASS ||
+                argElType.elemType == ELEMENT_TYPE_SZARRAY ||
+                argElType.elemType == ELEMENT_TYPE_ARRAY)
             {
                 IfFailRet(MetadataHelpers::GetFQMDTypeNameByICorType(trCurrentTypeParam, argElType.metadataTypeName));
             }
@@ -1524,23 +1534,57 @@ HRESULT GetBuiltInTypeName(CorElementType elemType, std::string &typeName)
 {
     switch (elemType)
     {
-        case ELEMENT_TYPE_VOID:    typeName = "void";    break;
-        case ELEMENT_TYPE_BOOLEAN: typeName = "bool";    break;
-        case ELEMENT_TYPE_CHAR:    typeName = "char";    break;
-        case ELEMENT_TYPE_I1:      typeName = "sbyte";   break;
-        case ELEMENT_TYPE_U1:      typeName = "byte";    break;
-        case ELEMENT_TYPE_I2:      typeName = "short";   break;
-        case ELEMENT_TYPE_U2:      typeName = "ushort";  break;
-        case ELEMENT_TYPE_I4:      typeName = "int";     break;
-        case ELEMENT_TYPE_U4:      typeName = "uint";    break;
-        case ELEMENT_TYPE_I8:      typeName = "long";    break;
-        case ELEMENT_TYPE_U8:      typeName = "ulong";   break;
-        case ELEMENT_TYPE_R4:      typeName = "float";   break;
-        case ELEMENT_TYPE_R8:      typeName = "double";  break;
-        case ELEMENT_TYPE_U:       typeName = "nuint";   break;
-        case ELEMENT_TYPE_I:       typeName = "nint";    break;
-        case ELEMENT_TYPE_STRING:  typeName = "string";  break;
-        case ELEMENT_TYPE_OBJECT:  typeName = "object";  break;
+        case ELEMENT_TYPE_VOID:
+            typeName = "void";
+            break;
+        case ELEMENT_TYPE_BOOLEAN:
+            typeName = "bool";
+            break;
+        case ELEMENT_TYPE_CHAR:
+            typeName = "char";
+            break;
+        case ELEMENT_TYPE_I1:
+            typeName = "sbyte";
+            break;
+        case ELEMENT_TYPE_U1:
+            typeName = "byte";
+            break;
+        case ELEMENT_TYPE_I2:
+            typeName = "short";
+            break;
+        case ELEMENT_TYPE_U2:
+            typeName = "ushort";
+            break;
+        case ELEMENT_TYPE_I4:
+            typeName = "int";
+            break;
+        case ELEMENT_TYPE_U4:
+            typeName = "uint";
+            break;
+        case ELEMENT_TYPE_I8:
+            typeName = "long";
+            break;
+        case ELEMENT_TYPE_U8:
+            typeName = "ulong";
+            break;
+        case ELEMENT_TYPE_R4:
+            typeName = "float";
+            break;
+        case ELEMENT_TYPE_R8:
+            typeName = "double";
+            break;
+        case ELEMENT_TYPE_U:
+            typeName = "nuint";
+            break;
+        case ELEMENT_TYPE_I:
+            typeName = "nint";
+            break;
+        case ELEMENT_TYPE_STRING:
+            typeName = "string";
+            break;
+        case ELEMENT_TYPE_OBJECT:
+            typeName = "object";
+            break;
         default:
             return E_FAIL;
     }
@@ -1602,8 +1646,7 @@ HRESULT GetNativeAddress(ICorDebugFunction *pFunction, uint32_t ilOffset, CORDB_
 
         // Closest match: The breakpoint IL offset most likely points inside an IL range.
         // We keep track of the closest preceding boundary (the 'left' bound of the IL range).
-        if (entry.ilOffset <= ilOffset &&
-            diff > ilOffset - entry.ilOffset)
+        if (entry.ilOffset <= ilOffset && diff > ilOffset - entry.ilOffset)
         {
             nativeAddress = nativeBaseAddress + entry.nativeStartOffset;
             diff = ilOffset - entry.ilOffset;
@@ -1616,7 +1659,7 @@ HRESULT GetNativeAddress(ICorDebugFunction *pFunction, uint32_t ilOffset, CORDB_
 
 std::string AddrToString(CORDB_ADDRESS corAddr)
 {
-    static constexpr size_t addrDigits = 16; // CORDB_ADDRESS is ULONG64 for all arches.
+    static constexpr size_t addrDigits = 16;  // CORDB_ADDRESS is ULONG64 for all arches.
     static constexpr size_t prefixLength = 2; // "0x"
     static constexpr size_t bitsPerDigit = 4;
     static constexpr CORDB_ADDRESS digitMask = 0xF;
@@ -1638,15 +1681,16 @@ std::string AddrToString(CORDB_ADDRESS corAddr)
 HRESULT StringToAddr(std::string_view memoryReference, CORDB_ADDRESS &corAddr)
 {
     // Hexadecimal values start with the "0x" (or "0X") prefix; everything else is parsed as decimal.
-    const bool isHex = memoryReference.size() >= 2 && memoryReference.at(0) == '0' &&
+    const bool isHex = memoryReference.size() >= 2 &&
+                       memoryReference.at(0) == '0' &&
                        (memoryReference.at(1) == 'x' || memoryReference.at(1) == 'X');
 
     // Note, std::from_chars does not recognize the "0x" base prefix, so it must be skipped manually.
     const std::string_view numberView = isHex ? memoryReference.substr(2) : memoryReference;
 
     CORDB_ADDRESS addr = 0;
-    const auto result = std::from_chars(numberView.data(), numberView.data() + numberView.size(), addr,
-                                        isHex ? 16 : 10);
+    const auto result =
+        std::from_chars(numberView.data(), numberView.data() + numberView.size(), addr, isHex ? 16 : 10);
     if (result.ec != std::errc{} || result.ptr != numberView.data() + numberView.size())
     {
         return E_INVALIDARG; // Empty, malformed (e.g. with trailing characters), or out-of-range input.
@@ -1658,7 +1702,8 @@ HRESULT StringToAddr(std::string_view memoryReference, CORDB_ADDRESS &corAddr)
 
 // Find the kickoff method for an async state machine `MoveNext` method.
 // If possible, call the faster `DebugInfo::GetStateMachineKickoffMethod()` first.
-HRESULT GetStateMachineKickoffMethod(ICorDebugModule *pModule, mdMethodDef moveNextMethodToken, mdMethodDef &kickoffMethodToken)
+HRESULT GetStateMachineKickoffMethod(ICorDebugModule *pModule, mdMethodDef moveNextMethodToken,
+                                     mdMethodDef &kickoffMethodToken)
 {
     HRESULT hr = S_OK;
     kickoffMethodToken = mdMethodDefNil;
@@ -1671,8 +1716,8 @@ HRESULT GetStateMachineKickoffMethod(ICorDebugModule *pModule, mdMethodDef moveN
     mdTypeDef typeDef = mdTypeDefNil;
     const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
     {
-        return trMDImport->GetMethodProps(moveNextMethodToken, &typeDef, buf, size, pNeeded,
-                                          nullptr, nullptr, nullptr, nullptr, nullptr);
+        return trMDImport->GetMethodProps(moveNextMethodToken, &typeDef, buf, size, pNeeded, nullptr, nullptr, nullptr,
+                                          nullptr, nullptr);
     };
     std::string funcName;
     IfFailRet(MetadataName::ReadUtf8(readMethodName, funcName));
@@ -1690,17 +1735,16 @@ HRESULT GetStateMachineKickoffMethod(ICorDebugModule *pModule, mdMethodDef moveN
 
     // One attribute text buffer is shared across all methods of the enclosing class; HasAttribute() clears it on entry.
     std::string stateMachineClass;
-    IfFailRet(MetadataEnumerations::ForEachMethod(trMDImport, enclosingClass,
-        [&](mdMethodDef methodDef) -> HRESULT
+    IfFailRet(MetadataEnumerations::ForEachMethod(trMDImport, enclosingClass, [&](mdMethodDef methodDef) -> HRESULT
+    {
+        if (HasAttribute(trMDImport, methodDef, DebuggerAttribute::GetAsyncStateMachine(), stateMachineClass) &&
+            stateMachineClass == metadataTypeName)
         {
-            if (HasAttribute(trMDImport, methodDef, DebuggerAttribute::GetAsyncStateMachine(), stateMachineClass) &&
-                stateMachineClass == metadataTypeName)
-            {
-                kickoffMethodToken = methodDef;
-                return S_CAN_EXIT;
-            }
-            return S_OK;
-        }));
+            kickoffMethodToken = methodDef;
+            return S_CAN_EXIT;
+        }
+        return S_OK;
+    }));
 
     return kickoffMethodToken != mdMethodDefNil ? S_OK : E_FAIL;
 }
@@ -1783,7 +1827,8 @@ bool IsSynthesizedLocalName(const WSTRING &mdName)
            (mdName.size() >= 4 && mdName.compare(0, 4, W("CS$<")) == 0); // "CS$<..."
 }
 
-HRESULT GetGeneratedCodeKind(IMetaDataImport *pMDImport, const WSTRING &methodName, mdTypeDef typeDef, GeneratedCodeKind &result)
+HRESULT GetGeneratedCodeKind(IMetaDataImport *pMDImport, const WSTRING &methodName, mdTypeDef typeDef,
+                             GeneratedCodeKind &result)
 {
     HRESULT hr = S_OK;
     const auto readTypeName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT

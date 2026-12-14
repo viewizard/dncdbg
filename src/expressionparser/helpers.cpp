@@ -136,8 +136,7 @@ HRESULT parseDecimal(std::string_view upperText, std::vector<uint8_t> &data, std
         }
 
         hasDigits = true;
-        if (!multiply96(lo, mid, hi, decimalBase) ||
-            !add96(lo, mid, hi, static_cast<uint32_t>(ch - '0')))
+        if (!multiply96(lo, mid, hi, decimalBase) || !add96(lo, mid, hi, static_cast<uint32_t>(ch - '0')))
         {
             output = "Conversion error: value is too large for .NET Decimal (96-bit mantissa overflow).";
             return E_INVALIDARG;
@@ -188,8 +187,8 @@ std::string normalizeLiteral(std::string_view text)
     return result;
 }
 
-HRESULT DetermineRealLiteralTypeAndData(std::string &text, CorElementType &elemType,
-                                        std::vector<uint8_t> &data, std::string &output)
+HRESULT DetermineRealLiteralTypeAndData(std::string &text, CorElementType &elemType, std::vector<uint8_t> &data,
+                                        std::string &output)
 {
     if (text.back() == 'M') // decimal
     {
@@ -244,8 +243,8 @@ HRESULT DetermineRealLiteralTypeAndData(std::string &text, CorElementType &elemT
     return S_OK;
 }
 
-HRESULT DetermineIntegerLiteralTypeAndData(std::string &text, CorElementType &elemType,
-                                           std::vector<uint8_t> &data, std::string &output)
+HRESULT DetermineIntegerLiteralTypeAndData(std::string &text, CorElementType &elemType, std::vector<uint8_t> &data,
+                                           std::string &output)
 {
     // Strip the type suffix (longest match first). 'U' and 'L' are not hexadecimal digits,
     // so they can never be confused with the digits of a hexadecimal literal.
@@ -347,24 +346,15 @@ struct PredefinedTypeEntry
 
 // The table is sorted by `name` so that ParsePredefinedType() can binary-search it.
 constexpr std::array predefinedTypes{
-    PredefinedTypeEntry{"bool",    ELEMENT_TYPE_BOOLEAN},
-    PredefinedTypeEntry{"byte",    ELEMENT_TYPE_U1},
-    PredefinedTypeEntry{"char",    ELEMENT_TYPE_CHAR},
-    PredefinedTypeEntry{"decimal", ELEMENT_TYPE_VALUETYPE},
-    PredefinedTypeEntry{"double",  ELEMENT_TYPE_R8},
-    PredefinedTypeEntry{"float",   ELEMENT_TYPE_R4},
-    PredefinedTypeEntry{"int",     ELEMENT_TYPE_I4},
-    PredefinedTypeEntry{"long",    ELEMENT_TYPE_I8},
-    PredefinedTypeEntry{"nint",    ELEMENT_TYPE_I},
-    PredefinedTypeEntry{"nuint",   ELEMENT_TYPE_U},
-    PredefinedTypeEntry{"object",  ELEMENT_TYPE_OBJECT},
-    PredefinedTypeEntry{"sbyte",   ELEMENT_TYPE_I1},
-    PredefinedTypeEntry{"short",   ELEMENT_TYPE_I2},
-    PredefinedTypeEntry{"string",  ELEMENT_TYPE_STRING},
-    PredefinedTypeEntry{"uint",    ELEMENT_TYPE_U4},
-    PredefinedTypeEntry{"ulong",   ELEMENT_TYPE_U8},
-    PredefinedTypeEntry{"ushort",  ELEMENT_TYPE_U2}
-};
+    PredefinedTypeEntry{"bool", ELEMENT_TYPE_BOOLEAN},  PredefinedTypeEntry{"byte", ELEMENT_TYPE_U1},
+    PredefinedTypeEntry{"char", ELEMENT_TYPE_CHAR},     PredefinedTypeEntry{"decimal", ELEMENT_TYPE_VALUETYPE},
+    PredefinedTypeEntry{"double", ELEMENT_TYPE_R8},     PredefinedTypeEntry{"float", ELEMENT_TYPE_R4},
+    PredefinedTypeEntry{"int", ELEMENT_TYPE_I4},        PredefinedTypeEntry{"long", ELEMENT_TYPE_I8},
+    PredefinedTypeEntry{"nint", ELEMENT_TYPE_I},        PredefinedTypeEntry{"nuint", ELEMENT_TYPE_U},
+    PredefinedTypeEntry{"object", ELEMENT_TYPE_OBJECT}, PredefinedTypeEntry{"sbyte", ELEMENT_TYPE_I1},
+    PredefinedTypeEntry{"short", ELEMENT_TYPE_I2},      PredefinedTypeEntry{"string", ELEMENT_TYPE_STRING},
+    PredefinedTypeEntry{"uint", ELEMENT_TYPE_U4},       PredefinedTypeEntry{"ulong", ELEMENT_TYPE_U8},
+    PredefinedTypeEntry{"ushort", ELEMENT_TYPE_U2}};
 
 // Checks at compile time that the table is sorted, as std::lower_bound() requires.
 constexpr bool IsPredefinedTypeTableSorted()
@@ -407,7 +397,9 @@ HRESULT ParsePredefinedType(std::string_view typeName, CorElementType &elemType,
 {
     const auto findType = std::lower_bound(predefinedTypes.cbegin(), predefinedTypes.cend(), typeName,
                                            [](const PredefinedTypeEntry &entry, std::string_view name)
-                                           { return entry.name < name; });
+    {
+        return entry.name < name;
+    });
     if (findType == predefinedTypes.cend() || findType->name != typeName)
     {
         output = "Unknown predefined type: ";

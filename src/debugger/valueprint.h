@@ -18,7 +18,8 @@
 namespace dncdbg
 {
 
-HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, FormatSpecifier specifier, std::string &output);
+HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, FormatSpecifier specifier,
+                   std::string &output);
 HRESULT PrintStringValue(ICorDebugValue *pValue, std::string &output);
 
 } // namespace dncdbg

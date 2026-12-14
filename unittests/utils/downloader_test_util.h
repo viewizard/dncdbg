@@ -133,11 +133,10 @@ class HttpTestServer
     HttpTestServer()
     {
         OpenListeningSocket();
-        m_thread = std::thread(
-            [this]
-            {
-                Run();
-            });
+        m_thread = std::thread([this]
+        {
+            Run();
+        });
     }
 
     ~HttpTestServer()

@@ -42,61 +42,60 @@ HRESULT WalkIndexers(ICorDebugType *pInputType, const WalkIndexersCallback &cb)
         IfFailRet(MetadataHelpers::GetGenericTypeParameters(trInputType, genericTypeParameters));
 
         IfFailRet(MetadataEnumerations::ForEachProperty(trMDImport, currentTypeDef,
-            [&](mdProperty propertyDef) -> HRESULT
+                                                        [&](mdProperty propertyDef) -> HRESULT
+        {
+            mdMethodDef mdGetter = mdMethodDefNil;
+            if (FAILED(trMDImport->GetPropertyProps(propertyDef, nullptr, nullptr, 0, nullptr, nullptr, nullptr,
+                                                    nullptr, nullptr, nullptr, nullptr, nullptr, &mdGetter, nullptr, 0,
+                                                    nullptr)))
             {
-                mdMethodDef mdGetter = mdMethodDefNil;
-                if (FAILED(trMDImport->GetPropertyProps(propertyDef, nullptr, nullptr, 0,
-                                                        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                        nullptr, nullptr, &mdGetter, nullptr, 0, nullptr)))
+                return S_OK; // Return success to continue walking.
+            }
+
+            DWORD getterAttr = 0;
+            PCCOR_SIGNATURE pSig = nullptr;
+            ULONG cbSig = 0;
+            if (FAILED(trMDImport->GetMethodProps(mdGetter, nullptr, nullptr, 0, nullptr, &getterAttr, &pSig, &cbSig,
+                                                  nullptr, nullptr)))
+            {
+                return S_OK; // Return success to continue walking.
+            }
+
+            // Note, indexers cannot be static in C#.
+            if ((getterAttr & mdStatic) != 0U)
+            {
+                return S_OK; // Return success to continue walking.
+            }
+
+            // A bit hacky, but a fast way to detect an indexer:
+            // an instance property getter that takes arguments is an indexer for sure.
+            uint32_t argCount = 0;
+            if (FAILED(GetMethodArgCount(pSig, pSig + cbSig, argCount)) || argCount == 0)
+            {
+                return S_OK; // Return success to continue walking.
+            }
+
+            if (FAILED(ParseMethodSig(trMDImport, mdGetter, pSig, pSig + cbSig, returnElementType, argElementTypes,
+                                      false, nullptr)))
+            {
+                return S_OK; // Return success to continue walking.
+            }
+
+            for (auto &argType : argElementTypes)
+            {
+                if (FAILED(ApplyGenericTypeParameters(genericTypeParameters, argType)))
                 {
                     return S_OK; // Return success to continue walking.
                 }
+            }
 
-                DWORD getterAttr = 0;
-                PCCOR_SIGNATURE pSig = nullptr;
-                ULONG cbSig = 0;
-                if (FAILED(trMDImport->GetMethodProps(mdGetter, nullptr, nullptr, 0, nullptr, &getterAttr,
-                                                      &pSig, &cbSig, nullptr, nullptr)))
-                {
-                    return S_OK; // Return success to continue walking.
-                }
+            const auto getFunction = [&](ICorDebugFunction **ppResultFunction) -> HRESULT
+            {
+                return trModule->GetFunctionFromToken(mdGetter, ppResultFunction);
+            };
 
-                // Note, indexers cannot be static in C#.
-                if ((getterAttr & mdStatic) != 0U)
-                {
-                    return S_OK; // Return success to continue walking.
-                }
-
-                // A bit hacky, but a fast way to detect an indexer:
-                // an instance property getter that takes arguments is an indexer for sure.
-                uint32_t argCount = 0;
-                if (FAILED(GetMethodArgCount(pSig, pSig + cbSig, argCount)) ||
-                    argCount == 0)
-                {
-                    return S_OK; // Return success to continue walking.
-                }
-
-                if (FAILED(ParseMethodSig(trMDImport, mdGetter, pSig, pSig + cbSig, returnElementType,
-                                          argElementTypes, false, nullptr)))
-                {
-                    return S_OK; // Return success to continue walking.
-                }
-
-                for (auto &argType : argElementTypes)
-                {
-                    if (FAILED(ApplyGenericTypeParameters(genericTypeParameters, argType)))
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
-                }
-
-                const auto getFunction = [&](ICorDebugFunction **ppResultFunction) -> HRESULT
-                {
-                    return trModule->GetFunctionFromToken(mdGetter, ppResultFunction);
-                };
-
-                return cb(argElementTypes, getFunction);
-            }));
+            return cb(argElementTypes, getFunction);
+        }));
         if (hr == S_CAN_EXIT)
         {
             return S_CAN_EXIT;

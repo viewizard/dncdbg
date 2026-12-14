@@ -437,11 +437,10 @@ TEST_F(RemoteServerTest, InputBlocksUntilClientConnects)
 {
     const uint16_t port = StartServer();
 
-    std::future<std::string> pending = std::async(std::launch::async,
-                                                  [this]
-                                                  {
-                                                      return ReadExactly(server.GetInputStream(), 5);
-                                                  });
+    std::future<std::string> pending = std::async(std::launch::async, [this]
+    {
+        return ReadExactly(server.GetInputStream(), 5);
+    });
 
     std::this_thread::sleep_for(quietPeriod);
     EXPECT_EQ(pending.wait_for(std::chrono::milliseconds{0}), std::future_status::timeout);
@@ -550,11 +549,10 @@ TEST_F(RemoteServerTest, PendingReadReturnsEofWhenServerClosesBeforeClientConnec
 {
     StartServer();
 
-    std::future<int> pending = std::async(std::launch::async,
-                                          [this]
-                                          {
-                                              return server.GetInputStream().get();
-                                          });
+    std::future<int> pending = std::async(std::launch::async, [this]
+    {
+        return server.GetInputStream().get();
+    });
 
     std::this_thread::sleep_for(quietPeriod);
     EXPECT_TRUE(server.Close());
@@ -571,11 +569,10 @@ TEST_F(RemoteServerTest, PendingReadReturnsEofWhenServerClosesWhileClientIsConne
     client.Send("ping");
     EXPECT_EQ(ReadExactly(server.GetInputStream(), 4), "ping");
 
-    std::future<int> pending = std::async(std::launch::async,
-                                          [this]
-                                          {
-                                              return server.GetInputStream().get();
-                                          });
+    std::future<int> pending = std::async(std::launch::async, [this]
+    {
+        return server.GetInputStream().get();
+    });
 
     std::this_thread::sleep_for(quietPeriod);
     EXPECT_TRUE(server.Close());

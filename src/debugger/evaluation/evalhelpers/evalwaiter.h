@@ -19,7 +19,8 @@ namespace dncdbg::EvalWaiter
 
 using WaitEvalResultCallback = FunctionRef<HRESULT(ICorDebugEval *)>;
 
-HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult, const WaitEvalResultCallback &cbSetupEval);
+HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult,
+                       const WaitEvalResultCallback &cbSetupEval);
 
 // Should be called by ICorDebugManagedCallback.
 void NotifyEvalComplete(ICorDebugThread *pThread, ICorDebugEval *pEval);

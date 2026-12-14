@@ -5,8 +5,8 @@
 
 #include "debugger/evaluation/stackmachine/handler_invocation.h"
 #include "debugger/evaluation/evalhelpers/debuginfo.h"
-#include "debugger/evaluation/evalhelpers/evalresolver.h"
 #include "debugger/evaluation/evalhelpers/evalexec.h"
+#include "debugger/evaluation/evalhelpers/evalresolver.h"
 #include "debugger/evaluation/evalhelpers/metadata.h"
 #include "debugger/evaluation/evalhelpers/systemtypes.h"
 #include "debugger/evaluation/evalhelpers/value.h"
@@ -88,8 +88,8 @@ HRESULT BoxValue(ToRelease<ICorDebugValue> &trValue, ICorDebugClass *pClass, ICo
 
 // Get the type to walk methods on for a value: arrays need a proper System.Array type, built-in element
 // types need boxing (the value itself is replaced by the boxed copy), everything else uses the exact type.
-HRESULT GetValueLookupType(ToRelease<ICorDebugValue> &trValue, CorElementType elemType,
-                           ICorDebugThread *pThread, ICorDebugType **ppType)
+HRESULT GetValueLookupType(ToRelease<ICorDebugValue> &trValue, CorElementType elemType, ICorDebugThread *pThread,
+                           ICorDebugType **ppType)
 {
     HRESULT hr = S_OK;
     if (elemType == ELEMENT_TYPE_SZARRAY || elemType == ELEMENT_TYPE_ARRAY)
@@ -166,10 +166,12 @@ HRESULT GetEnclosingTypeIdentifiers(const EvalData &ed, bool &isInstance, std::v
 
 } // unnamed namespace
 
-HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
+HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
+                             const EvalData &ed)
 {
     const uint32_t argCount = opcode.count;
-    assert(evalStack.size() > argCount); // The entry the invocation is bound to must be on the stack, below the arguments.
+    assert(evalStack.size() >
+           argCount); // The entry the invocation is bound to must be on the stack, below the arguments.
 
     HRESULT hr = S_OK;
     std::vector<ToRelease<ICorDebugValue>> trArgs(argCount);
@@ -193,7 +195,8 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
     evalStack.front().identifiers.pop_back();
 
     std::string funcName;
-    const std::vector<std::string> genericMethodFQDisplayTypeNames = MetadataHelpers::ConvertDisplayToMetadataName(methodDisplayName, funcName);
+    const std::vector<std::string> genericMethodFQDisplayTypeNames =
+        MetadataHelpers::ConvertDisplayToMetadataName(methodDisplayName, funcName);
     const size_t pos = funcName.find('`');
     if (pos != std::string::npos)
     {
@@ -205,7 +208,8 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
 
     bool idsEmpty = false;
     bool isInstance = true;
-    ICorDebugValue *pForcedThisValue = evalStack.front().trValue == nullptr ? ed.pForcedThisValue : evalStack.front().trValue;
+    ICorDebugValue *pForcedThisValue =
+        evalStack.front().trValue == nullptr ? ed.pForcedThisValue : evalStack.front().trValue;
 
     std::vector<SigElementType> funcArgs(argCount);
     for (uint32_t i = 0; i < argCount; ++i)
@@ -226,8 +230,8 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
             genericMethodParameters.reserve(genericMethodFQDisplayTypeNames.size());
             for (const auto &genericMethodFQDisplayTypeName : genericMethodFQDisplayTypeNames)
             {
-                genericMethodParameters.emplace_back(
-                    EvalMetadataHelpers::GetSigElementTypeByDisplayTypeName(ed.pThread, genericMethodFQDisplayTypeName, imports.Get()));
+                genericMethodParameters.emplace_back(EvalMetadataHelpers::GetSigElementTypeByDisplayTypeName(
+                    ed.pThread, genericMethodFQDisplayTypeName, imports.Get()));
             }
             genericMethodParametersCollected = true;
         }
@@ -244,7 +248,8 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
         trValue.Free();
         trType.Free();
         if (FAILED(hr = EvalResolver::ResolveIdentifiers(ed.pThread, ed.frameLevel, pForcedThisValue, nullptr,
-                                                         testIdentifiers, ed.specifier, &trValue, nullptr, nullptr, &trType)))
+                                                         testIdentifiers, ed.specifier, &trValue, nullptr, nullptr,
+                                                         &trType)))
         {
             if (pForcedThisValue == nullptr && !testIdentifiers.empty())
             {
@@ -255,11 +260,13 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
                     for (const auto &entry : importType->second)
                     {
                         // The identifiers of the import come first, followed by the identifiers being resolved.
-                        std::vector<std::string> testIdents = MetadataHelpers::SplitFQDisplayTypeName(entry.displayName);
+                        std::vector<std::string> testIdents =
+                            MetadataHelpers::SplitFQDisplayTypeName(entry.displayName);
                         testIdents.insert(testIdents.end(), testIdentifiers.cbegin(), testIdentifiers.cend());
 
-                        if (SUCCEEDED(EvalResolver::ResolveIdentifiers(ed.pThread, ed.frameLevel, pForcedThisValue, nullptr,
-                                                                       testIdents, ed.specifier, &trValue, nullptr, nullptr, &trType)))
+                        if (SUCCEEDED(EvalResolver::ResolveIdentifiers(ed.pThread, ed.frameLevel, pForcedThisValue,
+                                                                       nullptr, testIdents, ed.specifier, &trValue,
+                                                                       nullptr, nullptr, &trType)))
                         {
                             break;
                         }
@@ -279,32 +286,34 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
 
         ToRelease<ICorDebugType> trResultType;
         IfFailRet(Walkers::WalkMethods(trType, true, &trResultType,
-                [&](bool isStatic, const std::string &methodName, Walkers::ReturnElementType &,
-                    std::vector<SigElementType> &methodArgs, uint32_t methodGenParamCount,
-                    const Walkers::GetFunctionCallback &getFunction) -> HRESULT
+                                       [&](bool isStatic, const std::string &methodName, Walkers::ReturnElementType &,
+                                           std::vector<SigElementType> &methodArgs, uint32_t methodGenParamCount,
+                                           const Walkers::GetFunctionCallback &getFunction) -> HRESULT
+        {
+            if ((searchStatic && !isStatic) ||
+                (!searchStatic && isStatic && !idsEmpty) ||
+                funcName != methodName ||
+                funcArgs.size() != methodArgs.size() ||
+                methodGenParamCount != expectedMethodGenParamCount)
             {
-                if ((searchStatic && !isStatic) || (!searchStatic && isStatic && !idsEmpty) ||
-                    funcName != methodName || funcArgs.size() != methodArgs.size() ||
-                    methodGenParamCount != expectedMethodGenParamCount)
+                return S_OK; // Return success to continue walking.
+            }
+
+            for (size_t i = 0; i < funcArgs.size(); ++i)
+            {
+                if (FAILED(ApplyGenericMethodParameters(getGenericMethodParameters(), methodArgs.at(i))) ||
+                    // TODO: implicit casts must be handled here.
+                    funcArgs.at(i) != methodArgs.at(i))
                 {
                     return S_OK; // Return success to continue walking.
                 }
+            }
 
-                for (size_t i = 0; i < funcArgs.size(); ++i)
-                {
-                    if (FAILED(ApplyGenericMethodParameters(getGenericMethodParameters(), methodArgs.at(i))) ||
-                        // TODO: implicit casts must be handled here.
-                        funcArgs.at(i) != methodArgs.at(i))
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
-                }
+            IfFailRet(getFunction(&trFunc));
+            isInstance = !isStatic;
 
-                IfFailRet(getFunction(&trFunc));
-                isInstance = !isStatic;
-
-                return S_CAN_EXIT; // Fast exit from the loop.
-            }));
+            return S_CAN_EXIT; // Fast exit from the loop.
+        }));
 
         if (trFunc == nullptr && !searchStatic)
         {
@@ -319,52 +328,53 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
             }
 
             bool hasThisTypeParams = false;
-            IfFailRet(Walkers::WalkExtensionMethods(trType, elemType,
+            IfFailRet(Walkers::WalkExtensionMethods(
+                trType, elemType,
                 [&](bool isStatic, const std::string &methodName, Walkers::ReturnElementType &,
                     std::vector<SigElementType> &methodArgs, uint32_t methodGenParamCount,
                     const Walkers::GetFunctionCallback &getFunction) -> HRESULT
+            {
+                // Extension methods must provide `this` as the first argument.
+                assert(!isStatic);
+
+                // Note, extension methods explicitly provide `this` as the first argument in methodArgs.
+                if ((funcArgs.size() + 1) != methodArgs.size() || funcName != methodName)
                 {
-                    // Extension methods must provide `this` as the first argument.
-                    assert(!isStatic);
+                    return S_OK; // Return success to continue walking.
+                }
 
-                    // Note, extension methods explicitly provide `this` as the first argument in methodArgs.
-                    if ((funcArgs.size() + 1) != methodArgs.size() || funcName != methodName)
+                // Determine whether the `this` parameter type is itself generic (e.g. `IEnumerable<T>`)
+                // or its enclosing types are. In that case, the source type's generic parameters are used
+                // to fill the method's generic parameter slots; otherwise trType is dropped to avoid
+                // injecting the wrong parameters.
+                hasThisTypeParams = false;
+                if (!methodArgs.at(0).metadataTypeName.empty())
+                {
+                    hasThisTypeParams =
+                        (MetadataHelpers::ParseTotalGenericArity(methodArgs.at(0).metadataTypeName) != 0);
+                }
+
+                if (!hasThisTypeParams && methodGenParamCount != expectedMethodGenParamCount)
+                {
+                    return S_OK; // Return success to continue walking.
+                }
+
+                for (size_t i = 0; i < funcArgs.size(); ++i)
+                {
+                    if (FAILED(ApplyGenericMethodParameters(getGenericMethodParameters(), methodArgs.at(i + 1))) ||
+                        // TODO: implicit casts must be handled here.
+                        funcArgs.at(i) != methodArgs.at(i + 1))
                     {
                         return S_OK; // Return success to continue walking.
                     }
+                }
 
-                    // Determine whether the `this` parameter type is itself generic (e.g. `IEnumerable<T>`)
-                    // or its enclosing types are. In that case, the source type's generic parameters are used
-                    // to fill the method's generic parameter slots; otherwise trType is dropped to avoid
-                    // injecting the wrong parameters.
-                    hasThisTypeParams = false;
-                    if (!methodArgs.at(0).metadataTypeName.empty())
-                    {
-                        hasThisTypeParams = (MetadataHelpers::ParseTotalGenericArity(methodArgs.at(0).metadataTypeName) != 0);
-                    }
+                IfFailRet(getFunction(&trFunc));
+                // Extension methods are invoked as instance methods.
+                isInstance = true;
 
-                    if (!hasThisTypeParams &&
-                        methodGenParamCount != expectedMethodGenParamCount)
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
-
-                    for (size_t i = 0; i < funcArgs.size(); ++i)
-                    {
-                        if (FAILED(ApplyGenericMethodParameters(getGenericMethodParameters(), methodArgs.at(i + 1))) ||
-                            // TODO: implicit casts must be handled here.
-                            funcArgs.at(i) != methodArgs.at(i + 1))
-                        {
-                            return S_OK; // Return success to continue walking.
-                        }
-                    }
-
-                    IfFailRet(getFunction(&trFunc));
-                    // Extension methods are invoked as instance methods.
-                    isInstance = true;
-
-                    return S_CAN_EXIT; // Fast exit from the loop.
-                }));
+                return S_CAN_EXIT; // Fast exit from the loop.
+            }));
 
             if (!hasThisTypeParams)
             {
@@ -450,11 +460,13 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
     std::reverse(trMethodGenericTypes.begin(), trMethodGenericTypes.end());
 
     evalStack.front().ResetEntry();
-    hr = EvalExec::CallFunction(ed.pThread, trFunc, trType, trMethodGenericTypes.empty() ? nullptr : &trMethodGenericTypes,
+    hr = EvalExec::CallFunction(ed.pThread, trFunc, trType,
+                                trMethodGenericTypes.empty() ? nullptr : &trMethodGenericTypes,
                                 pValueArgs.empty() ? nullptr : pValueArgs.data(),
                                 static_cast<uint32_t>(pValueArgs.size()), ed.specifier, &evalStack.front().trValue);
 
-    // CORDBG_S_FUNC_EVAL_HAS_NO_RESULT: Some Func evals will lack a return value, such as those whose return type is void.
+    // CORDBG_S_FUNC_EVAL_HAS_NO_RESULT: Some Func evals will lack a return value, such as those whose return type is
+    // void.
     if (hr == CORDBG_S_FUNC_EVAL_HAS_NO_RESULT)
     {
         // We can't create ELEMENT_TYPE_VOID, so we are forced to use System.Void instead.
@@ -470,10 +482,12 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
 // plain constructor calls only, no object/collection initializers (see the
 // object_creation_expression parser handler in parser.cpp, which rejects
 // those before this ever runs).
-HRESULT ObjectCreationExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
+HRESULT ObjectCreationExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack,
+                                 std::string &output, const EvalData &ed)
 {
     const uint32_t argCount = opcode.count;
-    assert(evalStack.size() > argCount); // The type entry the creation is bound to must be on the stack, below the arguments.
+    assert(evalStack.size() >
+           argCount); // The type entry the creation is bound to must be on the stack, below the arguments.
 
     HRESULT hr = S_OK;
     std::vector<ToRelease<ICorDebugValue>> trArgs(argCount);
@@ -512,33 +526,34 @@ HRESULT ObjectCreationExpression(const Parser::Opcode &opcode, std::list<EvalSta
     // method lookup above, this never walks to a base type.
     ToRelease<ICorDebugFunction> trFunc;
     IfFailRet(Walkers::WalkMethods(trType, false, nullptr,
-        [&](bool isStatic, const std::string &methodName, Walkers::ReturnElementType &,
-           std::vector<SigElementType> &methodArgs, uint32_t /*methodGenParamCount*/,
-           const Walkers::GetFunctionCallback &getFunction) -> HRESULT
+                                   [&](bool isStatic, const std::string &methodName, Walkers::ReturnElementType &,
+                                       std::vector<SigElementType> &methodArgs, uint32_t /*methodGenParamCount*/,
+                                       const Walkers::GetFunctionCallback &getFunction) -> HRESULT
+    {
+        if (isStatic || methodName != ".ctor" || funcArgs.size() != methodArgs.size())
         {
-            if (isStatic || methodName != ".ctor" || funcArgs.size() != methodArgs.size())
+            return S_OK; // Return success to continue walking.
+        }
+
+        for (size_t i = 0; i < funcArgs.size(); ++i)
+        {
+            // TODO: implicit casts must be handled here.
+            if (funcArgs.at(i) != methodArgs.at(i))
             {
                 return S_OK; // Return success to continue walking.
             }
+        }
 
-            for (size_t i = 0; i < funcArgs.size(); ++i)
-            {
-                // TODO: implicit casts must be handled here.
-                if (funcArgs.at(i) != methodArgs.at(i))
-                {
-                    return S_OK; // Return success to continue walking.
-                }
-            }
-
-            IfFailRet(getFunction(&trFunc));
-            return S_CAN_EXIT; // Fast exit from the loop.
-        }));
+        IfFailRet(getFunction(&trFunc));
+        return S_CAN_EXIT; // Fast exit from the loop.
+    }));
 
     if (trFunc == nullptr)
     {
         std::string typeName;
         MetadataHelpers::GetFQDisplayTypeName(trType, typeName);
-        // Note, the argument count is appended directly to the output, since IntegerToString() creates a temporary string.
+        // Note, the argument count is appended directly to the output, since IntegerToString() creates a temporary
+        // string.
         output = "error: '";
         output += typeName;
         output += "' has no accessible constructor taking ";
@@ -561,8 +576,7 @@ HRESULT ObjectCreationExpression(const Parser::Opcode &opcode, std::list<EvalSta
     }
 
     evalStack.front().ResetEntry();
-    return EvalExec::CallConstructor(ed.pThread, trFunc, trTypeParams,
-                                     pValueArgs.empty() ? nullptr : pValueArgs.data(),
+    return EvalExec::CallConstructor(ed.pThread, trFunc, trTypeParams, pValueArgs.empty() ? nullptr : pValueArgs.data(),
                                      static_cast<uint32_t>(pValueArgs.size()), &evalStack.front().trValue);
 }
 

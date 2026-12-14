@@ -122,7 +122,8 @@ void LoadModuleMetadata(ICorDebugModule *pModule, Module &module)
 {
     // Query ICorDebugModule2 once and reuse it for all JIT/JMC-related calls.
     ToRelease<ICorDebugModule2> trModule2;
-    const bool haveModule2 = SUCCEEDED(pModule->QueryInterface(IID_ICorDebugModule2, reinterpret_cast<void **>(&trModule2)));
+    const bool haveModule2 =
+        SUCCEEDED(pModule->QueryInterface(IID_ICorDebugModule2, reinterpret_cast<void **>(&trModule2)));
 
     if (module.symbolStatus == SymbolStatus::Loaded)
     {
@@ -133,14 +134,15 @@ void LoadModuleMetadata(ICorDebugModule *pModule, Module &module)
 
             HRESULT hr = S_OK;
             // Note, JMC status should be set regardless of the JustMyCode setting value.
-            if (SUCCEEDED(hr = trModule2->SetJMCStatus(TRUE, 0, nullptr))) // If we can't enable JMC for module, there is no reason to
-                                                                           // disable JMC on module's types/methods.
+            // If we can't enable JMC for module, there is no reason to disable JMC on module's types/methods.
+            if (SUCCEEDED(hr = trModule2->SetJMCStatus(TRUE, 0, nullptr)))
             {
                 module.isUserCode = true;
 
                 // Note, we use JMC in runtime all the time (same behavior as MS vsdbg and MSVS debugger have),
                 // since this is the only way provide good speed for stepping in case "JMC disabled".
-                // But in case "JMC disabled", debugger must care about different logic for exceptions/stepping/breakpoints.
+                // But in case "JMC disabled", debugger must care about different logic for
+                // exceptions/stepping/breakpoints.
 
                 // https://docs.microsoft.com/en-us/visualstudio/debugger/just-my-code
                 // The .NET debugger considers optimized binaries and non-loaded .pdb files to be non-user code.
@@ -157,9 +159,11 @@ void LoadModuleMetadata(ICorDebugModule *pModule, Module &module)
             else if (hr == CORDBG_E_CANT_SET_TO_JMC)
             {
                 DAP::EmitOutputEvent({OutputCategory::StdErr,
-                    "You are debugging a Release build of " + module.name + ". Disabling JIT "
-                    "optimizations failed, in some cases (e.g. attach) this results in a "
-                    "degraded debugging experience (e.g. breakpoints will not be hit).\n"});
+                                      "You are debugging a Release build of " +
+                                          module.name +
+                                          ". Disabling JIT "
+                                          "optimizations failed, in some cases (e.g. attach) this results in a "
+                                          "degraded debugging experience (e.g. breakpoints will not be hit).\n"});
             }
         }
     }
@@ -180,14 +184,13 @@ void LoadModuleMetadata(ICorDebugModule *pModule, Module &module)
 
     if (FAILED(GetModuleMvid(pModule, module.id)))
     {
-        DAP::EmitOutputEvent({OutputCategory::StdErr,
-            "Could not calculate module ID for module " + module.name + ".\n"});
+        DAP::EmitOutputEvent(
+            {OutputCategory::StdErr, "Could not calculate module ID for module " + module.name + ".\n"});
     }
 
     CORDB_ADDRESS moduleBaseAddress = 0;
     uint32_t moduleSize = 0;
-    if (SUCCEEDED(pModule->GetBaseAddress(&moduleBaseAddress)) &&
-        SUCCEEDED(pModule->GetSize(&moduleSize)))
+    if (SUCCEEDED(pModule->GetBaseAddress(&moduleBaseAddress)) && SUCCEEDED(pModule->GetSize(&moduleSize)))
     {
         // "0x" + CORDB_ADDRESS (16 hex digits) + "-" + "0x" + CORDB_ADDRESS (16 hex digits).
         // AddrToString already includes the "0x" prefix, so the total length is 37 characters.
@@ -222,8 +225,10 @@ HRESULT RemoveModule(ICorDebugModule *pModule, Module &removedModule)
     const std::scoped_lock lock(GetModuleMutex());
 
     auto &moduleList = GetModuleList();
-    const auto it = std::find_if(moduleList.begin(), moduleList.end(),
-                                 [&id](const Module &candidate) { return candidate.id == id; });
+    const auto it = std::find_if(moduleList.begin(), moduleList.end(), [&id](const Module &candidate)
+    {
+        return candidate.id == id;
+    });
     if (it == moduleList.end())
     {
         return E_INVALIDARG;
@@ -310,23 +315,23 @@ HRESULT GetModuleWithName(ICorDebugThread *pThread, const std::string &moduleFil
     HRESULT hr = S_OK;
     *ppModule = nullptr;
 
-    IfFailRet(ForEachModule(pThread,
-        [&](ICorDebugModule *pModule) -> HRESULT
+    IfFailRet(ForEachModule(pThread, [&](ICorDebugModule *pModule) -> HRESULT
+    {
+        const std::string path = GetModuleFilePath(pModule);
+        const size_t separatorPos = path.find_last_of("/\\");
+        const std::string_view fileName = (separatorPos == std::string::npos)
+                                              ? std::string_view(path)
+                                              : std::string_view(path).substr(separatorPos + 1);
+
+        if (fileName == std::string_view(moduleFileName))
         {
-            const std::string path = GetModuleFilePath(pModule);
-            const size_t separatorPos = path.find_last_of("/\\");
-            const std::string_view fileName = (separatorPos == std::string::npos) ?
-                std::string_view(path) : std::string_view(path).substr(separatorPos + 1);
+            pModule->AddRef();
+            *ppModule = pModule;
+            return S_CAN_EXIT; // Fast exit from the loop.
+        }
 
-            if (fileName == std::string_view(moduleFileName))
-            {
-                pModule->AddRef();
-                *ppModule = pModule;
-                return S_CAN_EXIT; // Fast exit from the loop.
-            }
-
-            return S_OK; // Return S_OK to continue iteration.
-        }));
+        return S_OK; // Return S_OK to continue iteration.
+    }));
 
     return *ppModule != nullptr ? S_OK : E_FAIL;
 }

@@ -78,12 +78,14 @@ std::string_view TrimString(std::string_view str)
     return str.substr(first, (last - first + 1));
 }
 
-void ParseTypeName(std::string_view proxyTypeName, std::vector<std::string_view> &typeNameParts, std::string &assemblyName)
+void ParseTypeName(std::string_view proxyTypeName, std::vector<std::string_view> &typeNameParts,
+                   std::string &assemblyName)
 {
     // 1. Separate the full type info from the assembly metadata using the first comma.
     const auto firstComma = proxyTypeName.find(',');
     const std::string_view typePart = TrimString(proxyTypeName.substr(0, firstComma));
-    const std::string_view remainder = (firstComma != std::string_view::npos) ? proxyTypeName.substr(firstComma + 1) : std::string_view{};
+    const std::string_view remainder =
+        (firstComma != std::string_view::npos) ? proxyTypeName.substr(firstComma + 1) : std::string_view{};
 
     // 2. Extract the assembly name if it exists.
     if (!remainder.empty())
@@ -133,24 +135,23 @@ void GetParameterMetadataTypeNames(IMetaDataImport *pMDImport, mdTypeDef current
     }
 
     // Add all interface names.
-    MetadataEnumerations::ForEachInterfaceImpl(pMDImport, currentTypeDef,
-        [&](mdInterfaceImpl ifaceImpl) -> HRESULT
+    MetadataEnumerations::ForEachInterfaceImpl(pMDImport, currentTypeDef, [&](mdInterfaceImpl ifaceImpl) -> HRESULT
+    {
+        mdToken tkIface = mdTokenNil;
+        if (FAILED(pMDImport->GetInterfaceImplProps(ifaceImpl, nullptr, &tkIface)))
         {
-            mdToken tkIface = mdTokenNil;
-            if (FAILED(pMDImport->GetInterfaceImplProps(ifaceImpl, nullptr, &tkIface)))
-            {
-                return S_OK;
-            }
-
-            std::string ifaceTypeName;
-            if (FAILED(MetadataHelpers::GetFQMDTypeNameByToken(tkIface, pMDImport, ifaceTypeName)))
-            {
-                return S_OK;
-            }
-
-            parameterMetadataTypeNames.emplace(std::move(ifaceTypeName));
             return S_OK;
-        });
+        }
+
+        std::string ifaceTypeName;
+        if (FAILED(MetadataHelpers::GetFQMDTypeNameByToken(tkIface, pMDImport, ifaceTypeName)))
+        {
+            return S_OK;
+        }
+
+        parameterMetadataTypeNames.emplace(std::move(ifaceTypeName));
+        return S_OK;
+    });
 }
 
 HRESULT GetConstructorFunction(ICorDebugModule *pModule, IMetaDataImport *pMDImport, mdTypeDef typeDef,
@@ -164,38 +165,38 @@ HRESULT GetConstructorFunction(ICorDebugModule *pModule, IMetaDataImport *pMDImp
     SigElementType returnElementType;
     std::vector<SigElementType> argElementTypes;
     MetadataEnumerations::ForEachMethodWithName(pMDImport, W(".ctor"), typeDef,
-        [&](mdMethodDef enumMethodDef) -> HRESULT
+                                                [&](mdMethodDef enumMethodDef) -> HRESULT
+    {
+        DWORD methodAttr = 0;
+        PCCOR_SIGNATURE pSig = nullptr;
+        ULONG cbSig = 0;
+        if (FAILED(pMDImport->GetMethodProps(enumMethodDef, nullptr, nullptr, 0, nullptr, &methodAttr, &pSig, &cbSig,
+                                             nullptr, nullptr)))
         {
-            DWORD methodAttr = 0;
-            PCCOR_SIGNATURE pSig = nullptr;
-            ULONG cbSig = 0;
-            if (FAILED(pMDImport->GetMethodProps(enumMethodDef, nullptr, nullptr, 0, nullptr,
-                                                 &methodAttr, &pSig, &cbSig, nullptr, nullptr)))
-            {
-                return S_OK;
-            }
+            return S_OK;
+        }
 
-            if ((methodAttr & mdMemberAccessMask) != mdPublic ||
-                (methodAttr & mdStatic) != 0U ||
-                (methodAttr & mdRTSpecialName) == 0U)
-            {
-                return S_OK;
-            }
+        if ((methodAttr & mdMemberAccessMask) != mdPublic ||
+            (methodAttr & mdStatic) != 0U ||
+            (methodAttr & mdRTSpecialName) == 0U)
+        {
+            return S_OK;
+        }
 
-            if (FAILED(ParseMethodSig(pMDImport, enumMethodDef, pSig, pSig + cbSig, returnElementType, argElementTypes)))
-            {
-                return S_OK;
-            }
+        if (FAILED(ParseMethodSig(pMDImport, enumMethodDef, pSig, pSig + cbSig, returnElementType, argElementTypes)))
+        {
+            return S_OK;
+        }
 
-            if (argElementTypes.size() != 1 ||
-                parameterMetadataTypeNames.find(argElementTypes.front().metadataTypeName) == parameterMetadataTypeNames.cend())
-            {
-                return S_OK;
-            }
+        if (argElementTypes.size() != 1 || parameterMetadataTypeNames.find(argElementTypes.front().metadataTypeName) ==
+                                               parameterMetadataTypeNames.cend())
+        {
+            return S_OK;
+        }
 
-            constrMethodDef = enumMethodDef;
-            return S_CAN_EXIT; // Stop the enumeration after the first match.
-        });
+        constrMethodDef = enumMethodDef;
+        return S_CAN_EXIT; // Stop the enumeration after the first match.
+    });
 
     if (constrMethodDef == mdMethodDefNil)
     {
@@ -219,7 +220,8 @@ HRESULT GetConstructorTypeParams(ICorDebugThread *pThread, ICorDebugType *pType,
         IfFailRet(pThread->CreateEval(&trEval));
         IfFailRet(trEval->CreateValue(ELEMENT_TYPE_CLASS, nullptr, &trNullObjectValue));
         ToRelease<ICorDebugValue2> trNullObjectValue2;
-        IfFailRet(trNullObjectValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trNullObjectValue2)));
+        IfFailRet(
+            trNullObjectValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trNullObjectValue2)));
         IfFailRet(trNullObjectValue2->GetExactType(&trObjectType));
     }
 
@@ -256,7 +258,8 @@ HRESULT GetConstructorTypeParams(ICorDebugThread *pThread, ICorDebugType *pType,
     return S_OK;
 }
 
-HRESULT DetectDebuggerTypeProxyAttribute(ICorDebugType *pType, std::string &proxyTypeName, mdTypeDef &proxyAttrTypeDef, ToRelease<ICorDebugModule> &trProxyAttrModule)
+HRESULT DetectDebuggerTypeProxyAttribute(ICorDebugType *pType, std::string &proxyTypeName, mdTypeDef &proxyAttrTypeDef,
+                                         ToRelease<ICorDebugModule> &trProxyAttrModule)
 {
     pType->AddRef();
     ToRelease<ICorDebugType> trTestType(pType);
@@ -269,7 +272,8 @@ HRESULT DetectDebuggerTypeProxyAttribute(ICorDebugType *pType, std::string &prox
         if (FAILED(trTestType->GetClass(&trClass)) ||
             FAILED(trClass->GetModule(&trProxyAttrModule)) ||
             FAILED(trClass->GetToken(&attrTypeDef)) ||
-            FAILED(trProxyAttrModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport))))
+            FAILED(trProxyAttrModule->GetMetaDataInterface(IID_IMetaDataImport,
+                                                           reinterpret_cast<IUnknown **>(&trMDImport))))
         {
             break;
         }
@@ -282,12 +286,14 @@ HRESULT DetectDebuggerTypeProxyAttribute(ICorDebugType *pType, std::string &prox
 
         ToRelease<IMetaDataAssemblyImport> trAssemblyImport;
         mdAssembly assemblyToken = mdAssemblyNil;
-        if (SUCCEEDED(trProxyAttrModule->GetMetaDataInterface(IID_IMetaDataAssemblyImport, reinterpret_cast<IUnknown **>(&trAssemblyImport))) &&
+        if (SUCCEEDED(trProxyAttrModule->GetMetaDataInterface(IID_IMetaDataAssemblyImport,
+                                                              reinterpret_cast<IUnknown **>(&trAssemblyImport))) &&
             SUCCEEDED(trAssemblyImport->GetAssemblyFromScope(&assemblyToken)))
         {
             std::string detectTypeName;
             if (SUCCEEDED(MetadataHelpers::GetFQMDTypeNameByToken(attrTypeDef, trMDImport, detectTypeName)) &&
-                HasAssemblyDebuggerAttribute(trMDImport, assemblyToken, DebuggerAttribute::TypeProxy, detectTypeName, proxyTypeName))
+                HasAssemblyDebuggerAttribute(trMDImport, assemblyToken, DebuggerAttribute::TypeProxy, detectTypeName,
+                                             proxyTypeName))
             {
                 proxyAttrTypeDef = attrTypeDef;
                 break;
@@ -308,7 +314,8 @@ HRESULT DetectDebuggerTypeProxyAttribute(ICorDebugType *pType, std::string &prox
 
 HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule *pModule, ICorDebugModule *pAttrModule,
                                       ICorDebugValue *pFrontValue, ICorDebugType *pType, mdTypeDef currentTypeDef,
-                                      mdTypeDef proxyAttrTypeDef, const std::string &proxyTypeName, ICorDebugValue **ppTypeProxyValue)
+                                      mdTypeDef proxyAttrTypeDef, const std::string &proxyTypeName,
+                                      ICorDebugValue **ppTypeProxyValue)
 {
     HRESULT hr = S_OK;
 
@@ -322,36 +329,35 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
     {
         std::vector<WCHAR> wModName;
         std::string moduleName;
-        IfFailRet(Modules::ForEachModule(pThread,
-            [&](ICorDebugModule *pTestModule) -> HRESULT
+        IfFailRet(Modules::ForEachModule(pThread, [&](ICorDebugModule *pTestModule) -> HRESULT
+        {
+            uint32_t nameLen = 0;
+            if (FAILED(pTestModule->GetName(0, &nameLen, nullptr)) || nameLen == 0)
             {
-                uint32_t nameLen = 0;
-                if (FAILED(pTestModule->GetName(0, &nameLen, nullptr)) || nameLen == 0)
-                {
-                    return S_OK;
-                }
+                return S_OK;
+            }
 
-                if (wModName.size() < nameLen)
-                {
-                    wModName.resize(nameLen);
-                }
+            if (wModName.size() < nameLen)
+            {
+                wModName.resize(nameLen);
+            }
 
-                if (FAILED(pTestModule->GetName(nameLen, nullptr, wModName.data())))
-                {
-                    return S_OK;
-                }
+            if (FAILED(pTestModule->GetName(nameLen, nullptr, wModName.data())))
+            {
+                return S_OK;
+            }
 
-                moduleName = ToUtf8(wModName.data());
-                if (RemoveExtension(GetBasename(moduleName)) != assemblyName)
-                {
-                    return S_OK;
-                }
+            moduleName = ToUtf8(wModName.data());
+            if (RemoveExtension(GetBasename(moduleName)) != assemblyName)
+            {
+                return S_OK;
+            }
 
-                trProxyTypeModule.Free();
-                pTestModule->AddRef();
-                trProxyTypeModule = pTestModule;
-                return S_CAN_EXIT; // Stop the enumeration after the first match.
-            }));
+            trProxyTypeModule.Free();
+            pTestModule->AddRef();
+            trProxyTypeModule = pTestModule;
+            return S_CAN_EXIT; // Stop the enumeration after the first match.
+        }));
     }
 
     ToRelease<IMetaDataImport> trMDImport;
@@ -360,7 +366,8 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
     mdTypeDef typeDef = mdTypeDefNil;
     // A simple name without a namespace can only be a type nested in the type with the attribute,
     // so it is looked up directly, without walking the name parts.
-    if (proxyTypeNameParts.size() == 1 && assemblyName.empty() &&
+    if (proxyTypeNameParts.size() == 1 &&
+        assemblyName.empty() &&
         proxyTypeNameParts.front().find('.') == std::string_view::npos)
     {
         const WSTRING wProxyTypeName = ToUtf16(proxyTypeNameParts.front());
@@ -395,7 +402,8 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
 
     mdMethodDef constrMethodDef = mdMethodDefNil;
     ToRelease<ICorDebugFunction> trConstrFunction;
-    IfFailRet(GetConstructorFunction(trProxyTypeModule, trMDImport, typeDef, parameterMetadataTypeNames, constrMethodDef, &trConstrFunction));
+    IfFailRet(GetConstructorFunction(trProxyTypeModule, trMDImport, typeDef, parameterMetadataTypeNames,
+                                     constrMethodDef, &trConstrFunction));
 
     // Type parameters of the enclosing classes are passed before the proxy class ones.
     uint32_t enclosingTypesParamCount = 0;
@@ -416,8 +424,10 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
     const std::scoped_lock lock(GetDebuggerTypeProxyMutex());
 
     // The type was marked as checked before the detection, so the default entry is replaced with the cache data.
-    GetDebuggerTypeProxyCache().try_emplace(modAddress).first->second.insert_or_assign(
-        currentTypeDef, DebuggerTypeProxyCache{proxyTypeModAddress, constrMethodDef, enclosingTypesParamCount});
+    GetDebuggerTypeProxyCache()
+        .try_emplace(modAddress)
+        .first->second.insert_or_assign(
+            currentTypeDef, DebuggerTypeProxyCache{proxyTypeModAddress, constrMethodDef, enclosingTypesParamCount});
 
     TypeProxyModuleCache &debuggerTypeProxyModuleCache = GetDebuggerTypeProxyModuleCache();
 
@@ -429,8 +439,9 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
     return S_OK;
 }
 
-HRESULT GetCachedDebuggerTypeProxyValue(ICorDebugThread *pThread, ICorDebugModule *pModule, ICorDebugValue *pFrontValue, ICorDebugType *pType,
-                                        mdTypeDef currentTypeDef, bool &typeChecked, ICorDebugValue **ppTypeProxyValue)
+HRESULT GetCachedDebuggerTypeProxyValue(ICorDebugThread *pThread, ICorDebugModule *pModule, ICorDebugValue *pFrontValue,
+                                        ICorDebugType *pType, mdTypeDef currentTypeDef, bool &typeChecked,
+                                        ICorDebugValue **ppTypeProxyValue)
 {
     typeChecked = false;
 
@@ -500,8 +511,8 @@ HRESULT GetDebuggerTypeProxyValue(ICorDebugThread *pThread, ICorDebugModule *pMo
                                   ICorDebugType *pType, mdTypeDef currentTypeDef, ICorDebugValue **ppTypeProxyValue)
 {
     bool typeChecked = false;
-    if (SUCCEEDED(GetCachedDebuggerTypeProxyValue(pThread, pModule, pFrontValue, pType,
-                                                  currentTypeDef, typeChecked, ppTypeProxyValue)))
+    if (SUCCEEDED(GetCachedDebuggerTypeProxyValue(pThread, pModule, pFrontValue, pType, currentTypeDef, typeChecked,
+                                                  ppTypeProxyValue)))
     {
         return S_OK;
     }

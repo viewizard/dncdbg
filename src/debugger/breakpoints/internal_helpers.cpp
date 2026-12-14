@@ -36,9 +36,7 @@ struct BreakpointLocation
 
     bool operator==(const BreakpointLocation &other) const noexcept
     {
-        return modAddress == other.modAddress &&
-               methodToken == other.methodToken &&
-               ilOffset == other.ilOffset;
+        return modAddress == other.modAddress && methodToken == other.methodToken && ilOffset == other.ilOffset;
     }
 };
 
@@ -145,8 +143,8 @@ HRESULT IsEnableByCondition(ICorDebugThread *pThread, const std::string &conditi
     std::string value;
     std::string displayTypeName;
     ToRelease<ICorDebugValue> trResultValue;
-    if (FAILED(EvalStackMachine::EvaluateExpression(pThread, FrameLevel{0}, condition, FormatSpecifier::None,
-                                                    nullptr, &trResultValue, nullptr, output)) ||
+    if (FAILED(EvalStackMachine::EvaluateExpression(pThread, FrameLevel{0}, condition, FormatSpecifier::None, nullptr,
+                                                    &trResultValue, nullptr, output)) ||
         FAILED(MetadataHelpers::GetFQDisplayTypeName(trResultValue, displayTypeName)) ||
         FAILED(PrintValue(pThread, trResultValue, FormatSpecifier::None, value)))
     {
@@ -208,8 +206,9 @@ HRESULT SkipBreakpoint(ICorDebugModule *pModule, mdMethodDef methodToken)
     ToRelease<ICorDebugFunction2> trFunction2;
     IfFailRet(trFunction->QueryInterface(IID_ICorDebugFunction2, reinterpret_cast<void **>(&trFunction2)));
     BOOL JMCStatus = FALSE;
-    // In case the process was not stopped, GetJMCStatus() could return CORDBG_E_PROCESS_NOT_SYNCHRONIZED or another error code.
-    // It is OK, check it as JMC code (pModule has symbols for sure); we will also check the JMC status at the breakpoint callback itself.
+    // In case the process was not stopped, GetJMCStatus() could return CORDBG_E_PROCESS_NOT_SYNCHRONIZED or another
+    // error code. It is OK, check it as JMC code (pModule has symbols for sure); we will also check the JMC status at
+    // the breakpoint callback itself.
     if (FAILED(trFunction2->GetJMCStatus(&JMCStatus)))
     {
         JMCStatus = TRUE;
@@ -274,7 +273,8 @@ HRESULT ActivateManagedBreakpoint(CORDB_ADDRESS modAddress, uint32_t methodToken
     IfFailRet((*ppFuncBreakpoint)->Activate(TRUE));
 
     (*ppFuncBreakpoint)->AddRef();
-    managedBreakpoints.emplace(BreakpointLocation(modAddress, methodToken, ilOffset), BreakpointData(*ppFuncBreakpoint, 2));
+    managedBreakpoints.emplace(BreakpointLocation(modAddress, methodToken, ilOffset),
+                               BreakpointData(*ppFuncBreakpoint, 2));
 
     return S_OK;
 }

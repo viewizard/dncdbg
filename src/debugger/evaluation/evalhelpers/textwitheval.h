@@ -20,7 +20,8 @@ namespace dncdbg::EvalTextHelpers
 
 // Split text containing `{expression}` parts into pairs of literal text and expression parts.
 // The parts are appended to `textWithEvalParts`; empty literal text is never added.
-void CreateTextWithEvalParts(const std::string &textWithEval, std::vector<std::pair<std::string, bool>> &textWithEvalParts);
+void CreateTextWithEvalParts(const std::string &textWithEval,
+                             std::vector<std::pair<std::string, bool>> &textWithEvalParts);
 
 // Rewrite C# interpolation format strings in the expression parts (`{value:format}`) into
 // `(value).ToString("format"),nq`, as in an interpolated string. A conditional operator must be

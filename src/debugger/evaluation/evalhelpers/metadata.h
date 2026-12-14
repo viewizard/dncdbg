@@ -30,16 +30,19 @@ HRESULT GetFirstUserCodeEnclosingClass(IMetaDataImport *pMDImport, mdTypeDef typ
 
 // Get the fully-qualified "display" type name of the method's declaring type.
 // Sets "haveThis" to true when the method has a "this" instance available.
-HRESULT GetFQDisplayTypeName(ICorDebugThread *pThread, FrameLevel frameLevel, std::string &displayTypeName, bool &haveThis);
+HRESULT GetFQDisplayTypeName(ICorDebugThread *pThread, FrameLevel frameLevel, std::string &displayTypeName,
+                             bool &haveThis);
 
-// Get the fully-qualified "display" method name of the real (user) code, resolving async state-machine methods back to their kickoff method.
+// Get the fully-qualified "display" method name of the real (user) code, resolving async state-machine methods back to
+// their kickoff method.
 HRESULT GetFQDisplayRealCodeMethodName(ICorDebugFrame *pFrame, std::string &displayName);
 
 // Enumerates the type parameters of the type, if any.
 void EnumerateTypeParameters(ICorDebugType *pType, std::vector<ToRelease<ICorDebugType>> &trTypeParams);
 
-// Note, this is a heavy function, since it is forced to search for the type in all modules to detect the proper CorElementType
-// and the proper "metadata" type name. It provides a result equivalent to a ParseElementType() call with the `addElementTypeName = false` parameter.
+// Note, this is a heavy function, since it is forced to search for the type in all modules to detect the proper
+// CorElementType and the proper "metadata" type name. It provides a result equivalent to a ParseElementType() call with
+// the `addElementTypeName = false` parameter.
 SigElementType GetSigElementTypeByDisplayTypeName(ICorDebugThread *pThread, const std::string &displayTypeName,
                                                   const PDB::ImportsAndAliases &pdbImports);
 
@@ -53,9 +56,11 @@ HRESULT FindTypeModule(std::vector<std::string> &identifiers, ICorDebugThread *p
 HRESULT FindFunctionInModule(ICorDebugThread *pThread, const std::string &moduleFileName, const WSTRING &typeName,
                              const WSTRING &methodName, ICorDebugFunction **ppFunction);
 
-// Get the fully-qualified "display" type name of the real (user) code, resolving async state-machine types back to their kickoff method.
+// Get the fully-qualified "display" type name of the real (user) code, resolving async state-machine types back to
+// their kickoff method.
 HRESULT GetFQDisplayRealCodeTypeName(ICorDebugFrame *pFrame, std::string &displayTypeName);
-// Get the fully-qualified "display" method name of the real (user) code, resolving async state-machine methods back to their kickoff method.
+// Get the fully-qualified "display" method name of the real (user) code, resolving async state-machine methods back to
+// their kickoff method.
 HRESULT GetFQDisplayRealCodeMethodName(ICorDebugModule *pModule, mdMethodDef methodToken, std::string &displayName);
 
 } // namespace dncdbg::EvalMetadataHelpers

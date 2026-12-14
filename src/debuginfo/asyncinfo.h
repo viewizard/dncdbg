@@ -22,8 +22,10 @@ namespace dncdbg::AsyncInfo
 bool IsMethodHaveAwait(CORDB_ADDRESS modAddress, mdMethodDef methodToken);
 
 // Find an await block after the IL offset in a particular async method and return the await info, if present.
-// For async stepping, we need await info from the PDB to set up breakpoints in the proper places (yield and resume offsets).
-bool FindNextAwaitInfo(CORDB_ADDRESS modAddress, mdMethodDef methodToken, uint32_t ipOffset, PDB::AsyncAwaitInfoBlock &awaitInfo);
+// For async stepping, we need await info from the PDB to set up breakpoints in the proper places (yield and resume
+// offsets).
+bool FindNextAwaitInfo(CORDB_ADDRESS modAddress, mdMethodDef methodToken, uint32_t ipOffset,
+                       PDB::AsyncAwaitInfoBlock &awaitInfo);
 
 // Find the last IL offset for user code in an async method, if present.
 // For step-in and step-over, we must detect the last user code line in order to "emulate"

@@ -640,19 +640,18 @@ TEST_F(DiagnosticIpcUnixTest, ReadAllAssemblesDataArrivingInPieces)
 
     // The peer sends the data in small pieces, so the reader sees several partial reads.
     const std::string payload = MakePayload(300);
-    auto writer = std::async(std::launch::async,
-                             [fd = peer.Get(), &payload]
-                             {
-                                 for (size_t offset = 0; offset < payload.size(); offset += 100)
-                                 {
-                                     std::this_thread::sleep_for(std::chrono::milliseconds{20});
-                                     if (!WriteBytes(fd, std::string_view(payload).substr(offset, 100)))
-                                     {
-                                         return false;
-                                     }
-                                 }
-                                 return true;
-                             });
+    auto writer = std::async(std::launch::async, [fd = peer.Get(), &payload]
+    {
+        for (size_t offset = 0; offset < payload.size(); offset += 100)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds{20});
+            if (!WriteBytes(fd, std::string_view(payload).substr(offset, 100)))
+            {
+                return false;
+            }
+        }
+        return true;
+    });
 
     std::vector<uint8_t> received(payload.size());
     EXPECT_EQ(ipc::IpcStreamReadAll(handle, received.data(), received.size()), S_OK);
@@ -674,11 +673,10 @@ TEST_F(DiagnosticIpcUnixTest, WriteAllDeliversLargePayloadWhilePeerReads)
     ASSERT_GE(peer.Get(), 0);
 
     const std::string payload = MakePayload(largePayloadSize);
-    auto reader = std::async(std::launch::async,
-                             [fd = peer.Get(), size = payload.size()]
-                             {
-                                 return ReadBytes(fd, size);
-                             });
+    auto reader = std::async(std::launch::async, [fd = peer.Get(), size = payload.size()]
+    {
+        return ReadBytes(fd, size);
+    });
 
     EXPECT_EQ(ipc::IpcStreamWriteAll(handle, reinterpret_cast<const uint8_t *>(payload.data()), payload.size()), S_OK);
     const std::string received = reader.get();

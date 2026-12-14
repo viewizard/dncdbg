@@ -185,8 +185,8 @@ HRESULT SkipElementType(std::vector<int> &work, PCCOR_SIGNATURE &pSig, PCCOR_SIG
 // last), and the array shape data in the signature appears right after the
 // wrapped type (innermost shape first), so reverse iteration matches the
 // signature layout.
-HRESULT ApplyTypeWrappers(const std::vector<CorElementType> &wrappers, PCCOR_SIGNATURE &pSig,
-                          PCCOR_SIGNATURE pSigEnd, std::string &name)
+HRESULT ApplyTypeWrappers(const std::vector<CorElementType> &wrappers, PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd,
+                          std::string &name)
 {
     HRESULT hr = S_OK;
 
@@ -230,8 +230,8 @@ HRESULT ApplyTypeWrappers(const std::vector<CorElementType> &wrappers, PCCOR_SIG
 // all its generic arguments are resolved, and the resulting string is handed over to the
 // enclosing frame as one of its generic arguments (or returned as the final result for the
 // outermost/root type).
-HRESULT ParseGenTypeDisplayName(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSig,
-                                PCCOR_SIGNATURE pSigEnd, std::string &displayName)
+HRESULT ParseGenTypeDisplayName(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd,
+                                std::string &displayName)
 {
     HRESULT hr = S_OK;
     displayName.clear();
@@ -355,8 +355,7 @@ HRESULT ParseGenTypeDisplayName(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSi
                 {
                     CorElementType innerElemType = ELEMENT_TYPE_MAX;
                     IfFailRet(CorSigUncompressElementType_EndPtr(pSig, pSigEnd, innerElemType));
-                    if (innerElemType != ELEMENT_TYPE_CLASS &&
-                        innerElemType != ELEMENT_TYPE_VALUETYPE)
+                    if (innerElemType != ELEMENT_TYPE_CLASS && innerElemType != ELEMENT_TYPE_VALUETYPE)
                     {
                         return E_NOTIMPL;
                     }
@@ -424,8 +423,8 @@ HRESULT ParseGenTypeDisplayName(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSi
 
 // Replace a VAR/MVAR reference in `methodArg` with the corresponding entry of
 // `genericParameters` (indexed by the parameter number).
-HRESULT ApplyGenericParameters(const std::vector<SigElementType> &genericParameters,
-                               CorElementType genericElemType, SigElementType &methodArg)
+HRESULT ApplyGenericParameters(const std::vector<SigElementType> &genericParameters, CorElementType genericElemType,
+                               SigElementType &methodArg)
 {
     if (methodArg.genericElemType != genericElemType)
     {
@@ -454,22 +453,38 @@ bool SigElementType::isAlias(const CorElementType elemType1, const CorElementTyp
     // case values compile to a jump table.
     switch (elemType1)
     {
-        case ELEMENT_TYPE_BOOLEAN: return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Boolean";
-        case ELEMENT_TYPE_CHAR:    return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Char";
-        case ELEMENT_TYPE_I1:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.SByte";
-        case ELEMENT_TYPE_U1:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Byte";
-        case ELEMENT_TYPE_R8:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Double";
-        case ELEMENT_TYPE_R4:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Single";
-        case ELEMENT_TYPE_I4:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Int32";
-        case ELEMENT_TYPE_U4:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.UInt32";
-        case ELEMENT_TYPE_I8:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Int64";
-        case ELEMENT_TYPE_U8:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.UInt64";
-        case ELEMENT_TYPE_OBJECT:  return elemType2 == ELEMENT_TYPE_CLASS && name2 == "System.Object";
-        case ELEMENT_TYPE_I2:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Int16";
-        case ELEMENT_TYPE_U2:      return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.UInt16";
-        case ELEMENT_TYPE_STRING:  return elemType2 == ELEMENT_TYPE_CLASS && name2 == "System.String";
-        case ELEMENT_TYPE_I:       return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.IntPtr";
-        case ELEMENT_TYPE_U:       return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.UIntPtr";
+        case ELEMENT_TYPE_BOOLEAN:
+            return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Boolean";
+        case ELEMENT_TYPE_CHAR:
+            return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Char";
+        case ELEMENT_TYPE_I1:
+            return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.SByte";
+        case ELEMENT_TYPE_U1:
+            return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Byte";
+        case ELEMENT_TYPE_R8:
+            return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Double";
+        case ELEMENT_TYPE_R4:
+            return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Single";
+        case ELEMENT_TYPE_I4:
+            return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Int32";
+        case ELEMENT_TYPE_U4:
+            return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.UInt32";
+        case ELEMENT_TYPE_I8:
+            return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Int64";
+        case ELEMENT_TYPE_U8:
+            return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.UInt64";
+        case ELEMENT_TYPE_OBJECT:
+            return elemType2 == ELEMENT_TYPE_CLASS && name2 == "System.Object";
+        case ELEMENT_TYPE_I2:
+            return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.Int16";
+        case ELEMENT_TYPE_U2:
+            return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.UInt16";
+        case ELEMENT_TYPE_STRING:
+            return elemType2 == ELEMENT_TYPE_CLASS && name2 == "System.String";
+        case ELEMENT_TYPE_I:
+            return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.IntPtr";
+        case ELEMENT_TYPE_U:
+            return elemType2 == ELEMENT_TYPE_VALUETYPE && name2 == "System.UIntPtr";
         default:
             return false;
     }
@@ -477,7 +492,8 @@ bool SigElementType::isAlias(const CorElementType elemType1, const CorElementTyp
 
 bool SigElementType::areEqual(const SigElementType &arg) const
 {
-    return (elemType == arg.elemType && metadataTypeName == arg.metadataTypeName &&
+    return (elemType == arg.elemType &&
+            metadataTypeName == arg.metadataTypeName &&
             // in case of generic type, must be applied to real type first
             genericElemType == ELEMENT_TYPE_END && arg.genericElemType == ELEMENT_TYPE_END) ||
            isAlias(elemType, arg.elemType, arg.metadataTypeName) ||
@@ -531,9 +547,8 @@ bool SigElementType::areEqual(const SigElementType &arg) const
 // LoBounds ::= 29-bit-encoded-integer
 // Number ::= 29-bit-encoded-integer
 
-HRESULT ParseElementType(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd,
-                         DWORD flags, SigElementType &sigElementType, std::vector<std::string> *args,
-                         bool addElementTypeName)
+HRESULT ParseElementType(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd, DWORD flags,
+                         SigElementType &sigElementType, std::vector<std::string> *args, bool addElementTypeName)
 {
     HRESULT hr = S_OK;
 
@@ -643,8 +658,7 @@ HRESULT ParseElementType(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSig, PCCO
             {
                 CorElementType innerElemType = ELEMENT_TYPE_MAX;
                 IfFailRet(CorSigUncompressElementType_EndPtr(pSig, pSigEnd, innerElemType));
-                if (innerElemType != ELEMENT_TYPE_CLASS &&
-                    innerElemType != ELEMENT_TYPE_VALUETYPE)
+                if (innerElemType != ELEMENT_TYPE_CLASS && innerElemType != ELEMENT_TYPE_VALUETYPE)
                 {
                     return E_NOTIMPL;
                 }
@@ -685,7 +699,7 @@ HRESULT ParseElementType(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSig, PCCO
 
             // TODO
             case ELEMENT_TYPE_TYPEDBYREF:
-            case ELEMENT_TYPE_PTR:   // int* ptr (unsafe code only)
+            case ELEMENT_TYPE_PTR: // int* ptr (unsafe code only)
                 return E_NOTIMPL;
 
             default:
@@ -761,14 +775,14 @@ HRESULT ParseMethodSig(IMetaDataImport *pMDImport, mdMethodDef methodDef, PCCOR_
         // If GetParamForMethodIndex fails, default to flags = 0 (plain 'ref').
         mdParamDef paramDef = mdParamDefNil;
         DWORD flags = 0;
-        if (SUCCEEDED(pMDImport->GetParamForMethodIndex(methodDef, i + 1, &paramDef)) &&
-            paramDef != mdParamDefNil)
+        if (SUCCEEDED(pMDImport->GetParamForMethodIndex(methodDef, i + 1, &paramDef)) && paramDef != mdParamDefNil)
         {
             // Ignore GetParamProps failure — flags will remain 0.
-            pMDImport->GetParamProps(paramDef, nullptr, nullptr, nullptr, 0, nullptr,
-                                     &flags, nullptr, nullptr, nullptr);
+            pMDImport->GetParamProps(paramDef, nullptr, nullptr, nullptr, 0, nullptr, &flags, nullptr, nullptr,
+                                     nullptr);
         }
-        IfFailRet(ParseElementType(pMDImport, pSig, pSigEnd, flags, argElementTypes.at(i), nullptr, addElementTypeName));
+        IfFailRet(
+            ParseElementType(pMDImport, pSig, pSigEnd, flags, argElementTypes.at(i), nullptr, addElementTypeName));
     }
 
     return S_OK;
@@ -842,7 +856,8 @@ HRESULT ApplyGenericTypeParameters(const std::vector<SigElementType> &genericTyp
     return ApplyGenericParameters(genericTypeParameters, ELEMENT_TYPE_VAR, methodArg);
 }
 
-HRESULT ApplyGenericMethodParameters(const std::vector<SigElementType> &genericMethodParameters, SigElementType &methodArg)
+HRESULT ApplyGenericMethodParameters(const std::vector<SigElementType> &genericMethodParameters,
+                                     SigElementType &methodArg)
 {
     return ApplyGenericParameters(genericMethodParameters, ELEMENT_TYPE_MVAR, methodArg);
 }

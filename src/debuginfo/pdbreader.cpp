@@ -6,13 +6,13 @@
 #include "debuginfo/sourcefilemap.h"
 #include "utils/filesystem.h"
 #include "utils/utftoupper.h"
-#include <dnmd.h>
-#define MINIZ_NO_ARCHIVE_APIS
-#include <miniz/miniz.h>
-#include <json/json.hpp>
 #include <array>
 #include <cstring>
+#include <dnmd.h>
+#include <json/json.hpp>
 #include <limits>
+#define MINIZ_NO_ARCHIVE_APIS
+#include <miniz/miniz.h>
 #include <string_view>
 
 namespace dncdbg::PDBReader
@@ -26,8 +26,7 @@ struct MDCursorHash
 {
     size_t operator()(const mdcursor_t &c) const noexcept
     {
-        return std::hash<intptr_t>{}(c._reserved1) ^
-            (std::hash<intptr_t>{}(c._reserved2) << 1U);
+        return std::hash<intptr_t>{}(c._reserved1) ^ (std::hash<intptr_t>{}(c._reserved2) << 1U);
     }
 };
 
@@ -43,26 +42,38 @@ struct MDCursorEqual
 // https://github.com/dotnet/roslyn/blob/afd10305a37c0ffb2cfb2c2d8446154c68cfa87a/src/Dependencies/CodeAnalysis.Debugging/PortableCustomDebugInfoKinds.cs#L14
 // {6DA9A61E-F8C7-4874-BE62-68BC5630DF71}
 constexpr std::array<uint8_t, 16> guidStateMachineHoistedLocalScopes{
-    0x1e, 0xa6, 0xa9, 0x6d,                        // Data1 (0x6DA9A61E)
-    0xc7, 0xf8,                                    // Data2 (0xF8C7)
-    0x74, 0x48,                                    // Data3 (0x4874)
-    0xbe, 0x62, 0x68, 0xbc, 0x56, 0x30, 0xdf, 0x71 // Data4 (BE62-68BC5630DF71)
+    0x1e, 0xa6, 0xa9,
+    0x6d, // Data1 (0x6DA9A61E)
+    0xc7,
+    0xf8, // Data2 (0xF8C7)
+    0x74,
+    0x48, // Data3 (0x4874)
+    0xbe, 0x62, 0x68, 0xbc, 0x56, 0x30, 0xdf,
+    0x71 // Data4 (BE62-68BC5630DF71)
 };
 // {54FD2AC5-E925-401A-9C2A-F94F171072F8}
 constexpr std::array<uint8_t, 16> guidAsyncMethodSteppingInformation{
-    0xc5, 0x2a, 0xfd, 0x54,                        // Data1 (0x54FD2AC5)
-    0x25, 0xe9,                                    // Data2 (0xE925)
-    0x1a, 0x40,                                    // Data3 (0x401A)
-    0x9c, 0x2a, 0xf9, 0x4f, 0x17, 0x10, 0x72, 0xf8 // Data4 (9C2A-F94F171072F8)
+    0xc5, 0x2a, 0xfd,
+    0x54, // Data1 (0x54FD2AC5)
+    0x25,
+    0xe9, // Data2 (0xE925)
+    0x1a,
+    0x40, // Data3 (0x401A)
+    0x9c, 0x2a, 0xf9, 0x4f, 0x17, 0x10, 0x72,
+    0xf8 // Data4 (9C2A-F94F171072F8)
 };
 
 // https://github.com/dotnet/roslyn/blob/ca7d6c1a040cda9fecd1ffe3720fb971251ace67/src/Dependencies/CodeAnalysis.Debugging/PortableCustomDebugInfoKinds.cs#L22
 // {0E8A571B-6926-466E-B4AD-8AB04611F5FE}
 constexpr std::array<uint8_t, 16> guidEmbeddedSource{
-    0x1b, 0x57, 0x8a, 0x0e,                        // Data1 (0x0E8A571B)
-    0x26, 0x69,                                    // Data2 (0x6926)
-    0x6e, 0x46,                                    // Data3 (0x466E)
-    0xb4, 0xad, 0x8a, 0xb0, 0x46, 0x11, 0xf5, 0xfe // Data4 (B4AD-8AB04611F5FE)
+    0x1b, 0x57, 0x8a,
+    0x0e, // Data1 (0x0E8A571B)
+    0x26,
+    0x69, // Data2 (0x6926)
+    0x6e,
+    0x46, // Data3 (0x466E)
+    0xb4, 0xad, 0x8a, 0xb0, 0x46, 0x11, 0xf5,
+    0xfe // Data4 (B4AD-8AB04611F5FE)
 };
 
 // https://github.com/dotnet/runtime/blob/main/docs/design/specs/PortablePdb-Metadata.md#document-table-0x30
@@ -71,25 +82,37 @@ constexpr std::array<uint8_t, 16> guidEmbeddedSource{
 // | ff1816ec-aa5e-4d10-87f7-6f4963833460 | SHA-1 hash           |
 // | 8829d00f-11b8-4213-878b-770e8597ac16 | SHA-256 hash         |
 constexpr std::array<uint8_t, 16> guidSHA1{
-    0xec, 0x16, 0x18, 0xff,                        // Data1 (0xFF1816EC)
-    0x5e, 0xaa,                                    // Data2 (0xAA5E)
-    0x10, 0x4d,                                    // Data3 (0x4D10)
-    0x87, 0xf7, 0x6f, 0x49, 0x63, 0x83, 0x34, 0x60 // Data4 (87F7-6F4963833460)
+    0xec, 0x16, 0x18,
+    0xff, // Data1 (0xFF1816EC)
+    0x5e,
+    0xaa, // Data2 (0xAA5E)
+    0x10,
+    0x4d, // Data3 (0x4D10)
+    0x87, 0xf7, 0x6f, 0x49, 0x63, 0x83, 0x34,
+    0x60 // Data4 (87F7-6F4963833460)
 };
 constexpr std::array<uint8_t, 16> guidSHA256{
-    0x0f, 0xd0, 0x29, 0x88,                        // Data1 (0x8829D00F)
-    0xb8, 0x11,                                    // Data2 (0x11B8)
-    0x13, 0x42,                                    // Data3 (0x4213)
-    0x87, 0x8b, 0x77, 0x0e, 0x85, 0x97, 0xac, 0x16 // Data4 (878B-770E8597AC16)
+    0x0f, 0xd0, 0x29,
+    0x88, // Data1 (0x8829D00F)
+    0xb8,
+    0x11, // Data2 (0x11B8)
+    0x13,
+    0x42, // Data3 (0x4213)
+    0x87, 0x8b, 0x77, 0x0e, 0x85, 0x97, 0xac,
+    0x16 // Data4 (878B-770E8597AC16)
 };
 
 // https://github.com/dotnet/roslyn/blob/c370e641f52fba0168c19b372d220809f37eec8f/src/Dependencies/CodeAnalysis.Debugging/PortableCustomDebugInfoKinds.cs#L21
 // {CC110556-A091-4D38-9FEC-25AB9A351A6A}
 constexpr std::array<uint8_t, 16> guidSourceLink{
-    0x56, 0x05, 0x11, 0xcc,                        // Data1 (0xCC110556)
-    0x91, 0xa0,                                    // Data2 (0xA091)
-    0x38, 0x4d,                                    // Data3 (0x4D38)
-    0x9f, 0xec, 0x25, 0xab, 0x9a, 0x35, 0x1a, 0x6a // Data4 (9FEC-25AB9A351A6A)
+    0x56, 0x05, 0x11,
+    0xcc, // Data1 (0xCC110556)
+    0x91,
+    0xa0, // Data2 (0xA091)
+    0x38,
+    0x4d, // Data3 (0x4D38)
+    0x9f, 0xec, 0x25, 0xab, 0x9a, 0x35, 0x1a,
+    0x6a // Data4 (9FEC-25AB9A351A6A)
 };
 
 // Constants for parsing StateMachineHoistedLocalScopes blob
@@ -100,11 +123,11 @@ constexpr uint32_t bitShift16 = 16;
 constexpr uint32_t bitShift24 = 24;
 
 // Constants for compressed integer parsing (ECMA-335 II.23.2 Blobs and sigs)
-constexpr uint8_t compressedIntOneByteMask = 0x80;      // Top bit unset: 1-byte encoding
-constexpr uint8_t compressedIntTwoBytePattern = 0x80;   // Top 2 bits: 10 = 2-byte encoding
-constexpr uint8_t compressedIntFourBytePattern = 0xC0;  // Top 3 bits: 110 = 4-byte encoding
-constexpr uint8_t compressedIntTwoByteMask = 0xC0;      // Mask for checking 2-byte pattern
-constexpr uint8_t compressedIntFourByteMask = 0xE0;     // Mask for checking 4-byte pattern
+constexpr uint8_t compressedIntOneByteMask = 0x80;     // Top bit unset: 1-byte encoding
+constexpr uint8_t compressedIntTwoBytePattern = 0x80;  // Top 2 bits: 10 = 2-byte encoding
+constexpr uint8_t compressedIntFourBytePattern = 0xC0; // Top 3 bits: 110 = 4-byte encoding
+constexpr uint8_t compressedIntTwoByteMask = 0xC0;     // Mask for checking 2-byte pattern
+constexpr uint8_t compressedIntFourByteMask = 0xE0;    // Mask for checking 4-byte pattern
 
 // Read little-endian uint32 from blob at given offset
 uint32_t ReadLittleEndianUInt32(const uint8_t *blob, uint32_t offset)
@@ -150,7 +173,8 @@ uint32_t SkipCompressedInteger(const uint8_t *blob, uint32_t offset)
 
 // Decompress a raw deflate (no zlib header/footer) buffer into outBuffer.
 // Returns true on success.
-bool InflateDeflateBuffer(const uint8_t *compressedData, uint32_t compressedSize, std::string &outBuffer, uint32_t uncompressedSize)
+bool InflateDeflateBuffer(const uint8_t *compressedData, uint32_t compressedSize, std::string &outBuffer,
+                          uint32_t uncompressedSize)
 {
     if (uncompressedSize == 0)
     {
@@ -312,7 +336,8 @@ HRESULT GetSourceFile(mdhandle_t pdbHandle, uint32_t sourceFileIndex, std::strin
             uint8_t const *hashBlob = nullptr;
             uint32_t hashBlobLen = 0;
             if (md_get_column_value_as_blob(docCursor, mdtDocument_Hash, &hashBlob, &hashBlobLen) &&
-                hashBlob != nullptr && hashBlobLen > 0)
+                hashBlob != nullptr &&
+                hashBlobLen > 0)
             {
                 static constexpr std::array<char, 16> hexChars{'0', '1', '2', '3', '4', '5', '6', '7',
                                                                '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'};
@@ -321,10 +346,12 @@ HRESULT GetSourceFile(mdhandle_t pdbHandle, uint32_t sourceFileIndex, std::strin
                 checksum.reserve(static_cast<size_t>(hashBlobLen) * 2);
                 for (uint32_t b = 0; b < hashBlobLen; ++b)
                 {
-                    // NOLINTBEGIN(cppcoreguidelines-pro-bounds-constant-array-index, cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+                    // NOLINTBEGIN(cppcoreguidelines-pro-bounds-constant-array-index)
+                    // NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
                     checksum.push_back(hexChars[static_cast<size_t>(hashBlob[b] >> highNibbleShift)]);
                     checksum.push_back(hexChars[static_cast<size_t>(hashBlob[b] & lowNibbleMask)]);
-                    // NOLINTEND(cppcoreguidelines-pro-bounds-constant-array-index, cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+                    // NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+                    // NOLINTEND(cppcoreguidelines-pro-bounds-constant-array-index)
                 }
                 algorithm = std::move(hashAlgo);
             }
@@ -489,7 +516,8 @@ HRESULT GetMethodsRanges(mdhandle_t pdbHandle, const std::unordered_set<mdMethod
 
         // First, query the required buffer size
         size_t bufferLen = 0;
-        md_blob_parse_result_t result = md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, nullptr, &bufferLen);
+        md_blob_parse_result_t result =
+            md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, nullptr, &bufferLen);
         if (result != mdbpr_InsufficientBuffer || bufferLen == 0)
         {
             md_cursor_move(&mdiCursor, 1);
@@ -531,7 +559,8 @@ HRESULT GetMethodsRanges(mdhandle_t pdbHandle, const std::unordered_set<mdMethod
 
             if (record.kind == md_sequence_points_t::record_t::mdsp_DocumentRecord)
             {
-                if (!md_cursor_to_token(record.document.document, &docToken)) // NOLINT(cppcoreguidelines-pro-type-union-access)
+                // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
+                if (!md_cursor_to_token(record.document.document, &docToken))
                 {
                     continue;
                 }
@@ -545,20 +574,25 @@ HRESULT GetMethodsRanges(mdhandle_t pdbHandle, const std::unordered_set<mdMethod
                 if (!foundFirst)
                 {
                     // First sequence point - set start position
-                    startLine = static_cast<int32_t>(record.sequence_point.rolling_start_line); // NOLINT(cppcoreguidelines-pro-type-union-access)
-                    startColumn = static_cast<int32_t>(record.sequence_point.rolling_start_column); // NOLINT(cppcoreguidelines-pro-type-union-access)
+                    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
+                    startLine = static_cast<int32_t>(record.sequence_point.rolling_start_line);
+                    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
+                    startColumn = static_cast<int32_t>(record.sequence_point.rolling_start_column);
                     foundFirst = true;
                 }
                 // Update end position with each sequence point
-                endLine = static_cast<int32_t>(record.sequence_point.rolling_start_line + // NOLINT(cppcoreguidelines-pro-type-union-access)
-                                               static_cast<int64_t>(record.sequence_point.delta_lines)); // NOLINT(cppcoreguidelines-pro-type-union-access)
-                endColumn = static_cast<int32_t>(record.sequence_point.rolling_start_column + // NOLINT(cppcoreguidelines-pro-type-union-access)
-                                                 record.sequence_point.delta_columns); // NOLINT(cppcoreguidelines-pro-type-union-access)
+                // NOLINTBEGIN(cppcoreguidelines-pro-type-union-access)
+                endLine = static_cast<int32_t>(record.sequence_point.rolling_start_line +
+                                               static_cast<int64_t>(record.sequence_point.delta_lines));
+                endColumn = static_cast<int32_t>(record.sequence_point.rolling_start_column +
+                                                 record.sequence_point.delta_columns);
+                // NOLINTEND(cppcoreguidelines-pro-type-union-access)
 
                 if (isCtor)
                 {
                     // Add sequence point range to the source's collection
-                    srcMethodRanges[docIndex].emplace_back(methodToken, startLine, endLine, startColumn, endColumn, isCtor);
+                    srcMethodRanges[docIndex].emplace_back(methodToken, startLine, endLine, startColumn, endColumn,
+                                                           isCtor);
                     foundFirst = false;
                 }
             }
@@ -680,8 +714,8 @@ HRESULT GetLocalConstants(mdhandle_t pdbHandle, mdMethodDef methodToken, uint32_
     return S_OK;
 }
 
-HRESULT GetLocalVariableName(mdhandle_t pdbHandle, mdMethodDef methodToken, uint32_t ilOffset,
-                             uint32_t localVarIndex, WSTRING &localVarName)
+HRESULT GetLocalVariableName(mdhandle_t pdbHandle, mdMethodDef methodToken, uint32_t ilOffset, uint32_t localVarIndex,
+                             WSTRING &localVarName)
 {
     localVarName.clear();
 
@@ -749,8 +783,7 @@ HRESULT GetLocalVariableName(mdhandle_t pdbHandle, mdMethodDef methodToken, uint
         {
             // Check local variable index
             uint32_t index = 0;
-            if (!md_get_column_value_as_constant(varCursor, mdtLocalVariable_Index, &index) ||
-                index != localVarIndex)
+            if (!md_get_column_value_as_constant(varCursor, mdtLocalVariable_Index, &index) || index != localVarIndex)
             {
                 md_cursor_move(&varCursor, 1);
                 continue;
@@ -767,8 +800,7 @@ HRESULT GetLocalVariableName(mdhandle_t pdbHandle, mdMethodDef methodToken, uint
 
             // Get the variable name
             char const *namePtr = nullptr;
-            if (!md_get_column_value_as_utf8(varCursor, mdtLocalVariable_Name, &namePtr) ||
-                namePtr == nullptr)
+            if (!md_get_column_value_as_utf8(varCursor, mdtLocalVariable_Name, &namePtr) || namePtr == nullptr)
             {
                 return E_FAIL;
             }
@@ -829,9 +861,9 @@ bool IsHoistedLocalInScope(mdhandle_t pdbHandle, mdMethodDef methodToken, uint32
             break;
         }
 
-        // Parse the hoisted locals blob: a sequence of (uint32 startOffset, uint32 length) pairs without a count prefix.
-        // Only the pair addressed by hoistedLocalIndex is read. The byte offset is computed in 64 bits so that it
-        // cannot wrap, and it is narrowed to uint32 only after the bounds check.
+        // Parse the hoisted locals blob: a sequence of (uint32 startOffset, uint32 length) pairs without a count
+        // prefix. Only the pair addressed by hoistedLocalIndex is read. The byte offset is computed in 64 bits so that
+        // it cannot wrap, and it is narrowed to uint32 only after the bounds check.
         const uint64_t entryOffset = static_cast<uint64_t>(hoistedLocalIndex) * hoistedLocalEntrySize;
         if (entryOffset + hoistedLocalEntrySize > hlBlobSize)
         {
@@ -1094,7 +1126,8 @@ HRESULT GetSequencePointByILOffset(mdhandle_t pdbHandle, mdMethodDef methodToken
 
         if (record.kind == md_sequence_points_t::record_t::mdsp_DocumentRecord)
         {
-            if (!md_cursor_to_token(record.document.document, &docToken)) // NOLINT(cppcoreguidelines-pro-type-union-access)
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
+            if (!md_cursor_to_token(record.document.document, &docToken))
             {
                 continue;
             }
@@ -1108,19 +1141,22 @@ HRESULT GetSequencePointByILOffset(mdhandle_t pdbHandle, mdMethodDef methodToken
             continue;
         }
 
-        const uint32_t recordIlOffset = record.sequence_point.rolling_il_offset; // NOLINT(cppcoreguidelines-pro-type-union-access)
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
+        const uint32_t recordIlOffset = record.sequence_point.rolling_il_offset;
 
         if (recordIlOffset > ilOffset)
         {
             break;
         }
 
-        sequencePoint.startLine = static_cast<int32_t>(record.sequence_point.rolling_start_line); // NOLINT(cppcoreguidelines-pro-type-union-access)
-        sequencePoint.startColumn = static_cast<int32_t>(record.sequence_point.rolling_start_column); // NOLINT(cppcoreguidelines-pro-type-union-access)
-        sequencePoint.endLine = static_cast<int32_t>(record.sequence_point.rolling_start_line + // NOLINT(cppcoreguidelines-pro-type-union-access)
-                                                     static_cast<int64_t>(record.sequence_point.delta_lines)); // NOLINT(cppcoreguidelines-pro-type-union-access)
-        sequencePoint.endColumn = static_cast<int32_t>(record.sequence_point.rolling_start_column + // NOLINT(cppcoreguidelines-pro-type-union-access)
-                                                       record.sequence_point.delta_columns); // NOLINT(cppcoreguidelines-pro-type-union-access)
+        // NOLINTBEGIN(cppcoreguidelines-pro-type-union-access)
+        sequencePoint.startLine = static_cast<int32_t>(record.sequence_point.rolling_start_line);
+        sequencePoint.startColumn = static_cast<int32_t>(record.sequence_point.rolling_start_column);
+        sequencePoint.endLine = static_cast<int32_t>(record.sequence_point.rolling_start_line +
+                                                     static_cast<int64_t>(record.sequence_point.delta_lines));
+        sequencePoint.endColumn =
+            static_cast<int32_t>(record.sequence_point.rolling_start_column + record.sequence_point.delta_columns);
+        // NOLINTEND(cppcoreguidelines-pro-type-union-access)
         sequencePoint.ilOffset = recordIlOffset;
         sequencePoint.sourceFileIndex = docIndex;
         found = true;
@@ -1129,7 +1165,8 @@ HRESULT GetSequencePointByILOffset(mdhandle_t pdbHandle, mdMethodDef methodToken
     return found ? S_OK : E_FAIL;
 }
 
-HRESULT GetNextUserCodeILOffset(mdhandle_t pdbHandle, mdMethodDef methodToken, uint32_t ilOffset, uint32_t &ilNextOffset)
+HRESULT GetNextUserCodeILOffset(mdhandle_t pdbHandle, mdMethodDef methodToken, uint32_t ilOffset,
+                                uint32_t &ilNextOffset)
 {
     ilNextOffset = 0;
 
@@ -1196,7 +1233,8 @@ HRESULT GetNextUserCodeILOffset(mdhandle_t pdbHandle, mdMethodDef methodToken, u
             continue;
         }
 
-        const uint32_t recordIlOffset = record.sequence_point.rolling_il_offset; // NOLINT(cppcoreguidelines-pro-type-union-access)
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
+        const uint32_t recordIlOffset = record.sequence_point.rolling_il_offset;
 
         if (recordIlOffset >= ilOffset)
         {
@@ -1279,12 +1317,14 @@ HRESULT GetStepRangeFromILOffset(mdhandle_t pdbHandle, mdMethodDef methodToken, 
             continue;
         }
 
-        const uint32_t recordIlOffset = record.sequence_point.rolling_il_offset; // NOLINT(cppcoreguidelines-pro-type-union-access)
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
+        const uint32_t recordIlOffset = record.sequence_point.rolling_il_offset;
 
         if (recordIlOffset <= ilOffset)
         {
             ilStartOffset = recordIlOffset;
-            // If returning [recordIlOffset, recordIlOffset] (last sequence point in method), caller should calculate end offset by IL code size
+            // If returning [recordIlOffset, recordIlOffset] (last sequence point in method), caller should calculate
+            // end offset by IL code size
             ilEndOffset = recordIlOffset;
             found = true;
             continue;
@@ -1299,9 +1339,10 @@ HRESULT GetStepRangeFromILOffset(mdhandle_t pdbHandle, mdMethodDef methodToken, 
     return found ? S_OK : E_FAIL;
 }
 
-HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> &methodTokens, mdMethodDef nestedMethodToken,
-                           uint32_t sourceFileIndex, int32_t sourceLine, int32_t sourceColumn,
-                           std::vector<PDB::ResolvedBreakpoint> &resolvedBreakpoints, SequencePointsBuffer &seqPointsBuffer)
+HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> &methodTokens,
+                           mdMethodDef nestedMethodToken, uint32_t sourceFileIndex, int32_t sourceLine,
+                           int32_t sourceColumn, std::vector<PDB::ResolvedBreakpoint> &resolvedBreakpoints,
+                           SequencePointsBuffer &seqPointsBuffer)
 {
     resolvedBreakpoints.clear();
 
@@ -1327,7 +1368,8 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
         Last
     };
 
-    const auto SequencePointForSourceLine = [&](Position reqPos, mdMethodDef methodToken, PDB::SequencePoint &nearestSP) -> HRESULT
+    const auto SequencePointForSourceLine = [&](Position reqPos, mdMethodDef methodToken,
+                                                PDB::SequencePoint &nearestSP) -> HRESULT
     {
         mdcursor_t mdiCursor = mdiBaseCursor;
 
@@ -1358,7 +1400,8 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
 
         // First, query the required buffer size
         size_t bufferLen = 0;
-        md_blob_parse_result_t result = md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, nullptr, &bufferLen);
+        md_blob_parse_result_t result =
+            md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, nullptr, &bufferLen);
         if (result != mdbpr_InsufficientBuffer || bufferLen == 0)
         {
             return E_FAIL;
@@ -1387,15 +1430,16 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
         //    void MethodName() {}; type FieldName2 = new Type(); ...  <-- sourceLine
         // 2. type FieldName1 = new Type(); void MethodName() {}; ...  <-- sourceLine
         //    type FieldName2 = new Type();
-        // In the first case, we need to set up a breakpoint in nestedMethodToken's method (MethodName in examples above),
-        // in the second case - ignore it.
+        // In the first case, we need to set up a breakpoint in nestedMethodToken's method (MethodName in examples
+        // above), in the second case - ignore it.
 
         // In case nestedMethodToken + sourceLine is in a normal method, we could have cases:
         // 1. ... line without code ...                                <-- sourceLine
         //    void MethodName { ...
         // 2. ... line with code ... void MethodName { ...             <-- sourceLine
-        // We need to check if nestedMethodToken's method code is closer to sourceLine than code from methodToken's method.
-        // If sourceLine is closer to nestedMethodToken's method code - set up a breakpoint in nestedMethodToken's method.
+        // We need to check if nestedMethodToken's method code is closer to sourceLine than code from methodToken's
+        // method. If sourceLine is closer to nestedMethodToken's method code - set up a breakpoint in
+        // nestedMethodToken's method.
 
         bool found = false;
 
@@ -1405,7 +1449,8 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
 
             if (record.kind == md_sequence_points_t::record_t::mdsp_DocumentRecord)
             {
-                if (!md_cursor_to_token(record.document.document, &docToken)) // NOLINT(cppcoreguidelines-pro-type-union-access)
+                // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
+                if (!md_cursor_to_token(record.document.document, &docToken))
                 {
                     continue;
                 }
@@ -1419,12 +1464,14 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
                 continue;
             }
 
-            const auto startLine = static_cast<int32_t>(record.sequence_point.rolling_start_line); // NOLINT(cppcoreguidelines-pro-type-union-access)
-            const auto startColumn = static_cast<int32_t>(record.sequence_point.rolling_start_column); // NOLINT(cppcoreguidelines-pro-type-union-access)
-            const auto endLine = static_cast<int32_t>(record.sequence_point.rolling_start_line + // NOLINT(cppcoreguidelines-pro-type-union-access)
-                                                      static_cast<int64_t>(record.sequence_point.delta_lines)); // NOLINT(cppcoreguidelines-pro-type-union-access)
-            const auto endColumn = static_cast<int32_t>(record.sequence_point.rolling_start_column + // NOLINT(cppcoreguidelines-pro-type-union-access)
-                                                        record.sequence_point.delta_columns); // NOLINT(cppcoreguidelines-pro-type-union-access)
+            // NOLINTBEGIN(cppcoreguidelines-pro-type-union-access)
+            const auto startLine = static_cast<int32_t>(record.sequence_point.rolling_start_line);
+            const auto startColumn = static_cast<int32_t>(record.sequence_point.rolling_start_column);
+            const auto endLine = static_cast<int32_t>(record.sequence_point.rolling_start_line +
+                                                      static_cast<int64_t>(record.sequence_point.delta_lines));
+            const auto endColumn =
+                static_cast<int32_t>(record.sequence_point.rolling_start_column + record.sequence_point.delta_columns);
+            // NOLINTEND(cppcoreguidelines-pro-type-union-access)
 
             // Note, in case of constructors, we must care about source too, since we may have a situation when
             // a field/property has the same line in another source.
@@ -1460,7 +1507,8 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
             nearestSP.startColumn = startColumn;
             nearestSP.endLine = endLine;
             nearestSP.endColumn = endColumn;
-            nearestSP.ilOffset = record.sequence_point.rolling_il_offset; // NOLINT(cppcoreguidelines-pro-type-union-access)
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
+            nearestSP.ilOffset = record.sequence_point.rolling_il_offset;
             nearestSP.sourceFileIndex = docIndex;
         }
 
@@ -1475,13 +1523,15 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
             continue;
         }
 
-        // Note, we don't check whether currentSP was found or not, since we know for sure that sourceLine can be resolved in the method.
-        // Same idea for the nested SequencePoint below: if we have nestedMethodToken - it will be resolved for sure.
+        // Note, we don't check whether currentSP was found or not, since we know for sure that sourceLine can be
+        // resolved in the method. Same idea for the nested SequencePoint below: if we have nestedMethodToken - it will
+        // be resolved for sure.
 
         if (nestedMethodToken != 0 && nestedMethodToken != mdMethodDefNil)
         {
             // Check if nestedMethodToken is within range of currentSP. Example -
-            //     await Parallel.ForEachAsync(userHandlers, parallelOptions, async (uri, token) =>   <- breakpoint at this line
+            //     await Parallel.ForEachAsync(userHandlers, parallelOptions, async (uri, token) =>   <- breakpoint at
+            //     this line
             //     {
             //        await new HttpClient().GetAsync("https://google.com");
             //     });
@@ -1495,8 +1545,11 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
                 continue;
             }
             const bool nestedWithinOuter =
-                (nestedStartSP.startLine > currentSP.startLine || (nestedStartSP.startLine == currentSP.startLine && nestedStartSP.startColumn > currentSP.startColumn)) &&
-                (nestedEndSP.endLine < currentSP.endLine || (nestedEndSP.endLine == currentSP.endLine && nestedEndSP.endColumn < currentSP.endColumn));
+                (nestedStartSP.startLine > currentSP.startLine ||
+                 (nestedStartSP.startLine == currentSP.startLine &&
+                  nestedStartSP.startColumn > currentSP.startColumn)) &&
+                (nestedEndSP.endLine < currentSP.endLine ||
+                 (nestedEndSP.endLine == currentSP.endLine && nestedEndSP.endColumn < currentSP.endColumn));
 
             // When a column is provided, the breakpoint belongs to the nested method only if the column is at/after
             // the nested method's start column. When no column is provided (sourceColumn == 0), the breakpoint
@@ -1505,28 +1558,32 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
 
             if (nestedWithinOuter && !columnInNested)
             {
-                resolvedBreakpoints.emplace_back(token, currentSP.startLine, currentSP.startColumn,
-                                                 currentSP.endLine, currentSP.endColumn, currentSP.ilOffset);
+                resolvedBreakpoints.emplace_back(token, currentSP.startLine, currentSP.startColumn, currentSP.endLine,
+                                                 currentSP.endColumn, currentSP.ilOffset);
                 break;
             }
 
-            // Note, sequence points can't partially overlap each other, since the same lexemes can't belong to 2 different sequence points.
-            // In this case, we can check not the "line" (start line - end line data) but only the "point" (end line data) for
-            // the current method sequence point and the first nested method sequence point.
-            if (currentSP.endLine > nestedStartSP.endLine || (currentSP.endLine == nestedStartSP.endLine && currentSP.endColumn > nestedStartSP.endColumn))
+            // Note, sequence points can't partially overlap each other, since the same lexemes can't belong to 2
+            // different sequence points. In this case, we can check not the "line" (start line - end line data) but
+            // only the "point" (end line data) for the current method sequence point and the first nested method
+            // sequence point.
+            if (currentSP.endLine > nestedStartSP.endLine ||
+                (currentSP.endLine == nestedStartSP.endLine && currentSP.endColumn > nestedStartSP.endColumn))
             {
                 resolvedBreakpoints.emplace_back(nestedMethodToken, nestedStartSP.startLine, nestedStartSP.startColumn,
-                                                 nestedStartSP.endLine, nestedStartSP.endColumn, nestedStartSP.ilOffset);
-                // When methodTokens.size() > 1, we can have lines added to multiple constructors. In this case, the result will be the same for all methodTokens.
-                // We need unique tokens only for breakpoints, to prevent adding nestedMethodToken multiple times.
+                                                 nestedStartSP.endLine, nestedStartSP.endColumn,
+                                                 nestedStartSP.ilOffset);
+                // When methodTokens.size() > 1, we can have lines added to multiple constructors. In this case, the
+                // result will be the same for all methodTokens. We need unique tokens only for breakpoints, to prevent
+                // adding nestedMethodToken multiple times.
                 break;
             }
         }
 
         nestedMethodToken = 0; // Don't check nested block in the next cycle (will have the same results).
 
-        resolvedBreakpoints.emplace_back(token, currentSP.startLine, currentSP.startColumn,
-                                         currentSP.endLine, currentSP.endColumn, currentSP.ilOffset);
+        resolvedBreakpoints.emplace_back(token, currentSP.startLine, currentSP.startColumn, currentSP.endLine,
+                                         currentSP.endColumn, currentSP.ilOffset);
     }
 
     return resolvedBreakpoints.empty() ? E_FAIL : S_OK;
@@ -1681,7 +1738,8 @@ HRESULT GetImportsAndAliases(mdhandle_t pdbHandle, mdMethodDef methodToken, uint
             uint8_t const *importBlob = nullptr;
             uint32_t blobLen = 0;
             if (!md_get_column_value_as_blob(importScopeCursor, mdtImportScope_Imports, &importBlob, &blobLen) ||
-                importBlob == nullptr || blobLen == 0)
+                importBlob == nullptr ||
+                blobLen == 0)
             {
                 // No imports blob on this row; try to follow the parent chain.
                 if (!moveToParent())
@@ -1891,7 +1949,8 @@ HRESULT GetGotoTarget(mdhandle_t pdbHandle, mdMethodDef methodToken, int32_t lin
 
         if (record.kind == md_sequence_points_t::record_t::mdsp_DocumentRecord)
         {
-            if (!md_cursor_to_token(record.document.document, &docToken)) // NOLINT(cppcoreguidelines-pro-type-union-access)
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
+            if (!md_cursor_to_token(record.document.document, &docToken))
             {
                 continue;
             }
@@ -1905,15 +1964,16 @@ HRESULT GetGotoTarget(mdhandle_t pdbHandle, mdMethodDef methodToken, int32_t lin
             continue;
         }
 
-        const auto startLine = static_cast<int32_t>(record.sequence_point.rolling_start_line); // NOLINT(cppcoreguidelines-pro-type-union-access)
-        const auto startColumn = static_cast<int32_t>(record.sequence_point.rolling_start_column); // NOLINT(cppcoreguidelines-pro-type-union-access)
-        const auto endLine = static_cast<int32_t>(record.sequence_point.rolling_start_line + // NOLINT(cppcoreguidelines-pro-type-union-access)
-                                                    static_cast<int64_t>(record.sequence_point.delta_lines)); // NOLINT(cppcoreguidelines-pro-type-union-access)
-        const auto endColumn = static_cast<int32_t>(record.sequence_point.rolling_start_column + // NOLINT(cppcoreguidelines-pro-type-union-access)
-                                                    record.sequence_point.delta_columns); // NOLINT(cppcoreguidelines-pro-type-union-access)
+        // NOLINTBEGIN(cppcoreguidelines-pro-type-union-access)
+        const auto startLine = static_cast<int32_t>(record.sequence_point.rolling_start_line);
+        const auto startColumn = static_cast<int32_t>(record.sequence_point.rolling_start_column);
+        const auto endLine = static_cast<int32_t>(record.sequence_point.rolling_start_line +
+                                                  static_cast<int64_t>(record.sequence_point.delta_lines));
+        const auto endColumn =
+            static_cast<int32_t>(record.sequence_point.rolling_start_column + record.sequence_point.delta_columns);
+        // NOLINTEND(cppcoreguidelines-pro-type-union-access)
 
-        if (line < startLine || line > endLine ||
-            (line == endLine && column > endColumn))
+        if (line < startLine || line > endLine || (line == endLine && column > endColumn))
         {
             continue;
         }
@@ -1926,7 +1986,8 @@ HRESULT GetGotoTarget(mdhandle_t pdbHandle, mdMethodDef methodToken, int32_t lin
             sequencePoint.startColumn = startColumn;
             sequencePoint.endLine = endLine;
             sequencePoint.endColumn = endColumn;
-            sequencePoint.ilOffset = record.sequence_point.rolling_il_offset; // NOLINT(cppcoreguidelines-pro-type-union-access)
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
+            sequencePoint.ilOffset = record.sequence_point.rolling_il_offset;
             sequencePoint.sourceFileIndex = docIndex;
             break;
         }
@@ -1940,7 +2001,8 @@ HRESULT GetGotoTarget(mdhandle_t pdbHandle, mdMethodDef methodToken, int32_t lin
         sequencePoint.startColumn = startColumn;
         sequencePoint.endLine = endLine;
         sequencePoint.endColumn = endColumn;
-        sequencePoint.ilOffset = record.sequence_point.rolling_il_offset; // NOLINT(cppcoreguidelines-pro-type-union-access)
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
+        sequencePoint.ilOffset = record.sequence_point.rolling_il_offset;
         sequencePoint.sourceFileIndex = docIndex;
     }
 
@@ -2008,7 +2070,8 @@ HRESULT GetEmbeddedSource(mdhandle_t pdbHandle, uint32_t sourceFileIndex, std::s
         uint8_t const *srcBlob = nullptr;
         uint32_t srcBlobSize = 0;
         if (!md_get_column_value_as_blob(cdiCursor, mdtCustomDebugInformation_Value, &srcBlob, &srcBlobSize) ||
-            srcBlob == nullptr || srcBlobSize == 0)
+            srcBlob == nullptr ||
+            srcBlobSize == 0)
         {
             return E_FAIL;
         }
@@ -2050,7 +2113,7 @@ HRESULT GetEmbeddedSource(mdhandle_t pdbHandle, uint32_t sourceFileIndex, std::s
     return E_FAIL;
 }
 
-HRESULT ListEmbeddedSources(mdhandle_t pdbHandle, std::vector<std::pair<uint32_t, std::string>> &sourceFileIndexWithName)
+HRESULT ListEmbeddedSources(mdhandle_t pdbHandle, SourceFileIndexWithName &sourceFileIndexWithName)
 {
     sourceFileIndexWithName.clear();
 
@@ -2159,7 +2222,8 @@ HRESULT ListEmbeddedSources(mdhandle_t pdbHandle, std::vector<std::pair<uint32_t
             docFilePath.pop_back();
         }
 
-        sourceFileIndexWithName.emplace_back(docIndex, hasSourceFileMap ? SourceFileMap::Path(docFilePath) : docFilePath);
+        sourceFileIndexWithName.emplace_back(docIndex,
+                                             hasSourceFileMap ? SourceFileMap::Path(docFilePath) : docFilePath);
 
         md_cursor_move(&cdiCursor, 1);
     }
@@ -2167,7 +2231,7 @@ HRESULT ListEmbeddedSources(mdhandle_t pdbHandle, std::vector<std::pair<uint32_t
     return sourceFileIndexWithName.empty() ? E_FAIL : S_OK;
 }
 
-HRESULT ListSourceLinkSources(mdhandle_t pdbHandle, std::vector<std::tuple<uint32_t, std::string, std::string>> &sourceFileIndexWithNameAndURL)
+HRESULT ListSourceLinkSources(mdhandle_t pdbHandle, SourceFileIndexWithNameAndURL &sourceFileIndexWithNameAndURL)
 {
     sourceFileIndexWithNameAndURL.clear();
 
@@ -2201,7 +2265,8 @@ HRESULT ListSourceLinkSources(mdhandle_t pdbHandle, std::vector<std::tuple<uint3
             md_get_column_value_as_guid(cdiCursor, mdtCustomDebugInformation_Kind, &kind) &&
             std::memcmp(&kind, guidSourceLink.data(), sizeof(mdguid_t)) == 0 &&
             md_get_column_value_as_blob(cdiCursor, mdtCustomDebugInformation_Value, &value, &valueLength) &&
-            value != nullptr && valueLength != 0)
+            value != nullptr &&
+            valueLength != 0)
         {
             sourceLinkJson.assign(reinterpret_cast<const char *>(value), valueLength);
             break;
@@ -2277,7 +2342,8 @@ HRESULT ListSourceLinkSources(mdhandle_t pdbHandle, std::vector<std::tuple<uint3
         uint8_t const *nameBlob = nullptr;
         uint32_t blobLength = 0;
         if (!md_get_column_value_as_blob(docCursor, mdtDocument_Name, &nameBlob, &blobLength) ||
-            nameBlob == nullptr || blobLength == 0)
+            nameBlob == nullptr ||
+            blobLength == 0)
         {
             md_cursor_move(&docCursor, 1);
             continue;
@@ -2285,7 +2351,8 @@ HRESULT ListSourceLinkSources(mdhandle_t pdbHandle, std::vector<std::tuple<uint3
 
         // First, query the required buffer size
         size_t nameLength = 0;
-        md_blob_parse_result_t parseResult = md_parse_document_name(pdbHandle, nameBlob, blobLength, nullptr, &nameLength);
+        md_blob_parse_result_t parseResult =
+            md_parse_document_name(pdbHandle, nameBlob, blobLength, nullptr, &nameLength);
         if (parseResult != mdbpr_InsufficientBuffer || nameLength == 0)
         {
             md_cursor_move(&docCursor, 1);
@@ -2327,7 +2394,8 @@ HRESULT ListSourceLinkSources(mdhandle_t pdbHandle, std::vector<std::tuple<uint3
                 url.replace(urlWildcard, 1, capture);
             }
 
-            sourceFileIndexWithNameAndURL.emplace_back(docIndex, hasSourceFileMap ? SourceFileMap::Path(documentPath) : documentPath, std::move(url));
+            sourceFileIndexWithNameAndURL.emplace_back(
+                docIndex, hasSourceFileMap ? SourceFileMap::Path(documentPath) : documentPath, std::move(url));
             break;
         }
 
@@ -2337,9 +2405,9 @@ HRESULT ListSourceLinkSources(mdhandle_t pdbHandle, std::vector<std::tuple<uint3
     return sourceFileIndexWithNameAndURL.empty() ? E_FAIL : S_OK;
 }
 
-HRESULT GetBreakpointLocations(mdhandle_t pdbHandle, const std::vector<mdMethodDef> &methodTokens, uint32_t sourceFileIndex,
-                               const BreakpointLocation &rangeToSearch, std::vector<BreakpointLocation> &locations,
-                               SequencePointsBuffer &seqPointsBuffer)
+HRESULT GetBreakpointLocations(mdhandle_t pdbHandle, const std::vector<mdMethodDef> &methodTokens,
+                               uint32_t sourceFileIndex, const BreakpointLocation &rangeToSearch,
+                               std::vector<BreakpointLocation> &locations, SequencePointsBuffer &seqPointsBuffer)
 {
     locations.clear();
 
@@ -2356,7 +2424,8 @@ HRESULT GetBreakpointLocations(mdhandle_t pdbHandle, const std::vector<mdMethodD
     const int32_t rangeStartLine = rangeToSearch.line;
     const int32_t rangeStartColumn = rangeToSearch.column;
     const int32_t rangeEndLine = (rangeToSearch.endLine != 0) ? rangeToSearch.endLine : rangeToSearch.line;
-    const int32_t rangeEndColumn = (rangeToSearch.endColumn != 0) ? rangeToSearch.endColumn : std::numeric_limits<int32_t>::max();
+    const int32_t rangeEndColumn =
+        (rangeToSearch.endColumn != 0) ? rangeToSearch.endColumn : std::numeric_limits<int32_t>::max();
 
     // Add a location to the result, resolving duplicates:
     // - identical sequence points (constructors may repeat them for the same source) are added only once;
@@ -2422,7 +2491,8 @@ HRESULT GetBreakpointLocations(mdhandle_t pdbHandle, const std::vector<mdMethodD
 
         // First, query the required buffer size
         size_t bufferLen = 0;
-        md_blob_parse_result_t result = md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, nullptr, &bufferLen);
+        md_blob_parse_result_t result =
+            md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, nullptr, &bufferLen);
         if (result != mdbpr_InsufficientBuffer || bufferLen == 0)
         {
             continue;
@@ -2452,7 +2522,8 @@ HRESULT GetBreakpointLocations(mdhandle_t pdbHandle, const std::vector<mdMethodD
 
             if (record.kind == md_sequence_points_t::record_t::mdsp_DocumentRecord)
             {
-                if (!md_cursor_to_token(record.document.document, &docToken)) // NOLINT(cppcoreguidelines-pro-type-union-access)
+                // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
+                if (!md_cursor_to_token(record.document.document, &docToken))
                 {
                     continue;
                 }
@@ -2473,12 +2544,14 @@ HRESULT GetBreakpointLocations(mdhandle_t pdbHandle, const std::vector<mdMethodD
                 continue;
             }
 
-            const auto startLine = static_cast<int32_t>(record.sequence_point.rolling_start_line); // NOLINT(cppcoreguidelines-pro-type-union-access)
-            const auto startColumn = static_cast<int32_t>(record.sequence_point.rolling_start_column); // NOLINT(cppcoreguidelines-pro-type-union-access)
-            const auto endLine = static_cast<int32_t>(record.sequence_point.rolling_start_line + // NOLINT(cppcoreguidelines-pro-type-union-access)
-                                                      static_cast<int64_t>(record.sequence_point.delta_lines)); // NOLINT(cppcoreguidelines-pro-type-union-access)
-            const auto endColumn = static_cast<int32_t>(record.sequence_point.rolling_start_column + // NOLINT(cppcoreguidelines-pro-type-union-access)
-                                                        record.sequence_point.delta_columns); // NOLINT(cppcoreguidelines-pro-type-union-access)
+            // NOLINTBEGIN(cppcoreguidelines-pro-type-union-access)
+            const auto startLine = static_cast<int32_t>(record.sequence_point.rolling_start_line);
+            const auto startColumn = static_cast<int32_t>(record.sequence_point.rolling_start_column);
+            const auto endLine = static_cast<int32_t>(record.sequence_point.rolling_start_line +
+                                                      static_cast<int64_t>(record.sequence_point.delta_lines));
+            const auto endColumn =
+                static_cast<int32_t>(record.sequence_point.rolling_start_column + record.sequence_point.delta_columns);
+            // NOLINTEND(cppcoreguidelines-pro-type-union-access)
 
             // Skip sequence points that do not intersect the requested range
             if ((endLine < rangeStartLine || (endLine == rangeStartLine && endColumn < rangeStartColumn)) ||

@@ -60,8 +60,8 @@ HRESULT CreateParameterizedType(ICorDebugModule *pTypeModule, mdTypeDef typeToke
 #endif
 
     ToRelease<ICorDebugType> trType;
-    IfFailRet(trClass2->GetParameterizedType(elemType, static_cast<uint32_t>(genericTypes.size()),
-                                             genericTypes.data(), &trType));
+    IfFailRet(trClass2->GetParameterizedType(elemType, static_cast<uint32_t>(genericTypes.size()), genericTypes.data(),
+                                             &trType));
 
     *ppType = trType.Detach();
     return S_OK;
@@ -91,7 +91,8 @@ std::vector<std::string> GatherGenericFQDisplayParameters(const std::vector<std:
 // `using <alias> = <namespace>;` alias (ImportsKind::AliasNamespace), if any.
 // Only applies when no identifiers have been consumed yet (nextIdentifier == 0),
 // since the alias can only substitute the leading namespace component.
-void ApplyNamespaceAlias(std::vector<std::string> &identifiers, int nextIdentifier, const PDB::ImportsAndAliases &pdbImports)
+void ApplyNamespaceAlias(std::vector<std::string> &identifiers, int nextIdentifier,
+                         const PDB::ImportsAndAliases &pdbImports)
 {
     if (nextIdentifier != 0)
     {
@@ -175,8 +176,8 @@ std::vector<WSTRING> ToMetadataIdentifiers(const std::vector<std::string> &ident
     return metadataIdentifiers;
 }
 
-HRESULT FindTypeInModule(ICorDebugModule *pModule, const std::vector<WSTRING> &metadataIdentifiers,
-                         int &nextIdentifier, mdTypeDef &typeToken)
+HRESULT FindTypeInModule(ICorDebugModule *pModule, const std::vector<WSTRING> &metadataIdentifiers, int &nextIdentifier,
+                         mdTypeDef &typeToken)
 {
     HRESULT hr = S_OK;
 
@@ -247,21 +248,20 @@ HRESULT FindTypeTokenInAllModules(ICorDebugThread *pThread, std::vector<std::str
     ApplyTypeAlias(identifiers, nextIdentifier, pdbImports);
 
     const std::vector<WSTRING> metadataIdentifiers = ToMetadataIdentifiers(identifiers);
-    IfFailRet(Modules::ForEachModule(pThread,
-        [&](ICorDebugModule *pModule) -> HRESULT
+    IfFailRet(Modules::ForEachModule(pThread, [&](ICorDebugModule *pModule) -> HRESULT
+    {
+        int tmpNextIdentifier = nextIdentifier;
+        if (SUCCEEDED(FindTypeInModule(pModule, metadataIdentifiers, tmpNextIdentifier, typeToken)))
         {
-            int tmpNextIdentifier = nextIdentifier;
-            if (SUCCEEDED(FindTypeInModule(pModule, metadataIdentifiers, tmpNextIdentifier, typeToken)))
-            {
-                pModule->AddRef();
-                trTypeModule = pModule;
-                nextIdentifier = tmpNextIdentifier;
-                assert(typeToken != mdTypeDefNil);
-                return S_CAN_EXIT; // Fast exit from the loop.
-            }
+            pModule->AddRef();
+            trTypeModule = pModule;
+            nextIdentifier = tmpNextIdentifier;
+            assert(typeToken != mdTypeDefNil);
+            return S_CAN_EXIT; // Fast exit from the loop.
+        }
 
-            return S_OK; // Return success to continue walking.
-        }));
+        return S_OK; // Return success to continue walking.
+    }));
 
     if (typeToken != mdTypeDefNil)
     {
@@ -289,20 +289,19 @@ HRESULT FindTypeTokenInAllModules(ICorDebugThread *pThread, std::vector<std::str
         testIdentifiers.at(0) += identifiers.at(0);
         const std::vector<WSTRING> testMetadataIdentifiers = ToMetadataIdentifiers(testIdentifiers);
 
-        IfFailRet(Modules::ForEachModule(pThread,
-            [&](ICorDebugModule *pModule) -> HRESULT
+        IfFailRet(Modules::ForEachModule(pThread, [&](ICorDebugModule *pModule) -> HRESULT
+        {
+            nextIdentifier = 0;
+            if (SUCCEEDED(FindTypeInModule(pModule, testMetadataIdentifiers, nextIdentifier, typeToken)))
             {
-                nextIdentifier = 0;
-                if (SUCCEEDED(FindTypeInModule(pModule, testMetadataIdentifiers, nextIdentifier, typeToken)))
-                {
-                    pModule->AddRef();
-                    trTypeModule = pModule;
-                    assert(typeToken != mdTypeDefNil);
-                    return S_CAN_EXIT; // Fast exit from the loop.
-                }
+                pModule->AddRef();
+                trTypeModule = pModule;
+                assert(typeToken != mdTypeDefNil);
+                return S_CAN_EXIT; // Fast exit from the loop.
+            }
 
-                return S_OK; // Return success to continue walking.
-            }));
+            return S_OK; // Return success to continue walking.
+        }));
 
         if (typeToken != mdTypeDefNil)
         {
@@ -314,8 +313,7 @@ HRESULT FindTypeTokenInAllModules(ICorDebugThread *pThread, std::vector<std::str
 }
 
 HRESULT ResolveTypeParameters(const std::vector<std::string> &params, ICorDebugThread *pThread,
-                              const PDB::ImportsAndAliases &pdbImports,
-                              std::vector<ToRelease<ICorDebugType>> &trTypes)
+                              const PDB::ImportsAndAliases &pdbImports, std::vector<ToRelease<ICorDebugType>> &trTypes)
 {
     HRESULT hr = S_OK;
 
@@ -478,11 +476,11 @@ mdMethodDef GetMethodToken(IMetaDataImport *pMDImport, mdTypeDef typeDef, const 
 {
     mdMethodDef methodDef = mdMethodDefNil;
     MetadataEnumerations::ForEachMethodWithName(pMDImport, methodName, typeDef,
-        [&](mdMethodDef foundMethodDef) -> HRESULT
-        {
-            methodDef = foundMethodDef;
-            return S_CAN_EXIT; // Stop the enumeration after the first match.
-        });
+                                                [&](mdMethodDef foundMethodDef) -> HRESULT
+    {
+        methodDef = foundMethodDef;
+        return S_CAN_EXIT; // Stop the enumeration after the first match.
+    });
     return methodDef;
 }
 
@@ -490,6 +488,7 @@ mdMethodDef GetMethodToken(IMetaDataImport *pMDImport, mdTypeDef typeDef, const 
 using PrimitiveTypeNamePair = std::pair<std::string_view, CorElementType>;
 
 constexpr std::array primitives{
+    // clang-format off
     PrimitiveTypeNamePair{"bool",   ELEMENT_TYPE_BOOLEAN},
     PrimitiveTypeNamePair{"byte",   ELEMENT_TYPE_U1},
     PrimitiveTypeNamePair{"char",   ELEMENT_TYPE_CHAR},
@@ -507,6 +506,7 @@ constexpr std::array primitives{
     PrimitiveTypeNamePair{"ulong",  ELEMENT_TYPE_U8},
     PrimitiveTypeNamePair{"ushort", ELEMENT_TYPE_U2},
     PrimitiveTypeNamePair{"void",   ELEMENT_TYPE_VOID}
+    // clang-format on
 };
 
 // Checks at compile time that the table is sorted, as std::lower_bound() requires.
@@ -590,48 +590,48 @@ HRESULT FindThisProxyFieldValue(IMetaDataImport *pMDImport, ICorDebugClass *pCla
         ToRelease<ICorDebugValue> trNextValue;
         ToRelease<ICorDebugClass> trNextClass;
 
-        IfFailRet(MetadataEnumerations::ForEachField(pMDImport, currentTypeDef,
-            [&](mdFieldDef fieldDef) -> HRESULT
+        IfFailRet(MetadataEnumerations::ForEachField(pMDImport, currentTypeDef, [&](mdFieldDef fieldDef) -> HRESULT
+        {
+            const auto readFieldName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
             {
-                const auto readFieldName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
-                {
-                    return pMDImport->GetFieldProps(fieldDef, nullptr, buf, size, pNeeded,
-                                                    nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
-                };
-                WSTRING mdName;
-                IfFailRet(MetadataName::ReadWString(readFieldName, mdName));
+                return pMDImport->GetFieldProps(fieldDef, nullptr, buf, size, pNeeded, nullptr, nullptr, nullptr,
+                                                nullptr, nullptr, nullptr);
+            };
+            WSTRING mdName;
+            IfFailRet(MetadataName::ReadWString(readFieldName, mdName));
 
-                const auto getValue = [&](ICorDebugValue **ppFieldValue) -> HRESULT
-                {
-                    ToRelease<ICorDebugObjectValue> trObjValue;
-                    IfFailRet(trValue->QueryInterface(IID_ICorDebugObjectValue, reinterpret_cast<void **>(&trObjValue)));
-                    IfFailRet(trObjValue->GetFieldValue(pCurrentClass, fieldDef, ppFieldValue));
-                    return S_OK;
-                };
+            const auto getValue = [&](ICorDebugValue **ppFieldValue) -> HRESULT
+            {
+                ToRelease<ICorDebugObjectValue> trObjValue;
+                IfFailRet(trValue->QueryInterface(IID_ICorDebugObjectValue, reinterpret_cast<void **>(&trObjValue)));
+                IfFailRet(trObjValue->GetFieldValue(pCurrentClass, fieldDef, ppFieldValue));
+                return S_OK;
+            };
 
-                const MetadataHelpers::GeneratedNameKind generatedNameKind = MetadataHelpers::GetLocalOrFieldNameKind(mdName);
-                if (generatedNameKind == MetadataHelpers::GeneratedNameKind::ThisProxyField)
-                {
-                    IfFailRet(getValue(ppResultValue));
-                    return S_CAN_EXIT; // Fast exit from the loop.
-                }
-                else if (generatedNameKind == MetadataHelpers::GeneratedNameKind::DisplayClassLocalOrField)
-                {
-                    IfFailRet(getValue(&trNextValue));
+            const MetadataHelpers::GeneratedNameKind generatedNameKind =
+                MetadataHelpers::GetLocalOrFieldNameKind(mdName);
+            if (generatedNameKind == MetadataHelpers::GeneratedNameKind::ThisProxyField)
+            {
+                IfFailRet(getValue(ppResultValue));
+                return S_CAN_EXIT; // Fast exit from the loop.
+            }
+            else if (generatedNameKind == MetadataHelpers::GeneratedNameKind::DisplayClassLocalOrField)
+            {
+                IfFailRet(getValue(&trNextValue));
 
-                    ToRelease<ICorDebugValue2> trValue2;
-                    IfFailRet(trNextValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2)));
-                    ToRelease<ICorDebugType> trType;
-                    IfFailRet(trValue2->GetExactType(&trType));
-                    IfFailRet(trType->GetClass(&trNextClass));
-                    IfFailRet(trNextClass->GetToken(&nextTypeDef));
+                ToRelease<ICorDebugValue2> trValue2;
+                IfFailRet(trNextValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2)));
+                ToRelease<ICorDebugType> trType;
+                IfFailRet(trValue2->GetExactType(&trType));
+                IfFailRet(trType->GetClass(&trNextClass));
+                IfFailRet(trNextClass->GetToken(&nextTypeDef));
 
-                    haveNextLevel = true;
-                    return S_CAN_EXIT; // Fast exit from the loop to continue with the nested level.
-                }
+                haveNextLevel = true;
+                return S_CAN_EXIT; // Fast exit from the loop to continue with the nested level.
+            }
 
-                return S_OK; // Return success to continue walking.
-            }));
+            return S_OK; // Return success to continue walking.
+        }));
 
         if (!haveNextLevel)
         {
@@ -674,7 +674,8 @@ HRESULT GetFirstUserCodeEnclosingClass(IMetaDataImport *pMDImport, mdTypeDef typ
     return S_OK;
 }
 
-HRESULT GetFQDisplayTypeName(ICorDebugThread *pThread, FrameLevel frameLevel, std::string &displayTypeName, bool &haveThis)
+HRESULT GetFQDisplayTypeName(ICorDebugThread *pThread, FrameLevel frameLevel, std::string &displayTypeName,
+                             bool &haveThis)
 {
     HRESULT hr = S_OK;
     ToRelease<ICorDebugFrame> trFrame;
@@ -701,8 +702,8 @@ HRESULT GetFQDisplayTypeName(ICorDebugThread *pThread, FrameLevel frameLevel, st
     DWORD methodAttr = 0;
     const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
     {
-        return trMDImport->GetMethodProps(methodDef, &typeDef, buf, size, pNeeded,
-                                          &methodAttr, nullptr, nullptr, nullptr, nullptr);
+        return trMDImport->GetMethodProps(methodDef, &typeDef, buf, size, pNeeded, &methodAttr, nullptr, nullptr,
+                                          nullptr, nullptr);
     };
     WSTRING methodName;
     IfFailRet(MetadataName::ReadWString(readMethodName, methodName));
@@ -794,8 +795,8 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugFrame *pFrame, std::string &disp
         DWORD methodAttr = 0;
         PCCOR_SIGNATURE pSig = nullptr;
         ULONG cbSig = 0;
-        IfFailRet(trMDImport->GetMethodProps(methodDef, nullptr, nullptr, 0, nullptr,
-                                             &methodAttr, &pSig, &cbSig, nullptr, nullptr));
+        IfFailRet(trMDImport->GetMethodProps(methodDef, nullptr, nullptr, 0, nullptr, &methodAttr, &pSig, &cbSig,
+                                             nullptr, nullptr));
 
         SigElementType returnElementType;
         std::vector<SigElementType> argElementTypes;
@@ -821,19 +822,20 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugFrame *pFrame, std::string &disp
             if (SUCCEEDED(trILFrame->GetArgument(0, &trCurrentThis)))
             {
                 std::unordered_set<WSTRING> usedNames;
-                Walkers::WalkGeneratedClassFields(trMDImport, trCurrentThis, 0, usedNames, methodDef, trModule,
+                Walkers::WalkGeneratedClassFields(
+                    trMDImport, trCurrentThis, 0, usedNames, methodDef, trModule,
                     [&](const std::string &name, const Walkers::GetValueCallback &getValue) -> HRESULT
+                {
+                    ToRelease<ICorDebugValue> trValue;
+                    if (FAILED(getValue(&trValue, nullptr)))
                     {
-                        ToRelease<ICorDebugValue> trValue;
-                        if (FAILED(getValue(&trValue, nullptr)))
-                        {
-                            return S_OK;
-                        }
-
-                        asyncMethodParams.emplace(name, std::move(trValue));
-                        cArguments++;
                         return S_OK;
-                    });
+                    }
+
+                    asyncMethodParams.emplace(name, std::move(trValue));
+                    cArguments++;
+                    return S_OK;
+                });
             }
         }
 
@@ -844,8 +846,10 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugFrame *pFrame, std::string &disp
         for (ULONG i = 0; i < cArguments; i++)
         {
             // https://docs.microsoft.com/en-us/dotnet/framework/unmanaged-api/metadata/imetadataimport-getparamformethodindex-method
-            // The ordinal position in the parameter list where the requested parameter occurs. Parameters are numbered starting from one, with the method's return value in position zero.
-            // Note, IMetaDataImport::GetParamForMethodIndex() doesn't include "this", but ICorDebugILFrame::GetArgument() does. This is why we have different logic here.
+            // The ordinal position in the parameter list where the requested parameter occurs. Parameters are numbered
+            // starting from one, with the method's return value in position zero. Note,
+            // IMetaDataImport::GetParamForMethodIndex() doesn't include "this", but ICorDebugILFrame::GetArgument()
+            // does. This is why we have different logic here.
             const ULONG idx = i + 1;
             mdParamDef paramDef = mdParamDefNil;
             if (FAILED(trMDImport->GetParamForMethodIndex(methodDef, idx, &paramDef)))
@@ -855,8 +859,8 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugFrame *pFrame, std::string &disp
 
             const auto readParamName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
             {
-                return trMDImport->GetParamProps(paramDef, nullptr, nullptr, buf, size,
-                                                 pNeeded, nullptr, nullptr, nullptr, nullptr);
+                return trMDImport->GetParamProps(paramDef, nullptr, nullptr, buf, size, pNeeded, nullptr, nullptr,
+                                                 nullptr, nullptr);
             };
             std::string paramName;
             if (FAILED(MetadataName::ReadUtf8(readParamName, paramName)))
@@ -880,7 +884,8 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugFrame *pFrame, std::string &disp
 
             std::string displayTypeName;
             ToRelease<ICorDebugValue> trValue;
-            if ((asyncMethod && asyncParam != asyncMethodParams.cend() &&
+            if ((asyncMethod &&
+                 asyncParam != asyncMethodParams.cend() &&
                  SUCCEEDED(MetadataHelpers::GetFQDisplayTypeName(asyncParam->second, displayTypeName))) ||
                 (!asyncMethod &&
                  SUCCEEDED(hr = trILFrame->GetArgument((methodAttr & mdStatic) == 0 ? i + 1 : i, &trValue)) &&
@@ -889,12 +894,14 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugFrame *pFrame, std::string &disp
                 result.append(displayTypeName);
                 result += ' ';
             }
-            else if (argElementTypes.size() > i && !argElementTypes.at(i).metadataTypeName.empty() &&
+            else if (argElementTypes.size() > i &&
+                     !argElementTypes.at(i).metadataTypeName.empty() &&
                      // TODO: replace with proper type and method generic parameters
                      argElementTypes.at(i).genericElemType != ELEMENT_TYPE_VAR &&
                      argElementTypes.at(i).genericElemType != ELEMENT_TYPE_MVAR)
             {
-                result.append(MetadataHelpers::ConvertMetadataToDisplayName(argElementTypes.at(i).metadataTypeName, nullptr));
+                result.append(
+                    MetadataHelpers::ConvertMetadataToDisplayName(argElementTypes.at(i).metadataTypeName, nullptr));
                 result += ' ';
             }
             // else
@@ -917,7 +924,9 @@ SigElementType GetSigElementTypeByDisplayTypeName(ICorDebugThread *pThread, cons
     const std::string_view displayTypeNameView(displayTypeName);
     const auto found = std::lower_bound(primitives.cbegin(), primitives.cend(), displayTypeNameView,
                                         [](const PrimitiveTypeNamePair &entry, std::string_view name)
-                                        { return entry.first < name; });
+    {
+        return entry.first < name;
+    });
     if (found != primitives.cend() && found->first == displayTypeNameView)
     {
         SigElementType sigElemType;
@@ -926,8 +935,8 @@ SigElementType GetSigElementTypeByDisplayTypeName(ICorDebugThread *pThread, cons
     }
 
     // The "decimal" type has no CorElementType, so it is resolved as a regular type.
-    const std::string_view parseDisplayTypeName = displayTypeName == "decimal" ?
-        std::string_view("System.Decimal") : displayTypeNameView;
+    const std::string_view parseDisplayTypeName =
+        displayTypeName == "decimal" ? std::string_view("System.Decimal") : displayTypeNameView;
     std::vector<std::string> identifiers = MetadataHelpers::SplitFQDisplayTypeName(parseDisplayTypeName);
 
     SigElementType sigElemType;
@@ -1099,8 +1108,8 @@ HRESULT GetFQDisplayRealCodeTypeName(ICorDebugFrame *pFrame, std::string &displa
     IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 
     mdTypeDef typeDef = mdTypeDefNil;
-    IfFailRet(trMDImport->GetMethodProps(methodDef, &typeDef, nullptr, 0, nullptr,
-                                         nullptr, nullptr, nullptr, nullptr, nullptr));
+    IfFailRet(trMDImport->GetMethodProps(methodDef, &typeDef, nullptr, 0, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                         nullptr));
 
     if (typeDef == mdTypeDefNil)
     {
@@ -1149,8 +1158,8 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugModule *pModule, mdMethodDef met
         mdTypeDef typeDef = mdTypeDefNil;
         PCCOR_SIGNATURE pSig = nullptr;
         ULONG cbSig = 0;
-        IfFailRet(trMDImport->GetMethodProps(methodDef, &typeDef, nullptr, 0, nullptr,
-                                             nullptr, &pSig, &cbSig, nullptr, nullptr));
+        IfFailRet(trMDImport->GetMethodProps(methodDef, &typeDef, nullptr, 0, nullptr, nullptr, &pSig, &cbSig, nullptr,
+                                             nullptr));
 
         SigElementType returnElementType;
         std::vector<SigElementType> argElementTypes;
@@ -1158,20 +1167,19 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugModule *pModule, mdMethodDef met
         ParseMethodSig(trMDImport, methodDef, pSig, pSig + cbSig, returnElementType, argElementTypes, true);
 
         const std::vector<std::string> typeParameterNames = MetadataHelpers::GetGenericParamNames(trMDImport2, typeDef);
-        const std::vector<std::string> methodParameterNames = MetadataHelpers::GetGenericParamNames(trMDImport2, methodDef);
+        const std::vector<std::string> methodParameterNames =
+            MetadataHelpers::GetGenericParamNames(trMDImport2, methodDef);
 
         // Without an ICorDebugFrame we cannot resolve the concrete generic argument
         // types, so fill `metadataTypeName` with the generic parameter declaration
         // names (e.g. "T", "TKey") instead of the actual type names.
         for (auto &methodArg : argElementTypes)
         {
-            if (methodArg.genericElemType == ELEMENT_TYPE_VAR &&
-                methodArg.varNum < typeParameterNames.size())
+            if (methodArg.genericElemType == ELEMENT_TYPE_VAR && methodArg.varNum < typeParameterNames.size())
             {
                 methodArg.metadataTypeName = typeParameterNames.at(methodArg.varNum);
             }
-            else if (methodArg.genericElemType == ELEMENT_TYPE_MVAR &&
-                     methodArg.varNum < methodParameterNames.size())
+            else if (methodArg.genericElemType == ELEMENT_TYPE_MVAR && methodArg.varNum < methodParameterNames.size())
             {
                 methodArg.metadataTypeName = methodParameterNames.at(methodArg.varNum);
             }
@@ -1182,7 +1190,8 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugModule *pModule, mdMethodDef met
         for (ULONG i = 0; i < cArguments; i++)
         {
             // https://docs.microsoft.com/en-us/dotnet/framework/unmanaged-api/metadata/imetadataimport-getparamformethodindex-method
-            // The ordinal position in the parameter list where the requested parameter occurs. Parameters are numbered starting from one, with the method's return value in position zero.
+            // The ordinal position in the parameter list where the requested parameter occurs. Parameters are numbered
+            // starting from one, with the method's return value in position zero.
             const ULONG idx = i + 1;
             mdParamDef paramDef = mdParamDefNil;
             if (FAILED(trMDImport->GetParamForMethodIndex(methodDef, idx, &paramDef)))
@@ -1192,8 +1201,8 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugModule *pModule, mdMethodDef met
 
             const auto readParamName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
             {
-                return trMDImport->GetParamProps(paramDef, nullptr, nullptr, buf, size,
-                                                 pNeeded, nullptr, nullptr, nullptr, nullptr);
+                return trMDImport->GetParamProps(paramDef, nullptr, nullptr, buf, size, pNeeded, nullptr, nullptr,
+                                                 nullptr, nullptr);
             };
             std::string paramName;
             if (FAILED(MetadataName::ReadUtf8(readParamName, paramName)))
@@ -1215,7 +1224,8 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugModule *pModule, mdMethodDef met
 
             if (!argElementTypes.at(i).metadataTypeName.empty())
             {
-                result.append(MetadataHelpers::ConvertMetadataToDisplayName(argElementTypes.at(i).metadataTypeName, nullptr));
+                result.append(
+                    MetadataHelpers::ConvertMetadataToDisplayName(argElementTypes.at(i).metadataTypeName, nullptr));
                 result += ' ';
             }
             // else

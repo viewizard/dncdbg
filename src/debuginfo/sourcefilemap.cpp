@@ -38,13 +38,16 @@ std::string Path(const std::string &path)
 
     for (const auto &[oldLocation, newLocation] : sourceFileMap)
     {
-        // Find the largest possible prefix from source file map (for example, `/folder` and `/folder/folder2`, the second must be used).
+        // Find the largest possible prefix from source file map (for example, `/folder` and `/folder/folder2`, the
+        // second must be used).
         if (oldLocation.size() <= oldPrefixSize ||
             // Check for prefix.
             path.size() < oldLocation.size() ||
             path.rfind(oldLocation, 0) != 0 || // Note, starts_with() is C++20, use rfind() for compatibility
             // In case this is part of path, not a file, delimiter must be the next symbol in path.
-            (path.size() > oldLocation.size() && path.at(oldLocation.size()) != '/' && path.at(oldLocation.size()) != '\\'))
+            (path.size() > oldLocation.size() &&
+             path.at(oldLocation.size()) != '/' &&
+             path.at(oldLocation.size()) != '\\'))
         {
             continue;
         }

@@ -313,19 +313,18 @@ TEST_F(DownloaderTest, ConcurrentDownloadsReturnTheirOwnBodies)
     std::vector<std::thread> workers;
     for (int i = 0; i < threads; ++i)
     {
-        workers.emplace_back(
-            [this, i, &bodies, &failures]
+        workers.emplace_back([this, i, &bodies, &failures]
+        {
+            const std::string url = server->Url("/thread" + std::to_string(i));
+            for (int j = 0; j < requestsPerThread; ++j)
             {
-                const std::string url = server->Url("/thread" + std::to_string(i));
-                for (int j = 0; j < requestsPerThread; ++j)
+                std::string output;
+                if (!dncdbg::DownloadSource(url, output) || output != bodies[static_cast<size_t>(i)])
                 {
-                    std::string output;
-                    if (!dncdbg::DownloadSource(url, output) || output != bodies[static_cast<size_t>(i)])
-                    {
-                        ++failures;
-                    }
+                    ++failures;
                 }
-            });
+            }
+        });
     }
     for (std::thread &worker : workers)
     {

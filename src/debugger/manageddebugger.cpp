@@ -85,18 +85,15 @@ bool IsDirExists(const char *const path)
 {
     struct stat info{};
 
-    return stat(path, &info) == 0 &&
-           (info.st_mode & S_IFDIR) != 0U;
+    return stat(path, &info) == 0 && (info.st_mode & S_IFDIR) != 0U;
 }
 
 bool EqualCaseInsensitive(std::string_view lhs, std::string_view rhs)
 {
-    return lhs.size() == rhs.size() &&
-           std::equal(lhs.cbegin(), lhs.cend(), rhs.cbegin(), [](char lhsChar, char rhsChar)
-           {
-               return std::tolower(static_cast<unsigned char>(lhsChar)) ==
-                      std::tolower(static_cast<unsigned char>(rhsChar));
-           });
+    return lhs.size() == rhs.size() && std::equal(lhs.cbegin(), lhs.cend(), rhs.cbegin(), [](char lhsChar, char rhsChar)
+    {
+        return std::tolower(static_cast<unsigned char>(lhsChar)) == std::tolower(static_cast<unsigned char>(rhsChar));
+    });
 }
 
 // Returns true if the system environment block contains the `key` variable. The block is a list of
@@ -106,9 +103,7 @@ bool HasSystemEnvVariable(char *const *const pEnv, std::string_view key)
     for (size_t envIndex = 0; pEnv[envIndex] != nullptr; ++envIndex)
     {
         const std::string_view entry{pEnv[envIndex]};
-        if (entry.size() > key.size() &&
-            entry.at(key.size()) == '=' &&
-            entry.compare(0, key.size(), key) == 0)
+        if (entry.size() > key.size() && entry.at(key.size()) == '=' && entry.compare(0, key.size(), key) == 0)
         {
             return true;
         }
@@ -135,10 +130,11 @@ std::string AdjustDiagnosticPortsValue(std::string_view value)
     const auto portSpecCount = static_cast<size_t>(std::count(value.cbegin(), value.cend(), portsSeparator)) + 1;
     const auto fieldCount = static_cast<size_t>(std::count(value.cbegin(), value.cend(), fieldsSeparator)) + 1;
     std::string result;
-    result.reserve(value.size() + portSpecCount * (nosuspend.size() + 1) + fieldCount * (nosuspend.size() - suspend.size()));
+    result.reserve(
+        value.size() + portSpecCount * (nosuspend.size() + 1) + fieldCount * (nosuspend.size() - suspend.size()));
 
-    // Tokens are split the same way std::getline() splits them, so a trailing separator does not produce an empty token.
-    // Separators are emitted only between the tokens, never before the first one.
+    // Tokens are split the same way std::getline() splits them, so a trailing separator does not produce an empty
+    // token. Separators are emitted only between the tokens, never before the first one.
     size_t portBegin = 0;
     while (portBegin < value.size())
     {
@@ -245,8 +241,8 @@ void PrepareSystemEnvironmentArg(const std::map<std::string, std::string> &env, 
         {
             diagnosticPortSuspendSkipped = true;
 
-            DAP::EmitOutputEvent(OutputEvent(OutputCategory::StdOut,
-                "Environment variable " + std::string{key} + " skipped.\n"));
+            DAP::EmitOutputEvent(
+                OutputEvent(OutputCategory::StdOut, "Environment variable " + std::string{key} + " skipped.\n"));
             return;
         }
 
@@ -256,7 +252,9 @@ void PrepareSystemEnvironmentArg(const std::map<std::string, std::string> &env, 
             if (std::string_view{adjustedDiagnosticPortsValue} != value)
             {
                 DAP::EmitOutputEvent(OutputEvent(OutputCategory::StdOut,
-                    "Environment variable DOTNET_DiagnosticPorts value adjusted to '" + adjustedDiagnosticPortsValue + "'.\n"));
+                                                 "Environment variable DOTNET_DiagnosticPorts value adjusted to '" +
+                                                     adjustedDiagnosticPortsValue +
+                                                     "'.\n"));
             }
 
             diagnosticPortsSet = true;
@@ -282,11 +280,11 @@ void PrepareSystemEnvironmentArg(const std::map<std::string, std::string> &env, 
 
             // Override the system value, since appending to PATH-like variables would need a complex implementation.
             // The client environment is usually small, so a linear scan is cheaper than building a lookup table.
-            const auto overrideIt = std::find_if(env.cbegin(), env.cend(),
-                                                 [key](const std::pair<const std::string, std::string> &pair)
-                                                 {
-                                                     return pair.first == key;
-                                                 });
+            const auto overrideIt =
+                std::find_if(env.cbegin(), env.cend(), [key](const std::pair<const std::string, std::string> &pair)
+            {
+                return pair.first == key;
+            });
             if (overrideIt != env.cend())
             {
                 appendAdjustedEnvEntry(key, overrideIt->second);
@@ -476,7 +474,8 @@ std::vector<Goto::TargetInternal> &GetIntTargets()
 
 std::atomic<HRESULT> &GetStartupCallbackHR()
 {
-    static std::atomic<HRESULT> startupCallbackHR{S_OK}; // Written by the startup callback thread, read by the caller thread.
+    // Written by the startup callback thread, read by the caller thread.
+    static std::atomic<HRESULT> startupCallbackHR{S_OK};
     return startupCallbackHR;
 }
 
@@ -569,7 +568,9 @@ void CleanupProcessExitWatcher()
 
 void InputCallback(IORedirect::StreamType type, gsl::span<char> text)
 {
-    DAP::EmitOutputEvent(OutputEvent(type == IORedirect::StreamType::Stderr ? OutputCategory::StdErr : OutputCategory::StdOut, {text.data(), text.size()}));
+    DAP::EmitOutputEvent(
+        OutputEvent(type == IORedirect::StreamType::Stderr ? OutputCategory::StdErr : OutputCategory::StdOut,
+                    {text.data(), text.size()}));
     GetRemoteConsoleServer().SendData(text);
 }
 
@@ -604,7 +605,7 @@ HRESULT Startup(IUnknown *pUnknown)
 }
 
 // Called by dbgshim RegisterForRuntimeStartup().
-void StartupCallback(IUnknown *pUnknown, void */*parameter*/, HRESULT hr)
+void StartupCallback(IUnknown *pUnknown, void * /*parameter*/, HRESULT hr)
 {
     if (FAILED(hr))
     {
@@ -705,8 +706,8 @@ HRESULT LaunchProcess(const std::string &fileExec, const std::vector<std::string
 
         // https://github.com/dotnet/diagnostics/blob/3a9d1f8a7ba2a6cae33f6953af77086bfbe02906/src/shared/pal/src/thread/process.cpp#L3898-L3902
         // Note, dbgshim uses different logic for building arguments compared to Windows.
-        // dbgshim uses simpler logic and cannot properly handle arguments ending with `\"`, for example "D:\\path\\to to\\dir\\".
-        // When wrapped in quotes, dbgshim interprets the trailing `\"` as an escaped quote, resulting in
+        // dbgshim uses simpler logic and cannot properly handle arguments ending with `\"`, for example "D:\\path\\to
+        // to\\dir\\". When wrapped in quotes, dbgshim interprets the trailing `\"` as an escaped quote, resulting in
         // `D:\path\to to\dir\"` which corrupts the next argument parsing.
         if (arg.back() == '\\' && arg.find(' ') == std::string::npos)
         {
@@ -738,8 +739,7 @@ HRESULT LaunchProcess(const std::string &fileExec, const std::vector<std::string
 
     // cwd in launch.json set working directory for debugger https://code.visualstudio.com/docs/python/debugging#_cwd
     std::string &cwd = GetCwd();
-    if (!cwd.empty() &&
-        (!IsDirExists(cwd.c_str()) || !SetWorkDir(cwd)))
+    if (!cwd.empty() && (!IsDirExists(cwd.c_str()) || !SetWorkDir(cwd)))
     {
         cwd.clear();
     }
@@ -748,14 +748,13 @@ HRESULT LaunchProcess(const std::string &fileExec, const std::vector<std::string
     WSTRING wCwd{ToUtf16(cwd)};
 
     GetIORedirect().Exec([&]
-        {
-            hr = GetDbgShim().GetCreateProcessForLaunch()(
-                wCmdLine.data(),
-                TRUE, // Suspend process
-                outEnv.empty() ? nullptr : outEnv.data(),
-                wCwd.empty() ? nullptr : wCwd.data(),
-                &GetProcessId(), &resumeHandle);
-        });
+    {
+        hr = GetDbgShim().GetCreateProcessForLaunch()(wCmdLine.data(),
+                                                      TRUE, // Suspend process
+                                                      outEnv.empty() ? nullptr : outEnv.data(),
+                                                      wCwd.empty() ? nullptr : wCwd.data(), &GetProcessId(),
+                                                      &resumeHandle);
+    });
 
     if (FAILED(hr))
     {
@@ -794,14 +793,17 @@ HRESULT LaunchProcess(const std::string &fileExec, const std::vector<std::string
     WaitpidHook::SetupTrackingPID(static_cast<pid_t>(GetProcessId()));
 #endif
 
-    IfFailRet(GetDbgShim().GetRegisterForRuntimeStartup()(GetProcessId(), StartupCallback, nullptr, &GetUnregisterToken()));
+    IfFailRet(
+        GetDbgShim().GetRegisterForRuntimeStartup()(GetProcessId(), StartupCallback, nullptr, &GetUnregisterToken()));
 
     // Resume the process so that StartupCallback can run.
     IfFailRet(ResumeProcessAndCloseHandle(resumeHandle));
 
     std::unique_lock lockAttachedMutex(GetProcessAttachedMutex());
-    if (!GetProcessAttachedCV().wait_for(lockAttachedMutex, std::chrono::milliseconds(Config::GetStartupTimeoutMs()),
-                                         [] { return GetProcessAttachedState() == ProcessAttachedState::Attached; }))
+    if (!GetProcessAttachedCV().wait_for(lockAttachedMutex, std::chrono::milliseconds(Config::GetStartupTimeoutMs()), []
+    {
+        return GetProcessAttachedState() == ProcessAttachedState::Attached;
+    }))
     {
         IfFailRet(GetStartupCallbackHR());
         return E_FAIL;
@@ -819,7 +821,8 @@ HRESULT AttachToProcess()
     // Reset the startup callback error from a previous attach attempt, if any.
     GetStartupCallbackHR() = S_OK;
 
-    IfFailRet(GetDbgShim().GetRegisterForRuntimeStartup()(GetProcessId(), StartupCallback, nullptr, &GetUnregisterToken()));
+    IfFailRet(
+        GetDbgShim().GetRegisterForRuntimeStartup()(GetProcessId(), StartupCallback, nullptr, &GetUnregisterToken()));
 
     // Resume the runtime so that StartupCallback can run.
     ResumeRuntime(GetProcessId());
@@ -827,8 +830,10 @@ HRESULT AttachToProcess()
     DAP::EmitProcessEvent(GetProcessId(), "dotnet", GetStartMethod());
 
     std::unique_lock lockAttachedMutex(GetProcessAttachedMutex());
-    if (!GetProcessAttachedCV().wait_for(lockAttachedMutex, std::chrono::milliseconds(Config::GetStartupTimeoutMs()),
-                                         [] { return GetProcessAttachedState() == ProcessAttachedState::Attached; }))
+    if (!GetProcessAttachedCV().wait_for(lockAttachedMutex, std::chrono::milliseconds(Config::GetStartupTimeoutMs()), []
+    {
+        return GetProcessAttachedState() == ProcessAttachedState::Attached;
+    }))
     {
         IfFailRet(GetStartupCallbackHR());
         return E_FAIL;
@@ -849,7 +854,7 @@ void StopProcessActivity()
         GetTrProcess()->Stop(0);
     }
 
-    Steppers::DisableAll(GetTrProcess()); // Disable steppers first: an async stepper could have breakpoints active.
+    Steppers::DisableAll(GetTrProcess());    // Disable steppers first: an async stepper could have breakpoints active.
     Breakpoints::DisableAll(GetTrProcess()); // Disable breakpoints last, on all domains, even the ones we don't hold.
 }
 
@@ -883,9 +888,9 @@ HRESULT DetachFromProcess()
             LOGE(log << "Process detach failed: " << FormatHexErrorCode(hr));
         }
 
-        GetProcessAttachedState() = ProcessAttachedState::Unattached; // Since we free process object anyway, reset process attached state.
-    }
-    while (false);
+        // Since we free process object anyway, reset process attached state.
+        GetProcessAttachedState() = ProcessAttachedState::Unattached;
+    } while (false);
 
     CleanupDebugSession();
     return hr;
@@ -932,7 +937,8 @@ HRESULT TerminateProcess()
                 LOGE(log << "Process terminate failed: " << FormatHexErrorCode(hr));
             }
 
-            GetProcessAttachedState() = ProcessAttachedState::Unattached; // Since we free process object anyway, reset process attached state.
+            // Since we free process object anyway, reset process attached state.
+            GetProcessAttachedState() = ProcessAttachedState::Unattached;
             break;
         }
 
@@ -942,16 +948,18 @@ HRESULT TerminateProcess()
         // through the ICorDebugManagedCallback::ExitProcess or ICorDebugManagedCallback::ExitAppDomain callback.
         GetTrProcess()->Continue(0);
 
-        if (!GetProcessAttachedCV().wait_for(lockAttachedMutex, std::chrono::milliseconds(Config::GetTerminationTimeoutMs()),
-                                             [] { return GetProcessAttachedState() == ProcessAttachedState::Unattached; }))
+        if (!GetProcessAttachedCV().wait_for(lockAttachedMutex,
+                                             std::chrono::milliseconds(Config::GetTerminationTimeoutMs()), []
+        {
+            return GetProcessAttachedState() == ProcessAttachedState::Unattached;
+        }))
         {
             // The ICorDebugManagedCallback::ExitProcess callback did not arrive in time; since we
             // free the process object anyway, reset the process attached state (see the session
             // cleanup below).
             GetProcessAttachedState() = ProcessAttachedState::Unattached;
         }
-    }
-    while (false);
+    } while (false);
 
     CleanupDebugSession();
     return hr;
@@ -961,8 +969,7 @@ void ReleaseICorDebug()
 {
     const std::unique_lock writeLock(GetDebugProcessMutex());
 
-    assert((GetTrProcess() && GetTrDebug()) ||
-           (!GetTrProcess() && !GetTrDebug()));
+    assert((GetTrProcess() && GetTrDebug()) || (!GetTrProcess() && !GetTrDebug()));
 
     if (GetTrProcess() == nullptr)
     {
@@ -1164,8 +1171,11 @@ HRESULT Disconnect(DisconnectAction action)
             // the already-ended session, and end the session anyway so that the client is not
             // left waiting for the `terminated` event.
             std::unique_lock lockAttachedMutex(GetProcessAttachedMutex());
-            if (!GetProcessAttachedCV().wait_for(lockAttachedMutex, std::chrono::milliseconds(Config::GetTerminationTimeoutMs()),
-                                                 [] { return GetProcessAttachedState() == ProcessAttachedState::Unattached; }))
+            if (!GetProcessAttachedCV().wait_for(lockAttachedMutex,
+                                                 std::chrono::milliseconds(Config::GetTerminationTimeoutMs()), []
+            {
+                return GetProcessAttachedState() == ProcessAttachedState::Unattached;
+            }))
             {
                 // Note, the lock must be released before the watcher cleanup, since an in-flight
                 // watcher callback may need this mutex to report the process exit.
@@ -1298,8 +1308,7 @@ bool IsProcessRunning()
 
     const std::shared_lock readLock(GetDebugProcessMutex());
 
-    if (FAILED(CheckDebugProcess()) ||
-        EvalWaiter::IsEvalRunning())
+    if (FAILED(CheckDebugProcess()) || EvalWaiter::IsEvalRunning())
     {
         return false;
     }
@@ -1343,8 +1352,7 @@ HRESULT SetExceptionBreakpoints(const std::vector<ExceptionBreakpoint> &exceptio
     return Breakpoints::SetExceptionBreakpoints(exceptionBreakpoints, breakpoints);
 }
 
-HRESULT SetSourceBreakpoints(const Source &source,
-                             const std::vector<SourceBreakpoint> &sourceBreakpoints,
+HRESULT SetSourceBreakpoints(const Source &source, const std::vector<SourceBreakpoint> &sourceBreakpoints,
                              std::vector<Breakpoint> &breakpoints)
 {
     return Breakpoints::SetSourceBreakpoints(HaveDebugProcess(), source, sourceBreakpoints, breakpoints);
@@ -1401,8 +1409,7 @@ void CancelEvalRunning()
     EvalWaiter::CancelEvalRunning();
 }
 
-HRESULT SetVariable(const std::string &name, const std::string &value, uint32_t ref,
-                    std::string &output)
+HRESULT SetVariable(const std::string &name, const std::string &value, uint32_t ref, std::string &output)
 {
     const std::shared_lock readLock(GetDebugProcessMutex());
     HRESULT hr = S_OK;
@@ -1411,8 +1418,7 @@ HRESULT SetVariable(const std::string &name, const std::string &value, uint32_t 
     return Variables::SetVariable(GetTrProcess(), name, value, ref, output);
 }
 
-HRESULT SetExpression(FrameId frameId, const std::string &expression,
-                      const std::string &value, std::string &output)
+HRESULT SetExpression(FrameId frameId, const std::string &expression, const std::string &value, std::string &output)
 {
     const std::shared_lock readLock(GetDebugProcessMutex());
     HRESULT hr = S_OK;
@@ -1428,11 +1434,10 @@ void WriteStdin(gsl::span<const char> text)
 
 bool InitializeRemoteConsoleServer(uint32_t port)
 {
-    return GetRemoteConsoleServer().Initialize(port,
-        [](gsl::span<char> text)
-        {
-            GetIORedirect().WriteStdin(text);
-        });
+    return GetRemoteConsoleServer().Initialize(port, [](gsl::span<char> text)
+    {
+        GetIORedirect().WriteStdin(text);
+    });
 }
 
 bool CloseRemoteConsoleServer()
@@ -1445,7 +1450,8 @@ void GetModules(int startModule, int moduleCount, std::vector<Module> &modules, 
     Modules::GetModules(startModule, moduleCount, modules, totalModules);
 }
 
-HRESULT GetGotoTarget(const Source &source, int32_t line, int32_t column, std::vector<GotoTarget> &targets, std::string &output)
+HRESULT GetGotoTarget(const Source &source, int32_t line, int32_t column, std::vector<GotoTarget> &targets,
+                      std::string &output)
 {
     std::vector<GotoTarget> publicTargets;
     GetIntTargets().clear();
@@ -1463,9 +1469,9 @@ HRESULT Goto(ThreadId threadId, uint32_t targetId, std::string &output)
     const std::vector<Goto::TargetInternal> &intTargets{GetIntTargets()};
     const auto targetIt{std::find_if(intTargets.cbegin(), intTargets.cend(),
                                      [targetId](const Goto::TargetInternal &target)
-                                     {
-                                         return target.id == targetId;
-                                     })};
+    {
+        return target.id == targetId;
+    })};
     if (targetIt == intTargets.cend())
     {
         return E_INVALIDARG;
@@ -1508,8 +1514,7 @@ HRESULT Goto(ThreadId threadId, uint32_t targetId, std::string &output)
 
     const Goto::TargetInternal &target = *targetIt;
 
-    if (target.modAddress != modAddress ||
-        target.methodToken != methodToken)
+    if (target.modAddress != modAddress || target.methodToken != methodToken)
     {
         output = "Error setting next statement. The next statement cannot be set to another function.";
         return E_INVALIDARG;
@@ -1548,8 +1553,8 @@ void SetSourceFileMap(std::map<std::string, std::string> &&map)
     SourceFileMap::SetSourceFileMap(std::move(map));
 }
 
-HRESULT ReadMemory(const std::string &memoryReference, int32_t offset, uint32_t count,
-                   std::string &address, std::vector<uint8_t> &data)
+HRESULT ReadMemory(const std::string &memoryReference, int32_t offset, uint32_t count, std::string &address,
+                   std::vector<uint8_t> &data)
 {
     HRESULT hr = S_OK;
 
@@ -1612,8 +1617,9 @@ HRESULT WriteMemory(const std::string &memoryReference, int32_t offset, const st
 
     SIZE_T written = 0;
     // ICorDebugProcess::WriteMemory() takes a non-const buffer pointer, but does not modify the buffer.
-    IfFailRet(GetTrProcess()->WriteMemory(addr, static_cast<DWORD>(data.size()),
-                                          const_cast<BYTE *>(data.data()), &written)); // NOLINT(cppcoreguidelines-pro-type-const-cast)
+    IfFailRet(
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
+        GetTrProcess()->WriteMemory(addr, static_cast<DWORD>(data.size()), const_cast<BYTE *>(data.data()), &written));
     if (written != data.size())
     {
         return E_FAIL;

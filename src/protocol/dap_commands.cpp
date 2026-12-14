@@ -13,10 +13,10 @@
 #include "utils/filesystem.h"
 #include "utils/logger.h"
 #include "utils/print.h"
-#include <base64/base64.hpp>
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <base64/base64.hpp>
 #include <cassert>
 #include <charconv>
 #include <cstddef>
@@ -71,8 +71,7 @@ const std::string &GetOptionalStringField(const json &object, const char *fieldN
 {
     static const std::string emptyString;
     const auto fieldIt = object.find(fieldName);
-    return (fieldIt != object.cend() && fieldIt->is_string())
-               ? fieldIt->get_ref<const std::string &>() : emptyString;
+    return (fieldIt != object.cend() && fieldIt->is_string()) ? fieldIt->get_ref<const std::string &>() : emptyString;
 }
 
 // Same as GetOptionalStringField(), but for a required field: json::at() throws when the field is
@@ -89,8 +88,7 @@ const std::string &GetRequiredStringField(const json &object, const char *fieldN
 std::string_view GetOptionalStringView(const json &object, const char *fieldName)
 {
     const auto fieldIt = object.find(fieldName);
-    return fieldIt == object.cend() ? std::string_view{}
-                                    : std::string_view(fieldIt->get_ref<const std::string &>());
+    return fieldIt == object.cend() ? std::string_view{} : std::string_view(fieldIt->get_ref<const std::string &>());
 }
 
 // Returns a reference to the array stored in the requested JSON object field, or to a static
@@ -127,12 +125,11 @@ HRESULT ParseSourceJson(const json &sourceJson, int32_t fallbackSourceReference,
     if (checksumsIt != sourceJson.cend())
     {
         source.checksums.reserve(checksumsIt->size());
-        std::transform(checksumsIt->cbegin(), checksumsIt->cend(),
-                       std::back_inserter(source.checksums), [](const auto &c)
-                       {
-                           return Checksum(c.value("algorithm", std::string()),
-                                           c.value("checksum", std::string()));
-                       });
+        std::transform(checksumsIt->cbegin(), checksumsIt->cend(), std::back_inserter(source.checksums),
+                       [](const auto &c)
+        {
+            return Checksum(c.value("algorithm", std::string()), c.value("checksum", std::string()));
+        });
     }
 
     return S_OK;
@@ -163,9 +160,11 @@ void ParseAndApplyDebugSessionOptions(const json &arguments, const std::map<std:
 {
     Config::Initialize(env);
     Config::SetJustMyCode(arguments.value("justMyCode", true)); // MS vsdbg has "justMyCode" enabled by default.
-    Config::SetStepFiltering(arguments.value("enableStepFiltering", true)); // MS vsdbg has "enableStepFiltering" enabled by default.
+    Config::SetStepFiltering(
+        arguments.value("enableStepFiltering", true)); // MS vsdbg has "enableStepFiltering" enabled by default.
     Config::SetStopAtEntry(arguments.value("stopAtEntry", false)); // MS vsdbg has "stopAtEntry" disabled by default.
-    Config::SetSuppressJITOptimizations(arguments.value("suppressJITOptimizations", false)); // MS vsdbg has "suppressJITOptimizations" disabled by default.
+    Config::SetSuppressJITOptimizations(arguments.value(
+        "suppressJITOptimizations", false)); // MS vsdbg has "suppressJITOptimizations" disabled by default.
 
     uint32_t evalFlags = Config::evalDefaults;
     const auto evalOptionsIt = arguments.find("expressionEvaluationOptions");
@@ -419,7 +418,9 @@ void ParseLaunchSettingsProfile(const nlohmann::ordered_json &profileJson, Launc
         }
         else
         {
-            LOGW(log << "The '" << entry.key() << "' environment variable in the launchSettings.json profile is not a string and will be ignored");
+            LOGW(
+                log << "The '" << entry.key()
+                    << "' environment variable in the launchSettings.json profile is not a string and will be ignored");
         }
     }
 }
@@ -428,9 +429,8 @@ void ParseLaunchSettingsProfile(const nlohmann::ordered_json &profileJson, Launc
 // - S_OK - a profile was found and applied;
 // - S_FALSE - launchSettings.json was skipped;
 // - E_INVALIDARG - explicitly requested launch settings could not be applied (see `output`).
-HRESULT ParseAndApplyLaunchSettings(const json &arguments, std::string &program,
-                                    std::vector<std::string> &args, std::string &cwd,
-                                    std::map<std::string, std::string> &env, std::string &output)
+HRESULT ParseAndApplyLaunchSettings(const json &arguments, std::string &program, std::vector<std::string> &args,
+                                    std::string &cwd, std::map<std::string, std::string> &env, std::string &output)
 {
     // The `launchSettingsProfile` option: null or an empty string disables the launchSettings.json
     // processing; an absent option means the first profile with "commandName": "Project" is used;
@@ -492,8 +492,8 @@ HRESULT ParseAndApplyLaunchSettings(const json &arguments, std::string &program,
         // assembled in a single reserved buffer.
         static constexpr std::string_view propertiesDirName = "Properties";
         static constexpr std::string_view launchSettingsFileName = "launchSettings.json";
-        filePath.reserve(cwd.size() + (cwd.empty() ? 0U : 1U) + propertiesDirName.size() + 1U +
-                         launchSettingsFileName.size());
+        filePath.reserve(
+            cwd.size() + (cwd.empty() ? 0U : 1U) + propertiesDirName.size() + 1U + launchSettingsFileName.size());
         filePath.append(cwd);
         if (!cwd.empty())
         {
@@ -549,12 +549,16 @@ HRESULT ParseAndApplyLaunchSettings(const json &arguments, std::string &program,
 
         // The `commandName` value is compared in place (no temporary string copy is made).
         const auto commandNameIt = profileIt->find("commandName");
-        if (commandNameIt == profileIt->cend() || !commandNameIt->is_string() ||
+        if (commandNameIt == profileIt->cend() ||
+            !commandNameIt->is_string() ||
             (commandNameIt->get_ref<const std::string &>() != "Project" &&
              commandNameIt->get_ref<const std::string &>() != "Executable"))
         {
-            output = "The '" + profileName + "' profile in the launchSettings.json file '" + filePath +
-                      "' has an unsupported 'commandName' value: only 'Project' and 'Executable' are supported.";
+            output = "The '" +
+                     profileName +
+                     "' profile in the launchSettings.json file '" +
+                     filePath +
+                     "' has an unsupported 'commandName' value: only 'Project' and 'Executable' are supported.";
             return E_INVALIDARG;
         }
 
@@ -572,7 +576,8 @@ HRESULT ParseAndApplyLaunchSettings(const json &arguments, std::string &program,
             }
 
             const auto commandNameIt = entry.value().find("commandName");
-            if (commandNameIt != entry.value().cend() && commandNameIt->is_string() &&
+            if (commandNameIt != entry.value().cend() &&
+                commandNameIt->is_string() &&
                 commandNameIt->get_ref<const std::string &>() == "Project")
             {
                 selectedProfileName = entry.key();
@@ -585,16 +590,20 @@ HRESULT ParseAndApplyLaunchSettings(const json &arguments, std::string &program,
         {
             if (explicitLaunchSettings)
             {
-                output = R"(Can't find a profile with "commandName": "Project" in the launchSettings.json file ')" + filePath + "'.";
+                output = R"(Can't find a profile with "commandName": "Project" in the launchSettings.json file ')" +
+                         filePath +
+                         "'.";
                 return E_INVALIDARG;
             }
 
-            LOGI(log << "No profile with \"commandName\": \"Project\" found in the launchSettings.json file '" << filePath << "'");
+            LOGI(log << "No profile with \"commandName\": \"Project\" found in the launchSettings.json file '"
+                     << filePath << "'");
             return S_FALSE;
         }
     }
 
-    LOGI(log << "Using the '" << selectedProfileName << "' profile from the launchSettings.json file '" << filePath << "'");
+    LOGI(log << "Using the '" << selectedProfileName << "' profile from the launchSettings.json file '" << filePath
+             << "'");
 
     LaunchSettingsProfile profile;
     ParseLaunchSettingsProfile(*selectedProfile, profile);
@@ -611,7 +620,8 @@ HRESULT ParseAndApplyLaunchSettings(const json &arguments, std::string &program,
     }
     else if (!profile.workingDirectory.empty())
     {
-        LOGI(log << "The 'workingDirectory' from the launchSettings.json profile is ignored, since 'cwd' is already set by the launch request");
+        LOGI(log << "The 'workingDirectory' from the launchSettings.json profile is ignored, since 'cwd' is already "
+                    "set by the launch request");
     }
 
     // The `executablePath` profile property is used when the launch request provides no `program`.
@@ -621,7 +631,8 @@ HRESULT ParseAndApplyLaunchSettings(const json &arguments, std::string &program,
     }
     else if (!profile.executablePath.empty())
     {
-        LOGI(log << "The 'executablePath' from the launchSettings.json profile is ignored, since 'program' is already set by the launch request");
+        LOGI(log << "The 'executablePath' from the launchSettings.json profile is ignored, since 'program' is already "
+                    "set by the launch request");
     }
 
     // The `environmentVariables` profile property. Variables set by the launch request take
@@ -631,7 +642,9 @@ HRESULT ParseAndApplyLaunchSettings(const json &arguments, std::string &program,
     env.merge(profile.environmentVariables);
     for (const auto &skipped : profile.environmentVariables)
     {
-        LOGI(log << "The '" << skipped.first << "' environment variable from the launchSettings.json profile is ignored, since it is already set by the launch request");
+        LOGI(log << "The '" << skipped.first
+                 << "' environment variable from the launchSettings.json profile is ignored, since it is already set "
+                    "by the launch request");
     }
 
     // The `applicationUrl` profile property. It is applied as the `ASPNETCORE_URLS` environment
@@ -644,7 +657,8 @@ HRESULT ParseAndApplyLaunchSettings(const json &arguments, std::string &program,
         }
         else
         {
-            LOGI(log << "The 'applicationUrl' from the launchSettings.json profile is ignored, since 'ASPNETCORE_URLS' is already set");
+            LOGI(log << "The 'applicationUrl' from the launchSettings.json profile is ignored, since 'ASPNETCORE_URLS' "
+                        "is already set");
         }
     }
 
@@ -657,7 +671,8 @@ HRESULT ParseAndApplyLaunchSettings(const json &arguments, std::string &program,
     }
     else if (!profile.commandLineArgs.empty())
     {
-        LOGI(log << "The 'commandLineArgs' from the launchSettings.json profile is ignored, since 'args' is already set by the launch request");
+        LOGI(log << "The 'commandLineArgs' from the launchSettings.json profile is ignored, since 'args' is already "
+                    "set by the launch request");
     }
 
     return S_OK;
@@ -686,8 +701,10 @@ HRESULT ParseAndApplyLaunchOptions(const json &arguments, std::map<std::string, 
         {
             args = SplitCommandLineArgs(findArgs->get_ref<const std::string &>());
         }
-        else if (findArgs->is_array() &&
-                 std::all_of(findArgs->cbegin(), findArgs->cend(), [](const json &entry) { return entry.is_string(); }))
+        else if (findArgs->is_array() && std::all_of(findArgs->cbegin(), findArgs->cend(), [](const json &entry)
+        {
+            return entry.is_string();
+        }))
         {
             // Each string is copied once, straight from the JSON element, into a pre-sized vector.
             args.reserve(findArgs->size());
@@ -817,7 +834,7 @@ bool ParseHitCondition(std::string_view requestHitCondition, HitCondition &hitCo
 {
     if (requestHitCondition.empty())
     {
-        return true;  // the hit condition is not set
+        return true; // the hit condition is not set
     }
 
     // Spaces are removed before parsing, so "<= 10" is the same as "<=10". A condition
@@ -827,15 +844,17 @@ bool ParseHitCondition(std::string_view requestHitCondition, HitCondition &hitCo
     if (requestHitCondition.find(' ') != std::string::npos)
     {
         condition.reserve(requestHitCondition.size());
-        std::remove_copy_if(requestHitCondition.cbegin(), requestHitCondition.cend(),
-                            std::back_inserter(condition),
-                            [](unsigned char ch) { return ch == ' '; });
+        std::remove_copy_if(requestHitCondition.cbegin(), requestHitCondition.cend(), std::back_inserter(condition),
+                            [](unsigned char ch)
+        {
+            return ch == ' ';
+        });
         conditionView = condition;
     }
 
     if (conditionView.empty())
     {
-        return true;  // the hit condition contains spaces only
+        return true; // the hit condition contains spaces only
     }
 
     // Detect the operator, see HitConditionOp.
@@ -878,7 +897,8 @@ bool ParseHitCondition(std::string_view requestHitCondition, HitCondition &hitCo
     const auto [parseEnd, err] = std::from_chars(conditionView.data() + pos, digitsEnd, n);
     if (err != std::errc{} || parseEnd != digitsEnd)
     {
-        output = "Invalid hit condition. Supported hit conditions: <N, <=N, ==N, >N, N or >=N, and %N, where N is an integer within the range 0 - 4294967295";
+        output = "Invalid hit condition. Supported hit conditions: <N, <=N, ==N, >N, N or >=N, and %N, where N is an "
+                 "integer within the range 0 - 4294967295";
         return false;
     }
 
@@ -898,9 +918,9 @@ const ExceptionFilterEntry *FindExceptionFilter(std::string_view name)
 {
     const auto entryIt = std::lower_bound(exceptionFilters.cbegin(), exceptionFilters.cend(), name,
                                           [](const ExceptionFilterEntry &entry, std::string_view filterName)
-                                          {
-                                              return entry.name < filterName;
-                                          });
+    {
+        return entry.name < filterName;
+    });
     return (entryIt != exceptionFilters.cend() && entryIt->name == name) ? &*entryIt : nullptr;
 }
 
@@ -909,9 +929,8 @@ const ExceptionFilterEntry *FindExceptionFilter(std::string_view name)
 FrameId GetFrameIdFromArguments(const json &arguments)
 {
     const auto frameIdIter = arguments.find("frameId");
-    return frameIdIter == arguments.cend()
-               ? FrameId{ManagedDebugger::GetLastStoppedThreadId(), FrameLevel{0}}
-               : FrameId{static_cast<int>(frameIdIter.value())};
+    return frameIdIter == arguments.cend() ? FrameId{ManagedDebugger::GetLastStoppedThreadId(), FrameLevel{0}}
+                                           : FrameId{static_cast<int>(frameIdIter.value())};
 }
 
 // Read an optional line/column request field. For a 0-based client, a provided value shifts
@@ -936,7 +955,8 @@ struct CommandEntry
 // pre-command action, so it has no entry here. The table is a constexpr array, so no runtime
 // initialization or heap allocation is needed; the captureless lambdas are called through plain
 // function pointers. It is sorted by name (ASCII) for binary-search lookup (see HandleCommand()).
-constexpr std::array commands{
+constexpr std::array commands
+{
     CommandEntry{"attach", [](const json &arguments, json &responseBody)
         {
             if (GetProcessSetupComplete() && GetConfigurationDone())
@@ -1708,7 +1728,11 @@ constexpr std::array commands{
             return S_OK;
         }}};
 
-static_assert(IsSortedByName(commands, [](const CommandEntry &entry) { return entry.name; }),
+static_assert(IsSortedByName(commands,
+                             [](const CommandEntry &entry)
+{
+    return entry.name;
+}),
               "The DAP command table must be strictly sorted by name.");
 
 } // unnamed namespace
@@ -1718,9 +1742,9 @@ HRESULT HandleCommand(const std::string &command, const nlohmann::json &argument
     const std::string_view commandView(command);
     const auto commandIt = std::lower_bound(commands.cbegin(), commands.cend(), commandView,
                                             [](const CommandEntry &entry, std::string_view name)
-                                            {
-                                                return entry.name < name;
-                                            });
+    {
+        return entry.name < name;
+    });
     if (commandIt == commands.cend() || commandIt->name != commandView)
     {
         responseBody.emplace("message", "Request '" + command + "' is not supported.");

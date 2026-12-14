@@ -5,8 +5,8 @@
 
 #include "debugger/evaluation/stackmachine/internal_helpers.h"
 #include "debugger/evaluation/evalhelpers/debuginfo.h"
-#include "debugger/evaluation/evalhelpers/evalresolver.h"
 #include "debugger/evaluation/evalhelpers/evalexec.h"
+#include "debugger/evaluation/evalhelpers/evalresolver.h"
 #include "debugger/evaluation/evalhelpers/value.h"
 #include "debugger/evaluation/walkers/walkers.h"
 #include "metadata/helpers.h"
@@ -33,11 +33,9 @@ constexpr std::string_view internalReplacementPrefix = "__INTERNAL_DNCDBG_";
 
 // The internal variable names and their temporary replacements used during the C# syntax analysis.
 using InternalNamePair = std::pair<std::string_view, std::string_view>;
-constexpr std::array internalNamesMap{
-    InternalNamePair{"$exception", "__INTERNAL_DNCDBG_EXCEPTION_VARIABLE"},
-    InternalNamePair{"$pid", "__INTERNAL_DNCDBG_PID_VARIABLE"},
-    InternalNamePair{"$tid", "__INTERNAL_DNCDBG_TID_VARIABLE"}
-};
+constexpr std::array internalNamesMap{InternalNamePair{"$exception", "__INTERNAL_DNCDBG_EXCEPTION_VARIABLE"},
+                                      InternalNamePair{"$pid", "__INTERNAL_DNCDBG_PID_VARIABLE"},
+                                      InternalNamePair{"$tid", "__INTERNAL_DNCDBG_TID_VARIABLE"}};
 
 // Writes the prefix, the dot-separated identifiers and the suffix to the output, reserving the buffer once.
 void BuildIdentifiersMessage(std::string &output, std::string_view prefix, const std::vector<std::string> &identifiers,
@@ -84,8 +82,9 @@ void ReplaceAllSubstring(std::string &str, std::string_view from, std::string_vi
 
 } // unnamed namespace
 
-HRESULT GetFrontStackEntryValue(std::list<EvalStackEntry> &evalStack, const EvalData &ed, ICorDebugValue **ppResultValue,
-                                std::unique_ptr<Walkers::SetterData> *pResultSetterData, std::string &output)
+HRESULT GetFrontStackEntryValue(std::list<EvalStackEntry> &evalStack, const EvalData &ed,
+                                ICorDebugValue **ppResultValue, std::unique_ptr<Walkers::SetterData> *pResultSetterData,
+                                std::string &output)
 {
     HRESULT hr = S_OK;
     EvalStackEntry &entry = evalStack.front();
@@ -118,13 +117,14 @@ HRESULT GetFrontStackEntryValue(std::list<EvalStackEntry> &evalStack, const Eval
             // The lookup may modify its list (imports are expanded), so a new list is built for every import.
             for (const auto &importEntry : importType->second)
             {
-                std::vector<std::string> testIdentifiers = MetadataHelpers::SplitFQDisplayTypeName(importEntry.displayName);
+                std::vector<std::string> testIdentifiers =
+                    MetadataHelpers::SplitFQDisplayTypeName(importEntry.displayName);
                 testIdentifiers.reserve(testIdentifiers.size() + entry.identifiers.size());
                 testIdentifiers.insert(testIdentifiers.end(), entry.identifiers.cbegin(), entry.identifiers.cend());
 
-                if (SUCCEEDED(EvalResolver::ResolveIdentifiers(ed.pThread, ed.frameLevel, pForcedThisValue, pInputPropertyData,
-                                                               testIdentifiers, ed.specifier, ppResultValue,
-                                                               &entry.realDisplayTypeName, pResultSetterData, nullptr)))
+                if (SUCCEEDED(EvalResolver::ResolveIdentifiers(
+                        ed.pThread, ed.frameLevel, pForcedThisValue, pInputPropertyData, testIdentifiers, ed.specifier,
+                        ppResultValue, &entry.realDisplayTypeName, pResultSetterData, nullptr)))
                 {
                     return S_OK;
                 }
@@ -140,8 +140,8 @@ HRESULT GetFrontStackEntryValue(std::list<EvalStackEntry> &evalStack, const Eval
     return hr;
 }
 
-HRESULT GetFrontStackEntryType(std::list<EvalStackEntry> &evalStack, const EvalData &ed,
-                               ICorDebugType **ppResultType, std::string &output)
+HRESULT GetFrontStackEntryType(std::list<EvalStackEntry> &evalStack, const EvalData &ed, ICorDebugType **ppResultType,
+                               std::string &output)
 {
     HRESULT hr = S_OK;
     EvalStackEntry &entry = evalStack.front();
@@ -150,9 +150,9 @@ HRESULT GetFrontStackEntryType(std::list<EvalStackEntry> &evalStack, const EvalD
     // ResolveIdentifiers may succeed without producing a type (e.g. when only a
     // value or `this` is resolved and no type identifier is left), leaving *ppResultType
     // null. Treat that as a failure too, otherwise callers would dereference a null pointer.
-    if (SUCCEEDED(hr = EvalResolver::ResolveIdentifiers(ed.pThread, ed.frameLevel, pForcedThisValue,
-                                                        nullptr, entry.identifiers,
-                                                        ed.specifier, &trValue, nullptr, nullptr, ppResultType)) &&
+    if (SUCCEEDED(hr = EvalResolver::ResolveIdentifiers(ed.pThread, ed.frameLevel, pForcedThisValue, nullptr,
+                                                        entry.identifiers, ed.specifier, &trValue, nullptr, nullptr,
+                                                        ppResultType)) &&
         *ppResultType != nullptr)
     {
         return S_OK;
@@ -177,9 +177,12 @@ HRESULT GetArgData(ICorDebugValue *pTypeValue, std::string &metadataTypeName, Co
 {
     HRESULT hr = S_OK;
     IfFailRet(pTypeValue->GetType(&elemType));
-    // Only class, value type and array elements have a metadata name, so other types return before any debugger or metadata call.
-    if (elemType != ELEMENT_TYPE_CLASS && elemType != ELEMENT_TYPE_VALUETYPE &&
-        elemType != ELEMENT_TYPE_SZARRAY && elemType != ELEMENT_TYPE_ARRAY)
+    // Only class, value type and array elements have a metadata name, so other types return before any debugger or
+    // metadata call.
+    if (elemType != ELEMENT_TYPE_CLASS &&
+        elemType != ELEMENT_TYPE_VALUETYPE &&
+        elemType != ELEMENT_TYPE_SZARRAY &&
+        elemType != ELEMENT_TYPE_ARRAY)
     {
         return S_OK;
     }
@@ -219,7 +222,8 @@ HRESULT GetRealValueWithType(ICorDebugValue *pValue, ICorDebugValue **ppResultVa
 }
 
 HRESULT CallCastOperator(std::string_view opName, ICorDebugValue *pValue, CorElementType elemRetType,
-                         std::string_view typeRetName, ICorDebugValue *pTypeValue, ICorDebugValue **pResultValue, const EvalData &ed)
+                         std::string_view typeRetName, ICorDebugValue *pTypeValue, ICorDebugValue **pResultValue,
+                         const EvalData &ed)
 {
     HRESULT hr = S_OK;
     std::string typeName;
@@ -227,33 +231,36 @@ HRESULT CallCastOperator(std::string_view opName, ICorDebugValue *pValue, CorEle
     IfFailRet(GetArgData(pTypeValue, typeName, elemType));
 
     ToRelease<ICorDebugFunction> trFunc;
-    IfFailRet(Walkers::WalkMethods(pValue, true,
-        [&](bool isStatic, const std::string &methodName, Walkers::ReturnElementType &methodRet,
-            std::vector<SigElementType> &methodArgs, uint32_t /*methodGenParamCount*/,
-            const Walkers::GetFunctionCallback &getFunction) -> HRESULT
+    IfFailRet(
+        Walkers::WalkMethods(pValue, true,
+                             [&](bool isStatic, const std::string &methodName, Walkers::ReturnElementType &methodRet,
+                                 std::vector<SigElementType> &methodArgs, uint32_t /*methodGenParamCount*/,
+                                 const Walkers::GetFunctionCallback &getFunction) -> HRESULT
+    {
+        // Cheap checks go first, so names are compared only for methods that already match
+        // the static flag and the signature.
+        if (!isStatic ||
+            methodArgs.size() != 1 ||
+            elemRetType != methodRet.elemType ||
+            elemType != methodArgs.at(0).elemType ||
+            opName != methodName ||
+            typeRetName != methodRet.metadataTypeName ||
+            typeName != methodArgs.at(0).metadataTypeName)
         {
-            // Cheap checks go first, so names are compared only for methods that already match
-            // the static flag and the signature.
-            if (!isStatic || methodArgs.size() != 1 ||
-                elemRetType != methodRet.elemType || elemType != methodArgs.at(0).elemType ||
-                opName != methodName || typeRetName != methodRet.metadataTypeName ||
-                typeName != methodArgs.at(0).metadataTypeName)
-            {
-                return S_OK; // Return success to continue walking.
-            }
+            return S_OK; // Return success to continue walking.
+        }
 
-            IfFailRet(getFunction(&trFunc));
+        IfFailRet(getFunction(&trFunc));
 
-            return S_CAN_EXIT; // Fast exit from the loop.
-        }));
+        return S_CAN_EXIT; // Fast exit from the loop.
+    }));
 
     if (trFunc == nullptr)
     {
         return E_FAIL;
     }
 
-    return EvalExec::CallFunction(ed.pThread, trFunc, nullptr, nullptr, &pTypeValue,
-                                  1, ed.specifier, pResultValue);
+    return EvalExec::CallFunction(ed.pThread, trFunc, nullptr, nullptr, &pTypeValue, 1, ed.specifier, pResultValue);
 }
 
 HRESULT CallCastOperator(std::string_view opName, ICorDebugValue *pValue, ICorDebugValue *pTypeRetValue,

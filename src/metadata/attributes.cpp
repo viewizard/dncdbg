@@ -28,8 +28,8 @@ bool ForEachAttribute(IMetaDataImport *pMDImport, mdToken tok, const Callback &c
     std::string displayAttrName; // Reused between iterations to avoid repeated allocations.
     HRESULT hr = S_OK;
     ULONG numAttributes = 0;
-    while (SUCCEEDED(hr = pMDImport->EnumCustomAttributes(&hEnum, tok, 0, customAttrs.data(),
-                                                          enumBatchSize, &numAttributes)) &&
+    while (SUCCEEDED(hr = pMDImport->EnumCustomAttributes(&hEnum, tok, 0, customAttrs.data(), enumBatchSize,
+                                                          &numAttributes)) &&
            numAttributes != 0)
     {
         for (ULONG i = 0; i < numAttributes; ++i)
@@ -113,7 +113,9 @@ bool UncompressUint(const uint8_t *&pBlob, const uint8_t *pEnd, uint32_t &length
     if ((b1 & compressedUint4ByteMask) == compressedUint4ByteMarker)
     {
         length = (static_cast<uint32_t>(b1 & compressedUint4ByteBitsMask) << bitShift3Bytes) |
-                 (static_cast<uint32_t>(b2) << bitShift2Bytes) | (static_cast<uint32_t>(b3) << bitShift1Byte) | b4;
+                 (static_cast<uint32_t>(b2) << bitShift2Bytes) |
+                 (static_cast<uint32_t>(b3) << bitShift1Byte) |
+                 b4;
         return true;
     }
 
@@ -177,8 +179,7 @@ bool ReadUInt16LE(const uint8_t **ppbBlob, const uint8_t *pbBlobEnd, uint16_t &v
         return false;
     }
 
-    value = static_cast<uint16_t>(pbBlob[0]) |
-            static_cast<uint16_t>(static_cast<uint16_t>(pbBlob[1]) << bitShift1Byte);
+    value = static_cast<uint16_t>(pbBlob[0]) | static_cast<uint16_t>(static_cast<uint16_t>(pbBlob[1]) << bitShift1Byte);
     *ppbBlob = pbBlob + sizeof(uint16_t);
     return true;
 }
@@ -193,11 +194,10 @@ bool HasAttribute(IMetaDataImport *pMDImport, mdToken tok, const WSTRING &attrNa
 
 bool HasAttribute(IMetaDataImport *pMDImport, mdToken tok, const std::vector<WSTRING> &attrNames)
 {
-    return std::any_of(attrNames.cbegin(), attrNames.cend(),
-        [&](const WSTRING &name)
-        {
-            return HasAttribute(pMDImport, tok, name);
-        });
+    return std::any_of(attrNames.cbegin(), attrNames.cend(), [&](const WSTRING &name)
+    {
+        return HasAttribute(pMDImport, tok, name);
+    });
 }
 
 bool HasAttribute(IMetaDataImport *pMDImport, mdToken tok, const WSTRING &attrName, std::string &attrText)
@@ -241,7 +241,8 @@ DebuggerBrowsableState GetDebuggerBrowsableAttributeState(IMetaDataImport *pMDIm
 
     const void *pBlob = nullptr;
     ULONG cbBlob = 0;
-    if (S_OK != pMDImport->GetCustomAttributeByName(tok, DebuggerAttribute::GetDebuggerBrowsable().c_str(), &pBlob, &cbBlob))
+    if (S_OK !=
+        pMDImport->GetCustomAttributeByName(tok, DebuggerAttribute::GetDebuggerBrowsable().c_str(), &pBlob, &cbBlob))
     {
         return DebuggerBrowsableState::Collapsed;
     }
@@ -280,42 +281,42 @@ bool HasDebuggerAttribute(IMetaDataImport *pMDImport, mdToken tok, std::string_v
     output.clear();
 
     return ForEachAttribute(pMDImport, tok,
-        [&](const std::string &displayAttrName, const void *pBlob, ULONG cbBlob) -> bool
+                            [&](const std::string &displayAttrName, const void *pBlob, ULONG cbBlob) -> bool
+    {
+        if (displayAttrName != attrName)
         {
-            if (displayAttrName != attrName)
-            {
-                return false;
-            }
+            return false;
+        }
 
-            const auto *pbBlob = static_cast<const uint8_t *>(pBlob);
-            PCCOR_SIGNATURE pbBlobEnd = pbBlob + cbBlob;
+        const auto *pbBlob = static_cast<const uint8_t *>(pBlob);
+        PCCOR_SIGNATURE pbBlobEnd = pbBlob + cbBlob;
 
-            // In case of DebuggerTypeProxyAttribute and DebuggerDisplayAttribute, blob format is:
-            // 2 bytes - blob prolog 0x0001
-            // 1-4 bytes - text string length (compressed unsigned integer)
-            // N bytes - text string data (UTF-8)
-            // 2 bytes - named arguments count
-            // ... named arguments are not provided in this case
-            if (!SkipBlobProlog(&pbBlob, pbBlobEnd))
-            {
-                return false;
-            }
+        // In case of DebuggerTypeProxyAttribute and DebuggerDisplayAttribute, blob format is:
+        // 2 bytes - blob prolog 0x0001
+        // 1-4 bytes - text string length (compressed unsigned integer)
+        // N bytes - text string data (UTF-8)
+        // 2 bytes - named arguments count
+        // ... named arguments are not provided in this case
+        if (!SkipBlobProlog(&pbBlob, pbBlobEnd))
+        {
+            return false;
+        }
 
-            std::string_view text;
-            if (!ReadString(&pbBlob, pbBlobEnd, text))
-            {
-                return false;
-            }
+        std::string_view text;
+        if (!ReadString(&pbBlob, pbBlobEnd, text))
+        {
+            return false;
+        }
 
-            uint16_t namedArguments = 0;
-            if (!ReadUInt16LE(&pbBlob, pbBlobEnd, namedArguments) || namedArguments != 0)
-            {
-                return false;
-            }
+        uint16_t namedArguments = 0;
+        if (!ReadUInt16LE(&pbBlob, pbBlobEnd, namedArguments) || namedArguments != 0)
+        {
+            return false;
+        }
 
-            output = text;
-            return true;
-        });
+        output = text;
+        return true;
+    });
 }
 
 bool HasAssemblyDebuggerAttribute(IMetaDataImport *pMDImport, mdToken tok, std::string_view attrName,
@@ -326,98 +327,97 @@ bool HasAssemblyDebuggerAttribute(IMetaDataImport *pMDImport, mdToken tok, std::
     output.clear();
 
     return ForEachAttribute(pMDImport, tok,
-        [&](const std::string &displayAttrName, const void *pBlob, ULONG cbBlob) -> bool
+                            [&](const std::string &displayAttrName, const void *pBlob, ULONG cbBlob) -> bool
+    {
+        if (displayAttrName != attrName)
         {
-            if (displayAttrName != attrName)
-            {
-                return false;
-            }
+            return false;
+        }
 
-            const auto *pbBlob = static_cast<const uint8_t *>(pBlob);
-            PCCOR_SIGNATURE pbBlobEnd = pbBlob + cbBlob;
+        const auto *pbBlob = static_cast<const uint8_t *>(pBlob);
+        PCCOR_SIGNATURE pbBlobEnd = pbBlob + cbBlob;
+        // clang-format off
+        // In case of DebuggerTypeProxyAttribute and DebuggerDisplayAttribute with named arguments, blob format is:
+        // 2 bytes - blob prolog 0x0001
+        // 1-4 bytes - text string length (compressed unsigned integer)
+        // N bytes - text string data (UTF-8)
+        // 2 bytes - named arguments count
+        // For each named argument:
+        //   1 byte - CorSerializationType (SERIALIZATION_TYPE_FIELD, SERIALIZATION_TYPE_PROPERTY)
+        //   1 byte - CorSerializationType (SERIALIZATION_TYPE_STRING for TargetTypeName, SERIALIZATION_TYPE_TYPE for Target)
+        //   1-4 bytes - argument name length (compressed unsigned integer)
+        //   K bytes - argument name string data (UTF-8)
+        //   1-4 bytes - argument value length (compressed unsigned integer)
+        //   M bytes - argument value string data (UTF-8)
+        // clang-format on
+        if (!SkipBlobProlog(&pbBlob, pbBlobEnd))
+        {
+            return false;
+        }
 
-            // In case of DebuggerTypeProxyAttribute and DebuggerDisplayAttribute with named arguments, blob format is:
-            // 2 bytes - blob prolog 0x0001
-            // 1-4 bytes - text string length (compressed unsigned integer)
-            // N bytes - text string data (UTF-8)
-            // 2 bytes - named arguments count
-            // For each named argument:
-            //   1 byte - CorSerializationType (SERIALIZATION_TYPE_FIELD, SERIALIZATION_TYPE_PROPERTY)
-            //   1 byte - CorSerializationType (SERIALIZATION_TYPE_STRING for TargetTypeName, SERIALIZATION_TYPE_TYPE for Target)
-            //   1-4 bytes - argument name length (compressed unsigned integer)
-            //   K bytes - argument name string data (UTF-8)
-            //   1-4 bytes - argument value length (compressed unsigned integer)
-            //   M bytes - argument value string data (UTF-8)
-            if (!SkipBlobProlog(&pbBlob, pbBlobEnd))
-            {
-                return false;
-            }
+        std::string_view text;
+        if (!ReadString(&pbBlob, pbBlobEnd, text))
+        {
+            return false;
+        }
 
-            std::string_view text;
-            if (!ReadString(&pbBlob, pbBlobEnd, text))
-            {
-                return false;
-            }
+        uint16_t namedArguments = 0;
+        if (!ReadUInt16LE(&pbBlob, pbBlobEnd, namedArguments) || namedArguments != 1)
+        {
+            return false;
+        }
 
-            uint16_t namedArguments = 0;
-            if (!ReadUInt16LE(&pbBlob, pbBlobEnd, namedArguments) || namedArguments != 1)
-            {
-                return false;
-            }
+        // Ensure there are enough bytes remaining.
+        if (RemainingBytes(pbBlob, pbBlobEnd) < sizeof(uint8_t))
+        {
+            return false;
+        }
 
-            // Ensure there are enough bytes remaining.
-            if (RemainingBytes(pbBlob, pbBlobEnd) < sizeof(uint8_t))
-            {
-                return false;
-            }
+        if (pbBlob[0] != SERIALIZATION_TYPE_FIELD && pbBlob[0] != SERIALIZATION_TYPE_PROPERTY)
+        {
+            return false;
+        }
+        pbBlob += sizeof(uint8_t);
 
-            if (pbBlob[0] != SERIALIZATION_TYPE_FIELD &&
-                pbBlob[0] != SERIALIZATION_TYPE_PROPERTY)
-            {
-                return false;
-            }
-            pbBlob += sizeof(uint8_t);
+        // Ensure there are enough bytes remaining.
+        if (RemainingBytes(pbBlob, pbBlobEnd) < sizeof(uint8_t))
+        {
+            return false;
+        }
 
-            // Ensure there are enough bytes remaining.
-            if (RemainingBytes(pbBlob, pbBlobEnd) < sizeof(uint8_t))
-            {
-                return false;
-            }
+        const auto sType = static_cast<CorSerializationType>(pbBlob[0]);
+        if (sType != SERIALIZATION_TYPE_STRING && sType != SERIALIZATION_TYPE_TYPE)
+        {
+            return false;
+        }
+        pbBlob += sizeof(uint8_t);
 
-            const auto sType = static_cast<CorSerializationType>(pbBlob[0]);
-            if (sType != SERIALIZATION_TYPE_STRING &&
-                sType != SERIALIZATION_TYPE_TYPE)
-            {
-                return false;
-            }
-            pbBlob += sizeof(uint8_t);
+        std::string_view argumentName;
+        if (!ReadString(&pbBlob, pbBlobEnd, argumentName))
+        {
+            return false;
+        }
 
-            std::string_view argumentName;
-            if (!ReadString(&pbBlob, pbBlobEnd, argumentName))
-            {
-                return false;
-            }
+        if ((sType == SERIALIZATION_TYPE_STRING && argumentName != "TargetTypeName") ||
+            (sType == SERIALIZATION_TYPE_TYPE && argumentName != "Target"))
+        {
+            return false;
+        }
 
-            if ((sType == SERIALIZATION_TYPE_STRING && argumentName != "TargetTypeName") ||
-                (sType == SERIALIZATION_TYPE_TYPE && argumentName != "Target"))
-            {
-                return false;
-            }
+        std::string_view argumentValue;
+        if (!ReadString(&pbBlob, pbBlobEnd, argumentValue))
+        {
+            return false;
+        }
 
-            std::string_view argumentValue;
-            if (!ReadString(&pbBlob, pbBlobEnd, argumentValue))
-            {
-                return false;
-            }
+        if (detectTypeName != argumentValue)
+        {
+            return false;
+        }
 
-            if (detectTypeName != argumentValue)
-            {
-                return false;
-            }
-
-            output = text;
-            return true;
-        });
+        output = text;
+        return true;
+    });
 }
 
 } // namespace dncdbg

@@ -43,7 +43,8 @@ HRESULT DereferenceAndUnboxValue(ICorDebugValue *pValue, ICorDebugValue **ppOutp
     while (true)
     {
         ToRelease<ICorDebugReferenceValue> trReferenceValue;
-        if (SUCCEEDED(trCurrentValue->QueryInterface(IID_ICorDebugReferenceValue, reinterpret_cast<void **>(&trReferenceValue))))
+        if (SUCCEEDED(trCurrentValue->QueryInterface(IID_ICorDebugReferenceValue,
+                                                     reinterpret_cast<void **>(&trReferenceValue))))
         {
             BOOL isNull = FALSE;
             IfFailRet(trReferenceValue->IsNull(&isNull));
@@ -120,46 +121,44 @@ HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, 
     ToRelease<ICorDebugObjectValue> trObjValue;
     IfFailRet(trUnboxedValue->QueryInterface(IID_ICorDebugObjectValue, reinterpret_cast<void **>(&trObjValue)));
 
-    IfFailRet(MetadataEnumerations::ForEachField(trMDImport, currentTypeDef,
-        [&](mdFieldDef fieldDef) -> HRESULT
+    IfFailRet(MetadataEnumerations::ForEachField(trMDImport, currentTypeDef, [&](mdFieldDef fieldDef) -> HRESULT
+    {
+        const auto readFieldName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
         {
-            const auto readFieldName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
-            {
-                return trMDImport->GetFieldProps(fieldDef, nullptr, buf, size, pNeeded,
-                                                 nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
-            };
+            return trMDImport->GetFieldProps(fieldDef, nullptr, buf, size, pNeeded, nullptr, nullptr, nullptr, nullptr,
+                                             nullptr, nullptr);
+        };
 
-            // The field name is compared right after the metadata read, so the common case needs a single metadata
-            // call and no heap allocation per field.
-            bool isValueField = false;
-            bool isHasValueField = false;
-            IfFailRet(MetadataName::ReadName(readFieldName,
-                [&](const WCHAR *name, size_t length)
-                {
-                    const WSTRING_VIEW fieldName(name, length);
-                    isValueField = (fieldName == nullableValueFieldName);
-                    isHasValueField = (fieldName == nullableHasValueFieldName);
-                }));
-
-            // https://github.com/dotnet/runtime/blob/adba54da2298de9c715922b506bfe17a974a3650/src/libraries/System.Private.CoreLib/src/System/Nullable.cs#L24
-            if (isValueField)
-            {
-                IfFailRet(trObjValue->GetFieldValue(trClass, fieldDef, ppValueValue));
-            }
-
-            // https://github.com/dotnet/runtime/blob/adba54da2298de9c715922b506bfe17a974a3650/src/libraries/System.Private.CoreLib/src/System/Nullable.cs#L23
-            if (isHasValueField)
-            {
-                IfFailRet(trObjValue->GetFieldValue(trClass, fieldDef, ppHasValueValue));
-            }
-
-            if (*ppValueValue != nullptr && *ppHasValueValue != nullptr)
-            {
-                return S_CAN_EXIT; // Fast exit from the loop, since both fields are found.
-            }
-
-            return S_OK; // Return success to continue walking.
+        // The field name is compared right after the metadata read, so the common case needs a single metadata
+        // call and no heap allocation per field.
+        bool isValueField = false;
+        bool isHasValueField = false;
+        IfFailRet(MetadataName::ReadName(readFieldName, [&](const WCHAR *name, size_t length)
+        {
+            const WSTRING_VIEW fieldName(name, length);
+            isValueField = (fieldName == nullableValueFieldName);
+            isHasValueField = (fieldName == nullableHasValueFieldName);
         }));
+
+        // https://github.com/dotnet/runtime/blob/adba54da2298de9c715922b506bfe17a974a3650/src/libraries/System.Private.CoreLib/src/System/Nullable.cs#L24
+        if (isValueField)
+        {
+            IfFailRet(trObjValue->GetFieldValue(trClass, fieldDef, ppValueValue));
+        }
+
+        // https://github.com/dotnet/runtime/blob/adba54da2298de9c715922b506bfe17a974a3650/src/libraries/System.Private.CoreLib/src/System/Nullable.cs#L23
+        if (isHasValueField)
+        {
+            IfFailRet(trObjValue->GetFieldValue(trClass, fieldDef, ppHasValueValue));
+        }
+
+        if (*ppValueValue != nullptr && *ppHasValueValue != nullptr)
+        {
+            return S_CAN_EXIT; // Fast exit from the loop, since both fields are found.
+        }
+
+        return S_OK; // Return success to continue walking.
+    }));
 
     return (*ppValueValue == nullptr || *ppHasValueValue == nullptr) ? E_FAIL : S_OK;
 }
@@ -189,25 +188,26 @@ HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, 
     return S_OK;
 }
 
-HRESULT GetDictionaryItemValue(ICorDebugThread *pThread, ICorDebugValue *pValue,
-                               FormatSpecifier specifier, ICorDebugValue **ppItemValue)
+HRESULT GetDictionaryItemValue(ICorDebugThread *pThread, ICorDebugValue *pValue, FormatSpecifier specifier,
+                               ICorDebugValue **ppItemValue)
 {
     *ppItemValue = nullptr;
 
     HRESULT hr = S_OK;
 
     IfFailRet(Walkers::WalkMembers(pValue, pThread, FrameLevel{0}, false, specifier,
-        [&](ICorDebugType *, bool isStatic, const std::string &name,
-            const Walkers::GetValueCallback &getValue, Walkers::SetterData *, std::string *) -> HRESULT
+                                   [&](ICorDebugType *, bool isStatic, const std::string &name,
+                                       const Walkers::GetValueCallback &getValue, Walkers::SetterData *,
+                                       std::string *) -> HRESULT
+    {
+        if (isStatic || name != "Value")
         {
-            if (isStatic || name != "Value")
-            {
-                return S_OK; // Return success to continue walking.
-            }
+            return S_OK; // Return success to continue walking.
+        }
 
-            IfFailRet(getValue(ppItemValue, nullptr));
-            return S_CAN_EXIT; // Fast exit from the loop, since we already found the item value.
-        }));
+        IfFailRet(getValue(ppItemValue, nullptr));
+        return S_CAN_EXIT; // Fast exit from the loop, since we already found the item value.
+    }));
 
     return (*ppItemValue == nullptr) ? E_FAIL : S_OK;
 }
@@ -281,8 +281,7 @@ bool IsEnumeration(ICorDebugValue *pInputValue)
 {
     BOOL isNull = FALSE;
     ToRelease<ICorDebugValue> trValue;
-    if (FAILED(DereferenceAndUnboxValue(pInputValue, &trValue, &isNull)) ||
-        isNull == TRUE)
+    if (FAILED(DereferenceAndUnboxValue(pInputValue, &trValue, &isNull)) || isNull == TRUE)
     {
         return false;
     }

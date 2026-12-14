@@ -22,8 +22,8 @@ namespace
 {
 
 HRESULT FollowNestedFindType(ICorDebugThread *pThread, const std::string &displayTypeName,
-                             const PDB::ImportsAndAliases &pdbImports,
-                             const std::vector<std::string> &identifiers, ICorDebugType **ppResultType)
+                             const PDB::ImportsAndAliases &pdbImports, const std::vector<std::string> &identifiers,
+                             ICorDebugType **ppResultType)
 {
     HRESULT hr = S_OK;
 
@@ -50,7 +50,8 @@ HRESULT FollowNestedFindType(ICorDebugThread *pThread, const std::string &displa
 
         int nextClassIdentifier = 0;
         ToRelease<ICorDebugType> trType;
-        if (FAILED(EvalMetadataHelpers::FindType(fullpath, nextClassIdentifier, pThread, trModule, pdbImports, &trType)))
+        if (FAILED(
+                EvalMetadataHelpers::FindType(fullpath, nextClassIdentifier, pThread, trModule, pdbImports, &trType)))
         {
             break;
         }
@@ -82,8 +83,7 @@ HRESULT FollowIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICorD
     // so we are fine here.
     assert(identifiers.size() <= static_cast<size_t>(std::numeric_limits<int>::max()));
     const int identifiersCount = static_cast<int>(identifiers.size());
-    if (nextIdentifier > identifiersCount ||
-        (valueKind == ValueKind::Static ? pType == nullptr : pValue == nullptr))
+    if (nextIdentifier > identifiersCount || (valueKind == ValueKind::Static ? pType == nullptr : pValue == nullptr))
     {
         return E_FAIL;
     }
@@ -110,60 +110,62 @@ HRESULT FollowIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICorD
         if (valueKind == ValueKind::Static)
         {
             IfFailRet(Walkers::WalkStaticMembers(pType, pThread, frameLevel, provideSetterData, specifier,
-                [&](ICorDebugType */*pType*/, const std::string &memberName,
-                    const Walkers::GetValueCallback &getValue, Walkers::SetterData *pSetterData, std::string *) -> HRESULT
+                                                 [&](ICorDebugType * /*pType*/, const std::string &memberName,
+                                                     const Walkers::GetValueCallback &getValue,
+                                                     Walkers::SetterData *pSetterData, std::string *) -> HRESULT
+            {
+                if (memberName != identifier)
                 {
-                    if (memberName != identifier)
-                    {
-                        return S_OK;
-                    }
+                    return S_OK;
+                }
 
-                    const HRESULT hr = getValue(&trResultValue, pRealDisplayTypeName);
-                    if (FAILED(hr))
+                const HRESULT hr = getValue(&trResultValue, pRealDisplayTypeName);
+                if (FAILED(hr))
+                {
+                    if (pRealDisplayTypeName != nullptr)
                     {
-                        if (pRealDisplayTypeName != nullptr)
-                        {
-                            pRealDisplayTypeName->clear();
-                        }
-                        return hr;
+                        pRealDisplayTypeName->clear();
                     }
-                    if (pSetterData != nullptr && provideSetterData)
-                    {
-                        *pResultSetterData = std::make_unique<Walkers::SetterData>(*pSetterData);
-                    }
+                    return hr;
+                }
+                if (pSetterData != nullptr && provideSetterData)
+                {
+                    *pResultSetterData = std::make_unique<Walkers::SetterData>(*pSetterData);
+                }
 
-                    return S_CAN_EXIT; // Fast exit from the loop.
-                }));
+                return S_CAN_EXIT; // Fast exit from the loop.
+            }));
         }
         else
         {
             const ToRelease<ICorDebugValue> trClassValue(trResultValue.Detach());
 
             IfFailRet(Walkers::WalkMembers(trClassValue, pThread, frameLevel, provideSetterData, specifier,
-                [&](ICorDebugType */*pType*/, bool isStatic, const std::string &memberName,
-                    const Walkers::GetValueCallback &getValue, Walkers::SetterData *pSetterData, std::string *) -> HRESULT
+                                           [&](ICorDebugType * /*pType*/, bool isStatic, const std::string &memberName,
+                                               const Walkers::GetValueCallback &getValue,
+                                               Walkers::SetterData *pSetterData, std::string *) -> HRESULT
+            {
+                if (isStatic || memberName != identifier)
                 {
-                    if (isStatic || memberName != identifier)
-                    {
-                        return S_OK;
-                    }
+                    return S_OK;
+                }
 
-                    const HRESULT hr = getValue(&trResultValue, pRealDisplayTypeName);
-                    if (FAILED(hr))
+                const HRESULT hr = getValue(&trResultValue, pRealDisplayTypeName);
+                if (FAILED(hr))
+                {
+                    if (pRealDisplayTypeName != nullptr)
                     {
-                        if (pRealDisplayTypeName != nullptr)
-                        {
-                            pRealDisplayTypeName->clear();
-                        }
-                        return hr;
+                        pRealDisplayTypeName->clear();
                     }
-                    if (pSetterData != nullptr && provideSetterData)
-                    {
-                        *pResultSetterData = std::make_unique<Walkers::SetterData>(*pSetterData);
-                    }
+                    return hr;
+                }
+                if (pSetterData != nullptr && provideSetterData)
+                {
+                    *pResultSetterData = std::make_unique<Walkers::SetterData>(*pSetterData);
+                }
 
-                    return S_CAN_EXIT; // Fast exit from the loop.
-                }));
+                return S_CAN_EXIT; // Fast exit from the loop.
+            }));
         }
 
         if (trResultValue == nullptr)
@@ -186,7 +188,8 @@ HRESULT FollowIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICorD
 HRESULT FollowNestedFindValue(ICorDebugThread *pThread, FrameLevel frameLevel, const std::string &displayTypeName,
                               const std::vector<std::string> &identifiers, FormatSpecifier specifier,
                               const PDB::ImportsAndAliases &pdbImports, ICorDebugValue **ppResult,
-                              std::string *pRealDisplayTypeName, std::unique_ptr<Walkers::SetterData> *pResultSetterData)
+                              std::string *pRealDisplayTypeName,
+                              std::unique_ptr<Walkers::SetterData> *pResultSetterData)
 {
     HRESULT hr = S_OK;
 
@@ -224,7 +227,8 @@ HRESULT FollowNestedFindValue(ICorDebugThread *pThread, FrameLevel frameLevel, c
 
         int nextClassIdentifier = 0;
         ToRelease<ICorDebugType> trType;
-        if (FAILED(EvalMetadataHelpers::FindType(fullpath, nextClassIdentifier, pThread, trModule, pdbImports, &trType)))
+        if (FAILED(
+                EvalMetadataHelpers::FindType(fullpath, nextClassIdentifier, pThread, trModule, pdbImports, &trType)))
         {
             break;
         }
@@ -236,14 +240,15 @@ HRESULT FollowNestedFindValue(ICorDebugThread *pThread, FrameLevel frameLevel, c
             // Look for non-static fields inside a static member.
             staticName.assign(fullpath.cbegin() + nextClassIdentifier, fullpath.cend());
             staticName.push_back(identifiers.back());
-            if (SUCCEEDED(FollowIdentifiers(pThread, frameLevel, nullptr, trType, ValueKind::Static, staticName,
-                                            0, specifier, ppResult, pRealDisplayTypeName, pResultSetterData)))
+            if (SUCCEEDED(FollowIdentifiers(pThread, frameLevel, nullptr, trType, ValueKind::Static, staticName, 0,
+                                            specifier, ppResult, pRealDisplayTypeName, pResultSetterData)))
             {
                 return S_OK;
             }
         }
         else if (SUCCEEDED(FollowIdentifiers(pThread, frameLevel, nullptr, trType, ValueKind::Static, identifiers,
-                                             typeIdentifiersCount, specifier, ppResult, pRealDisplayTypeName, pResultSetterData)))
+                                             typeIdentifiersCount, specifier, ppResult, pRealDisplayTypeName,
+                                             pResultSetterData)))
         {
             return S_OK;
         }
@@ -274,8 +279,8 @@ HRESULT ResolveIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICor
     }
     else if (pForcedThisValue != nullptr)
     {
-        return FollowIdentifiers(pThread, frameLevel, pForcedThisValue, nullptr, ValueKind::Variable, identifiers,
-                                 0, specifier, ppResultValue, pRealDisplayTypeName, pResultSetterData);
+        return FollowIdentifiers(pThread, frameLevel, pForcedThisValue, nullptr, ValueKind::Variable, identifiers, 0,
+                                 specifier, ppResultValue, pRealDisplayTypeName, pResultSetterData);
     }
 
     if (identifiers.empty())
@@ -316,7 +321,8 @@ HRESULT ResolveIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICor
 #endif // DEBUG_INTERNAL_TESTS
 
         ToRelease<ICorDebugGenericValue> trGenericValue;
-        IfFailRet(trResolvedValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
+        IfFailRet(
+            trResolvedValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
         IfFailRet(trGenericValue->SetValue(static_cast<void *>(&processId)));
     }
     else if (firstIdentifier == "$tid")
@@ -335,46 +341,47 @@ HRESULT ResolveIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICor
 #endif // DEBUG_INTERNAL_TESTS
 
         ToRelease<ICorDebugGenericValue> trGenericValue;
-        IfFailRet(trResolvedValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
+        IfFailRet(
+            trResolvedValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
         IfFailRet(trGenericValue->SetValue(static_cast<void *>(&threadId)));
     }
     else
     {
-        IfFailRet(Walkers::WalkStackVars(pThread, frameLevel,
-            [&](const std::string &name, const Walkers::GetValueCallback &getValue) -> HRESULT
+        IfFailRet(Walkers::WalkStackVars(
+            pThread, frameLevel, [&](const std::string &name, const Walkers::GetValueCallback &getValue) -> HRESULT
+        {
+            if (name == "this")
             {
-                if (name == "this")
+                if (FAILED(getValue(&trThisValue, pRealDisplayTypeName)) || (trThisValue == nullptr))
                 {
-                    if (FAILED(getValue(&trThisValue, pRealDisplayTypeName)) || (trThisValue == nullptr))
+                    if (pRealDisplayTypeName != nullptr)
                     {
-                        if (pRealDisplayTypeName != nullptr)
-                        {
-                            pRealDisplayTypeName->clear();
-                        }
-                        return S_OK;
+                        pRealDisplayTypeName->clear();
                     }
-
-                    if (name == firstIdentifier)
-                    {
-                        return S_CAN_EXIT; // Fast way to exit from stack vars walk routine.
-                    }
+                    return S_OK;
                 }
-                else if (name == firstIdentifier)
-                {
-                    if (FAILED(getValue(&trResolvedValue, pRealDisplayTypeName)) || (trResolvedValue == nullptr))
-                    {
-                        if (pRealDisplayTypeName != nullptr)
-                        {
-                            pRealDisplayTypeName->clear();
-                        }
-                        return S_OK;
-                    }
 
+                if (name == firstIdentifier)
+                {
                     return S_CAN_EXIT; // Fast way to exit from stack vars walk routine.
                 }
+            }
+            else if (name == firstIdentifier)
+            {
+                if (FAILED(getValue(&trResolvedValue, pRealDisplayTypeName)) || (trResolvedValue == nullptr))
+                {
+                    if (pRealDisplayTypeName != nullptr)
+                    {
+                        pRealDisplayTypeName->clear();
+                    }
+                    return S_OK;
+                }
 
-                return S_OK;
-            }));
+                return S_CAN_EXIT; // Fast way to exit from stack vars walk routine.
+            }
+
+            return S_OK;
+        }));
     }
 
     if ((trResolvedValue == nullptr) && (trThisValue != nullptr)) // check this/this.*
@@ -385,7 +392,8 @@ HRESULT ResolveIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICor
         }
 
         if (SUCCEEDED(FollowIdentifiers(pThread, frameLevel, trThisValue, nullptr, ValueKind::Variable, identifiers,
-                                        nextIdentifier, specifier, &trResolvedValue, pRealDisplayTypeName, pResultSetterData)))
+                                        nextIdentifier, specifier, &trResolvedValue, pRealDisplayTypeName,
+                                        pResultSetterData)))
         {
             *ppResultValue = trResolvedValue.Detach();
             return S_OK;
@@ -423,8 +431,8 @@ HRESULT ResolveIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICor
         std::string displayTypeName;
         EvalMetadataHelpers::GetFQDisplayRealCodeTypeName(trFrame, displayTypeName);
 
-        if (SUCCEEDED(FollowNestedFindValue(pThread, frameLevel, displayTypeName, identifiers, specifier,
-                                            pdbImports, &trResolvedValue, pRealDisplayTypeName, pResultSetterData)))
+        if (SUCCEEDED(FollowNestedFindValue(pThread, frameLevel, displayTypeName, identifiers, specifier, pdbImports,
+                                            &trResolvedValue, pRealDisplayTypeName, pResultSetterData)))
         {
             *ppResultValue = trResolvedValue.Detach();
             return S_OK;
@@ -438,8 +446,9 @@ HRESULT ResolveIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICor
 
         IfFailRet(EvalMetadataHelpers::FindType(identifiers, nextIdentifier, pThread, nullptr, pdbImports, &trType));
 
-        // Identifiers resolved into a type, not a value. If the type could be the result, provide the type directly as the result.
-        // This way the caller will know that there is no object instance here (it should operate with static members/methods only).
+        // Identifiers resolved into a type, not a value. If the type could be the result, provide the type directly as
+        // the result. This way the caller will know that there is no object instance here (it should operate with
+        // static members/methods only).
         assert(identifiers.size() <= static_cast<size_t>(std::numeric_limits<int>::max()));
         if ((ppResultType != nullptr) && nextIdentifier == static_cast<int>(identifiers.size()))
         {
@@ -457,8 +466,8 @@ HRESULT ResolveIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICor
 
     ToRelease<ICorDebugValue> trResultValue;
     // Note, exactly one of trResolvedValue and trType is provided here, depending on the valueKind.
-    IfFailRet(FollowIdentifiers(pThread, frameLevel, trResolvedValue, trType, valueKind, identifiers,
-                                nextIdentifier, specifier, &trResultValue, pRealDisplayTypeName, pResultSetterData));
+    IfFailRet(FollowIdentifiers(pThread, frameLevel, trResolvedValue, trType, valueKind, identifiers, nextIdentifier,
+                                specifier, &trResultValue, pRealDisplayTypeName, pResultSetterData));
 
     *ppResultValue = trResultValue.Detach();
     return S_OK;

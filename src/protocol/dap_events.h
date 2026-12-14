@@ -6,8 +6,8 @@
 #ifndef PROTOCOL_DAP_EVENTS_H
 #define PROTOCOL_DAP_EVENTS_H
 
-#include "types/types.h"
 #include "types/protocol.h"
+#include "types/types.h"
 #include <string>
 
 namespace dncdbg::DAP

@@ -210,10 +210,9 @@ TEST(FunctionRefTest, LambdaTemporaryIsValidForFullExpression)
 {
     EXPECT_EQ(ApplyToValue(
                   [](int value)
-                  {
-                      return value + 100;
-                  },
-                  1),
+    {
+        return value + 100;
+    }, 1),
               101);
 }
 

@@ -7,8 +7,8 @@
 #include <wtypes.h>
 #endif
 
-#include "debugger/callbacksqueue.h"
 #include "debugger/breakpoints/breakpoints.h"
+#include "debugger/callbacksqueue.h"
 #include "debugger/evaluation/evalhelpers/evalwaiter.h"
 #include "debugger/frames.h"
 #include "debugger/steppers/steppers.h"
@@ -48,12 +48,8 @@ struct CallbackQueueEntry
     CorDebugStepReason Reason = CorDebugStepReason::STEP_NORMAL;
     ExceptionCallbackType EventType = ExceptionCallbackType::FirstChance;
 
-    CallbackQueueEntry(CallbackQueueCall call,
-                       ICorDebugAppDomain *pAppDomain,
-                       ICorDebugThread *pThread,
-                       ICorDebugBreakpoint *pBreakpoint,
-                       CorDebugStepReason reason,
-                       ExceptionCallbackType eventType)
+    CallbackQueueEntry(CallbackQueueCall call, ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThread,
+                       ICorDebugBreakpoint *pBreakpoint, CorDebugStepReason reason, ExceptionCallbackType eventType)
         : Call(call),
           trAppDomain(pAppDomain),
           trThread(pThread),
@@ -108,7 +104,8 @@ std::thread &GetCallbacksWorker()
     return callbacksWorker;
 }
 
-bool CallbacksWorkerBreakpoint(ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThread, ICorDebugBreakpoint *pBreakpoint)
+bool CallbacksWorkerBreakpoint(ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThread,
+                               ICorDebugBreakpoint *pBreakpoint)
 {
     if (S_IGNORE == Steppers::ManagedCallbackBreakpoint(pAppDomain, pThread))
     {
@@ -132,7 +129,8 @@ bool CallbacksWorkerBreakpoint(ICorDebugAppDomain *pAppDomain, ICorDebugThread *
     Threads::SetLastStoppedThread(pThread);
 
     const ThreadId threadId(Threads::GetId(pThread));
-    const StoppedEvent event(atEntry ? StoppedEventReason::Entry : StoppedEventReason::Breakpoint, std::move(hitBreakpointIds), threadId);
+    const StoppedEvent event(atEntry ? StoppedEventReason::Entry : StoppedEventReason::Breakpoint,
+                             std::move(hitBreakpointIds), threadId);
     DAP::EmitStoppedEvent(event);
     return true;
 }
@@ -174,8 +172,7 @@ bool CallbacksWorkerBreak(ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThre
     return true;
 }
 
-bool CallbacksWorkerException(ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThread,
-                              ExceptionCallbackType eventType)
+bool CallbacksWorkerException(ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThread, ExceptionCallbackType eventType)
 {
     if (S_IGNORE == Breakpoints::ManagedCallbackException(pThread, eventType))
     {
@@ -559,8 +556,10 @@ HRESULT Pause(ICorDebugProcess *pProcess, ThreadId lastStoppedThread)
     Threads::GetThreads(threads);
 
     // In case of DAP, command provides "pause" thread id.
-    const auto lastStoppedIt = std::find_if(threads.begin(), threads.end(),
-                                            [&](const Thread &t) { return t.id == lastStoppedThread; });
+    const auto lastStoppedIt = std::find_if(threads.begin(), threads.end(), [&](const Thread &t)
+    {
+        return t.id == lastStoppedThread;
+    });
     if (lastStoppedIt == threads.end())
     {
         // Fatal error during stop (command provides wrong thread id), just fail Pause request and don't stop process.

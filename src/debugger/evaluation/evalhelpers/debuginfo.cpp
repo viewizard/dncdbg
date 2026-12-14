@@ -90,8 +90,7 @@ void GetImportsAndAliases(ICorDebugThread *pThread, FrameLevel frameLevel, PDB::
         uint32_t currentIlOffset = 0;
         CorDebugMappingResult mappingResult = MAPPING_NO_INFO;
         IfFailRet(trILFrame->GetIP(&currentIlOffset, &mappingResult));
-        if (mappingResult == MAPPING_UNMAPPED_ADDRESS ||
-            mappingResult == MAPPING_NO_INFO)
+        if (mappingResult == MAPPING_UNMAPPED_ADDRESS || mappingResult == MAPPING_NO_INFO)
         {
             return E_FAIL;
         }

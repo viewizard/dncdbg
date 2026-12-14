@@ -26,21 +26,23 @@ HRESULT CallFunction(ICorDebugThread *pThread, ICorDebugFunction *pFunc, ICorDeb
                      std::vector<ToRelease<ICorDebugType>> *pTrMethodGenericTypes, ICorDebugValue **ppArgsValue,
                      uint32_t argsValueCount, FormatSpecifier specifier, ICorDebugValue **ppEvalResult);
 
-HRESULT CallOverriddenToString(ICorDebugThread *pThread, ICorDebugValue *pInputValue,
-                               FormatSpecifier specifier, std::string &output);
+HRESULT CallOverriddenToString(ICorDebugThread *pThread, ICorDebugValue *pInputValue, FormatSpecifier specifier,
+                               std::string &output);
 
-HRESULT CallConstructor(ICorDebugThread *pThread, ICorDebugFunction *pConstrFunc, std::vector<ToRelease<ICorDebugType>> &trTypeParams,
-                        ICorDebugValue **ppArgsValue, uint32_t argsValueCount, ICorDebugValue **ppEvalResult);
+HRESULT CallConstructor(ICorDebugThread *pThread, ICorDebugFunction *pConstrFunc,
+                        std::vector<ToRelease<ICorDebugType>> &trTypeParams, ICorDebugValue **ppArgsValue,
+                        uint32_t argsValueCount, ICorDebugValue **ppEvalResult);
 
 HRESULT CallStaticConstructor(ICorDebugThread *pThread, ICorDebugType *pType, FormatSpecifier specifier);
 
-HRESULT CreateArray(ICorDebugThread *pThread, ICorDebugType *pElementType,
-                    std::vector<uint32_t> &dimensions, ICorDebugValue **ppEvalResult);
+HRESULT CreateArray(ICorDebugThread *pThread, ICorDebugType *pElementType, std::vector<uint32_t> &dimensions,
+                    ICorDebugValue **ppEvalResult);
 
 HRESULT CreateBooleanValue(ICorDebugThread *pThread, ICorDebugValue **ppValue, bool setToTrue);
 
 HRESULT CreateLiteralFieldValue(ICorDebugThread *pThread, const SigConstant &sigConstant, UVCP_CONSTANT pRawValue,
-                                ULONG rawValueLength, ICorDebugValue **ppLiteralValue, std::string &realDisplayTypeName);
+                                ULONG rawValueLength, ICorDebugValue **ppLiteralValue,
+                                std::string &realDisplayTypeName);
 
 HRESULT CreateLiteralLocalValue(ICorDebugThread *pThread, const SigConstant &sigConstant,
                                 ICorDebugValue **ppLiteralValue, std::string &realDisplayTypeName);
@@ -52,7 +54,8 @@ HRESULT CreateStaticFieldDefaultValue(ICorDebugThread *pThread, const SigElement
 
 HRESULT CreateString(ICorDebugThread *pThread, const std::string &value, ICorDebugValue **ppNewString);
 
-HRESULT CreateValueType(ICorDebugThread *pThread, ICorDebugClass *pValueTypeClass, void *valueData, ICorDebugValue **ppValue);
+HRESULT CreateValueType(ICorDebugThread *pThread, ICorDebugClass *pValueTypeClass, void *valueData,
+                        ICorDebugValue **ppValue);
 
 // Cleans up the EvalExec internal state. See Cleanup() in evaluation.cpp.
 void Cleanup();

@@ -18,8 +18,8 @@
 #include <algorithm>
 #include <cassert>
 #include <cstring>
-#include <iterator>
 #include <gsl/span>
+#include <iterator>
 #include <limits>
 #include <mutex>
 
@@ -56,9 +56,8 @@ ToRelease<ICorDebugFunction> &GetTrSuppressFinalize()
     return trSuppressFinalize;
 }
 
-HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigConstant,
-                               UVCP_CONSTANT pRawValue, ULONG rawValueLength,
-                               ICorDebugValue **ppLiteralValue, std::string &realDisplayTypeName,
+HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigConstant, UVCP_CONSTANT pRawValue,
+                               ULONG rawValueLength, ICorDebugValue **ppLiteralValue, std::string &realDisplayTypeName,
                                bool valueInlineInSig = false)
 {
     if (pThread == nullptr || ppLiteralValue == nullptr)
@@ -96,26 +95,26 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
             return E_INVALIDARG;
         }
 
-        return Modules::ForEachModule(pThread,
-            [&](ICorDebugModule *pModule) -> HRESULT
+        return Modules::ForEachModule(pThread, [&](ICorDebugModule *pModule) -> HRESULT
+        {
+            if (pModule == nullptr)
             {
-                if (pModule == nullptr)
-                {
-                    return E_POINTER;
-                }
+                return E_POINTER;
+            }
 
-                ToRelease<IMetaDataImport> trMDImportDef;
-                IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImportDef)));
+            ToRelease<IMetaDataImport> trMDImportDef;
+            IfFailRet(
+                pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImportDef)));
 
-                mdTypeDef typeDef = mdTypeDefNil;
-                if (FAILED(trMDImportDef->FindTypeDefByName(wName.c_str(), mdTypeDefNil, &typeDef)))
-                {
-                    return S_OK; // Return success to continue walking.
-                }
+            mdTypeDef typeDef = mdTypeDefNil;
+            if (FAILED(trMDImportDef->FindTypeDefByName(wName.c_str(), mdTypeDefNil, &typeDef)))
+            {
+                return S_OK; // Return success to continue walking.
+            }
 
-                IfFailRet(createByTypeDef(pModule, typeDef));
-                return S_CAN_EXIT; // Fast exit from the loop.
-            });
+            IfFailRet(createByTypeDef(pModule, typeDef));
+            return S_CAN_EXIT; // Fast exit from the loop.
+        });
     };
 
     const auto createNullObjectValue = [&]() -> HRESULT
@@ -174,7 +173,8 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
             else if (TypeFromToken(typeToken) == mdtTypeRef)
             {
                 ToRelease<IMetaDataImport> trMDImport;
-                IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
+                IfFailRet(
+                    trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 
                 // Note, IMetaDataImport::GetTypeRefProps() returns a fully-qualified name.
                 ULONG nameSize = 0;
@@ -182,27 +182,27 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
                 WSTRING wName(nameSize, '\0');
                 IfFailRet(trMDImport->GetTypeRefProps(typeToken, nullptr, wName.data(), nameSize, nullptr));
 
-                IfFailRet(Modules::ForEachModule(pThread,
-                    [&](ICorDebugModule *pModule) -> HRESULT
+                IfFailRet(Modules::ForEachModule(pThread, [&](ICorDebugModule *pModule) -> HRESULT
+                {
+                    if (pModule == nullptr)
                     {
-                        if (pModule == nullptr)
-                        {
-                            return E_POINTER;
-                        }
+                        return E_POINTER;
+                    }
 
-                        ToRelease<IMetaDataImport> trMDImportDef;
-                        IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImportDef)));
+                    ToRelease<IMetaDataImport> trMDImportDef;
+                    IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport,
+                                                            reinterpret_cast<IUnknown **>(&trMDImportDef)));
 
-                        mdTypeDef typeDef = mdTypeDefNil;
-                        if (FAILED(trMDImportDef->FindTypeDefByName(wName.c_str(), mdTypeDefNil, &typeDef)))
-                        {
-                            return S_OK; // Return success to continue walking.
-                        }
+                    mdTypeDef typeDef = mdTypeDefNil;
+                    if (FAILED(trMDImportDef->FindTypeDefByName(wName.c_str(), mdTypeDefNil, &typeDef)))
+                    {
+                        return S_OK; // Return success to continue walking.
+                    }
 
-                        IfFailRet(pModule->GetClassFromToken(typeDef, &trClass));
+                    IfFailRet(pModule->GetClassFromToken(typeDef, &trClass));
 
-                        return S_CAN_EXIT; // Fast exit from the loop.
-                    }));
+                    return S_CAN_EXIT; // Fast exit from the loop.
+                }));
             }
             else if (TypeFromToken(typeToken) == mdtTypeSpec)
             {
@@ -219,15 +219,14 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
             }
 
             ToRelease<ICorDebugValue> trBoxedValue;
-            IfFailRet(EvalWaiter::WaitEvalResult(pThread, &trBoxedValue,
-                [&](ICorDebugEval *pEval) -> HRESULT
-                {
-                    // Note, this code execution is protected by the EvalWaiter mutex.
-                    ToRelease<ICorDebugEval2> trEval2;
-                    IfFailRet(pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2)));
-                    IfFailRet(trEval2->NewParameterizedObjectNoConstructor(trClass, 0, nullptr));
-                    return S_OK;
-                }));
+            IfFailRet(EvalWaiter::WaitEvalResult(pThread, &trBoxedValue, [&](ICorDebugEval *pEval) -> HRESULT
+            {
+                // Note, this code execution is protected by the EvalWaiter mutex.
+                ToRelease<ICorDebugEval2> trEval2;
+                IfFailRet(pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2)));
+                IfFailRet(trEval2->NewParameterizedObjectNoConstructor(trClass, 0, nullptr));
+                return S_OK;
+            }));
 
             if (trBoxedValue == nullptr)
             {
@@ -278,7 +277,8 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
                 pSetValueData = &decimalValue;
             }
 
-            IfFailRet(trGenericValue->SetValue(const_cast<void *>(pSetValueData))); // NOLINT(cppcoreguidelines-pro-type-const-cast)
+            IfFailRet(trGenericValue->SetValue(
+                const_cast<void *>(pSetValueData))); // NOLINT(cppcoreguidelines-pro-type-const-cast)
             *ppLiteralValue = trValue.Detach();
             break;
         }
@@ -308,7 +308,8 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
             else if (TypeFromToken(typeToken) == mdtTypeRef)
             {
                 ToRelease<IMetaDataImport> trMDImport;
-                IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
+                IfFailRet(
+                    trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 
                 // Note, IMetaDataImport::GetTypeRefProps() returns a fully-qualified name.
                 ULONG nameSize = 0;
@@ -323,7 +324,8 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
                 // so an owned copy of the arguments is required here.
                 std::vector<std::string> argsStorage = sigConstant.args;
                 gsl::span<std::string> args(argsStorage);
-                realDisplayTypeName = MetadataHelpers::ConvertMetadataToDisplayName(sigElementType.metadataTypeName, &args);
+                realDisplayTypeName =
+                    MetadataHelpers::ConvertMetadataToDisplayName(sigElementType.metadataTypeName, &args);
 
                 IfFailRet(createNullObjectValue());
             }
@@ -347,15 +349,14 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
             {
                 const auto *strValue = reinterpret_cast<const WCHAR *>(pRawValue);
                 const auto strLen = static_cast<ULONG>(rawValueLength / sizeof(WCHAR));
-                IfFailRet(EvalWaiter::WaitEvalResult(pThread, ppLiteralValue,
-                    [&](ICorDebugEval *pEval) -> HRESULT
-                    {
-                        // Note, this code execution is protected by the EvalWaiter mutex.
-                        ToRelease<ICorDebugEval2> trEval2;
-                        IfFailRet(pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2)));
-                        IfFailRet(trEval2->NewStringWithLength(strValue, strLen));
-                        return S_OK;
-                    }));
+                IfFailRet(EvalWaiter::WaitEvalResult(pThread, ppLiteralValue, [&](ICorDebugEval *pEval) -> HRESULT
+                {
+                    // Note, this code execution is protected by the EvalWaiter mutex.
+                    ToRelease<ICorDebugEval2> trEval2;
+                    IfFailRet(pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2)));
+                    IfFailRet(trEval2->NewStringWithLength(strValue, strLen));
+                    return S_OK;
+                }));
             }
             break;
         }
@@ -455,7 +456,8 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
             IfFailRet(trEval->CreateValue(elemType, nullptr, &trValue));
             ToRelease<ICorDebugGenericValue> trGenericValue;
             IfFailRet(trValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
-            IfFailRet(trGenericValue->SetValue(const_cast<void *>(pSetValueData))); // NOLINT(cppcoreguidelines-pro-type-const-cast)
+            IfFailRet(trGenericValue->SetValue(
+                const_cast<void *>(pSetValueData))); // NOLINT(cppcoreguidelines-pro-type-const-cast)
             *ppLiteralValue = trValue.Detach();
             break;
         }
@@ -484,8 +486,7 @@ HRESULT CallFunction(ICorDebugThread *pThread, ICorDebugFunction *pFunc, ICorDeb
                      std::vector<ToRelease<ICorDebugType>> *pTrMethodGenericTypes, ICorDebugValue **ppArgsValue,
                      uint32_t argsValueCount, FormatSpecifier specifier, ICorDebugValue **ppEvalResult)
 {
-    assert((ppArgsValue == nullptr && argsValueCount == 0) ||
-           (ppArgsValue != nullptr && argsValueCount > 0));
+    assert((ppArgsValue == nullptr && argsValueCount == 0) || (ppArgsValue != nullptr && argsValueCount > 0));
 
     HRESULT hr = S_OK;
     IfFailRet(CheckFuncEvalAllowed(specifier));
@@ -505,8 +506,7 @@ HRESULT CallFunction(ICorDebugThread *pThread, ICorDebugFunction *pFunc, ICorDeb
         else
         {
             // Note, move the entries in bulk, since ToRelease is move-only.
-            trTypeParams.insert(trTypeParams.end(),
-                                std::make_move_iterator(pTrMethodGenericTypes->begin()),
+            trTypeParams.insert(trTypeParams.end(), std::make_move_iterator(pTrMethodGenericTypes->begin()),
                                 std::make_move_iterator(pTrMethodGenericTypes->end()));
         }
         pTrMethodGenericTypes->clear();
@@ -516,21 +516,21 @@ HRESULT CallFunction(ICorDebugThread *pThread, ICorDebugFunction *pFunc, ICorDeb
     assert(trTypeParams.size() <= static_cast<size_t>(std::numeric_limits<uint32_t>::max()));
 #endif
 
-    return EvalWaiter::WaitEvalResult(pThread, ppEvalResult,
-        [&](ICorDebugEval *pEval) -> HRESULT
-        {
-            // Note, this code execution is protected by the EvalWaiter mutex.
-            HRESULT hr = S_OK;
-            ToRelease<ICorDebugEval2> trEval2;
-            IfFailRet(pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2)));
-            IfFailRet(trEval2->CallParameterizedFunction(pFunc, static_cast<uint32_t>(trTypeParams.size()),
-                                                         reinterpret_cast<ICorDebugType **>(trTypeParams.data()),
-                                                         argsValueCount, ppArgsValue));
-            return S_OK;
-        });
+    return EvalWaiter::WaitEvalResult(pThread, ppEvalResult, [&](ICorDebugEval *pEval) -> HRESULT
+    {
+        // Note, this code execution is protected by the EvalWaiter mutex.
+        HRESULT hr = S_OK;
+        ToRelease<ICorDebugEval2> trEval2;
+        IfFailRet(pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2)));
+        IfFailRet(trEval2->CallParameterizedFunction(pFunc, static_cast<uint32_t>(trTypeParams.size()),
+                                                     reinterpret_cast<ICorDebugType **>(trTypeParams.data()),
+                                                     argsValueCount, ppArgsValue));
+        return S_OK;
+    });
 }
 
-HRESULT CallOverriddenToString(ICorDebugThread *pThread, ICorDebugValue *pInputValue, FormatSpecifier specifier, std::string &output)
+HRESULT CallOverriddenToString(ICorDebugThread *pThread, ICorDebugValue *pInputValue, FormatSpecifier specifier,
+                               std::string &output)
 {
     if ((Config::GetEvalFlags() & Config::evalNoToString) != 0U)
     {
@@ -546,19 +546,19 @@ HRESULT CallOverriddenToString(ICorDebugThread *pThread, ICorDebugValue *pInputV
 
     ToRelease<ICorDebugFunction> trFunc;
     IfFailRet(Walkers::WalkMethods(trInputType, false, nullptr,
-        [&](bool isStatic, const std::string &methodName, Walkers::ReturnElementType &,
-            std::vector<SigElementType> &methodArgs, uint32_t /*methodGenParamCount*/,
-            const Walkers::GetFunctionCallback &getFunction) -> HRESULT
+                                   [&](bool isStatic, const std::string &methodName, Walkers::ReturnElementType &,
+                                       std::vector<SigElementType> &methodArgs, uint32_t /*methodGenParamCount*/,
+                                       const Walkers::GetFunctionCallback &getFunction) -> HRESULT
+    {
+        if (isStatic || !methodArgs.empty() || methodName != "ToString")
         {
-            if (isStatic || !methodArgs.empty() || methodName != "ToString")
-            {
-                return S_OK; // Return success to continue walking.
-            }
+            return S_OK; // Return success to continue walking.
+        }
 
-            IfFailRet(getFunction(&trFunc));
+        IfFailRet(getFunction(&trFunc));
 
-            return S_CAN_EXIT; // Fast exit from the loop, since we already found trFunc.
-        }));
+        return S_CAN_EXIT; // Fast exit from the loop, since we already found trFunc.
+    }));
 
     if (trFunc == nullptr)
     {
@@ -566,8 +566,7 @@ HRESULT CallOverriddenToString(ICorDebugThread *pThread, ICorDebugValue *pInputV
     }
 
     ToRelease<ICorDebugValue> trRefValue;
-    IfFailRet(CallFunction(pThread, trFunc, trInputType.GetPtr(), nullptr, &pInputValue,
-                           1, specifier, &trRefValue));
+    IfFailRet(CallFunction(pThread, trFunc, trInputType.GetPtr(), nullptr, &pInputValue, 1, specifier, &trRefValue));
 
     if (trRefValue == nullptr)
     {
@@ -579,31 +578,30 @@ HRESULT CallOverriddenToString(ICorDebugThread *pThread, ICorDebugValue *pInputV
     return PrintStringValue(trValue, output);
 }
 
-HRESULT CallConstructor(ICorDebugThread *pThread, ICorDebugFunction *pConstrFunc, std::vector<ToRelease<ICorDebugType>> &trTypeParams,
-                        ICorDebugValue **ppArgsValue, uint32_t argsValueCount, ICorDebugValue **ppEvalResult)
+HRESULT CallConstructor(ICorDebugThread *pThread, ICorDebugFunction *pConstrFunc,
+                        std::vector<ToRelease<ICorDebugType>> &trTypeParams, ICorDebugValue **ppArgsValue,
+                        uint32_t argsValueCount, ICorDebugValue **ppEvalResult)
 {
-    assert((ppArgsValue == nullptr && argsValueCount == 0) ||
-           (ppArgsValue != nullptr && argsValueCount > 0));
+    assert((ppArgsValue == nullptr && argsValueCount == 0) || (ppArgsValue != nullptr && argsValueCount > 0));
 
     HRESULT hr = S_OK;
 
-    IfFailRet(EvalWaiter::WaitEvalResult(pThread, ppEvalResult,
-        [&](ICorDebugEval *pEval) -> HRESULT
-        {
-            // Note, this code execution is protected by the EvalWaiter mutex.
-            ToRelease<ICorDebugEval2> trEval2;
-            IfFailRet(pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2)));
+    IfFailRet(EvalWaiter::WaitEvalResult(pThread, ppEvalResult, [&](ICorDebugEval *pEval) -> HRESULT
+    {
+        // Note, this code execution is protected by the EvalWaiter mutex.
+        ToRelease<ICorDebugEval2> trEval2;
+        IfFailRet(pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2)));
 
-            // Note, ICorDebugEval2::NewParameterizedObject uses the VALIDATE_POINTER_TO_OBJECT_ARRAY macro
-            // unconditionally (unlike CallParameterizedFunction, which guards it with `if (nArgs > 0)`),
-            // so rgpArgs must be non-null even when nArgs == 0, otherwise it returns E_INVALIDARG (0x80070057).
-            // To satisfy this requirement when there are no arguments, pass a pointer to a local null value.
-            ICorDebugValue *emptyArgs = nullptr;
-            IfFailRet(trEval2->NewParameterizedObject(pConstrFunc, static_cast<uint32_t>(trTypeParams.size()),
-                                                      reinterpret_cast<ICorDebugType **>(trTypeParams.data()),
-                                                      argsValueCount, ppArgsValue != nullptr ? ppArgsValue : &emptyArgs));
-            return S_OK;
-        }));
+        // Note, ICorDebugEval2::NewParameterizedObject uses the VALIDATE_POINTER_TO_OBJECT_ARRAY macro
+        // unconditionally (unlike CallParameterizedFunction, which guards it with `if (nArgs > 0)`),
+        // so rgpArgs must be non-null even when nArgs == 0, otherwise it returns E_INVALIDARG (0x80070057).
+        // To satisfy this requirement when there are no arguments, pass a pointer to a local null value.
+        ICorDebugValue *emptyArgs = nullptr;
+        IfFailRet(trEval2->NewParameterizedObject(pConstrFunc, static_cast<uint32_t>(trTypeParams.size()),
+                                                  reinterpret_cast<ICorDebugType **>(trTypeParams.data()),
+                                                  argsValueCount, ppArgsValue != nullptr ? ppArgsValue : &emptyArgs));
+        return S_OK;
+    }));
 
     return S_OK;
 }
@@ -629,16 +627,16 @@ HRESULT CallStaticConstructor(ICorDebugThread *pThread, ICorDebugType *pType, Fo
     IfFailRet(pType->GetClass(&trClass));
 
     ToRelease<ICorDebugValue> trTypeObject;
-    IfFailRet(EvalWaiter::WaitEvalResult(pThread, &trTypeObject,
-        [&](ICorDebugEval *pEval) -> HRESULT
-        {
-            // Note, this code execution is protected by the EvalWaiter mutex.
-            ToRelease<ICorDebugEval2> trEval2;
-            IfFailRet(pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2)));
-            IfFailRet(trEval2->NewParameterizedObjectNoConstructor(trClass, static_cast<uint32_t>(trTypeParams.size()),
-                                                                   reinterpret_cast<ICorDebugType **>(trTypeParams.data())));
-            return S_OK;
-        }));
+    IfFailRet(EvalWaiter::WaitEvalResult(pThread, &trTypeObject, [&](ICorDebugEval *pEval) -> HRESULT
+    {
+        // Note, this code execution is protected by the EvalWaiter mutex.
+        ToRelease<ICorDebugEval2> trEval2;
+        IfFailRet(pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2)));
+        IfFailRet(
+            trEval2->NewParameterizedObjectNoConstructor(trClass, static_cast<uint32_t>(trTypeParams.size()),
+                                                         reinterpret_cast<ICorDebugType **>(trTypeParams.data())));
+        return S_OK;
+    }));
 
     if (elemType == ELEMENT_TYPE_CLASS)
     {
@@ -650,22 +648,23 @@ HRESULT CallStaticConstructor(ICorDebugThread *pThread, ICorDebugType *pType, Fo
             static const std::string moduleFileName("System.Private.CoreLib.dll");
             static const WSTRING gcTypeName(W("System.GC"));
             static const WSTRING suppressFinalizeMethodName(W("SuppressFinalize"));
-            IfFailRet(EvalMetadataHelpers::FindFunctionInModule(pThread, moduleFileName, gcTypeName, suppressFinalizeMethodName, &trSuppressFinalize));
+            IfFailRet(EvalMetadataHelpers::FindFunctionInModule(pThread, moduleFileName, gcTypeName,
+                                                                suppressFinalizeMethodName, &trSuppressFinalize));
             if (trSuppressFinalize == nullptr)
             {
                 return E_FAIL;
             }
         }
 
-        IfFailRet(CallFunction(pThread, trSuppressFinalize, pType, nullptr, trTypeObject.GetRef(),
-                               1, specifier, nullptr));
+        IfFailRet(
+            CallFunction(pThread, trSuppressFinalize, pType, nullptr, trTypeObject.GetRef(), 1, specifier, nullptr));
     }
 
     return S_OK;
 }
 
-HRESULT CreateArray(ICorDebugThread *pThread, ICorDebugType *pElementType,
-                    std::vector<uint32_t> &dimensions, ICorDebugValue **ppEvalResult)
+HRESULT CreateArray(ICorDebugThread *pThread, ICorDebugType *pElementType, std::vector<uint32_t> &dimensions,
+                    ICorDebugValue **ppEvalResult)
 {
     if (dimensions.empty())
     {
@@ -674,19 +673,18 @@ HRESULT CreateArray(ICorDebugThread *pThread, ICorDebugType *pElementType,
 
     HRESULT hr = S_OK;
 
-    IfFailRet(EvalWaiter::WaitEvalResult(pThread, ppEvalResult,
-        [&](ICorDebugEval *pEval) -> HRESULT
-        {
-            // Note, this code execution is protected by the EvalWaiter mutex.
-            ToRelease<ICorDebugEval2> trEval2;
-            IfFailRet(pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2)));
+    IfFailRet(EvalWaiter::WaitEvalResult(pThread, ppEvalResult, [&](ICorDebugEval *pEval) -> HRESULT
+    {
+        // Note, this code execution is protected by the EvalWaiter mutex.
+        ToRelease<ICorDebugEval2> trEval2;
+        IfFailRet(pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2)));
 
-            // The `lowBounds` parameter is not used in `ICorDebugEval2::NewParameterizedArray`; ignore it.
-            // https://github.com/dotnet/runtime/blob/cb8ddc8cac0182e932903d921bd09300be7ae2a6/src/coreclr/debug/di/rsthread.cpp#L10178
-            IfFailRet(trEval2->NewParameterizedArray(pElementType, static_cast<uint32_t>(dimensions.size()),
-                                                     dimensions.data(), nullptr));
-            return S_OK;
-        }));
+        // The `lowBounds` parameter is not used in `ICorDebugEval2::NewParameterizedArray`; ignore it.
+        // https://github.com/dotnet/runtime/blob/cb8ddc8cac0182e932903d921bd09300be7ae2a6/src/coreclr/debug/di/rsthread.cpp#L10178
+        IfFailRet(trEval2->NewParameterizedArray(pElementType, static_cast<uint32_t>(dimensions.size()),
+                                                 dimensions.data(), nullptr));
+        return S_OK;
+    }));
 
     return S_OK;
 }
@@ -708,6 +706,7 @@ HRESULT CreateBooleanValue(ICorDebugThread *pThread, ICorDebugValue **ppValue, b
     IfFailRet((*ppValue)->GetSize(&cbSize));
     assert(cbSize == 1);
 #endif // DEBUG_INTERNAL_TESTS
+
     uint8_t boolValue = 1; // TRUE
 
     ToRelease<ICorDebugGenericValue> trGenValue;
@@ -719,12 +718,10 @@ HRESULT CreateLiteralFieldValue(ICorDebugThread *pThread, const SigConstant &sig
                                 ULONG rawValueLength, ICorDebugValue **ppLiteralValue, std::string &realDisplayTypeName)
 {
     // https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/constants
-    // Only the C# built-in types may be declared as const. Reference type constants other than String can only be initialized
-    // with a null value. User-defined types, including classes, structs, and arrays, cannot be const.
+    // Only the C# built-in types may be declared as const. Reference type constants other than String can only be
+    // initialized with a null value. User-defined types, including classes, structs, and arrays, cannot be const.
 
-    if (pRawValue == nullptr ||
-        pThread == nullptr ||
-        ppLiteralValue == nullptr)
+    if (pRawValue == nullptr || pThread == nullptr || ppLiteralValue == nullptr)
     {
         return E_INVALIDARG;
     }
@@ -745,12 +742,10 @@ HRESULT CreateLiteralLocalValue(ICorDebugThread *pThread, const SigConstant &sig
                                 ICorDebugValue **ppLiteralValue, std::string &realDisplayTypeName)
 {
     // https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/constants
-    // Only the C# built-in types may be declared as const. Reference type constants other than String can only be initialized
-    // with a null value. User-defined types, including classes, structs, and arrays, cannot be const.
+    // Only the C# built-in types may be declared as const. Reference type constants other than String can only be
+    // initialized with a null value. User-defined types, including classes, structs, and arrays, cannot be const.
 
-    if (pThread == nullptr ||
-        sigConstant.pRawValue == nullptr ||
-        ppLiteralValue == nullptr)
+    if (pThread == nullptr || sigConstant.pRawValue == nullptr || ppLiteralValue == nullptr)
     {
         return E_INVALIDARG;
     }
@@ -871,7 +866,8 @@ HRESULT CreateStaticFieldDefaultValue(ICorDebugThread *pThread, const SigElement
             int nextIdentifier = 0;
             ToRelease<ICorDebugType> trType;
             const PDB::ImportsAndAliases pdbImports;
-            IfFailRet(EvalMetadataHelpers::FindType(identifiers, nextIdentifier, pThread, nullptr, pdbImports, &trType));
+            IfFailRet(
+                EvalMetadataHelpers::FindType(identifiers, nextIdentifier, pThread, nullptr, pdbImports, &trType));
 
             ToRelease<ICorDebugClass> trClass;
             IfFailRet(trType->GetClass(&trClass));
@@ -894,7 +890,8 @@ HRESULT CreateStaticFieldDefaultValue(ICorDebugThread *pThread, const SigElement
             int nextIdentifier = 0;
             ToRelease<ICorDebugType> trType;
             const PDB::ImportsAndAliases pdbImports;
-            IfFailRet(EvalMetadataHelpers::FindType(identifiers, nextIdentifier, pThread, nullptr, pdbImports, &trType));
+            IfFailRet(
+                EvalMetadataHelpers::FindType(identifiers, nextIdentifier, pThread, nullptr, pdbImports, &trType));
 
             ToRelease<ICorDebugEval> trEval;
             IfFailRet(pThread->CreateEval(&trEval));
@@ -911,30 +908,28 @@ HRESULT CreateStaticFieldDefaultValue(ICorDebugThread *pThread, const SigElement
 HRESULT CreateString(ICorDebugThread *pThread, const std::string &value, ICorDebugValue **ppNewString)
 {
     const auto value16t = ToUtf16(value);
-    return EvalWaiter::WaitEvalResult(pThread, ppNewString,
-        [&](ICorDebugEval *pEval) -> HRESULT
-        {
-            // Note, this code execution is protected by the EvalWaiter mutex.
-            HRESULT hr = S_OK;
-            IfFailRet(pEval->NewString(value16t.c_str()));
-            return S_OK;
-        });
+    return EvalWaiter::WaitEvalResult(pThread, ppNewString, [&](ICorDebugEval *pEval) -> HRESULT
+    {
+        // Note, this code execution is protected by the EvalWaiter mutex.
+        HRESULT hr = S_OK;
+        IfFailRet(pEval->NewString(value16t.c_str()));
+        return S_OK;
+    });
 }
 
-HRESULT CreateValueType(ICorDebugThread *pThread, ICorDebugClass *pValueTypeClass,
-                        void *valueData, ICorDebugValue **ppValue)
+HRESULT CreateValueType(ICorDebugThread *pThread, ICorDebugClass *pValueTypeClass, void *valueData,
+                        ICorDebugValue **ppValue)
 {
     HRESULT hr = S_OK;
     // Create value (without calling a constructor)
-    IfFailRet(EvalWaiter::WaitEvalResult(pThread, ppValue,
-        [&](ICorDebugEval *pEval) -> HRESULT
-        {
-            // Note, this code execution is protected by the EvalWaiter mutex.
-            ToRelease<ICorDebugEval2> trEval2;
-            IfFailRet(pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2)));
-            IfFailRet(trEval2->NewParameterizedObjectNoConstructor(pValueTypeClass, 0, nullptr));
-            return S_OK;
-        }));
+    IfFailRet(EvalWaiter::WaitEvalResult(pThread, ppValue, [&](ICorDebugEval *pEval) -> HRESULT
+    {
+        // Note, this code execution is protected by the EvalWaiter mutex.
+        ToRelease<ICorDebugEval2> trEval2;
+        IfFailRet(pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2)));
+        IfFailRet(trEval2->NewParameterizedObjectNoConstructor(pValueTypeClass, 0, nullptr));
+        return S_OK;
+    }));
 
     if (valueData == nullptr)
     {

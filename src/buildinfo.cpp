@@ -31,7 +31,7 @@
 #define DNCDBG_VCS_INFO not detected
 #endif
 
-#define STRINGIFY_(v) #v // NOLINT(cppcoreguidelines-macro-usage)
+#define STRINGIFY_(v) #v           // NOLINT(cppcoreguidelines-macro-usage)
 #define STRINGIFY(v) STRINGIFY_(v) // NOLINT(cppcoreguidelines-macro-usage)
 
 namespace BuildInfo

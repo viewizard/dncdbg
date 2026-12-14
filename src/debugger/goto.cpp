@@ -27,7 +27,7 @@ std::atomic<uint32_t> &GetGotoTargetId()
     return gotoTargetId;
 }
 
-}
+} // unnamed namespace
 
 HRESULT GetTarget(const Source &source, int32_t line, int32_t column, std::vector<GotoTarget> &targets,
                   std::vector<TargetInternal> &intTargets, std::string &output)
@@ -75,12 +75,10 @@ HRESULT GetTarget(const Source &source, int32_t line, int32_t column, std::vecto
 
         // A method without executable code at the requested position is skipped (the reason is reported through
         // `output`), the rest of the resolved points are still checked, since they belong to other methods.
-        if (FAILED(DebugInfo::GetPDBInfo(modAddress,
-            [&](const PDBInfo &pdbInfo) -> HRESULT
-            {
-                return PDBReader::GetGotoTarget(pdbInfo.m_pdbHandle, bp.methodToken, line, column,
-                                                sequencePoint, output);
-            })))
+        if (FAILED(DebugInfo::GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
+        {
+            return PDBReader::GetGotoTarget(pdbInfo.m_pdbHandle, bp.methodToken, line, column, sequencePoint, output);
+        })))
         {
             continue;
         }
@@ -99,7 +97,7 @@ HRESULT GetTarget(const Source &source, int32_t line, int32_t column, std::vecto
         {
             // The instruction pointer reference is optional for the protocol, so the target is still reported.
             LOGW(log << "ICorDebugModule::GetFunctionFromToken() failed, module base address=0x" << std::hex
-                 << modAddress << ", method token=0x" << bp.methodToken);
+                     << modAddress << ", method token=0x" << bp.methodToken);
         }
         else
         {

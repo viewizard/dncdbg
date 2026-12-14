@@ -12,8 +12,8 @@
 #include <specstrings_undef.h>
 #endif
 
-#include "types/types.h"
 #include "types/protocol.h"
+#include "types/types.h"
 #include "utils/function_ref.h"
 #include <string>
 #include <vector>

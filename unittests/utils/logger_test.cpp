@@ -113,9 +113,9 @@ INSTANTIATE_TEST_SUITE_P(NumericLevels, SetLogLevelNumberTest,
                          ::testing::Values(std::pair{"0", LogLevel::DBG}, std::pair{"1", LogLevel::INF},
                                            std::pair{"2", LogLevel::WRN}, std::pair{"3", LogLevel::ERR}),
                          [](const ::testing::TestParamInfo<std::pair<const char *, LogLevel>> &info)
-                         {
-                             return std::string("Level") + info.param.first;
-                         });
+{
+    return std::string("Level") + info.param.first;
+});
 
 class SetLogLevelNameTest : public LoggerFileTest,
                             public ::testing::WithParamInterface<std::pair<const char *, LogLevel>>
@@ -138,9 +138,9 @@ INSTANTIATE_TEST_SUITE_P(LevelNames, SetLogLevelNameTest,
                                            std::pair{"Warning", LogLevel::WRN}, std::pair{"ERROR", LogLevel::ERR},
                                            std::pair{"error", LogLevel::ERR}, std::pair{"eRrOr", LogLevel::ERR}),
                          [](const ::testing::TestParamInfo<std::pair<const char *, LogLevel>> &info)
-                         {
-                             return std::string("Name") + info.param.first;
-                         });
+{
+    return std::string("Name") + info.param.first;
+});
 
 TEST_F(LoggerFileTest, NullLevelIsIgnored)
 {
@@ -174,10 +174,10 @@ TEST_P(UnknownLevelTest, FallsBackToInfoAndWritesWarning)
 INSTANTIATE_TEST_SUITE_P(UnknownLevels, UnknownLevelTest,
                          ::testing::Values("4", "-1", "00", "1 ", " 1", "", "verbose", "DEBUGG", "WARN", "INFORMATION"),
                          [](const ::testing::TestParamInfo<const char *> &info)
-                         {
-                             // Parameter names must be identifiers, so the value is replaced by its index.
-                             return "Value" + std::to_string(info.index);
-                         });
+{
+    // Parameter names must be identifiers, so the value is replaced by its index.
+    return "Value" + std::to_string(info.index);
+});
 
 TEST_F(LoggerFileTest, UnknownLevelWithoutStreamIsNotWritten)
 {
@@ -540,11 +540,10 @@ TEST_F(LoggerFileTest, LogPrintIsNoOpBelowMinimumLevel)
     Logger::SetLogLevel("ERROR");
 
     bool called = false;
-    Logger::LogPrint(LogLevel::INF, "file.cpp", 1, "func",
-                     [&](std::ostream &)
-                     {
-                         called = true;
-                     });
+    Logger::LogPrint(LogLevel::INF, "file.cpp", 1, "func", [&](std::ostream &)
+    {
+        called = true;
+    });
     EXPECT_FALSE(called);
     EXPECT_TRUE(ReadLog().empty());
 }
@@ -552,22 +551,20 @@ TEST_F(LoggerFileTest, LogPrintIsNoOpBelowMinimumLevel)
 TEST_F(LoggerFileTest, LogPrintIsNoOpWithoutStream)
 {
     bool called = false;
-    Logger::LogPrint(LogLevel::ERR, "file.cpp", 1, "func",
-                     [&](std::ostream &)
-                     {
-                         called = true;
-                     });
+    Logger::LogPrint(LogLevel::ERR, "file.cpp", 1, "func", [&](std::ostream &)
+    {
+        called = true;
+    });
     EXPECT_FALSE(called);
 }
 
 TEST_F(LoggerFileTest, LogPrintUsesGivenFileLineAndFunction)
 {
     OpenLog();
-    Logger::LogPrint(LogLevel::WRN, "custom.cpp", 77, "customFunc",
-                     [](std::ostream &log)
-                     {
-                         log << "explicit";
-                     });
+    Logger::LogPrint(LogLevel::WRN, "custom.cpp", 77, "customFunc", [](std::ostream &log)
+    {
+        log << "explicit";
+    });
 
     const std::vector<std::string> lines = ReadLog();
     ASSERT_EQ(lines.size(), 1U);
@@ -583,11 +580,10 @@ TEST_F(LoggerFileTest, LogPrintUsesGivenFileLineAndFunction)
 TEST_F(LoggerFileTest, CallbackWithFailedStreamWritesNoNewline)
 {
     OpenLog();
-    Logger::LogPrint(LogLevel::ERR, "f.cpp", 1, "func",
-                     [](std::ostream &log)
-                     {
-                         log.setstate(std::ios::badbit);
-                     });
+    Logger::LogPrint(LogLevel::ERR, "f.cpp", 1, "func", [](std::ostream &log)
+    {
+        log.setstate(std::ios::badbit);
+    });
 
     // The stream is unusable after the failure, so logging is disabled and the next message is not written.
     EXPECT_FALSE(Logger::IsEnabled(LogLevel::ERR));
@@ -603,12 +599,11 @@ TEST_F(LoggerFileTest, CallbackIsInvokedOnceForEnabledMessage)
 {
     OpenLog();
     int calls = 0;
-    Logger::LogPrint(LogLevel::INF, "f.cpp", 1, "func",
-                     [&](std::ostream &log)
-                     {
-                         ++calls;
-                         log << "once";
-                     });
+    Logger::LogPrint(LogLevel::INF, "f.cpp", 1, "func", [&](std::ostream &log)
+    {
+        ++calls;
+        log << "once";
+    });
     EXPECT_EQ(calls, 1);
     EXPECT_EQ(ReadLog().size(), 1U);
 }
@@ -627,14 +622,13 @@ TEST_F(LoggerFileTest, ConcurrentMessagesAreNotInterleaved)
     threads.reserve(threadCount);
     for (int t = 0; t < threadCount; ++t)
     {
-        threads.emplace_back(
-            [t]()
+        threads.emplace_back([t]()
+        {
+            for (int m = 0; m < messagesPerThread; ++m)
             {
-                for (int m = 0; m < messagesPerThread; ++m)
-                {
-                    LOGI(log << "thread " << t << " message " << m << " end");
-                }
-            });
+                LOGI(log << "thread " << t << " message " << m << " end");
+            }
+        });
     }
     for (std::thread &thread : threads)
     {

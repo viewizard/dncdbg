@@ -32,7 +32,8 @@ constexpr size_t maxCharacterLiteralUtf8Size = 3;
 
 } // unnamed namespace
 
-HRESULT NumericLiteralExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
+HRESULT NumericLiteralExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack,
+                                 std::string &output, const EvalData &ed)
 {
     const bool argRealLiteral = (opcode.count == 1);
     CorElementType elemType = ELEMENT_TYPE_MAX;
@@ -55,7 +56,8 @@ HRESULT NumericLiteralExpression(const Parser::Opcode &opcode, std::list<EvalSta
     }
 }
 
-HRESULT StringLiteralExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &/*output*/, const EvalData &ed)
+HRESULT StringLiteralExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack,
+                                std::string & /*output*/, const EvalData &ed)
 {
     const bool hasInternalNames = (opcode.str.find(internalNamePrefix) != std::string::npos);
     std::string restoredString;
@@ -70,7 +72,8 @@ HRESULT StringLiteralExpression(const Parser::Opcode &opcode, std::list<EvalStac
     return EvalExec::CreateString(ed.pThread, hasInternalNames ? restoredString : opcode.str, &entry.trValue);
 }
 
-HRESULT CharacterLiteralExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
+HRESULT CharacterLiteralExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack,
+                                   std::string &output, const EvalData &ed)
 {
     // The size is checked before the UTF-16 conversion, so that oversized literals are rejected
     // without the conversion and its buffer allocation.
@@ -93,7 +96,8 @@ HRESULT CharacterLiteralExpression(const Parser::Opcode &opcode, std::list<EvalS
     return PrimitiveTypes::CreateICorValue(ed.pThread, ELEMENT_TYPE_CHAR, &value, &entry.trValue);
 }
 
-HRESULT PredefinedType(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
+HRESULT PredefinedType(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
+                       const EvalData &ed)
 {
     HRESULT hr = S_OK;
     CorElementType elemType = ELEMENT_TYPE_MAX;
@@ -125,21 +129,24 @@ HRESULT PredefinedType(const Parser::Opcode &opcode, std::list<EvalStackEntry> &
     }
 }
 
-HRESULT TrueLiteralExpression(const Parser::Opcode &/*opcode*/, std::list<EvalStackEntry> &evalStack, std::string &/*output*/, const EvalData &ed)
+HRESULT TrueLiteralExpression(const Parser::Opcode & /*opcode*/, std::list<EvalStackEntry> &evalStack,
+                              std::string & /*output*/, const EvalData &ed)
 {
     EvalStackEntry &entry = evalStack.emplace_front();
     entry.literal = true;
     return EvalExec::CreateBooleanValue(ed.pThread, &entry.trValue, true);
 }
 
-HRESULT FalseLiteralExpression(const Parser::Opcode &/*opcode*/, std::list<EvalStackEntry> &evalStack, std::string &/*output*/, const EvalData &ed)
+HRESULT FalseLiteralExpression(const Parser::Opcode & /*opcode*/, std::list<EvalStackEntry> &evalStack,
+                               std::string & /*output*/, const EvalData &ed)
 {
     EvalStackEntry &entry = evalStack.emplace_front();
     entry.literal = true;
     return EvalExec::CreateBooleanValue(ed.pThread, &entry.trValue, false);
 }
 
-HRESULT NullLiteralExpression(const Parser::Opcode &/*opcode*/, std::list<EvalStackEntry> &evalStack, std::string &/*output*/, const EvalData &ed)
+HRESULT NullLiteralExpression(const Parser::Opcode & /*opcode*/, std::list<EvalStackEntry> &evalStack,
+                              std::string & /*output*/, const EvalData &ed)
 {
     EvalStackEntry &entry = evalStack.emplace_front();
     entry.literal = true;

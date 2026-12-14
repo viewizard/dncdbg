@@ -61,48 +61,46 @@ HRESULT WalkMethods(ICorDebugType *pInputType, bool walkBaseType, ICorDebugType 
         genericTypeParameters.clear();
         IfFailRet(MetadataHelpers::GetGenericTypeParameters(trInputType, genericTypeParameters));
 
-        IfFailRet(MetadataEnumerations::ForEachMethod(trMDImport, currentTypeDef,
-            [&](mdMethodDef methodDef) -> HRESULT
+        IfFailRet(MetadataEnumerations::ForEachMethod(trMDImport, currentTypeDef, [&](mdMethodDef methodDef) -> HRESULT
+        {
+            DWORD methodAttr = 0;
+            PCCOR_SIGNATURE pSig = nullptr;
+            ULONG cbSig = 0;
+            const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
             {
-                DWORD methodAttr = 0;
-                PCCOR_SIGNATURE pSig = nullptr;
-                ULONG cbSig = 0;
-                const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
-                {
-                    return trMDImport->GetMethodProps(methodDef, nullptr, buf, size, pNeeded,
-                                                      &methodAttr, &pSig, &cbSig, nullptr, nullptr);
-                };
-                if (FAILED(MetadataName::ReadName(readMethodName, assignFuncName)))
-                {
-                    return S_OK;
-                }
+                return trMDImport->GetMethodProps(methodDef, nullptr, buf, size, pNeeded, &methodAttr, &pSig, &cbSig,
+                                                  nullptr, nullptr);
+            };
+            if (FAILED(MetadataName::ReadName(readMethodName, assignFuncName)))
+            {
+                return S_OK;
+            }
 
-                uint32_t methodGenParamCount = 0;
-                if (FAILED(ParseMethodSig(trMDImport, methodDef, pSig, pSig + cbSig, returnElementType,
-                                          argElementTypes, false, &methodGenParamCount)) ||
-                    FAILED(ApplyGenericTypeParameters(genericTypeParameters, returnElementType)))
+            uint32_t methodGenParamCount = 0;
+            if (FAILED(ParseMethodSig(trMDImport, methodDef, pSig, pSig + cbSig, returnElementType, argElementTypes,
+                                      false, &methodGenParamCount)) ||
+                FAILED(ApplyGenericTypeParameters(genericTypeParameters, returnElementType)))
+            {
+                return S_OK; // Return success to continue walking.
+            }
+
+            for (auto &argType : argElementTypes)
+            {
+                if (FAILED(ApplyGenericTypeParameters(genericTypeParameters, argType)))
                 {
                     return S_OK; // Return success to continue walking.
                 }
+            }
 
-                for (auto &argType : argElementTypes)
-                {
-                    if (FAILED(ApplyGenericTypeParameters(genericTypeParameters, argType)))
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
-                }
+            const bool isStatic = ((methodAttr & mdStatic) != 0U);
 
-                const bool isStatic = ((methodAttr & mdStatic) != 0U);
+            const auto getFunction = [&](ICorDebugFunction **ppResultFunction) -> HRESULT
+            {
+                return trModule->GetFunctionFromToken(methodDef, ppResultFunction);
+            };
 
-                const auto getFunction = [&](ICorDebugFunction **ppResultFunction) -> HRESULT
-                {
-                    return trModule->GetFunctionFromToken(methodDef, ppResultFunction);
-                };
-
-                return cb(isStatic, funcName, returnElementType, argElementTypes,
-                          methodGenParamCount, getFunction);
-            }));
+            return cb(isStatic, funcName, returnElementType, argElementTypes, methodGenParamCount, getFunction);
+        }));
 
         if (hr == S_CAN_EXIT)
         {
@@ -114,8 +112,7 @@ HRESULT WalkMethods(ICorDebugType *pInputType, bool walkBaseType, ICorDebugType 
         }
 
         ToRelease<ICorDebugType> trBaseType;
-        if (walkBaseType &&
-            SUCCEEDED(trInputType->GetBase(&trBaseType)) && trBaseType != nullptr)
+        if (walkBaseType && SUCCEEDED(trInputType->GetBase(&trBaseType)) && trBaseType != nullptr)
         {
             trInputType = trBaseType.Detach();
         }

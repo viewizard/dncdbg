@@ -10,8 +10,8 @@
 #include <cstdint>
 #include <memory>
 #include <string>
-#include <vector>
 #include <utility>
+#include <vector>
 
 namespace dncdbg
 {
@@ -91,9 +91,7 @@ struct StackFrame
     {
     }
 
-    StackFrame(ThreadId threadId,
-               FrameLevel level_,
-               const std::string &name_)
+    StackFrame(ThreadId threadId, FrameLevel level_, const std::string &name_)
         : id(FrameId(threadId, level_)),
           name(name_),
           line(0),
@@ -103,9 +101,7 @@ struct StackFrame
     {
     }
 
-    StackFrame(ThreadId threadId,
-               FrameLevel level_,
-               std::string &&name_)
+    StackFrame(ThreadId threadId, FrameLevel level_, std::string &&name_)
         : id(FrameId(threadId, level_)),
           name(std::move(name_)),
           line(0),
@@ -191,19 +187,16 @@ struct StoppedEvent
     bool allThreadsStopped;
     std::vector<uint32_t> hitBreakpointIds;
 
-    explicit StoppedEvent(StoppedEventReason reason,
-                          ThreadId threadId = ThreadId::Invalid)
-        : reason(reason),
-          threadId(threadId),
+    explicit StoppedEvent(StoppedEventReason reason_, ThreadId threadId_ = ThreadId::Invalid)
+        : reason(reason_),
+          threadId(threadId_),
           allThreadsStopped(true)
     {
     }
 
-    StoppedEvent(StoppedEventReason reason,
-                 std::vector<uint32_t> &&bpIds,
-                 ThreadId threadId = ThreadId::Invalid)
-        : reason(reason),
-          threadId(threadId),
+    StoppedEvent(StoppedEventReason reason_, std::vector<uint32_t> &&bpIds, ThreadId threadId_ = ThreadId::Invalid)
+        : reason(reason_),
+          threadId(threadId_),
           allThreadsStopped(true),
           hitBreakpointIds(std::move(bpIds))
     {
@@ -223,10 +216,9 @@ struct BreakpointEvent
     BreakpointEventReason reason;
     Breakpoint breakpoint;
 
-    BreakpointEvent(BreakpointEventReason reason,
-                    Breakpoint breakpoint)
-        : reason(reason),
-          breakpoint(std::move(breakpoint))
+    BreakpointEvent(BreakpointEventReason reason_, Breakpoint breakpoint_)
+        : reason(reason_),
+          breakpoint(std::move(breakpoint_))
     {
     }
 };
@@ -254,8 +246,7 @@ struct ThreadEvent
     ThreadEventReason reason;
     ThreadId threadId;
 
-    ThreadEvent(ThreadEventReason reason_,
-                ThreadId id_)
+    ThreadEvent(ThreadEventReason reason_, ThreadId id_)
         : reason(reason_),
           threadId(id_)
     {
@@ -282,8 +273,7 @@ struct OutputEvent
     // data?: any;
     // locationReference?: number;
 
-    OutputEvent(OutputCategory category_,
-                std::string output_)
+    OutputEvent(OutputCategory category_, std::string output_)
         : category(category_),
           output(std::move(output_))
     {
@@ -303,10 +293,9 @@ struct ModuleEvent
     ModuleEventReason reason;
     const Module &module;
 
-    ModuleEvent(ModuleEventReason reason,
-                const Module &module)
-        : reason(reason),
-          module(module)
+    ModuleEvent(ModuleEventReason reason_, const Module &module_)
+        : reason(reason_),
+          module(module_)
     {
     }
 
@@ -330,10 +319,9 @@ struct LoadedSourceEvent
     LoadedSourceEventReason reason;
     const Source source;
 
-    LoadedSourceEvent(LoadedSourceEventReason reason,
-                      Source &&source)
-        : reason(reason),
-          source(std::move(source))
+    LoadedSourceEvent(LoadedSourceEventReason reason_, Source &&source_)
+        : reason(reason_),
+          source(std::move(source_))
     {
     }
 
@@ -364,10 +352,9 @@ struct Scope
     {
     }
 
-    Scope(uint32_t variablesReference,
-          std::string name)
-        : name(std::move(name)),
-          variablesReference(variablesReference)
+    Scope(uint32_t variablesReference_, std::string name_)
+        : name(std::move(name_)),
+          variablesReference(variablesReference_)
     {
     }
 };
@@ -406,11 +393,8 @@ struct SourceBreakpoint
     std::string logMessage;
     // mode?: string;
 
-    explicit SourceBreakpoint(int32_t line_,
-                              int32_t column_,
-                              std::string condition_ = std::string(),
-                              HitCondition hitCondition_ = HitCondition(),
-                              std::string logMessage_ = std::string())
+    explicit SourceBreakpoint(int32_t line_, int32_t column_, std::string condition_ = std::string(),
+                              HitCondition hitCondition_ = HitCondition(), std::string logMessage_ = std::string())
         : line(line_),
           column(column_),
           condition(std::move(condition_)),
@@ -423,14 +407,12 @@ struct SourceBreakpoint
 // https://microsoft.github.io/debug-adapter-protocol/specification#Types_FunctionBreakpoint
 struct FunctionBreakpoint
 {
-    std::string func;  // name -> func(params)
-    std::string params;// name -> func(params)
+    std::string func;   // name -> func(params)
+    std::string params; // name -> func(params)
     std::string condition;
     HitCondition hitCondition;
 
-    FunctionBreakpoint(std::string func_,
-                       std::string params_,
-                       std::string condition_ = std::string(),
+    FunctionBreakpoint(std::string func_, std::string params_, std::string condition_ = std::string(),
                        HitCondition hitCondition_ = HitCondition())
         : func(std::move(func_)),
           params(std::move(params_)),
@@ -506,13 +488,13 @@ struct ExceptionBreakpoint
 {
     ExceptionCategory categoryHint;
     ExceptionBreakpointFilter filterId;
-    std::unordered_set<std::string> conditions; // Note, only exception type related conditions are allowed for now.
-    std::vector<std::string> wildcardConditions; // Note, wildcard conditions are stored without the trailing '*' and matched as a prefix of the exception type name.
+    std::unordered_set<std::string> conditions;  // Note, only exception type related conditions are allowed for now.
+    std::vector<std::string> wildcardConditions; // Note, wildcard conditions are stored without the trailing '*' and
+                                                 // matched as a prefix of the exception type name.
 
-    ExceptionBreakpoint(ExceptionCategory category,
-                        ExceptionBreakpointFilter filterId)
-        : categoryHint(category),
-          filterId(filterId)
+    ExceptionBreakpoint(ExceptionCategory category_, ExceptionBreakpointFilter filterId_)
+        : categoryHint(category_),
+          filterId(filterId_)
     {
     }
 

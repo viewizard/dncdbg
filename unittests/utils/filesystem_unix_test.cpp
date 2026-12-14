@@ -182,26 +182,22 @@ TEST(FileSystemUnixTest, BackslashIsNotPathSeparatorForBasenameAndFullPath)
 TEST(FileSystemUnixTest, GetTempDirUsesTmpdirVariable)
 {
     std::string result;
-    RunInChild(
-        []
-        {
-            setenv("TMPDIR", "/dncdbg/custom/tmp/", 1);
-            return std::string(GetTempDir());
-        },
-        result);
+    RunInChild([]
+    {
+        setenv("TMPDIR", "/dncdbg/custom/tmp/", 1);
+        return std::string(GetTempDir());
+    }, result);
     EXPECT_EQ(result, "/dncdbg/custom/tmp/");
 }
 
 TEST(FileSystemUnixTest, GetTempDirFallsBackToSystemTempDirWhenTmpdirIsNotSet)
 {
     std::string result;
-    RunInChild(
-        []
-        {
-            unsetenv("TMPDIR");
-            return std::string(GetTempDir());
-        },
-        result);
+    RunInChild([]
+    {
+        unsetenv("TMPDIR");
+        return std::string(GetTempDir());
+    }, result);
     EXPECT_EQ(result, P_tmpdir);
     EXPECT_FALSE(result.empty());
 }
@@ -209,13 +205,11 @@ TEST(FileSystemUnixTest, GetTempDirFallsBackToSystemTempDirWhenTmpdirIsNotSet)
 TEST(FileSystemUnixTest, GetTempDirFallsBackToSystemTempDirWhenTmpdirIsEmpty)
 {
     std::string result;
-    RunInChild(
-        []
-        {
-            setenv("TMPDIR", "", 1);
-            return std::string(GetTempDir());
-        },
-        result);
+    RunInChild([]
+    {
+        setenv("TMPDIR", "", 1);
+        return std::string(GetTempDir());
+    }, result);
     EXPECT_EQ(result, P_tmpdir);
 }
 
@@ -224,13 +218,11 @@ TEST(FileSystemUnixTest, GetTempDirReturnsExistingDirectoryFromTmpdir)
     const fs::path dir = util::CreateTestDirectory();
     const std::string dirString = dir.string();
     std::string result;
-    RunInChild(
-        [&dirString]
-        {
-            setenv("TMPDIR", dirString.c_str(), 1);
-            return std::string(GetTempDir());
-        },
-        result);
+    RunInChild([&dirString]
+    {
+        setenv("TMPDIR", dirString.c_str(), 1);
+        return std::string(GetTempDir());
+    }, result);
     EXPECT_EQ(result, dirString);
     EXPECT_TRUE(fs::is_directory(result));
     util::RemoveTestDirectory(dir);
@@ -242,14 +234,12 @@ TEST(FileSystemUnixTest, SetWorkDirChangesWorkingDirectory)
     const fs::path dir = util::CreateTestDirectory();
     const std::string dirString = dir.string();
     std::string result;
-    RunInChild(
-        [&dirString]
-        {
-            // The first character of the result is the return value of SetWorkDir(), the rest is the working directory.
-            const bool ok = SetWorkDir(dirString);
-            return std::string(ok ? "1" : "0") + fs::current_path().string();
-        },
-        result);
+    RunInChild([&dirString]
+    {
+        // The first character of the result is the return value of SetWorkDir(), the rest is the working directory.
+        const bool ok = SetWorkDir(dirString);
+        return std::string(ok ? "1" : "0") + fs::current_path().string();
+    }, result);
     ASSERT_FALSE(result.empty());
     EXPECT_EQ(result.front(), '1');
     EXPECT_EQ(fs::canonical(result.substr(1)), fs::canonical(dir));
@@ -262,14 +252,12 @@ TEST(FileSystemUnixTest, SetWorkDirAcceptsRelativePath)
     const fs::path dir = util::CreateTestDirectory();
     const std::string dirString = dir.string();
     std::string result;
-    RunInChild(
-        [&dirString]
-        {
-            fs::current_path(dirString);
-            const bool ok = SetWorkDir(".");
-            return std::string(ok ? "1" : "0") + fs::current_path().string();
-        },
-        result);
+    RunInChild([&dirString]
+    {
+        fs::current_path(dirString);
+        const bool ok = SetWorkDir(".");
+        return std::string(ok ? "1" : "0") + fs::current_path().string();
+    }, result);
     ASSERT_FALSE(result.empty());
     EXPECT_EQ(result.front(), '1');
     EXPECT_EQ(fs::canonical(result.substr(1)), fs::canonical(dir));

@@ -10,8 +10,8 @@
 #include <exception>
 #include <memory>
 #include <new>
-#include <vector>
 #include <tree_sitter/api.h>
+#include <vector>
 extern "C" const TSLanguage *tree_sitter_c_sharp();
 
 namespace dncdbg::Parser
@@ -59,8 +59,7 @@ constexpr uint32_t packString(std::string_view str)
     uint32_t result = 0;
     for (size_t i = 0; i < str.size(); ++i)
     {
-        result |= static_cast<uint32_t>(static_cast<uint8_t>(str.at(i)))
-                  << (bitsInByte * static_cast<uint32_t>(i));
+        result |= static_cast<uint32_t>(static_cast<uint8_t>(str.at(i))) << (bitsInByte * static_cast<uint32_t>(i));
     }
 
     return result;
@@ -74,8 +73,7 @@ std::string GetStringLiteralContent(TSNode node, std::string_view source)
     std::string_view str = GetNodeText(node, source);
 
     // Drop the encoding suffix that may follow the closing quote.
-    if (str.size() >= 2 && str.back() == '8' &&
-        (str.at(str.size() - 2) == 'u' || str.at(str.size() - 2) == 'U'))
+    if (str.size() >= 2 && str.back() == '8' && (str.at(str.size() - 2) == 'u' || str.at(str.size() - 2) == 'U'))
     {
         str.remove_suffix(2);
     }
@@ -157,8 +155,8 @@ void PushEmitText(WorkStack &workStack, SyntaxKind kind, TSNode node, uint32_t c
     workStack.push_back(WorkItem{node, count, kind, WorkType::EmitText});
 }
 
-HRESULT StringLiteralHandler(TSNode node, std::string_view source, std::list<Opcode> &program,
-                             std::string &/*output*/, WorkStack &/*workStack*/)
+HRESULT StringLiteralHandler(TSNode node, std::string_view source, std::list<Opcode> &program, std::string & /*output*/,
+                             WorkStack & /*workStack*/)
 {
     program.emplace_back(SyntaxKind::StringLiteralExpression, GetStringLiteralContent(node, source));
     return S_OK;
@@ -201,582 +199,586 @@ struct NodeTypeHandler
 constexpr std::array nodeTypeHandlers{
     // Roslyn: AliasQualifiedName (e.g., global::System)
     NodeTypeHandler{"alias_qualified_name",
-        [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &output, WorkStack &/*workStack*/) -> HRESULT
-        {
-            // TODO implement in evaluation/stackmachine: PUSH_ALIAS(alias text), then visit the name and resolve it.
-            output = "Alias qualified name not implemented.";
-            return E_NOTIMPL;
-        }
-    },
+                    [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string &output, WorkStack & /*workStack*/) -> HRESULT
+{
+    // TODO implement in evaluation/stackmachine: PUSH_ALIAS(alias text), then visit the name and resolve it.
+    output = "Alias qualified name not implemented.";
+    return E_NOTIMPL;
+}},
     // Roslyn: Argument (Wraps modifiers like 'ref', 'out', 'in' or named args like 'x:')
     NodeTypeHandler{"argument",
-        [](TSNode node, std::string_view source, std::list<Opcode> &/*program*/, std::string &output, WorkStack &workStack) -> HRESULT
+                    [](TSNode node, std::string_view source, std::list<Opcode> & /*program*/, std::string &output,
+                       WorkStack &workStack) -> HRESULT
+{
+    const uint32_t childCount = ts_node_child_count(node);
+    if (childCount == 0)
+    {
+        output = "Malformed argument expression.";
+        return E_INVALIDARG;
+    }
+    const TSNode exprNode = ts_node_child(node, childCount - 1); // The core value expression is always last
+
+    // A modifier (ref, out, in) or a name (x:) can only precede the value, so the first child decides.
+    if (childCount > 1)
+    {
+        const std::string_view modifier = GetNodeText(ts_node_child(node, 0), source);
+        if (modifier == "ref" || modifier == "out" || modifier == "in")
         {
-            const uint32_t childCount = ts_node_child_count(node);
-            if (childCount == 0)
-            {
-                output = "Malformed argument expression.";
-                return E_INVALIDARG;
-            }
-            const TSNode exprNode = ts_node_child(node, childCount - 1); // The core value expression is always last
-
-            // A modifier (ref, out, in) or a name (x:) can only precede the value, so the first child decides.
-            if (childCount > 1)
-            {
-                const std::string_view modifier = GetNodeText(ts_node_child(node, 0), source);
-                if (modifier == "ref" || modifier == "out" || modifier == "in")
-                {
-                    // TODO implement ref/out/in modifiers
-                    output = "ref/out/in modifiers not implemented.";
-                    return E_NOTIMPL;
-                }
-
-                output = "Unknown argument modifier: ";
-                output.append(modifier);
-                return E_INVALIDARG;
-            }
-
-            PushVisit(workStack, exprNode);
-            return S_OK;
+            // TODO implement ref/out/in modifiers
+            output = "ref/out/in modifiers not implemented.";
+            return E_NOTIMPL;
         }
-    },
+
+        output = "Unknown argument modifier: ";
+        output.append(modifier);
+        return E_INVALIDARG;
+    }
+
+    PushVisit(workStack, exprNode);
+    return S_OK;
+}},
     // Roslyn: AsExpression (e.g., a as Foo or this as Foo)
     NodeTypeHandler{"as_expression",
-        [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &output, WorkStack &/*workStack*/) -> HRESULT
-        {
-            // TODO implement in evaluation/stackmachine: child 0 = left expression, child 2 = type node;
-            //      PushEmit(SyntaxKind::AsExpression), PushVisit(typeNode), PushVisit(exprNode).
-            output = "'as' expression not implemented.";
-            return E_NOTIMPL;
-        }
-    },
+                    [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string &output, WorkStack & /*workStack*/) -> HRESULT
+{
+    // TODO implement in evaluation/stackmachine: child 0 = left expression, child 2 = type node;
+    //      PushEmit(SyntaxKind::AsExpression), PushVisit(typeNode), PushVisit(exprNode).
+    output = "'as' expression not implemented.";
+    return E_NOTIMPL;
+}},
     // Roslyn Assignment Group: =, +=, -=, /=, *=, %=, &=, |=, ^=, <<=, >>=, >>>=, ??=
     NodeTypeHandler{"assignment_expression",
-        [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &output, WorkStack &/*workStack*/) -> HRESULT
-        {
-            // Roslyn kinds to add: SimpleAssignmentExpression, AddAssignmentExpression, SubtractAssignmentExpression,
-            // MultiplyAssignmentExpression, DivideAssignmentExpression, ModuloAssignmentExpression,
-            // AndAssignmentExpression, OrAssignmentExpression, ExclusiveOrAssignmentExpression,
-            // LeftShiftAssignmentExpression, RightShiftAssignmentExpression,
-            // UnsignedRightShiftAssignmentExpression, CoalesceAssignmentExpression.
-            output = "Assignment expressions not implemented.";
-            return E_NOTIMPL;
-        }
-    },
+                    [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string &output, WorkStack & /*workStack*/) -> HRESULT
+{
+    // Roslyn kinds to add: SimpleAssignmentExpression, AddAssignmentExpression, SubtractAssignmentExpression,
+    // MultiplyAssignmentExpression, DivideAssignmentExpression, ModuloAssignmentExpression,
+    // AndAssignmentExpression, OrAssignmentExpression, ExclusiveOrAssignmentExpression,
+    // LeftShiftAssignmentExpression, RightShiftAssignmentExpression,
+    // UnsignedRightShiftAssignmentExpression, CoalesceAssignmentExpression.
+    output = "Assignment expressions not implemented.";
+    return E_NOTIMPL;
+}},
     // Roslyn Binary Group: Handles Add, Multiply, Subtract, Divide, Modulo, LeftShift, RightShift,
     // BitwiseAnd, BitwiseOr, ExclusiveOr, LogicalAnd, LogicalOr, Equals, NotEquals,
     // GreaterThan, LessThan, GreaterThanOrEqual, LessThanOrEqual, Coalesce Expressions.
     NodeTypeHandler{"binary_expression",
-        [](TSNode node, std::string_view source, std::list<Opcode> &/*program*/, std::string &output, WorkStack &workStack) -> HRESULT
-        {
-            const TSNode left = ts_node_child(node, 0); // Always the first child (index 0)
-            const TSNode right = ts_node_child(node, 2); // Always the third child (index 2)
-            const std::string_view op = GetNodeText(ts_node_child(node, 1), source); // The operator token (index 1)
+                    [](TSNode node, std::string_view source, std::list<Opcode> & /*program*/, std::string &output,
+                       WorkStack &workStack) -> HRESULT
+{
+    const TSNode left = ts_node_child(node, 0);                              // Always the first child (index 0)
+    const TSNode right = ts_node_child(node, 2);                             // Always the third child (index 2)
+    const std::string_view op = GetNodeText(ts_node_child(node, 1), source); // The operator token (index 1)
 
-            // The operator is packed into a single uint32_t key, so the lookup is a switch on an
-            // integer instead of a table scan. An unknown operator (including an empty or too long
-            // token) maps to key 0 and is rejected through `default`.
-            SyntaxKind kind{};
-            switch (packString(op))
-            {
-                case packString("+"):
-                    kind = SyntaxKind::AddExpression;
-                    break;
-                case packString("-"):
-                    kind = SyntaxKind::SubtractExpression;
-                    break;
-                case packString("*"):
-                    kind = SyntaxKind::MultiplyExpression;
-                    break;
-                case packString("/"):
-                    kind = SyntaxKind::DivideExpression;
-                    break;
-                case packString("%"):
-                    kind = SyntaxKind::ModuloExpression;
-                    break;
-                case packString("<<"):
-                    kind = SyntaxKind::LeftShiftExpression;
-                    break;
-                case packString(">>"):
-                    kind = SyntaxKind::RightShiftExpression;
-                    break;
-                case packString(">>>"):
-                    kind = SyntaxKind::UnsignedRightShiftExpression;
-                    break;
-                case packString("&"):
-                    kind = SyntaxKind::BitwiseAndExpression;
-                    break;
-                case packString("|"):
-                    kind = SyntaxKind::BitwiseOrExpression;
-                    break;
-                case packString("^"):
-                    kind = SyntaxKind::ExclusiveOrExpression;
-                    break;
-                case packString("&&"):
-                    kind = SyntaxKind::LogicalAndExpression;
-                    break;
-                case packString("||"):
-                    kind = SyntaxKind::LogicalOrExpression;
-                    break;
-                case packString("=="):
-                    kind = SyntaxKind::EqualsExpression;
-                    break;
-                case packString("!="):
-                    kind = SyntaxKind::NotEqualsExpression;
-                    break;
-                case packString(">"):
-                    kind = SyntaxKind::GreaterThanExpression;
-                    break;
-                case packString("<"):
-                    kind = SyntaxKind::LessThanExpression;
-                    break;
-                case packString(">="):
-                    kind = SyntaxKind::GreaterThanOrEqualExpression;
-                    break;
-                case packString("<="):
-                    kind = SyntaxKind::LessThanOrEqualExpression;
-                    break;
-                case packString("??"):
-                    kind = SyntaxKind::CoalesceExpression;
-                    break;
-                default:
-                    output = "Unknown binary expression: ";
-                    output.append(op);
-                    return E_INVALIDARG;
-            }
+    // The operator is packed into a single uint32_t key, so the lookup is a switch on an
+    // integer instead of a table scan. An unknown operator (including an empty or too long
+    // token) maps to key 0 and is rejected through `default`.
+    SyntaxKind kind{};
+    switch (packString(op))
+    {
+        case packString("+"):
+            kind = SyntaxKind::AddExpression;
+            break;
+        case packString("-"):
+            kind = SyntaxKind::SubtractExpression;
+            break;
+        case packString("*"):
+            kind = SyntaxKind::MultiplyExpression;
+            break;
+        case packString("/"):
+            kind = SyntaxKind::DivideExpression;
+            break;
+        case packString("%"):
+            kind = SyntaxKind::ModuloExpression;
+            break;
+        case packString("<<"):
+            kind = SyntaxKind::LeftShiftExpression;
+            break;
+        case packString(">>"):
+            kind = SyntaxKind::RightShiftExpression;
+            break;
+        case packString(">>>"):
+            kind = SyntaxKind::UnsignedRightShiftExpression;
+            break;
+        case packString("&"):
+            kind = SyntaxKind::BitwiseAndExpression;
+            break;
+        case packString("|"):
+            kind = SyntaxKind::BitwiseOrExpression;
+            break;
+        case packString("^"):
+            kind = SyntaxKind::ExclusiveOrExpression;
+            break;
+        case packString("&&"):
+            kind = SyntaxKind::LogicalAndExpression;
+            break;
+        case packString("||"):
+            kind = SyntaxKind::LogicalOrExpression;
+            break;
+        case packString("=="):
+            kind = SyntaxKind::EqualsExpression;
+            break;
+        case packString("!="):
+            kind = SyntaxKind::NotEqualsExpression;
+            break;
+        case packString(">"):
+            kind = SyntaxKind::GreaterThanExpression;
+            break;
+        case packString("<"):
+            kind = SyntaxKind::LessThanExpression;
+            break;
+        case packString(">="):
+            kind = SyntaxKind::GreaterThanOrEqualExpression;
+            break;
+        case packString("<="):
+            kind = SyntaxKind::LessThanOrEqualExpression;
+            break;
+        case packString("??"):
+            kind = SyntaxKind::CoalesceExpression;
+            break;
+        default:
+            output = "Unknown binary expression: ";
+            output.append(op);
+            return E_INVALIDARG;
+    }
 
-            // Post-order: the operator after both operands; left is processed first.
-            PushEmit(workStack, kind);
-            PushVisit(workStack, right);
-            PushVisit(workStack, left);
-            return S_OK;
-        }
-    },
+    // Post-order: the operator after both operands; left is processed first.
+    PushEmit(workStack, kind);
+    PushVisit(workStack, right);
+    PushVisit(workStack, left);
+    return S_OK;
+}},
     // Roslyn: TrueLiteralExpression and FalseLiteralExpression (boolean keywords)
     NodeTypeHandler{"boolean_literal",
-        [](TSNode node, std::string_view source, std::list<Opcode> &program, std::string &output, WorkStack &/*workStack*/) -> HRESULT
-        {
-            const std::string_view rawText = GetNodeText(node, source);
-            if (rawText == "true")
-            {
-                program.emplace_back(SyntaxKind::TrueLiteralExpression);
-            }
-            else if (rawText == "false")
-            {
-                program.emplace_back(SyntaxKind::FalseLiteralExpression);
-            }
-            else
-            {
-                output = "Unknown boolean literal expression: ";
-                output.append(rawText);
-                return E_INVALIDARG;
-            }
-            return S_OK;
-        }
-    },
+                    [](TSNode node, std::string_view source, std::list<Opcode> &program, std::string &output,
+                       WorkStack & /*workStack*/) -> HRESULT
+{
+    const std::string_view rawText = GetNodeText(node, source);
+    if (rawText == "true")
+    {
+        program.emplace_back(SyntaxKind::TrueLiteralExpression);
+    }
+    else if (rawText == "false")
+    {
+        program.emplace_back(SyntaxKind::FalseLiteralExpression);
+    }
+    else
+    {
+        output = "Unknown boolean literal expression: ";
+        output.append(rawText);
+        return E_INVALIDARG;
+    }
+    return S_OK;
+}},
     // Roslyn: CastExpression (e.g., (int)a or (Object)this)
     NodeTypeHandler{"cast_expression",
-        [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &output, WorkStack &/*workStack*/) -> HRESULT
-        {
-            // TODO implement in evaluation/stackmachine: child 1 = type node, child 3 = expression node;
-            //      PushEmit(SyntaxKind::CastExpression), PushVisit(typeNode), PushVisit(exprNode).
-            output = "Cast expression not implemented.";
-            return E_NOTIMPL;
-        }
-    },
+                    [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string &output, WorkStack & /*workStack*/) -> HRESULT
+{
+    // TODO implement in evaluation/stackmachine: child 1 = type node, child 3 = expression node;
+    //      PushEmit(SyntaxKind::CastExpression), PushVisit(typeNode), PushVisit(exprNode).
+    output = "Cast expression not implemented.";
+    return E_NOTIMPL;
+}},
     // Roslyn: CharacterLiteralExpression
     NodeTypeHandler{"character_literal",
-        [](TSNode node, std::string_view source, std::list<Opcode> &program, std::string &/*output*/, WorkStack &/*workStack*/) -> HRESULT
-        {
-            std::string_view ch = GetNodeText(node, source);
-            if (ch.size() >= 2 && ch.front() == '\'' && ch.back() == '\'')
-            {
-                ch.remove_prefix(1);
-                ch.remove_suffix(1);
-            }
-            program.emplace_back(SyntaxKind::CharacterLiteralExpression, std::string(ch));
-            return S_OK;
-        }
-    },
+                    [](TSNode node, std::string_view source, std::list<Opcode> &program, std::string & /*output*/,
+                       WorkStack & /*workStack*/) -> HRESULT
+{
+    std::string_view ch = GetNodeText(node, source);
+    if (ch.size() >= 2 && ch.front() == '\'' && ch.back() == '\'')
+    {
+        ch.remove_prefix(1);
+        ch.remove_suffix(1);
+    }
+    program.emplace_back(SyntaxKind::CharacterLiteralExpression, std::string(ch));
+    return S_OK;
+}},
     // Roslyn: CheckedExpression and UncheckedExpression (e.g., checked(a + b) or unchecked(x * y))
     NodeTypeHandler{"checked_expression",
-        [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &output, WorkStack &/*workStack*/) -> HRESULT
-        {
-            // TODO implement in evaluation/stackmachine. In Tree-sitter C# the node has 4 children:
-            //      0 = "checked"/"unchecked", 1 = "(", 2 = inner expression, 3 = ")".
-            output = "Checked and Unchecked expressions not implemented.";
-            return E_NOTIMPL;
-        }
-    },
+                    [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string &output, WorkStack & /*workStack*/) -> HRESULT
+{
+    // TODO implement in evaluation/stackmachine. In Tree-sitter C# the node has 4 children:
+    //      0 = "checked"/"unchecked", 1 = "(", 2 = inner expression, 3 = ")".
+    output = "Checked and Unchecked expressions not implemented.";
+    return E_NOTIMPL;
+}},
     // Roslyn: ConditionalAccessExpression (e.g., user?.Name or array?[0])
     NodeTypeHandler{"conditional_access_expression",
-        [](TSNode node, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &/*output*/, WorkStack &workStack) -> HRESULT
-        {
-            // In Tree-sitter C#, conditional_access_expression always has exactly 3 children:
-            // child 0: The base expression (e.g., 'user' or 'array')
-            // child 1: The operator token ('?.' or '?[')
-            // child 2: The binding expression (member_binding_expression or element_binding_expression)
-            const TSNode baseExpr = ts_node_child(node, 0);
-            const TSNode binding = ts_node_child(node, 2);
+                    [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string & /*output*/, WorkStack &workStack) -> HRESULT
+{
+    // In Tree-sitter C#, conditional_access_expression always has exactly 3 children:
+    // child 0: The base expression (e.g., 'user' or 'array')
+    // child 1: The operator token ('?.' or '?[')
+    // child 2: The binding expression (member_binding_expression or element_binding_expression)
+    const TSNode baseExpr = ts_node_child(node, 0);
+    const TSNode binding = ts_node_child(node, 2);
 
-            // FIXME: Binding currently always performs a null check. Emit the conditional jump or
-            //        provide a marker in MemberBindingExpression and ElementBindingExpression.
+    // FIXME: Binding currently always performs a null check. Emit the conditional jump or
+    //        provide a marker in MemberBindingExpression and ElementBindingExpression.
 
-            // Push in reverse: binding (processed second), then baseExpr (processed first).
-            PushVisit(workStack, binding);
-            PushVisit(workStack, baseExpr);
-            return S_OK;
-        }
-    },
+    // Push in reverse: binding (processed second), then baseExpr (processed first).
+    PushVisit(workStack, binding);
+    PushVisit(workStack, baseExpr);
+    return S_OK;
+}},
     // Roslyn: ConditionalExpression (e.g., a ? b : c)
     NodeTypeHandler{"conditional_expression",
-        [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &output, WorkStack &/*workStack*/) -> HRESULT
-        {
-            // TODO implement in evaluation/stackmachine. In Tree-sitter C# the node has 5 children:
-            //      0 = condition, 1 = "?", 2 = true branch, 3 = ":", 4 = false branch.
-            output = "Conditional expression not implemented.";
-            return E_NOTIMPL;
-        }
-    },
+                    [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string &output, WorkStack & /*workStack*/) -> HRESULT
+{
+    // TODO implement in evaluation/stackmachine. In Tree-sitter C# the node has 5 children:
+    //      0 = condition, 1 = "?", 2 = true branch, 3 = ":", 4 = false branch.
+    output = "Conditional expression not implemented.";
+    return E_NOTIMPL;
+}},
     // Roslyn: ElementAccessExpression (e.g., array[index])
     NodeTypeHandler{"element_access_expression",
-        [](TSNode node, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &/*output*/, WorkStack &workStack) -> HRESULT
-        {
-            const TSNode expression = ts_node_named_child(node, 0);
-            const TSNode indexList = ts_node_named_child(node, 1);
-            const uint32_t argCount = ts_node_named_child_count(indexList);
+                    [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string & /*output*/, WorkStack &workStack) -> HRESULT
+{
+    const TSNode expression = ts_node_named_child(node, 0);
+    const TSNode indexList = ts_node_named_child(node, 1);
+    const uint32_t argCount = ts_node_named_child_count(indexList);
 
-            PushEmit(workStack, SyntaxKind::ElementAccessExpression, argCount);
-            for (uint32_t i = argCount; i > 0; --i)
-            {
-                PushVisit(workStack, ts_node_named_child(indexList, i - 1));
-            }
-            PushVisit(workStack, expression);
-            return S_OK;
-        }
-    },
+    PushEmit(workStack, SyntaxKind::ElementAccessExpression, argCount);
+    for (uint32_t i = argCount; i > 0; --i)
+    {
+        PushVisit(workStack, ts_node_named_child(indexList, i - 1));
+    }
+    PushVisit(workStack, expression);
+    return S_OK;
+}},
     // Roslyn: ElementBindingExpression
     NodeTypeHandler{"element_binding_expression",
-        [](TSNode node, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &/*output*/, WorkStack &workStack) -> HRESULT
-        {
-            const TSNode indexList = ts_node_named_child(node, 0);
-            const uint32_t argCount = ts_node_named_child_count(indexList);
+                    [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string & /*output*/, WorkStack &workStack) -> HRESULT
+{
+    const TSNode indexList = ts_node_named_child(node, 0);
+    const uint32_t argCount = ts_node_named_child_count(indexList);
 
-            PushEmit(workStack, SyntaxKind::ElementBindingExpression, argCount);
-            for (uint32_t i = argCount; i > 0; --i)
-            {
-                PushVisit(workStack, ts_node_named_child(indexList, i - 1));
-            }
-            return S_OK;
-        }
-    },
+    PushEmit(workStack, SyntaxKind::ElementBindingExpression, argCount);
+    for (uint32_t i = argCount; i > 0; --i)
+    {
+        PushVisit(workStack, ts_node_named_child(indexList, i - 1));
+    }
+    return S_OK;
+}},
     // Roslyn: FalseLiteralExpression (one-word expression: "false")
     NodeTypeHandler{"false",
-        [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &program, std::string &/*output*/, WorkStack &/*workStack*/) -> HRESULT
-        {
-            program.emplace_back(SyntaxKind::FalseLiteralExpression);
-            return S_OK;
-        }
-    },
+                    [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &program,
+                       std::string & /*output*/, WorkStack & /*workStack*/) -> HRESULT
+{
+    program.emplace_back(SyntaxKind::FalseLiteralExpression);
+    return S_OK;
+}},
     // Roslyn: GenericName (e.g., List<int>)
     NodeTypeHandler{"generic_name",
-        [](TSNode node, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &/*output*/, WorkStack &workStack) -> HRESULT
-        {
-            const TSNode nameNode = ts_node_named_child(node, 0);
-            const TSNode typeArgs = ts_node_named_child(node, 1);
-            const uint32_t count = ts_node_named_child_count(typeArgs);
+                    [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string & /*output*/, WorkStack &workStack) -> HRESULT
+{
+    const TSNode nameNode = ts_node_named_child(node, 0);
+    const TSNode typeArgs = ts_node_named_child(node, 1);
+    const uint32_t count = ts_node_named_child_count(typeArgs);
 
-            // Emit GenericName (name text taken from nameNode) after all type-argument children.
-            PushEmitText(workStack, SyntaxKind::GenericName, nameNode, count);
-            for (uint32_t i = count; i > 0; --i)
-            {
-                PushVisit(workStack, ts_node_named_child(typeArgs, i - 1));
-            }
-            return S_OK;
-        }
-    },
+    // Emit GenericName (name text taken from nameNode) after all type-argument children.
+    PushEmitText(workStack, SyntaxKind::GenericName, nameNode, count);
+    for (uint32_t i = count; i > 0; --i)
+    {
+        PushVisit(workStack, ts_node_named_child(typeArgs, i - 1));
+    }
+    return S_OK;
+}},
     // Roslyn: IdentifierName
     NodeTypeHandler{"identifier",
-        [](TSNode node, std::string_view source, std::list<Opcode> &program, std::string &/*output*/, WorkStack &/*workStack*/) -> HRESULT
-        {
-            program.emplace_back(SyntaxKind::IdentifierName, std::string(GetNodeText(node, source)));
-            return S_OK;
-        }
-    },
+                    [](TSNode node, std::string_view source, std::list<Opcode> &program, std::string & /*output*/,
+                       WorkStack & /*workStack*/) -> HRESULT
+{
+    program.emplace_back(SyntaxKind::IdentifierName, std::string(GetNodeText(node, source)));
+    return S_OK;
+}},
     // Roslyn: NumericLiteralExpression (integer)
     NodeTypeHandler{"integer_literal",
-        [](TSNode node, std::string_view source, std::list<Opcode> &program, std::string &/*output*/, WorkStack &/*workStack*/) -> HRESULT
-        {
-            program.emplace_back(SyntaxKind::NumericLiteralExpression, std::string(GetNodeText(node, source)), uint32_t{0});
-            return S_OK;
-        }
-    },
+                    [](TSNode node, std::string_view source, std::list<Opcode> &program, std::string & /*output*/,
+                       WorkStack & /*workStack*/) -> HRESULT
+{
+    program.emplace_back(SyntaxKind::NumericLiteralExpression, std::string(GetNodeText(node, source)), uint32_t{0});
+    return S_OK;
+}},
     // Roslyn: InvocationExpression (e.g., Method())
     NodeTypeHandler{"invocation_expression",
-        [](TSNode node, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &/*output*/, WorkStack &workStack) -> HRESULT
-        {
-            const TSNode function = ts_node_named_child(node, 0);
-            const TSNode argList = ts_node_named_child(node, 1);
-            const uint32_t argCount = ts_node_is_null(argList) ? 0 : ts_node_named_child_count(argList);
+                    [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string & /*output*/, WorkStack &workStack) -> HRESULT
+{
+    const TSNode function = ts_node_named_child(node, 0);
+    const TSNode argList = ts_node_named_child(node, 1);
+    const uint32_t argCount = ts_node_is_null(argList) ? 0 : ts_node_named_child_count(argList);
 
-            // Post-order: InvocationExpression after the function and its args.
-            PushEmit(workStack, SyntaxKind::InvocationExpression, argCount);
-            for (uint32_t i = argCount; i > 0; --i)
-            {
-                PushVisit(workStack, ts_node_named_child(argList, i - 1));
-            }
-            PushVisit(workStack, function);
-            return S_OK;
-        }
-    },
+    // Post-order: InvocationExpression after the function and its args.
+    PushEmit(workStack, SyntaxKind::InvocationExpression, argCount);
+    for (uint32_t i = argCount; i > 0; --i)
+    {
+        PushVisit(workStack, ts_node_named_child(argList, i - 1));
+    }
+    PushVisit(workStack, function);
+    return S_OK;
+}},
     // Roslyn: IsExpression (e.g., a is Foo or null is Foo)
     NodeTypeHandler{"is_expression",
-        [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &output, WorkStack &/*workStack*/) -> HRESULT
-        {
-            // TODO implement in evaluation/stackmachine: child 0 = left expression, child 2 = type or pattern node;
-            //      PushEmit(SyntaxKind::IsExpression), PushVisit(typeNode), PushVisit(exprNode).
-            output = "'is' expression not implemented.";
-            return E_NOTIMPL;
-        }
-    },
+                    [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string &output, WorkStack & /*workStack*/) -> HRESULT
+{
+    // TODO implement in evaluation/stackmachine: child 0 = left expression, child 2 = type or pattern node;
+    //      PushEmit(SyntaxKind::IsExpression), PushVisit(typeNode), PushVisit(exprNode).
+    output = "'is' expression not implemented.";
+    return E_NOTIMPL;
+}},
     // Roslyn: SimpleLambdaExpression and ParenthesizedLambdaExpression
     NodeTypeHandler{"lambda_expression",
-        [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &output, WorkStack &/*workStack*/) -> HRESULT
-        {
-            output = "Lambda expressions not implemented.";
-            return E_NOTIMPL;
-        }
-    },
+                    [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string &output, WorkStack & /*workStack*/) -> HRESULT
+{
+    output = "Lambda expressions not implemented.";
+    return E_NOTIMPL;
+}},
     // Roslyn: SimpleMemberAccessExpression (a.b) AND PointerMemberAccessExpression (a->b)
     NodeTypeHandler{"member_access_expression",
-        [](TSNode node, std::string_view source, std::list<Opcode> &/*program*/, std::string &output, WorkStack &workStack) -> HRESULT
-        {
-            const TSNode expr = ts_node_child(node, 0);
-            const TSNode op = ts_node_child(node, 1); // The operator token (. or ->)
-            const TSNode name = ts_node_child(node, 2);
+                    [](TSNode node, std::string_view source, std::list<Opcode> & /*program*/, std::string &output,
+                       WorkStack &workStack) -> HRESULT
+{
+    const TSNode expr = ts_node_child(node, 0);
+    const TSNode op = ts_node_child(node, 1); // The operator token (. or ->)
+    const TSNode name = ts_node_child(node, 2);
 
-            // Check which separator is used in the source code
-            if (GetNodeText(op, source) == "->")
-            {
-                // TODO implement PointerMemberAccessExpression in evaluation/stackmachine:
-                //      PushEmit(SyntaxKind::PointerMemberAccessExpression), PushVisit(name), PushVisit(expr).
-                output = "Pointer member access expression not implemented.";
-                return E_NOTIMPL;
-            }
+    // Check which separator is used in the source code
+    if (GetNodeText(op, source) == "->")
+    {
+        // TODO implement PointerMemberAccessExpression in evaluation/stackmachine:
+        //      PushEmit(SyntaxKind::PointerMemberAccessExpression), PushVisit(name), PushVisit(expr).
+        output = "Pointer member access expression not implemented.";
+        return E_NOTIMPL;
+    }
 
-            // Post-order: SimpleMemberAccessExpression after name and expr.
-            PushEmit(workStack, SyntaxKind::SimpleMemberAccessExpression);
-            PushVisit(workStack, name);
-            PushVisit(workStack, expr);
-            return S_OK;
-        }
-    },
+    // Post-order: SimpleMemberAccessExpression after name and expr.
+    PushEmit(workStack, SyntaxKind::SimpleMemberAccessExpression);
+    PushVisit(workStack, name);
+    PushVisit(workStack, expr);
+    return S_OK;
+}},
     // Roslyn: MemberBindingExpression
     NodeTypeHandler{"member_binding_expression",
-        [](TSNode node, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &/*output*/, WorkStack &workStack) -> HRESULT
-        {
-            const TSNode name = ts_node_named_child(node, 0);
+                    [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string & /*output*/, WorkStack &workStack) -> HRESULT
+{
+    const TSNode name = ts_node_named_child(node, 0);
 
-            PushEmit(workStack, SyntaxKind::MemberBindingExpression);
-            PushVisit(workStack, name);
-            return S_OK;
-        }
-    },
+    PushEmit(workStack, SyntaxKind::MemberBindingExpression);
+    PushVisit(workStack, name);
+    return S_OK;
+}},
     // Roslyn: NullLiteralExpression
     NodeTypeHandler{"null_literal",
-        [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &program, std::string &/*output*/, WorkStack &/*workStack*/) -> HRESULT
-        {
-            program.emplace_back(SyntaxKind::NullLiteralExpression);
-            return S_OK;
-        }
-    },
+                    [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &program,
+                       std::string & /*output*/, WorkStack & /*workStack*/) -> HRESULT
+{
+    program.emplace_back(SyntaxKind::NullLiteralExpression);
+    return S_OK;
+}},
     // Roslyn: ObjectCreationExpression (e.g., new Foo(1, 2)). Object/collection
     // initializers (`new Foo { X = 1 }`) are rejected with a clear error rather than
     // being silently dropped, since ignoring them would produce an uninitialized object.
     NodeTypeHandler{"object_creation_expression",
-        [](TSNode node, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &output, WorkStack &workStack) -> HRESULT
-        {
-            static constexpr std::string_view typeField = "type";
-            static constexpr std::string_view argumentsField = "arguments";
-            static constexpr std::string_view initializerField = "initializer";
-            const TSNode typeNode = ts_node_child_by_field_name(node, typeField.data(), static_cast<uint32_t>(typeField.size()));
-            const TSNode argList = ts_node_child_by_field_name(node, argumentsField.data(), static_cast<uint32_t>(argumentsField.size()));
-            const TSNode initializerNode = ts_node_child_by_field_name(node, initializerField.data(), static_cast<uint32_t>(initializerField.size()));
+                    [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/, std::string &output,
+                       WorkStack &workStack) -> HRESULT
+{
+    static constexpr std::string_view typeField = "type";
+    static constexpr std::string_view argumentsField = "arguments";
+    static constexpr std::string_view initializerField = "initializer";
+    const TSNode typeNode =
+        ts_node_child_by_field_name(node, typeField.data(), static_cast<uint32_t>(typeField.size()));
+    const TSNode argList =
+        ts_node_child_by_field_name(node, argumentsField.data(), static_cast<uint32_t>(argumentsField.size()));
+    const TSNode initializerNode =
+        ts_node_child_by_field_name(node, initializerField.data(), static_cast<uint32_t>(initializerField.size()));
 
-            if (!ts_node_is_null(initializerNode))
-            {
-                output = "Object/collection initializers are not implemented (only plain constructor calls, e.g. `new Foo(1, 2)`).";
-                return E_NOTIMPL;
-            }
+    if (!ts_node_is_null(initializerNode))
+    {
+        output =
+            "Object/collection initializers are not implemented (only plain constructor calls, e.g. `new Foo(1, 2)`).";
+        return E_NOTIMPL;
+    }
 
-            const uint32_t argCount = ts_node_is_null(argList) ? 0 : ts_node_named_child_count(argList);
+    const uint32_t argCount = ts_node_is_null(argList) ? 0 : ts_node_named_child_count(argList);
 
-            // Post-order: ObjectCreationExpression after the args and the type. Children are
-            // pushed in reverse order so that the type is processed first.
-            PushEmit(workStack, SyntaxKind::ObjectCreationExpression, argCount);
-            for (uint32_t i = argCount; i > 0; --i)
-            {
-                PushVisit(workStack, ts_node_named_child(argList, i - 1));
-            }
-            PushVisit(workStack, typeNode);
-            return S_OK;
-        }
-    },
+    // Post-order: ObjectCreationExpression after the args and the type. Children are
+    // pushed in reverse order so that the type is processed first.
+    PushEmit(workStack, SyntaxKind::ObjectCreationExpression, argCount);
+    for (uint32_t i = argCount; i > 0; --i)
+    {
+        PushVisit(workStack, ts_node_named_child(argList, i - 1));
+    }
+    PushVisit(workStack, typeNode);
+    return S_OK;
+}},
     // Roslyn: ParenthesizedExpression (e.g., "(a + b)")
     NodeTypeHandler{"parenthesized_expression",
-        [](TSNode node, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &/*output*/, WorkStack &workStack) -> HRESULT
-        {
-            // child 0: "(", child 1: core inner expression node, child 2: ")"
-            // Descend directly into the parenthesized expression.
-            // The tree shape already preserves operator precedence.
-            PushVisit(workStack, ts_node_child(node, 1));
-            return S_OK;
-        }
-    },
+                    [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string & /*output*/, WorkStack &workStack) -> HRESULT
+{
+    // child 0: "(", child 1: core inner expression node, child 2: ")"
+    // Descend directly into the parenthesized expression.
+    // The tree shape already preserves operator precedence.
+    PushVisit(workStack, ts_node_child(node, 1));
+    return S_OK;
+}},
     // Roslyn Unary Group: PostIncrement, PostDecrement
     NodeTypeHandler{"postfix_unary_expression",
-        [](TSNode node, std::string_view source, std::list<Opcode> &/*program*/, std::string &output, WorkStack &/*workStack*/) -> HRESULT
-        {
-            // TODO implement in evaluation/stackmachine: PostIncrementExpression / PostDecrementExpression
-            //      (PushEmit(kind), PushVisit(operand) with operand = ts_node_named_child(node, 0)).
-            const std::string_view op = GetNodeText(ts_node_child(node, 1), source);
-            if (op == "++")
-            {
-                output = "Post-increment expression not implemented.";
-                return E_NOTIMPL;
-            }
-            if (op == "--")
-            {
-                output = "Post-decrement expression not implemented.";
-                return E_NOTIMPL;
-            }
+                    [](TSNode node, std::string_view source, std::list<Opcode> & /*program*/, std::string &output,
+                       WorkStack & /*workStack*/) -> HRESULT
+{
+    // TODO implement in evaluation/stackmachine: PostIncrementExpression / PostDecrementExpression
+    //      (PushEmit(kind), PushVisit(operand) with operand = ts_node_named_child(node, 0)).
+    const std::string_view op = GetNodeText(ts_node_child(node, 1), source);
+    if (op == "++")
+    {
+        output = "Post-increment expression not implemented.";
+        return E_NOTIMPL;
+    }
+    if (op == "--")
+    {
+        output = "Post-decrement expression not implemented.";
+        return E_NOTIMPL;
+    }
 
-            output = "Unknown postfix unary expression: ";
-            output.append(GetNodeText(node, source));
-            return E_INVALIDARG;
-        }
-    },
+    output = "Unknown postfix unary expression: ";
+    output.append(GetNodeText(node, source));
+    return E_INVALIDARG;
+}},
     // Roslyn: PredefinedType (e.g., int, string, void)
     NodeTypeHandler{"predefined_type",
-        [](TSNode node, std::string_view source, std::list<Opcode> &program, std::string &/*output*/, WorkStack &/*workStack*/) -> HRESULT
-        {
-            program.emplace_back(SyntaxKind::PredefinedType, std::string(GetNodeText(node, source)));
-            return S_OK;
-        }
-    },
+                    [](TSNode node, std::string_view source, std::list<Opcode> &program, std::string & /*output*/,
+                       WorkStack & /*workStack*/) -> HRESULT
+{
+    program.emplace_back(SyntaxKind::PredefinedType, std::string(GetNodeText(node, source)));
+    return S_OK;
+}},
     // Roslyn Unary Group: UnaryPlus, UnaryMinus, LogicalNot, BitwiseNot, PreIncrement, PreDecrement
     NodeTypeHandler{"prefix_unary_expression",
-        [](TSNode node, std::string_view source, std::list<Opcode> &/*program*/, std::string &output, WorkStack &workStack) -> HRESULT
-        {
-            const TSNode operand = ts_node_named_child(node, 0);
-            const std::string_view op = GetNodeText(ts_node_child(node, 0), source); // The operator is the first child
+                    [](TSNode node, std::string_view source, std::list<Opcode> & /*program*/, std::string &output,
+                       WorkStack &workStack) -> HRESULT
+{
+    const TSNode operand = ts_node_named_child(node, 0);
+    const std::string_view op = GetNodeText(ts_node_child(node, 0), source); // The operator is the first child
 
-            SyntaxKind kind{};
-            switch (packString(op))
-            {
-                case packString("+"):
-                    kind = SyntaxKind::UnaryPlusExpression;
-                    break;
-                case packString("-"):
-                    kind = SyntaxKind::UnaryMinusExpression;
-                    break;
-                case packString("!"):
-                    kind = SyntaxKind::LogicalNotExpression;
-                    break;
-                case packString("~"):
-                    kind = SyntaxKind::BitwiseNotExpression;
-                    break;
-                case packString("++"):
-                    // TODO implement in evaluation/stackmachine: kind = SyntaxKind::PreIncrementExpression;
-                    output = "Pre-increment expression not implemented.";
-                    return E_NOTIMPL;
-                case packString("--"):
-                    // TODO implement in evaluation/stackmachine: kind = SyntaxKind::PreDecrementExpression;
-                    output = "Pre-decrement expression not implemented.";
-                    return E_NOTIMPL;
-                default:
-                    output = "Unknown prefix unary expression: ";
-                    output.append(GetNodeText(node, source));
-                    return E_INVALIDARG;
-            }
+    SyntaxKind kind{};
+    switch (packString(op))
+    {
+        case packString("+"):
+            kind = SyntaxKind::UnaryPlusExpression;
+            break;
+        case packString("-"):
+            kind = SyntaxKind::UnaryMinusExpression;
+            break;
+        case packString("!"):
+            kind = SyntaxKind::LogicalNotExpression;
+            break;
+        case packString("~"):
+            kind = SyntaxKind::BitwiseNotExpression;
+            break;
+        case packString("++"):
+            // TODO implement in evaluation/stackmachine: kind = SyntaxKind::PreIncrementExpression;
+            output = "Pre-increment expression not implemented.";
+            return E_NOTIMPL;
+        case packString("--"):
+            // TODO implement in evaluation/stackmachine: kind = SyntaxKind::PreDecrementExpression;
+            output = "Pre-decrement expression not implemented.";
+            return E_NOTIMPL;
+        default:
+            output = "Unknown prefix unary expression: ";
+            output.append(GetNodeText(node, source));
+            return E_INVALIDARG;
+    }
 
-            // Post-order: the operator after its operand.
-            PushEmit(workStack, kind);
-            PushVisit(workStack, operand);
-            return S_OK;
-        }
-    },
+    // Post-order: the operator after its operand.
+    PushEmit(workStack, kind);
+    PushVisit(workStack, operand);
+    return S_OK;
+}},
     // Roslyn: QualifiedName (e.g., System.Collections)
     NodeTypeHandler{"qualified_name",
-        [](TSNode node, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &/*output*/, WorkStack &workStack) -> HRESULT
-        {
-            const TSNode left = ts_node_named_child(node, 0);
-            const TSNode right = ts_node_named_child(node, 1);
+                    [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string & /*output*/, WorkStack &workStack) -> HRESULT
+{
+    const TSNode left = ts_node_named_child(node, 0);
+    const TSNode right = ts_node_named_child(node, 1);
 
-            PushEmit(workStack, SyntaxKind::QualifiedName);
-            PushVisit(workStack, right);
-            PushVisit(workStack, left);
-            return S_OK;
-        }
-    },
+    PushEmit(workStack, SyntaxKind::QualifiedName);
+    PushVisit(workStack, right);
+    PushVisit(workStack, left);
+    return S_OK;
+}},
     // Roslyn: QueryExpression, LINQ query expression
     NodeTypeHandler{"query_expression",
-        [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &output, WorkStack &/*workStack*/) -> HRESULT
-        {
-            // Roslyn kinds to add: query_body (QueryBody), from_clause (FromClause), where_clause (WhereClause),
-            // select_clause (SelectClause), group_clause (GroupClause), order_by_clause (OrderByClause),
-            // ordering (Ordering), join_clause (JoinClause / JoinIntoClause), let_clause (LetClause).
-            output = "LINQ query expression not implemented.";
-            return E_NOTIMPL;
-        }
-    },
+                    [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string &output, WorkStack & /*workStack*/) -> HRESULT
+{
+    // Roslyn kinds to add: query_body (QueryBody), from_clause (FromClause), where_clause (WhereClause),
+    // select_clause (SelectClause), group_clause (GroupClause), order_by_clause (OrderByClause),
+    // ordering (Ordering), join_clause (JoinClause / JoinIntoClause), let_clause (LetClause).
+    output = "LINQ query expression not implemented.";
+    return E_NOTIMPL;
+}},
     // Roslyn: NumericLiteralExpression (real)
     NodeTypeHandler{"real_literal",
-        [](TSNode node, std::string_view source, std::list<Opcode> &program, std::string &/*output*/, WorkStack &/*workStack*/) -> HRESULT
-        {
-            program.emplace_back(SyntaxKind::NumericLiteralExpression, std::string(GetNodeText(node, source)), uint32_t{1});
-            return S_OK;
-        }
-    },
+                    [](TSNode node, std::string_view source, std::list<Opcode> &program, std::string & /*output*/,
+                       WorkStack & /*workStack*/) -> HRESULT
+{
+    program.emplace_back(SyntaxKind::NumericLiteralExpression, std::string(GetNodeText(node, source)), uint32_t{1});
+    return S_OK;
+}},
     // Roslyn: SizeOfExpression (e.g., sizeof(int))
     NodeTypeHandler{"sizeof_expression",
-        [](TSNode node, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &/*output*/, WorkStack &workStack) -> HRESULT
-        {
-            const TSNode typeNode = ts_node_named_child(node, 0);
+                    [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string & /*output*/, WorkStack &workStack) -> HRESULT
+{
+    const TSNode typeNode = ts_node_named_child(node, 0);
 
-            PushEmit(workStack, SyntaxKind::SizeOfExpression);
-            PushVisit(workStack, typeNode);
-            return S_OK;
-        }
-    },
+    PushEmit(workStack, SyntaxKind::SizeOfExpression);
+    PushVisit(workStack, typeNode);
+    return S_OK;
+}},
     // Roslyn: StringLiteralExpression
     NodeTypeHandler{"string_literal", StringLiteralHandler},
     // Roslyn: ThisExpression
     NodeTypeHandler{"this",
-        [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &program, std::string &/*output*/, WorkStack &/*workStack*/) -> HRESULT
-        {
-            program.emplace_back(SyntaxKind::ThisExpression);
-            return S_OK;
-        }
-    },
+                    [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &program,
+                       std::string & /*output*/, WorkStack & /*workStack*/) -> HRESULT
+{
+    program.emplace_back(SyntaxKind::ThisExpression);
+    return S_OK;
+}},
     // Roslyn: TrueLiteralExpression (one-word expression: "true")
     NodeTypeHandler{"true",
-        [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &program, std::string &/*output*/, WorkStack &/*workStack*/) -> HRESULT
-        {
-            program.emplace_back(SyntaxKind::TrueLiteralExpression);
-            return S_OK;
-        }
-    },
+                    [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &program,
+                       std::string & /*output*/, WorkStack & /*workStack*/) -> HRESULT
+{
+    program.emplace_back(SyntaxKind::TrueLiteralExpression);
+    return S_OK;
+}},
     // Roslyn: TypeOfExpression (e.g., typeof(List<int>))
     NodeTypeHandler{"typeof_expression",
-        [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> &/*program*/, std::string &output, WorkStack &/*workStack*/) -> HRESULT
-        {
-            // TODO implement in evaluation/stackmachine: child 2 = type node;
-            //      PushEmit(SyntaxKind::TypeOfExpression), PushVisit(typeNode).
-            output = "'typeof' expression not implemented.";
-            return E_NOTIMPL;
-        }
-    },
+                    [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> & /*program*/,
+                       std::string &output, WorkStack & /*workStack*/) -> HRESULT
+{
+    // TODO implement in evaluation/stackmachine: child 2 = type node;
+    //      PushEmit(SyntaxKind::TypeOfExpression), PushVisit(typeNode).
+    output = "'typeof' expression not implemented.";
+    return E_NOTIMPL;
+}},
     // Roslyn: StringLiteralExpression (verbatim, e.g., @"text")
     NodeTypeHandler{"verbatim_string_literal", StringLiteralHandler},
 };
@@ -799,7 +801,8 @@ constexpr bool IsSortedByNodeType()
 
 static_assert(IsSortedByNodeType(), "The node type handler table must be sorted by type name.");
 
-HRESULT GenerateExecutionSteps(TSNode startNode, std::string_view source, std::list<Opcode> &program, std::string &output)
+HRESULT GenerateExecutionSteps(TSNode startNode, std::string_view source, std::list<Opcode> &program,
+                               std::string &output)
 {
     try
     {
@@ -836,7 +839,9 @@ HRESULT GenerateExecutionSteps(TSNode startNode, std::string_view source, std::l
             const std::string_view type = ts_node_type(node);
             const auto findHandler = std::lower_bound(nodeTypeHandlers.cbegin(), nodeTypeHandlers.cend(), type,
                                                       [](const NodeTypeHandler &entry, std::string_view nodeType)
-                                                      { return entry.type < nodeType; });
+            {
+                return entry.type < nodeType;
+            });
             if (findHandler == nodeTypeHandlers.cend() || findHandler->type != type)
             {
                 output = "Failed to parse node type: '";

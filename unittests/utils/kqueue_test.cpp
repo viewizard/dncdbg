@@ -175,11 +175,10 @@ class ExitRecorder
     bool WaitForCount(size_t count, std::chrono::milliseconds timeout)
     {
         std::unique_lock lock(mutex_);
-        return condition_.wait_for(lock, timeout,
-                                   [&]
-                                   {
-                                       return exitCodes_.size() >= count;
-                                   });
+        return condition_.wait_for(lock, timeout, [&]
+        {
+            return exitCodes_.size() >= count;
+        });
     }
 
     std::vector<int> ExitCodes() const
@@ -428,11 +427,10 @@ TEST_F(KqueueTest, CallbackMayCallBackIntoModuleWithoutDeadlock)
     const auto recorder = std::make_shared<ExitRecorder>();
 
     // The callback runs without the interlock held, so it can query the module.
-    dncdbg::MacKqueue::SetupTrackingHook(child.Pid(),
-                                         [recorder](int)
-                                         {
-                                             recorder->Record(dncdbg::MacKqueue::GetExitCode());
-                                         });
+    dncdbg::MacKqueue::SetupTrackingHook(child.Pid(), [recorder](int)
+    {
+        recorder->Record(dncdbg::MacKqueue::GetExitCode());
+    });
     child.Release();
 
     ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));

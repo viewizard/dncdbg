@@ -231,11 +231,10 @@ class ChildProcess
 std::unique_ptr<ChildProcess> ExecChild(IORedirect &redirect, const std::wstring &mode)
 {
     std::unique_ptr<ChildProcess> child;
-    redirect.Exec(
-        [&child, &mode]
-        {
-            child = std::make_unique<ChildProcess>(mode);
-        });
+    redirect.Exec([&child, &mode]
+    {
+        child = std::make_unique<ChildProcess>(mode);
+    });
     return child;
 }
 
@@ -302,11 +301,10 @@ TEST_F(IORedirectWin32Test, LargeOutputIsDeliveredInChunksWithoutLoss)
 
     const std::string output = recorder_->Stdout();
     EXPECT_EQ(output.size(), size);
-    EXPECT_TRUE(std::all_of(output.begin(), output.end(),
-                            [](char c)
-                            {
-                                return c == 'x';
-                            }));
+    EXPECT_TRUE(std::all_of(output.begin(), output.end(), [](char c)
+    {
+        return c == 'x';
+    }));
     // The data does not fit into one read, so it must arrive in several chunks, none larger than the buffer.
     EXPECT_GT(recorder_->CallbackCount(), 1U);
     EXPECT_LE(recorder_->MaxChunkSize(), maxReadChunkSize);

@@ -38,8 +38,8 @@ struct MethodRangeWithLevel
 using MethodRangeQueue = std::vector<MethodRangeWithLevel>;
 
 // Note, we use std::map since we need a container that will not invalidate iterators on adding new elements.
-void AddMethodRange(std::map<size_t, std::set<PDB::MethodRange>> &methodRanges,
-                    const PDB::MethodRange &entry, const size_t level, MethodRangeQueue &methodRangeQueue)
+void AddMethodRange(std::map<size_t, std::set<PDB::MethodRange>> &methodRanges, const PDB::MethodRange &entry,
+                    const size_t level, MethodRangeQueue &methodRangeQueue)
 {
     // Entries are processed in FIFO order; `head` is the first entry that has not been processed yet.
     methodRangeQueue.clear();
@@ -74,7 +74,8 @@ void AddMethodRange(std::map<size_t, std::set<PDB::MethodRange>> &methodRanges,
             //
             // Keep the resulting level assignment independent of the input data order: the part
             // with the smaller methodToken must always be placed on the lower nested level.
-            if (currentRange.entry.isCtor && it->isCtor &&
+            if (currentRange.entry.isCtor &&
+                it->isCtor &&
                 it->startLine == currentRange.entry.startLine &&
                 it->startColumn == currentRange.entry.startColumn &&
                 it->endLine == currentRange.entry.endLine &&
@@ -274,26 +275,25 @@ HRESULT GetModuleConstructors(ICorDebugModule *pModule, std::unordered_set<uint3
     ToRelease<IMetaDataImport> trMDImport;
     IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 
-    IfFailRet(MetadataEnumerations::ForEachTypeDef(trMDImport,
-        [&](mdTypeDef typeDef) -> HRESULT
+    IfFailRet(MetadataEnumerations::ForEachTypeDef(trMDImport, [&](mdTypeDef typeDef) -> HRESULT
+    {
+        // There can be at most one static constructor per type, so the enumeration stops after the first match.
+        MetadataEnumerations::ForEachMethodWithName(trMDImport, W(".cctor"), typeDef,
+                                                    [&](mdMethodDef methodDef) -> HRESULT
         {
-            // There can be at most one static constructor per type, so the enumeration stops after the first match.
-            MetadataEnumerations::ForEachMethodWithName(trMDImport, W(".cctor"), typeDef,
-                [&](mdMethodDef methodDef) -> HRESULT
-                {
-                    constrTokens.emplace(methodDef);
-                    return S_CAN_EXIT; // Stop the enumeration after the first match.
-                });
+            constrTokens.emplace(methodDef);
+            return S_CAN_EXIT; // Stop the enumeration after the first match.
+        });
 
-            MetadataEnumerations::ForEachMethodWithName(trMDImport, W(".ctor"), typeDef,
-                [&](mdMethodDef methodDef) -> HRESULT
-                {
-                    constrTokens.emplace(methodDef);
-                    return S_OK;
-                });
-
+        MetadataEnumerations::ForEachMethodWithName(trMDImport, W(".ctor"), typeDef,
+                                                    [&](mdMethodDef methodDef) -> HRESULT
+        {
+            constrTokens.emplace(methodDef);
             return S_OK;
-        }));
+        });
+
+        return S_OK;
+    }));
 
     if (sizeof(size_t) > sizeof(uint32_t) && (constrTokens.size() > std::numeric_limits<uint32_t>::max()))
     {
@@ -363,12 +363,13 @@ HRESULT FillMethodRanges(ICorDebugModule *pModule, mdhandle_t pdbHandle, PDB::So
     return S_OK;
 }
 
-HRESULT ResolveBreakpoints(const PDBInfo &pdbInfo, uint32_t sourceFileIndex, int32_t sourceLine,
-                           int32_t sourceColumn, std::vector<PDB::ResolvedBreakpoint> &resolvedPoints,
+HRESULT ResolveBreakpoints(const PDBInfo &pdbInfo, uint32_t sourceFileIndex, int32_t sourceLine, int32_t sourceColumn,
+                           std::vector<PDB::ResolvedBreakpoint> &resolvedPoints,
                            PDBReader::SequencePointsBuffer &seqPointsBuffer)
 {
     std::vector<mdMethodDef> methodTokens;
-    // In case the line doesn't belong to any method, it will be "moved", if possible, to the first line of the method below sourceLine.
+    // In case the line doesn't belong to any method, it will be "moved", if possible, to the first line of the method
+    // below sourceLine.
     int32_t correctedStartLine = 0;
     int32_t correctedStartColumn = 0;
     mdMethodDef closestNestedToken = mdMethodDefNil;
@@ -386,8 +387,8 @@ HRESULT ResolveBreakpoints(const PDBInfo &pdbInfo, uint32_t sourceFileIndex, int
     }
 
     HRESULT hr = S_OK;
-    IfFailRet(PDBReader::ResolveBreakpoints(pdbInfo.m_pdbHandle, methodTokens, closestNestedToken,
-                                            sourceFileIndex, correctedStartLine, correctedStartColumn, resolvedPoints, seqPointsBuffer));
+    IfFailRet(PDBReader::ResolveBreakpoints(pdbInfo.m_pdbHandle, methodTokens, closestNestedToken, sourceFileIndex,
+                                            correctedStartLine, correctedStartColumn, resolvedPoints, seqPointsBuffer));
 
     for (auto &entry : resolvedPoints)
     {

@@ -52,7 +52,8 @@ std::mutex &GetSourceReferenceMutex()
 // used as the source path; otherwise the document name from the PDB file is used. Fails when
 // the document name cannot be read from the PDB file; checksum retrieval is best-effort, so
 // empty checksums are skipped.
-HRESULT GetSource(mdhandle_t pdbHandle, const std::string &urlStr, uint32_t sourceFileIndex, int32_t sourceReference, Source &source)
+HRESULT GetSource(mdhandle_t pdbHandle, const std::string &urlStr, uint32_t sourceFileIndex, int32_t sourceReference,
+                  Source &source)
 {
     std::string sourceFilePath;
     std::string algorithm;
@@ -95,7 +96,8 @@ HRESULT GetGlobalIndex(int32_t sourceReference, PDB::GlobalFileIndex &globalInde
     return S_OK;
 }
 
-HRESULT GetSourceReference(const PDB::GlobalFileIndex &globalIndex, int32_t &sourceReference, std::string &correctSourceFilePath)
+HRESULT GetSourceReference(const PDB::GlobalFileIndex &globalIndex, int32_t &sourceReference,
+                           std::string &correctSourceFilePath)
 {
     const std::scoped_lock lock(GetSourceReferenceMutex());
 
@@ -180,12 +182,12 @@ void AddLoadedSourcesForModule(mdhandle_t pdbHandle, CORDB_ADDRESS modAddress, s
 // loadedSource events. The caller should emit the events only after all debugger-internal locks are released.
 std::vector<Source> LoadModule(mdhandle_t pdbHandle, CORDB_ADDRESS modAddress)
 {
-    std::vector<std::pair<uint32_t, std::string>> sourceFileIndexWithName;
+    PDBReader::SourceFileIndexWithName sourceFileIndexWithName;
     PDBReader::ListEmbeddedSources(pdbHandle, sourceFileIndexWithName);
 
     std::unordered_set<uint32_t> embeddedSourceIndexes;
     // Sources to register, as pairs of the source file index and the SourceLink URL (empty for embedded sources).
-    std::vector<std::pair<uint32_t, std::string>> pendingSources;
+    PDBReader::SourceFileIndexWithName pendingSources;
 
     for (const auto &[index, filePath] : sourceFileIndexWithName)
     {
@@ -198,7 +200,7 @@ std::vector<Source> LoadModule(mdhandle_t pdbHandle, CORDB_ADDRESS modAddress)
 
     // SourceLink sources (those with an `http://` or `https://` URL). Not every PDB contains
     // SourceLink information, so the absence of it is not an error.
-    std::vector<std::tuple<uint32_t, std::string, std::string>> sourceFileIndexWithNameAndURL;
+    PDBReader::SourceFileIndexWithNameAndURL sourceFileIndexWithNameAndURL;
     if (SUCCEEDED(PDBReader::ListSourceLinkSources(pdbHandle, sourceFileIndexWithNameAndURL)))
     {
         for (const auto &[index, filePath, urlStr] : sourceFileIndexWithNameAndURL)

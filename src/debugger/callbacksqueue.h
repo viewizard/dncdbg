@@ -12,8 +12,8 @@
 #include <specstrings_undef.h>
 #endif
 
-#include "types/types.h"
 #include "types/protocol.h"
+#include "types/types.h"
 #include "utils/function_ref.h"
 #include <functional>
 
@@ -52,7 +52,8 @@ bool IsRunning();
 // Continue the process; `allThreadsContinued` reports whether all threads were resumed, as required by
 // the DAP `continue` response and `continued` event.
 HRESULT Continue(ICorDebugProcess *pProcess, ThreadId threadId, bool singleThread, bool &allThreadsContinued);
-// Stop the process and set the last stopped thread. If `lastStoppedThread` is not passed from the protocol, find the best thread.
+// Stop the process and set the last stopped thread. If `lastStoppedThread` is not passed from the protocol, find the
+// best thread.
 HRESULT Pause(ICorDebugProcess *pProcess, ThreadId lastStoppedThread);
 
 HRESULT ContinueProcess(ICorDebugProcess *pProcess);

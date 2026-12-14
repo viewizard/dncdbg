@@ -85,13 +85,11 @@ TEST_F(LoggerUnixTest, OtherThreadWritesItsOwnThreadId)
 
     // The worker records its own identifier while it is alive, so the value can be compared with the log line.
     std::uint64_t workerTid = 0;
-    std::thread(
-        [&workerTid]()
-        {
-            workerTid = CurrentThreadId();
-            LOGI(log << "from worker");
-        })
-        .join();
+    std::thread([&workerTid]()
+    {
+        workerTid = CurrentThreadId();
+        LOGI(log << "from worker");
+    }).join();
 
     const std::vector<std::string> lines = ReadLog();
     ASSERT_EQ(lines.size(), 1U);

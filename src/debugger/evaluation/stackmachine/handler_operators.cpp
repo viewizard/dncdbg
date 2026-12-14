@@ -125,7 +125,8 @@ constexpr OperatorNames GetUnaryOperatorNames(Parser::SyntaxKind kind) noexcept
     }
 }
 
-HRESULT CallUnaryOperator(std::string_view opName, ICorDebugValue *pValue, ICorDebugValue **pResultValue, const EvalData &ed)
+HRESULT CallUnaryOperator(std::string_view opName, ICorDebugValue *pValue, ICorDebugValue **pResultValue,
+                          const EvalData &ed)
 {
     HRESULT hr = S_OK;
     std::string metadataTypeName;
@@ -134,28 +135,30 @@ HRESULT CallUnaryOperator(std::string_view opName, ICorDebugValue *pValue, ICorD
 
     ToRelease<ICorDebugFunction> trFunc;
     IfFailRet(Walkers::WalkMethods(pValue, true,
-        [&](bool isStatic, const std::string &methodName, Walkers::ReturnElementType &,
-            std::vector<SigElementType> &methodArgs, uint32_t /*methodGenParamCount*/,
-            const Walkers::GetFunctionCallback &getFunction) -> HRESULT
+                                   [&](bool isStatic, const std::string &methodName, Walkers::ReturnElementType &,
+                                       std::vector<SigElementType> &methodArgs, uint32_t /*methodGenParamCount*/,
+                                       const Walkers::GetFunctionCallback &getFunction) -> HRESULT
+    {
+        if (!isStatic ||
+            methodArgs.size() != 1 ||
+            opName != methodName ||
+            elemType != methodArgs.at(0).elemType ||
+            metadataTypeName != methodArgs.at(0).metadataTypeName)
         {
-            if (!isStatic || methodArgs.size() != 1 || opName != methodName ||
-                elemType != methodArgs.at(0).elemType || metadataTypeName != methodArgs.at(0).metadataTypeName)
-            {
-                return S_OK; // Return success to continue walking.
-            }
+            return S_OK; // Return success to continue walking.
+        }
 
-            IfFailRet(getFunction(&trFunc));
+        IfFailRet(getFunction(&trFunc));
 
-            return S_CAN_EXIT; // Fast exit from the loop.
-        }));
+        return S_CAN_EXIT; // Fast exit from the loop.
+    }));
 
     if (trFunc == nullptr)
     {
         return E_FAIL;
     }
 
-    return EvalExec::CallFunction(ed.pThread, trFunc, nullptr, nullptr, &pValue,
-                                  1, ed.specifier, pResultValue);
+    return EvalExec::CallFunction(ed.pThread, trFunc, nullptr, nullptr, &pValue, 1, ed.specifier, pResultValue);
 }
 
 HRESULT CallBinaryOperator(std::string_view opName, ICorDebugValue *pValue, ICorDebugValue *pType1Value,
@@ -199,39 +202,44 @@ HRESULT CallBinaryOperator(std::string_view opName, ICorDebugValue *pValue, ICor
     // Each attempt starts from the original operands, so a cast made by a failed attempt is never passed on.
     const auto callOperator =
         [&](const FunctionRef<HRESULT(std::vector<SigElementType> &, std::array<ICorDebugValue *, 2> &)> &cb) -> HRESULT
+    {
+        ToRelease<ICorDebugFunction> trFunc;
+        std::array<ICorDebugValue *, 2> argsValue{pType1Value, pType2Value};
+        IfFailRet(Walkers::WalkMethods(pValue, true,
+                                       [&](bool isStatic, const std::string &methodName, Walkers::ReturnElementType &,
+                                           std::vector<SigElementType> &methodArgs, uint32_t /*methodGenParamCount*/,
+                                           const Walkers::GetFunctionCallback &getFunction) -> HRESULT
         {
-            ToRelease<ICorDebugFunction> trFunc;
-            std::array<ICorDebugValue *, 2> argsValue{pType1Value, pType2Value};
-            IfFailRet(Walkers::WalkMethods(pValue, true,
-                [&](bool isStatic, const std::string &methodName, Walkers::ReturnElementType &,
-                    std::vector<SigElementType> &methodArgs, uint32_t /*methodGenParamCount*/,
-                    const Walkers::GetFunctionCallback &getFunction) -> HRESULT
-                {
-                    if (!isStatic || methodArgs.size() != 2 || opName != methodName || FAILED(cb(methodArgs, argsValue)))
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
-
-                    IfFailRet(getFunction(&trFunc));
-
-                    return S_CAN_EXIT; // Fast exit from the loop, since we already found trFunc.
-                }));
-
-            if (trFunc == nullptr)
+            if (!isStatic || methodArgs.size() != 2 || opName != methodName || FAILED(cb(methodArgs, argsValue)))
             {
-                return E_INVALIDARG;
+                return S_OK; // Return success to continue walking.
             }
 
-            return EvalExec::CallFunction(ed.pThread, trFunc, nullptr, nullptr, argsValue.data(),
-                                          2, ed.specifier, pResultValue);
-        };
+            IfFailRet(getFunction(&trFunc));
+
+            return S_CAN_EXIT; // Fast exit from the loop, since we already found trFunc.
+        }));
+
+        if (trFunc == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        return EvalExec::CallFunction(ed.pThread, trFunc, nullptr, nullptr, argsValue.data(), 2, ed.specifier,
+                                      pResultValue);
+    };
 
     // Try to execute the operator for the exact same type as the provided values.
-    if (SUCCEEDED(callOperator([&](std::vector<SigElementType> &methodArgs, std::array<ICorDebugValue *, 2> & /*argsValue*/) {
-            return elemType1 != methodArgs.at(0).elemType || typeName1 != methodArgs.at(0).metadataTypeName ||
-                   elemType2 != methodArgs.at(1).elemType || typeName2 != methodArgs.at(1).metadataTypeName
-                    ? E_FAIL : S_OK;
-        })))
+    if (SUCCEEDED(
+            callOperator([&](std::vector<SigElementType> &methodArgs, std::array<ICorDebugValue *, 2> & /*argsValue*/)
+    {
+        return elemType1 != methodArgs.at(0).elemType ||
+                       typeName1 != methodArgs.at(0).metadataTypeName ||
+                       elemType2 != methodArgs.at(1).elemType ||
+                       typeName2 != methodArgs.at(1).metadataTypeName
+                   ? E_FAIL
+                   : S_OK;
+    })))
     {
         return S_OK;
     }
@@ -240,45 +248,48 @@ HRESULT CallBinaryOperator(std::string_view opName, ICorDebugValue *pValue, ICor
     // Try to execute the operator with an implicit cast for the second value.
     // Make sure we don't cast the "base" struct/class value for this case,
     // since "... at least one parameter must have type T...".
-    if (elemType == elemType1 && typeName == typeName1 &&
-        SUCCEEDED(callOperator([&](std::vector<SigElementType> &methodArgs, std::array<ICorDebugValue *, 2> &argsValue) {
-            if (elemType1 != methodArgs.at(0).elemType || typeName1 != methodArgs.at(0).metadataTypeName)
-            {
-                return E_FAIL;
-            }
+    if (elemType == elemType1 &&
+        typeName == typeName1 &&
+        SUCCEEDED(callOperator([&](std::vector<SigElementType> &methodArgs, std::array<ICorDebugValue *, 2> &argsValue)
+    {
+        if (elemType1 != methodArgs.at(0).elemType || typeName1 != methodArgs.at(0).metadataTypeName)
+        {
+            return E_FAIL;
+        }
 
-            ToRelease<ICorDebugValue> trResultValue;
-            if (FAILED(CallCastOperator("op_Implicit", pType1Value, methodArgs.at(1).elemType, methodArgs.at(1).metadataTypeName,
-                                        pType2Value, &trResultValue, ed)) &&
-                FAILED(CallCastOperator("op_Implicit", pType2Value, methodArgs.at(1).elemType, methodArgs.at(1).metadataTypeName,
-                                        pType2Value, &trResultValue, ed)))
-            {
-                return E_FAIL;
-            }
+        ToRelease<ICorDebugValue> trResultValue;
+        if (FAILED(CallCastOperator("op_Implicit", pType1Value, methodArgs.at(1).elemType,
+                                    methodArgs.at(1).metadataTypeName, pType2Value, &trResultValue, ed)) &&
+            FAILED(CallCastOperator("op_Implicit", pType2Value, methodArgs.at(1).elemType,
+                                    methodArgs.at(1).metadataTypeName, pType2Value, &trResultValue, ed)))
+        {
+            return E_FAIL;
+        }
 
-            trTypeValue.Free();
-            IfFailRet(GetRealValueWithType(trResultValue, &trTypeValue));
-            // The cast value is passed to CallFunction through argsValue, so the original operands stay unchanged.
-            argsValue.at(1) = trTypeValue.GetPtr();
+        trTypeValue.Free();
+        IfFailRet(GetRealValueWithType(trResultValue, &trTypeValue));
+        // The cast value is passed to CallFunction through argsValue, so the original operands stay unchanged.
+        argsValue.at(1) = trTypeValue.GetPtr();
 
-            return S_OK;
-        })))
+        return S_OK;
+    })))
     {
         return S_OK;
     }
 
     // Try to execute the operator with an implicit cast for the first value.
-    return callOperator([&](std::vector<SigElementType> &methodArgs, std::array<ICorDebugValue *, 2> &argsValue) {
+    return callOperator([&](std::vector<SigElementType> &methodArgs, std::array<ICorDebugValue *, 2> &argsValue)
+    {
         if (elemType2 != methodArgs.at(1).elemType || typeName2 != methodArgs.at(1).metadataTypeName)
         {
             return E_FAIL;
         }
 
         ToRelease<ICorDebugValue> trResultValue;
-        if (FAILED(CallCastOperator("op_Implicit", pType1Value, methodArgs.at(0).elemType, methodArgs.at(0).metadataTypeName,
-                                    pType1Value, &trResultValue, ed)) &&
-            FAILED(CallCastOperator("op_Implicit", pType2Value, methodArgs.at(0).elemType, methodArgs.at(0).metadataTypeName,
-                                    pType1Value, &trResultValue, ed)))
+        if (FAILED(CallCastOperator("op_Implicit", pType1Value, methodArgs.at(0).elemType,
+                                    methodArgs.at(0).metadataTypeName, pType1Value, &trResultValue, ed)) &&
+            FAILED(CallCastOperator("op_Implicit", pType2Value, methodArgs.at(0).elemType,
+                                    methodArgs.at(0).metadataTypeName, pType1Value, &trResultValue, ed)))
         {
             return E_FAIL;
         }
@@ -316,7 +327,8 @@ HRESULT GetOperandString(ICorDebugValue *pValue, CorElementType elemType, std::s
 
 } // unnamed namespace
 
-HRESULT BinaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
+HRESULT BinaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
+                       const EvalData &ed)
 {
     assert(evalStack.size() > 1); // Both operands must be on the stack.
     HRESULT hr = S_OK;
@@ -350,11 +362,14 @@ HRESULT BinaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &
         std::string typeName2 = "unknown";
         MetadataHelpers::GetFQDisplayTypeName(trRealValue2, typeName2);
 
-        SetErrorOutput(output, {operatorErrorPrefix, opNames.symbol, binaryOperandsInfix, typeName1, operandsSeparator, typeName2, "'"});
+        SetErrorOutput(output, {operatorErrorPrefix, opNames.symbol, binaryOperandsInfix, typeName1, operandsSeparator,
+                                typeName2, "'"});
     };
 
-    if (elemType1 == ELEMENT_TYPE_VALUETYPE || elemType2 == ELEMENT_TYPE_VALUETYPE ||
-        elemType1 == ELEMENT_TYPE_CLASS || elemType2 == ELEMENT_TYPE_CLASS)
+    if (elemType1 == ELEMENT_TYPE_VALUETYPE ||
+        elemType2 == ELEMENT_TYPE_VALUETYPE ||
+        elemType1 == ELEMENT_TYPE_CLASS ||
+        elemType2 == ELEMENT_TYPE_CLASS)
     {
         if (((elemType1 == ELEMENT_TYPE_VALUETYPE || elemType1 == ELEMENT_TYPE_CLASS) &&
              SUCCEEDED(CallBinaryOperator(opNames.methodName, trRealValue1, trRealValue1, trRealValue2,
@@ -370,7 +385,8 @@ HRESULT BinaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &
         CorElementType elemRetType = ELEMENT_TYPE_MAX;
         ToRelease<ICorDebugValue> trResultValue;
         // Try to implicitly cast a struct/class object into a primitive type or string.
-        if ((PrimitiveTypes::IsPrimitiveType(elemType2) || elemType2 == ELEMENT_TYPE_STRING) && // The first operand is ELEMENT_TYPE_VALUETYPE or ELEMENT_TYPE_CLASS
+        if ((PrimitiveTypes::IsPrimitiveType(elemType2) ||
+             elemType2 == ELEMENT_TYPE_STRING) && // The first operand is ELEMENT_TYPE_VALUETYPE or ELEMENT_TYPE_CLASS
             SUCCEEDED(GetArgData(trRealValue2, typeRetName, elemRetType)) &&
             SUCCEEDED(CallCastOperator("op_Implicit", trRealValue1, elemRetType, typeRetName, trRealValue1,
                                        &trResultValue, ed)))
@@ -379,9 +395,12 @@ HRESULT BinaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &
             IfFailRet(GetRealValueWithType(trResultValue, &trRealValue1, &elemType1));
             // Fall through to the string and primitive types handling below.
         }
-        else if ((PrimitiveTypes::IsPrimitiveType(elemType1) || elemType1 == ELEMENT_TYPE_STRING) && // The second operand is ELEMENT_TYPE_VALUETYPE or ELEMENT_TYPE_CLASS
+        else if ((PrimitiveTypes::IsPrimitiveType(elemType1) ||
+                  elemType1 ==
+                      ELEMENT_TYPE_STRING) && // The second operand is ELEMENT_TYPE_VALUETYPE or ELEMENT_TYPE_CLASS
                  SUCCEEDED(GetArgData(trRealValue1, typeRetName, elemRetType)) &&
-                 SUCCEEDED(CallCastOperator("op_Implicit", trRealValue2, elemRetType, typeRetName, trRealValue2, &trResultValue, ed)))
+                 SUCCEEDED(CallCastOperator("op_Implicit", trRealValue2, elemRetType, typeRetName, trRealValue2,
+                                            &trResultValue, ed)))
         {
             trRealValue2.Free();
             IfFailRet(GetRealValueWithType(trResultValue, &trRealValue2, &elemType2));
@@ -394,12 +413,15 @@ HRESULT BinaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &
         }
     }
 
-    if ((elemType1 == ELEMENT_TYPE_STRING && (elemType2 == ELEMENT_TYPE_STRING || PrimitiveTypes::IsPrimitiveType(elemType2))) ||
-        (elemType2 == ELEMENT_TYPE_STRING && (elemType1 == ELEMENT_TYPE_STRING || PrimitiveTypes::IsPrimitiveType(elemType1))))
+    if ((elemType1 == ELEMENT_TYPE_STRING &&
+         (elemType2 == ELEMENT_TYPE_STRING || PrimitiveTypes::IsPrimitiveType(elemType2))) ||
+        (elemType2 == ELEMENT_TYPE_STRING &&
+         (elemType1 == ELEMENT_TYPE_STRING || PrimitiveTypes::IsPrimitiveType(elemType1))))
     {
         // Only string equality and concatenation need the string contents, so other operators skip the debugger reads.
-        const bool isStringEquality = (elemType1 == ELEMENT_TYPE_STRING && elemType2 == ELEMENT_TYPE_STRING) &&
-                                      (kind == Parser::SyntaxKind::EqualsExpression || kind == Parser::SyntaxKind::NotEqualsExpression);
+        const bool isStringEquality =
+            (elemType1 == ELEMENT_TYPE_STRING && elemType2 == ELEMENT_TYPE_STRING) &&
+            (kind == Parser::SyntaxKind::EqualsExpression || kind == Parser::SyntaxKind::NotEqualsExpression);
         if (isStringEquality || kind == Parser::SyntaxKind::AddExpression)
         {
             std::string string1;
@@ -443,7 +465,8 @@ HRESULT BinaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &
     return PrimitiveTypes::CalculateBinary(kind, ed.pThread, trRealValue1, trRealValue2, &resultEntry.trValue, output);
 }
 
-HRESULT UnaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
+HRESULT UnaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
+                      const EvalData &ed)
 {
     assert(!evalStack.empty()); // The operand must be on the stack.
     HRESULT hr = S_OK;
@@ -490,7 +513,8 @@ HRESULT UnaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &e
     return PrimitiveTypes::CalculateUnary(opcode.kind, ed.pThread, trRealValue, &resultEntry.trValue, output);
 }
 
-HRESULT CoalesceExpression(const Parser::Opcode &/*opcode*/, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
+HRESULT CoalesceExpression(const Parser::Opcode & /*opcode*/, std::list<EvalStackEntry> &evalStack, std::string &output,
+                           const EvalData &ed)
 {
     assert(evalStack.size() > 1); // Both operands must be on the stack.
     HRESULT hr = S_OK;
@@ -515,10 +539,11 @@ HRESULT CoalesceExpression(const Parser::Opcode &/*opcode*/, std::list<EvalStack
     std::string metadataTypeNameLeft;
     std::string metadataTypeNameRight;
     const bool isSameStringType = (elemTypeLeftOp == ELEMENT_TYPE_STRING && elemTypeRightOp == ELEMENT_TYPE_STRING);
-    const bool isSameClassType = (elemTypeLeftOp == ELEMENT_TYPE_CLASS && elemTypeRightOp == ELEMENT_TYPE_CLASS) &&
-                                 SUCCEEDED(MetadataHelpers::GetFQMDTypeNameByICorValue(trRealValueLeftOp, metadataTypeNameLeft)) &&
-                                 SUCCEEDED(MetadataHelpers::GetFQMDTypeNameByICorValue(trRealValueRightOp, metadataTypeNameRight)) &&
-                                 metadataTypeNameLeft == metadataTypeNameRight;
+    const bool isSameClassType =
+        (elemTypeLeftOp == ELEMENT_TYPE_CLASS && elemTypeRightOp == ELEMENT_TYPE_CLASS) &&
+        SUCCEEDED(MetadataHelpers::GetFQMDTypeNameByICorValue(trRealValueLeftOp, metadataTypeNameLeft)) &&
+        SUCCEEDED(MetadataHelpers::GetFQMDTypeNameByICorValue(trRealValueRightOp, metadataTypeNameRight)) &&
+        metadataTypeNameLeft == metadataTypeNameRight;
     if (isSameStringType || isSameClassType)
     {
         ToRelease<ICorDebugReferenceValue> trRefValue;
@@ -544,7 +569,8 @@ HRESULT CoalesceExpression(const Parser::Opcode &/*opcode*/, std::list<EvalStack
     return E_INVALIDARG;
 }
 
-HRESULT SizeOfExpression(const Parser::Opcode &/*opcode*/, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
+HRESULT SizeOfExpression(const Parser::Opcode & /*opcode*/, std::list<EvalStackEntry> &evalStack, std::string &output,
+                         const EvalData &ed)
 {
     assert(!evalStack.empty());
     HRESULT hr = S_OK;

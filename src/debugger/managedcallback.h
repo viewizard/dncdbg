@@ -19,7 +19,9 @@
 namespace dncdbg
 {
 
-class ManagedCallback final : public ICorDebugManagedCallback, public ICorDebugManagedCallback2, public ICorDebugManagedCallback3
+class ManagedCallback final : public ICorDebugManagedCallback,
+                              public ICorDebugManagedCallback2,
+                              public ICorDebugManagedCallback3
 {
   public:
 

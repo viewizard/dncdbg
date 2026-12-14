@@ -13,8 +13,8 @@
 #endif
 
 #include "debuginfo/pdb.h"
-#include "types/types.h"
 #include "types/protocol.h"
+#include "types/types.h"
 #include "utils/function_ref.h"
 #include "utils/torelease.h"
 #include "utils/utf.h"
@@ -48,7 +48,8 @@ bool IsHoistedLocalInScope(ICorDebugModule *pModule, mdMethodDef methodToken, ui
 HRESULT GetLocalConstants(ICorDebugModule *pModule, mdMethodDef methodToken, uint32_t ilOffset,
                           std::vector<PDB::LocalConstant> &constants);
 
-HRESULT GetNextUserCodeILOffset(ICorDebugModule *pModule, mdMethodDef methodToken, uint32_t ilOffset, uint32_t &ilNextOffset);
+HRESULT GetNextUserCodeILOffset(ICorDebugModule *pModule, mdMethodDef methodToken, uint32_t ilOffset,
+                                uint32_t &ilNextOffset);
 HRESULT GetNextUserCodeILOffset(ICorDebugFrame *pFrame, uint32_t &ilOffset, uint32_t &ilNextOffset);
 
 HRESULT GetSequencePointByILOffset(CORDB_ADDRESS modAddress, mdMethodDef methodToken, uint32_t ilOffset,
@@ -56,8 +57,8 @@ HRESULT GetSequencePointByILOffset(CORDB_ADDRESS modAddress, mdMethodDef methodT
 HRESULT GetSequencePointByFrame(ICorDebugFrame *pFrame, PDB::SequencePoint &sequencePoint,
                                 PDB::GlobalFileIndex *pGlobalFileIndex = nullptr);
 
-HRESULT GetSourceFile(const PDB::GlobalFileIndex &globalFileIndex, std::string &sourceFilePath,
-                      std::string &algorithm, std::string &checksum);
+HRESULT GetSourceFile(const PDB::GlobalFileIndex &globalFileIndex, std::string &sourceFilePath, std::string &algorithm,
+                      std::string &checksum);
 
 bool IsStateMachineKickoffMethod(ICorDebugFunction *pFunction);
 HRESULT GetStateMachineKickoffMethod(ICorDebugModule *pModule, mdMethodDef moveNextMethodToken,

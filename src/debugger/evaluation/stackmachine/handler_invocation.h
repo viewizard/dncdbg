@@ -14,9 +14,11 @@
 namespace dncdbg::EvalStackMachine
 {
 
-HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed);
+HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
+                             const EvalData &ed);
 
-HRESULT ObjectCreationExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed);
+HRESULT ObjectCreationExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack,
+                                 std::string &output, const EvalData &ed);
 
 } // namespace dncdbg::EvalStackMachine
 

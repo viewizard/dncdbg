@@ -3,8 +3,8 @@
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
-#include "debugger/evaluation/walkers/walkers.h"
 #include "debugger/evaluation/evalhelpers/value.h"
+#include "debugger/evaluation/walkers/walkers.h"
 #include "debuginfo/debuginfo.h"
 #include "metadata/helpers.h"
 #include "metadata/metadataname.h"
@@ -67,8 +67,7 @@ class FieldEnumerator
     {
         fieldCount = 0;
         m_pMDImport = pMDImport;
-        const HRESULT hr = pMDImport->EnumFields(&m_hEnum, typeDef, pFields, displayClassFieldBatchSize,
-                                                  &fieldCount);
+        const HRESULT hr = pMDImport->EnumFields(&m_hEnum, typeDef, pFields, displayClassFieldBatchSize, &fieldCount);
         if (FAILED(hr) || fieldCount == 0)
         {
             Close();
@@ -114,8 +113,7 @@ struct DisplayClassFrame
 
 // Initializes `frame` with the display class of pValue. Null values and null references are skipped,
 // which leaves `frame.pInputValue` as nullptr.
-HRESULT InitDisplayClassFrame(ICorDebugValue *pValue, ToRelease<ICorDebugValue> trOwnedValue,
-                              DisplayClassFrame &frame)
+HRESULT InitDisplayClassFrame(ICorDebugValue *pValue, ToRelease<ICorDebugValue> trOwnedValue, DisplayClassFrame &frame)
 {
     HRESULT hr = S_OK;
     if (pValue == nullptr)
@@ -209,8 +207,8 @@ HRESULT WalkGeneratedClassFields(IMetaDataImport *pMDImport, ICorDebugValue *pIn
         DWORD fieldAttr = 0;
         const auto readFieldName = [&](WCHAR *pName, ULONG nameSize, ULONG *pNameNeeded) -> HRESULT
         {
-            return pMDImport->GetFieldProps(fieldDef, nullptr, pName, nameSize, pNameNeeded,
-                                            &fieldAttr, nullptr, nullptr, nullptr, nullptr, nullptr);
+            return pMDImport->GetFieldProps(fieldDef, nullptr, pName, nameSize, pNameNeeded, &fieldAttr, nullptr,
+                                            nullptr, nullptr, nullptr, nullptr);
         };
         if (FAILED(MetadataName::ReadWString(readFieldName, mdName)))
         {
@@ -226,7 +224,7 @@ HRESULT WalkGeneratedClassFields(IMetaDataImport *pMDImport, ICorDebugValue *pIn
         ICorDebugValue *const pFrameValue = frame.pInputValue;
         ICorDebugClass *const pFrameClass = frame.trClass.GetPtr();
         const auto getValue = [pFrameValue, pFrameClass, fieldDef](ICorDebugValue **ppResultValue,
-                                                                  std::string *) -> HRESULT
+                                                                   std::string *) -> HRESULT
         {
             return GetDisplayClassFieldValue(pFrameValue, pFrameClass, fieldDef, ppResultValue);
         };
@@ -234,7 +232,8 @@ HRESULT WalkGeneratedClassFields(IMetaDataImport *pMDImport, ICorDebugValue *pIn
         // The cheap synthesized-name check first skips the generated-name kind scans for normal fields.
         if (MetadataHelpers::IsSynthesizedLocalName(mdName))
         {
-            const MetadataHelpers::GeneratedNameKind generatedNameKind = MetadataHelpers::GetLocalOrFieldNameKind(mdName);
+            const MetadataHelpers::GeneratedNameKind generatedNameKind =
+                MetadataHelpers::GetLocalOrFieldNameKind(mdName);
             if (generatedNameKind == MetadataHelpers::GeneratedNameKind::DisplayClassLocalOrField)
             {
                 // The nested display class is walked next, before the remaining fields of the current class.
@@ -253,10 +252,13 @@ HRESULT WalkGeneratedClassFields(IMetaDataImport *pMDImport, ICorDebugValue *pIn
             {
                 // Check that the hoisted local is in scope before parsing its name, so out-of-scope hoisted locals
                 // are skipped without allocating the parsed name.
-                // Note, if this check fails for any reason, ignore it and show the variable anyway, since it is not a fatal error.
+                // Note, if this check fails for any reason, ignore it and show the variable anyway, since it is not a
+                // fatal error.
                 int32_t index = 0;
-                if (SUCCEEDED(MetadataHelpers::TryParseSlotIndex(mdName, index)) && index >= 0 &&
-                    !DebugInfo::IsHoistedLocalInScope(pModule, methodDef, currentIlOffset, static_cast<uint32_t>(index)))
+                if (SUCCEEDED(MetadataHelpers::TryParseSlotIndex(mdName, index)) &&
+                    index >= 0 &&
+                    !DebugInfo::IsHoistedLocalInScope(pModule, methodDef, currentIlOffset,
+                                                      static_cast<uint32_t>(index)))
                 {
                     continue; // Continue walking.
                 }

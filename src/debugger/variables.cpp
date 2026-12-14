@@ -9,11 +9,11 @@
 #include "debugger/evaluation/evalhelpers/formatspecifier.h"
 #include "debugger/evaluation/evalhelpers/textwitheval.h"
 #include "debugger/evaluation/evalhelpers/value.h"
-#include "debugger/evaluation/walkers/walkers.h"
 #include "debugger/evaluation/stackmachine/stackmachine.h"
+#include "debugger/evaluation/walkers/walkers.h"
 #include "debugger/valueprint.h"
-#include "types/types.h"
 #include "metadata/helpers.h"
+#include "types/types.h"
 #include "utils/hresult.h"
 #include "utils/torelease.h"
 #include <algorithm>
@@ -42,12 +42,8 @@ struct VariableReference
     FormatSpecifier specifier{FormatSpecifier::None};
     ValueKind valueKind;
 
-    VariableReference(std::string evaluateName_,
-                      FrameId frameId_,
-                      ICorDebugValue *pValue,
-                      ValueKind valueKind_,
-                      FormatSpecifier specifier_,
-                      uint32_t skipToChildIndex_)
+    VariableReference(std::string evaluateName_, FrameId frameId_, ICorDebugValue *pValue, ValueKind valueKind_,
+                      FormatSpecifier specifier_, uint32_t skipToChildIndex_)
         : evaluateName(std::move(evaluateName_)),
           trValue(pValue),
           frameId(frameId_),
@@ -128,8 +124,8 @@ struct VariableMember
     bool extendEntry;
 
     VariableMember(std::string name_, std::string realDisplayTypeName_, std::string customDisplayTextWithEval_,
-                   ICorDebugValue *pValue, ICorDebugType *pOwnerType,
-                   uint32_t skipToChildIndex_ = 0, bool extendEntry_ = false)
+                   ICorDebugValue *pValue, ICorDebugType *pOwnerType, uint32_t skipToChildIndex_ = 0,
+                   bool extendEntry_ = false)
         : name(std::move(name_)),
           realDisplayTypeName(std::move(realDisplayTypeName_)),
           customDisplayTextWithEval(std::move(customDisplayTextWithEval_)),
@@ -147,7 +143,8 @@ struct VariableMember
     ~VariableMember() = default;
 };
 
-HRESULT FillValueAndType(ICorDebugThread *pThread, FormatSpecifier specifier, const VariableMember &member, Variable &var)
+HRESULT FillValueAndType(ICorDebugThread *pThread, FormatSpecifier specifier, const VariableMember &member,
+                         Variable &var)
 {
     if (member.trValue == nullptr)
     {
@@ -165,7 +162,8 @@ HRESULT FillValueAndType(ICorDebugThread *pThread, FormatSpecifier specifier, co
     }
 
     // Note, in case of `DebuggerDisplayAttribute` on field or property, build display text from attribute
-    // and ignore `specifier`, since attribute text takes precedence over format specifiers (same as for type-level attribute).
+    // and ignore `specifier`, since attribute text takes precedence over format specifiers (same as for type-level
+    // attribute).
     if (!member.customDisplayTextWithEval.empty())
     {
         std::vector<std::pair<std::string, bool>> textWithEvalParts;
@@ -188,58 +186,60 @@ HRESULT FetchFieldsAndProperties(ICorDebugThread *pThread, const VariableReferen
     HRESULT hr = S_OK;
 
     uint32_t count = 0;
-    // Members per page before a "[More]" entry is added; a zero limit would produce an endless number of "[More]" entries.
+    // Members per page before a "[More]" entry is added; a zero limit would produce an endless number of "[More]"
+    // entries.
     const uint32_t maxCount = std::max<uint32_t>(Config::GetMembersPerPageLimit(), 1);
 
     IfFailRet(Walkers::WalkMembers(ref.trValue, pThread, ref.frameId.GetLevel(), false, ref.specifier,
-        [&](ICorDebugType *pType, bool isStatic, const std::string &name,
-            const Walkers::GetValueCallback &getValue, Walkers::SetterData *, std::string *customDisplayTextWithEval) -> HRESULT
+                                   [&](ICorDebugType *pType, bool isStatic, const std::string &name,
+                                       const Walkers::GetValueCallback &getValue, Walkers::SetterData *,
+                                       std::string *customDisplayTextWithEval) -> HRESULT
+    {
+        if (isStatic)
         {
-            if (isStatic)
-            {
-                hasStaticMembers = true;
-            }
+            hasStaticMembers = true;
+        }
 
-            const bool addMember = ref.valueKind == ValueKind::Static ? isStatic : !isStatic;
-            if (!addMember)
-            {
-                return S_OK; // Return success to continue walking.
-            }
-
-            count++;
-
-            if (count <= ref.skipToChildIndex)
-            {
-                return S_OK; // Return success to continue walking.
-            }
-
-            if (count - ref.skipToChildIndex > maxCount)
-            {
-                ref.trValue->AddRef();
-                members.emplace_back("[More]", std::string{}, std::string{}, ref.trValue, nullptr,
-                                     static_cast<uint32_t>(ref.skipToChildIndex + maxCount), true);
-                return S_CAN_EXIT;
-            }
-
-            // Note, an error here is not fatal, but if the protocol side needs to
-            // cancel command execution, stop the walk and return the error to the caller.
-            ToRelease<ICorDebugValue> trResultValue;
-            std::string realDisplayTypeName;
-            if (getValue(&trResultValue, &realDisplayTypeName) == COR_E_OPERATIONCANCELED)
-            {
-                return COR_E_OPERATIONCANCELED;
-            }
-
-            if (pType != nullptr)
-            {
-                pType->AddRef();
-            }
-
-            members.emplace_back(name, std::move(realDisplayTypeName),
-                                 customDisplayTextWithEval != nullptr ? *customDisplayTextWithEval : std::string{},
-                                 trResultValue.Detach(), pType);
+        const bool addMember = ref.valueKind == ValueKind::Static ? isStatic : !isStatic;
+        if (!addMember)
+        {
             return S_OK; // Return success to continue walking.
-        }));
+        }
+
+        count++;
+
+        if (count <= ref.skipToChildIndex)
+        {
+            return S_OK; // Return success to continue walking.
+        }
+
+        if (count - ref.skipToChildIndex > maxCount)
+        {
+            ref.trValue->AddRef();
+            members.emplace_back("[More]", std::string{}, std::string{}, ref.trValue, nullptr,
+                                 static_cast<uint32_t>(ref.skipToChildIndex + maxCount), true);
+            return S_CAN_EXIT;
+        }
+
+        // Note, an error here is not fatal, but if the protocol side needs to
+        // cancel command execution, stop the walk and return the error to the caller.
+        ToRelease<ICorDebugValue> trResultValue;
+        std::string realDisplayTypeName;
+        if (getValue(&trResultValue, &realDisplayTypeName) == COR_E_OPERATIONCANCELED)
+        {
+            return COR_E_OPERATIONCANCELED;
+        }
+
+        if (pType != nullptr)
+        {
+            pType->AddRef();
+        }
+
+        members.emplace_back(name, std::move(realDisplayTypeName),
+                             customDisplayTextWithEval != nullptr ? *customDisplayTextWithEval : std::string{},
+                             trResultValue.Detach(), pType);
+        return S_OK; // Return success to continue walking.
+    }));
 
     return S_OK;
 }
@@ -282,8 +282,9 @@ HRESULT CreatePinnedHandle(ICorDebugValue *pValue, ICorDebugHandleValue **ppHand
     // Note, reference objects (class, array, szarray, byref) may be moved or invalidated by the GC/runtime during
     // evaluations (which happen during break), so pin heap values via a GC handle that survives across
     // continue-break cycles (same behavior as MS vsdbg).
-    // EvalValueHelpers::DereferenceAndUnboxValue produces the inner heap object in trValue, so ICorDebugHeapValue2 must be queried
-    // on it (not on pValue, which may be a byref/ELEMENT_TYPE_BYREF and does not support IID_ICorDebugHeapValue2).
+    // EvalValueHelpers::DereferenceAndUnboxValue produces the inner heap object in trValue, so ICorDebugHeapValue2 must
+    // be queried on it (not on pValue, which may be a byref/ELEMENT_TYPE_BYREF and does not support
+    // IID_ICorDebugHeapValue2).
     if (elemType == ELEMENT_TYPE_CLASS ||
         elemType == ELEMENT_TYPE_ARRAY ||
         elemType == ELEMENT_TYPE_SZARRAY ||
@@ -361,7 +362,8 @@ HRESULT SetValue(ICorDebugThread *pThread, FrameLevel frameLevel, ToRelease<ICor
             ToRelease<ICorDebugValue> trEditableValue;
             IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(trValueValue, &trEditableValue, nullptr));
             ToRelease<ICorDebugGenericValue> trGenericValue;
-            IfFailRet(trEditableValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
+            IfFailRet(
+                trEditableValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
             uint32_t cbSize = 0;
             IfFailRet(trEditableValue->GetSize(&cbSize));
 
@@ -398,7 +400,8 @@ HRESULT SetValue(ICorDebugThread *pThread, FrameLevel frameLevel, ToRelease<ICor
         {
             // For reference types, set the reference to null directly instead of evaluating an expression.
             ToRelease<ICorDebugReferenceValue> trReferenceValue;
-            if (SUCCEEDED(trPrevValue->QueryInterface(IID_ICorDebugReferenceValue, reinterpret_cast<void **>(&trReferenceValue))))
+            if (SUCCEEDED(trPrevValue->QueryInterface(IID_ICorDebugReferenceValue,
+                                                      reinterpret_cast<void **>(&trReferenceValue))))
             {
                 static constexpr CORDB_ADDRESS addr = 0;
                 return trReferenceValue->SetValue(addr);
@@ -425,8 +428,8 @@ HRESULT SetValue(ICorDebugThread *pThread, FrameLevel frameLevel, ToRelease<ICor
     {
         // FIXME: investigate why we can't use ICorDebugReferenceValue::SetValue() for a string in trValue in this case
         trValue.Free();
-        IfFailRet(EvalStackMachine::EvaluateExpression(pThread, frameLevel, value, FormatSpecifier::None,
-                                                       nullptr, &trValue, nullptr, output));
+        IfFailRet(EvalStackMachine::EvaluateExpression(pThread, frameLevel, value, FormatSpecifier::None, nullptr,
+                                                       &trValue, nullptr, output));
 
         IfFailRet(trValue->GetType(&elemType));
         if (elemType != ELEMENT_TYPE_STRING)
@@ -458,21 +461,22 @@ HRESULT SetStackVariable(const VariableReference &ref, ICorDebugThread *pThread,
 {
     HRESULT hr = S_OK;
     bool found = false;
-    IfFailRet(Walkers::WalkStackVars(pThread, ref.frameId.GetLevel(),
-        [&](const std::string &varName, const Walkers::GetValueCallback &getValue) -> HRESULT
+    IfFailRet(
+        Walkers::WalkStackVars(pThread, ref.frameId.GetLevel(),
+                               [&](const std::string &varName, const Walkers::GetValueCallback &getValue) -> HRESULT
+    {
+        if (varName != name)
         {
-            if (varName != name)
-            {
-                return S_OK; // Return success to continue walking.
-            }
+            return S_OK; // Return success to continue walking.
+        }
 
-            found = true;
-            ToRelease<ICorDebugValue> trValue;
-            IfFailRet(getValue(&trValue, nullptr));
-            IfFailRet(SetValue(pThread, ref.frameId.GetLevel(), trValue, &getValue, nullptr, value, output));
-            IfFailRet(PrintValue(pThread, trValue, FormatSpecifier::None, output));
-            return S_CAN_EXIT; // Fast exit from the loop.
-        }));
+        found = true;
+        ToRelease<ICorDebugValue> trValue;
+        IfFailRet(getValue(&trValue, nullptr));
+        IfFailRet(SetValue(pThread, ref.frameId.GetLevel(), trValue, &getValue, nullptr, value, output));
+        IfFailRet(PrintValue(pThread, trValue, FormatSpecifier::None, output));
+        return S_CAN_EXIT; // Fast exit from the loop.
+    }));
 
     if (!found)
     {
@@ -498,26 +502,27 @@ HRESULT SetChild(const VariableReference &ref, ICorDebugThread *pThread, const s
     HRESULT hr = S_OK;
     bool found = false;
     IfFailRet(Walkers::WalkMembers(ref.trValue, pThread, ref.frameId.GetLevel(), true, ref.specifier,
-        [&](ICorDebugType *, bool /*isStatic*/, const std::string &varName,
-            const Walkers::GetValueCallback &getValue, Walkers::SetterData *setterData, std::string *) -> HRESULT
+                                   [&](ICorDebugType *, bool /*isStatic*/, const std::string &varName,
+                                       const Walkers::GetValueCallback &getValue, Walkers::SetterData *setterData,
+                                       std::string *) -> HRESULT
+    {
+        if (varName != name)
         {
-            if (varName != name)
-            {
-                return S_OK; // Return success to continue walking.
-            }
+            return S_OK; // Return success to continue walking.
+        }
 
-            if (setterData != nullptr && !setterData->trSetterFunction)
-            {
-                return E_FAIL;
-            }
+        if (setterData != nullptr && !setterData->trSetterFunction)
+        {
+            return E_FAIL;
+        }
 
-            found = true;
-            ToRelease<ICorDebugValue> trValue;
-            IfFailRet(getValue(&trValue, nullptr));
-            IfFailRet(SetValue(pThread, ref.frameId.GetLevel(), trValue, &getValue, setterData, value, output));
-            IfFailRet(PrintValue(pThread, trValue, ref.specifier, output));
-            return S_CAN_EXIT; // Fast exit from the loop.
-        }));
+        found = true;
+        ToRelease<ICorDebugValue> trValue;
+        IfFailRet(getValue(&trValue, nullptr));
+        IfFailRet(SetValue(pThread, ref.frameId.GetLevel(), trValue, &getValue, setterData, value, output));
+        IfFailRet(PrintValue(pThread, trValue, ref.specifier, output));
+        return S_CAN_EXIT; // Fast exit from the loop.
+    }));
 
     if (!found)
     {
@@ -579,20 +584,20 @@ HRESULT AddVariableReference(ICorDebugThread *pThread, Variable &variable, Frame
     bool hasChildren = false;
     // Note, FrameLevel{0} is used here, since we only need to check whether the value has children.
     Walkers::WalkMembers(pValue, pThread, FrameLevel{0}, false, specifier,
-        [&](ICorDebugType *, bool isStatic, const std::string &,
-            const Walkers::GetValueCallback &, Walkers::SetterData *, std::string *) -> HRESULT
+                         [&](ICorDebugType *, bool isStatic, const std::string &, const Walkers::GetValueCallback &,
+                             Walkers::SetterData *, std::string *) -> HRESULT
+    {
+        // Note, for ValueKind::Static (the "Static members" node) only static members are children.
+        // For other kinds both static and instance members count, since static members are packed
+        // into a separate "Static members" entry (see GetChildren()).
+        if (!isStatic && valueKind == ValueKind::Static)
         {
-            // Note, for ValueKind::Static (the "Static members" node) only static members are children.
-            // For other kinds both static and instance members count, since static members are packed
-            // into a separate "Static members" entry (see GetChildren()).
-            if (!isStatic && valueKind == ValueKind::Static)
-            {
-                return S_OK; // Return success to continue walking.
-            }
+            return S_OK; // Return success to continue walking.
+        }
 
-            hasChildren = true;
-            return S_CAN_EXIT;
-        });
+        hasChildren = true;
+        return S_CAN_EXIT;
+    });
     if (!hasChildren)
     {
         return S_OK;
@@ -617,8 +622,8 @@ HRESULT AddVariableReference(ICorDebugThread *pThread, Variable &variable, Frame
     if (SUCCEEDED(CreatePinnedHandle(pValue, &trHandleValue)))
     {
         // Note, ICorDebugHandleValue derives from ICorDebugValue, so it can be stored in VariableReference.
-        references.emplace_back(variable.evaluateName, frameId, trHandleValue.Detach(),
-                                valueKind, specifier, skipToChildIndex);
+        references.emplace_back(variable.evaluateName, frameId, trHandleValue.Detach(), valueKind, specifier,
+                                skipToChildIndex);
     }
     else
     {
@@ -643,7 +648,8 @@ HRESULT GetExceptionVariable(FrameId frameId, ICorDebugThread *pThread, Variable
         IfFailRet(MetadataHelpers::GetFQDisplayTypeName(trExceptionValue, var.type));
         IfFailRet(GetMemoryReference(trExceptionValue, var.memoryReference));
 
-        return AddVariableReference(pThread, var, frameId, trExceptionValue, ValueKind::Variable, FormatSpecifier::None, 0);
+        return AddVariableReference(pThread, var, frameId, trExceptionValue, ValueKind::Variable, FormatSpecifier::None,
+                                    0);
     }
 
     return E_FAIL;
@@ -658,45 +664,47 @@ HRESULT GetStackVariables(FrameId frameId, ICorDebugThread *pThread, std::vector
     }
 
     return Walkers::WalkStackVars(pThread, frameId.GetLevel(),
-        [&](const std::string &name, const Walkers::GetValueCallback &getValue) -> HRESULT
+                                  [&](const std::string &name, const Walkers::GetValueCallback &getValue) -> HRESULT
+    {
+        Variable var;
+        var.name = name;
+        var.evaluateName = var.name;
+        ToRelease<ICorDebugValue> trValue;
+        HRESULT hr = S_OK;
+        std::string fallbackTypeName;
+        // If we fail to parse one variable, don't skip the remaining variables.
+        if (FAILED(hr = getValue(&trValue, &fallbackTypeName)) ||
+            FAILED(MetadataHelpers::GetFQDisplayTypeName(trValue, var.type)) ||
+            FAILED(PrintValue(pThread, trValue, FormatSpecifier::None, var.value)) ||
+            FAILED(GetMemoryReference(trValue, var.memoryReference)) ||
+            FAILED(AddVariableReference(pThread, var, frameId, trValue, ValueKind::Variable, FormatSpecifier::None, 0)))
         {
-            Variable var;
-            var.name = name;
-            var.evaluateName = var.name;
-            ToRelease<ICorDebugValue> trValue;
-            HRESULT hr = S_OK;
-            std::string fallbackTypeName;
-            // If we fail to parse one variable, don't skip the remaining variables.
-            if (FAILED(hr = getValue(&trValue, &fallbackTypeName)) ||
-                FAILED(MetadataHelpers::GetFQDisplayTypeName(trValue, var.type)) ||
-                FAILED(PrintValue(pThread, trValue, FormatSpecifier::None, var.value)) ||
-                FAILED(GetMemoryReference(trValue, var.memoryReference)) ||
-                FAILED(AddVariableReference(pThread, var, frameId, trValue, ValueKind::Variable, FormatSpecifier::None, 0)))
+            if (hr == CORDBG_E_IL_VAR_NOT_AVAILABLE)
             {
-                if (hr == CORDBG_E_IL_VAR_NOT_AVAILABLE)
-                {
-                    var.type = fallbackTypeName.empty() ? "unknown" : fallbackTypeName;
-                    var.value = "Cannot obtain value of the local variable or argument because it is not available at this instruction pointer, possibly because it has been optimized away.";
+                var.type = fallbackTypeName.empty() ? "unknown" : fallbackTypeName;
+                var.value = "Cannot obtain value of the local variable or argument because it is not available at this "
+                            "instruction pointer, possibly because it has been optimized away.";
 
-                    if (FAILED(AddVariableReference(pThread, var, frameId, trValue, ValueKind::Variable, FormatSpecifier::None, 0)))
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
-                }
-                else
+                if (FAILED(AddVariableReference(pThread, var, frameId, trValue, ValueKind::Variable,
+                                                FormatSpecifier::None, 0)))
                 {
                     return S_OK; // Return success to continue walking.
                 }
             }
-
-            if (!fallbackTypeName.empty())
+            else
             {
-                var.type = std::move(fallbackTypeName);
+                return S_OK; // Return success to continue walking.
             }
+        }
 
-            variables.push_back(std::move(var));
-            return S_OK; // Return success to continue walking.
-        });
+        if (!fallbackTypeName.empty())
+        {
+            var.type = std::move(fallbackTypeName);
+        }
+
+        variables.push_back(std::move(var));
+        return S_OK; // Return success to continue walking.
+    });
 }
 
 HRESULT GetChildren(const VariableReference &ref, ICorDebugThread *pThread, std::vector<Variable> &variables)
@@ -719,8 +727,7 @@ HRESULT GetChildren(const VariableReference &ref, ICorDebugThread *pThread, std:
 
     FixupInheritedNames(members);
 
-    const bool addStaticMembers = ref.valueKind == ValueKind::Variable && hasStaticMembers &&
-                                  ref.skipToChildIndex == 0;
+    const bool addStaticMembers = ref.valueKind == ValueKind::Variable && hasStaticMembers && ref.skipToChildIndex == 0;
 
     variables.reserve(variables.size() + members.size() + (addStaticMembers ? 1 : 0));
 
@@ -746,14 +753,14 @@ HRESULT GetChildren(const VariableReference &ref, ICorDebugThread *pThread, std:
             if (SUCCEEDED(CreatePinnedHandle(member.trValue, &trHandleValue)))
             {
                 // Note, ICorDebugHandleValue derives from ICorDebugValue, so it can be stored in VariableReference.
-                references.emplace_back(var.evaluateName, ref.frameId, trHandleValue.Detach(),
-                                        ref.valueKind, ref.specifier, member.skipToChildIndex);
+                references.emplace_back(var.evaluateName, ref.frameId, trHandleValue.Detach(), ref.valueKind,
+                                        ref.specifier, member.skipToChildIndex);
             }
             else
             {
                 // Fallback for value types, null references, or if pinning failed - store the raw member.trValue.
-                references.emplace_back(var.evaluateName, ref.frameId, member.trValue.Detach(),
-                                        ref.valueKind, ref.specifier, member.skipToChildIndex);
+                references.emplace_back(var.evaluateName, ref.frameId, member.trValue.Detach(), ref.valueKind,
+                                        ref.specifier, member.skipToChildIndex);
             }
         }
         else
@@ -786,7 +793,8 @@ HRESULT GetChildren(const VariableReference &ref, ICorDebugThread *pThread, std:
     {
         Variable var;
         var.name = "Static members";
-        IfFailRet(MetadataHelpers::GetFQDisplayTypeName(ref.trValue, var.evaluateName)); // do not expose the type for this fake variable
+        // do not expose the type for this fake variable
+        IfFailRet(MetadataHelpers::GetFQDisplayTypeName(ref.trValue, var.evaluateName));
         IfFailRet(AddVariableReference(pThread, var, ref.frameId, ref.trValue, ValueKind::Static, ref.specifier, 0));
         variables.push_back(std::move(var));
     }
@@ -852,11 +860,11 @@ HRESULT GetScopes(ICorDebugProcess *pProcess, FrameId frameId, std::vector<Scope
     if (!haveVariables)
     {
         IfFailRet(Walkers::WalkStackVars(trThread, frameId.GetLevel(),
-            [&](const std::string &/*name*/, const Walkers::GetValueCallback &) -> HRESULT
-            {
-                haveVariables = true;
-                return S_CAN_EXIT;
-            }));
+                                         [&](const std::string & /*name*/, const Walkers::GetValueCallback &) -> HRESULT
+        {
+            haveVariables = true;
+            return S_CAN_EXIT;
+        }));
     }
 
     uint32_t variablesReference = 0;
@@ -904,8 +912,8 @@ HRESULT Evaluate(ICorDebugProcess *pProcess, FrameId frameId, const std::string 
     ToRelease<ICorDebugValue> trResultValue;
     const FrameLevel frameLevel = frameId.GetLevel();
     std::string realDisplayTypeName;
-    IfFailRet(EvalStackMachine::EvaluateExpression(trThread, frameLevel, expression, specifier,
-                                                   nullptr, &trResultValue, &realDisplayTypeName, output));
+    IfFailRet(EvalStackMachine::EvaluateExpression(trThread, frameLevel, expression, specifier, nullptr, &trResultValue,
+                                                   &realDisplayTypeName, output));
 
     variable.evaluateName = std::move(expression);
     if (realDisplayTypeName.empty())
@@ -922,8 +930,8 @@ HRESULT Evaluate(ICorDebugProcess *pProcess, FrameId frameId, const std::string 
     return AddVariableReference(trThread, variable, frameId, trResultValue, ValueKind::Variable, specifier, 0);
 }
 
-HRESULT SetVariable(ICorDebugProcess *pProcess, const std::string &name, const std::string &value,
-                    uint32_t ref, std::string &output)
+HRESULT SetVariable(ICorDebugProcess *pProcess, const std::string &name, const std::string &value, uint32_t ref,
+                    std::string &output)
 {
     State &state = GetState();
     const std::scoped_lock lock(state.referencesMutex);
@@ -973,8 +981,8 @@ HRESULT SetExpression(ICorDebugProcess *pProcess, FrameId frameId, const std::st
     ToRelease<ICorDebugValue> trValue;
     bool editable = false;
     std::unique_ptr<Walkers::SetterData> setterData;
-    IfFailRet(EvalStackMachine::EvaluateExpression(trThread, frameId.GetLevel(), expression, specifier,
-                                                   nullptr, &trValue, nullptr, output, &editable, &setterData));
+    IfFailRet(EvalStackMachine::EvaluateExpression(trThread, frameId.GetLevel(), expression, specifier, nullptr,
+                                                   &trValue, nullptr, output, &editable, &setterData));
     if (!editable ||
         (setterData != nullptr && setterData->trSetterFunction == nullptr)) // property that doesn't have a setter
     {

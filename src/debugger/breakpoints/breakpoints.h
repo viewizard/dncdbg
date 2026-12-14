@@ -12,8 +12,8 @@
 #include <specstrings_undef.h>
 #endif
 
-#include "types/types.h"
 #include "types/protocol.h"
+#include "types/types.h"
 #include <vector>
 
 // Facade for the breakpoints functionality. Hides all breakpoint-related implementation
@@ -29,9 +29,11 @@ HRESULT DisableAll(ICorDebugProcess *pProcess);
 
 HRESULT SetFunctionBreakpoints(bool haveProcess, const std::vector<FunctionBreakpoint> &functionBreakpoints,
                                std::vector<Breakpoint> &breakpoints);
-HRESULT SetSourceBreakpoints(bool haveProcess, const Source &source, const std::vector<SourceBreakpoint> &sourceBreakpoints,
+HRESULT SetSourceBreakpoints(bool haveProcess, const Source &source,
+                             const std::vector<SourceBreakpoint> &sourceBreakpoints,
                              std::vector<Breakpoint> &breakpoints);
-HRESULT SetExceptionBreakpoints(const std::vector<ExceptionBreakpoint> &exceptionBreakpoints, std::vector<Breakpoint> &breakpoints);
+HRESULT SetExceptionBreakpoints(const std::vector<ExceptionBreakpoint> &exceptionBreakpoints,
+                                std::vector<Breakpoint> &breakpoints);
 
 HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo);
 

@@ -11,10 +11,10 @@
 #include <specstrings_undef.h>
 #endif
 
-#include "types/types.h"
 #include "types/protocol.h"
-#include <vector>
+#include "types/types.h"
 #include <string>
+#include <vector>
 
 namespace dncdbg::Goto
 {

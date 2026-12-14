@@ -20,8 +20,8 @@
 namespace dncdbg::PrimitiveTypes
 {
 
-using PrimitiveValue = std::variant<std::monostate, bool, uint8_t, int8_t, uint16_t, int16_t,
-                                    uint32_t, int32_t, uint64_t, int64_t, float, double, WCHAR>;
+using PrimitiveValue = std::variant<std::monostate, bool, uint8_t, int8_t, uint16_t, int16_t, uint32_t, int32_t,
+                                    uint64_t, int64_t, float, double, WCHAR>;
 
 [[nodiscard]] bool IsPrimitiveType(CorElementType elemType) noexcept;
 HRESULT GetPrimitiveData(ICorDebugValue *pValue, PrimitiveValue &primValue);

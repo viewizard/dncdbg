@@ -3,13 +3,13 @@
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
-#include "debugger/evaluation/walkers/walkers.h"
 #include "config/config.h"
 #include "debugger/evaluation/evalhelpers/evalexec.h"
 #include "debugger/evaluation/evalhelpers/systemtypes.h"
 #include "debugger/evaluation/evalhelpers/typeproxy.h"
 #include "debugger/evaluation/evalhelpers/value.h"
 #include "debugger/evaluation/primitivetypes/types.h"
+#include "debugger/evaluation/walkers/walkers.h"
 #include "debugger/frames.h"
 #include "metadata/attributes.h"
 #include "metadata/enumerations.h"
@@ -111,9 +111,9 @@ struct MemorySectionHeader
 {
     std::array<char, sectionNameSize> name;
     uint32_t virtual_size;
-    uint32_t virtual_address;       // RVA of section
+    uint32_t virtual_address; // RVA of section
     uint32_t size_of_raw_data;
-    uint32_t pointer_to_raw_data;   // File offset of section
+    uint32_t pointer_to_raw_data; // File offset of section
     uint32_t pointer_to_relocations;
     uint32_t pointer_to_linenumbers;
     uint16_t number_of_relocations;
@@ -252,7 +252,8 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
     {
         MemoryCor20Header cor20{};
         if (FAILED(readProcessMemory(rvaToAddr(comDataDir.virtual_address), &cor20, sizeof(cor20))) ||
-            cor20.cb < sizeof(MemoryCor20Header) || cor20.metadata.virtual_address == 0)
+            cor20.cb < sizeof(MemoryCor20Header) ||
+            cor20.metadata.virtual_address == 0)
         {
             return E_FAIL; // Not a valid CLR header in this layout.
         }
@@ -266,7 +267,8 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
         // Validate the ReadyToRun header signature so that misread data (e.g. when the image
         // is mapped in the other layout) is not mistaken for a ReadyToRun header.
         uint32_t signature = 0;
-        if (FAILED(readProcessMemory(rvaToAddr(cor20.managed_native_header.virtual_address), &signature, sizeof(signature))) ||
+        if (FAILED(readProcessMemory(rvaToAddr(cor20.managed_native_header.virtual_address), &signature,
+                                     sizeof(signature))) ||
             signature != rtrMagic)
         {
             return E_FAIL;
@@ -292,8 +294,10 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
         const CORDB_ADDRESS fileHeaderAddr = ntHeaderAddr + peSignatureSize;
         uint16_t numberOfSections = 0;
         uint16_t sizeOfOptionalHeader = 0;
-        IfFailRet(readProcessMemory(fileHeaderAddr + numberOfSectionsOffset, &numberOfSections, sizeof(numberOfSections)));
-        IfFailRet(readProcessMemory(fileHeaderAddr + sizeOfOptionalHeaderOffset, &sizeOfOptionalHeader, sizeof(sizeOfOptionalHeader)));
+        IfFailRet(
+            readProcessMemory(fileHeaderAddr + numberOfSectionsOffset, &numberOfSections, sizeof(numberOfSections)));
+        IfFailRet(readProcessMemory(fileHeaderAddr + sizeOfOptionalHeaderOffset, &sizeOfOptionalHeader,
+                                    sizeof(sizeOfOptionalHeader)));
 
         if (numberOfSections == 0 || numberOfSections > maxSectionsCount)
         {
@@ -314,8 +318,7 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
         {
             for (const auto &section : sections)
             {
-                if (rva >= section.virtual_address &&
-                    rva < section.virtual_address + section.size_of_raw_data)
+                if (rva >= section.virtual_address && rva < section.virtual_address + section.size_of_raw_data)
                 {
                     return section.pointer_to_raw_data + (rva - section.virtual_address);
                 }
@@ -378,7 +381,8 @@ HRESULT InitializeStaticFields(ICorDebugThread *pThread, ICorDebugType *pType, F
     ToRelease<ICorDebugType2> trType2;
     COR_TYPEID typeID{0, 0};
     if (SUCCEEDED(pType->QueryInterface(IID_ICorDebugType2, reinterpret_cast<void **>(&trType2))) &&
-        SUCCEEDED(trType2->GetTypeID(&typeID)) && typeID.token1 != 0)
+        SUCCEEDED(trType2->GetTypeID(&typeID)) &&
+        typeID.token1 != 0)
     {
         // typeID.token1 is the MethodTable address.
         const CORDB_ADDRESS methodTableAddr = typeID.token1;
@@ -406,11 +410,11 @@ HRESULT InitializeStaticFields(ICorDebugThread *pThread, ICorDebugType *pType, F
         mdMethodDef methodDef = mdMethodDefNil;
         // There can be at most one static constructor per type, so the enumeration stops after the first match.
         IfFailRet(MetadataEnumerations::ForEachMethodWithName(trMDImport, W(".cctor"), typeDef,
-            [&](mdMethodDef cctorDef) -> HRESULT
-            {
-                methodDef = cctorDef;
-                return S_CAN_EXIT; // Stop the enumeration after the first match.
-            }));
+                                                              [&](mdMethodDef cctorDef) -> HRESULT
+        {
+            methodDef = cctorDef;
+            return S_CAN_EXIT; // Stop the enumeration after the first match.
+        }));
 
         if (methodDef == mdMethodDefNil)
         {
@@ -425,7 +429,8 @@ HRESULT InitializeStaticFields(ICorDebugThread *pThread, ICorDebugType *pType, F
             ToRelease<ICorDebugFunction> trFunction;
             ToRelease<ICorDebugCode> trNativeCode;
             if (SUCCEEDED(trModule->GetFunctionFromToken(methodDef, &trFunction)) &&
-                SUCCEEDED(trFunction->GetNativeCode(&trNativeCode)) && trNativeCode != nullptr)
+                SUCCEEDED(trFunction->GetNativeCode(&trNativeCode)) &&
+                trNativeCode != nullptr)
             {
                 // The static constructor has been JIT-compiled; since it is compiled only when
                 // invoked, the class has already been initialized.
@@ -461,7 +466,8 @@ HRESULT InitializeStaticFields(ICorDebugThread *pThread, ICorDebugType *pType, F
             std::array<uint8_t, readSize> buffer{0};
             SIZE_T bytesRead = 0;
 
-            if (SUCCEEDED(trProcess->ReadMemory(methodTableAddr, readSize, buffer.data(), &bytesRead)) && bytesRead >= readSize)
+            if (SUCCEEDED(trProcess->ReadMemory(methodTableAddr, readSize, buffer.data(), &bytesRead)) &&
+                bytesRead >= readSize)
             {
                 // Get the auxiliary data pointer.
                 uintptr_t auxDataAddr = 0;
@@ -518,6 +524,7 @@ struct PrimitiveTypeEntry
 // Sorted by name, as RecreateAsPrimitiveValue() searches it with std::lower_bound().
 // nuint? and nint? cannot be declared as constant fields, so they are not listed here.
 constexpr std::array primitiveTypes{
+    // clang-format off
     PrimitiveTypeEntry{"System.Boolean", ELEMENT_TYPE_BOOLEAN},
     PrimitiveTypeEntry{"System.Byte", ELEMENT_TYPE_U1},
     PrimitiveTypeEntry{"System.Char", ELEMENT_TYPE_CHAR},
@@ -530,6 +537,7 @@ constexpr std::array primitiveTypes{
     PrimitiveTypeEntry{"System.UInt16", ELEMENT_TYPE_U2},
     PrimitiveTypeEntry{"System.UInt32", ELEMENT_TYPE_U4},
     PrimitiveTypeEntry{"System.UInt64", ELEMENT_TYPE_U8}
+    // clang-format on
 };
 
 // Checks at compile time that the table is strictly ascending by name, as std::lower_bound() requires.
@@ -582,9 +590,9 @@ HRESULT RecreateAsPrimitiveValue(ICorDebugThread *pThread, ICorDebugValue *pValu
     const std::string_view metadataTypeView(metadataTypeName);
     const auto typeIter = std::lower_bound(primitiveTypes.cbegin(), primitiveTypes.cend(), metadataTypeView,
                                            [](const PrimitiveTypeEntry &entry, std::string_view name)
-                                           {
-                                               return entry.name < name;
-                                           });
+    {
+        return entry.name < name;
+    });
     if (typeIter == primitiveTypes.cend() || typeIter->name != metadataTypeView)
     {
         pValue->AddRef();
@@ -781,7 +789,8 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
                             trValue.Free();
                             trValue = trValueValue.Detach();
                             ToRelease<ICorDebugValue2> trValue2;
-                            IfFailRet(trValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2)));
+                            IfFailRet(
+                                trValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2)));
                             trType.Free();
                             IfFailRet(trValue2->GetExactType(&trType));
 
@@ -858,267 +867,271 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
             bool staticFieldsInitializationChecked = false;
             HRESULT staticFieldsInitializationStatus = S_OK;
 
-            IfFailRet(MetadataEnumerations::ForEachField(trMDImport, currentTypeDef,
-                [&](mdFieldDef fieldDef) -> HRESULT
-                {
-                    DWORD fieldAttr = 0;
-                    PCCOR_SIGNATURE pSig = nullptr;
-                    ULONG cbSig = 0;
-                    UVCP_CONSTANT pRawValue = nullptr;
-                    ULONG rawValueLength = 0;
-                    // The name, signature and raw value are read in one metadata call. Typical names
-                    // are read into a stack buffer without a heap allocation.
-                    const auto readFieldName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
-                    {
-                        return trMDImport->GetFieldProps(fieldDef, nullptr, buf, size, pNeeded, &fieldAttr,
-                                                         &pSig, &cbSig, nullptr, &pRawValue, &rawValueLength);
-                    };
-                    if (FAILED(MetadataName::ReadWString(readFieldName, mdName)))
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
-
-                    if (isTypeProxyValue && !showHidden &&
-                        (fieldAttr & fdFieldAccessMask) != fdPublic)
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
-
-                    // Prevent access to internal compiler-added fields (without a visible name).
-                    // They should be accessed by debugger routines only and hidden from the user/IDE.
-                    // More about compiler-generated names in the Roslyn sources:
-                    // https://github.com/dotnet/roslyn/blob/315c2e149ba7889b0937d872274c33fcbfe9af5f/src/Compilers/CSharp/Portable/Symbols/Synthesized/GeneratedNames.cs
-                    // Note, uncontrolled access to an internal compiler-added field or its properties may break debugger work.
-                    if (!showHidden && MetadataHelpers::IsSynthesizedLocalName(mdName))
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
-
-                    const bool isStatic = (fieldAttr & fdStatic) != 0;
-                    if (isNull == TRUE && !isStatic)
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
-
-                    // The browsable attribute is checked after the cheaper filters above, so filtered members skip its lookup.
-                    const DebuggerBrowsableState browsableState = showInRaw ? DebuggerBrowsableState::Collapsed :
-                                                                              GetDebuggerBrowsableAttributeState(trMDImport, fieldDef);
-                    if (browsableState == DebuggerBrowsableState::Never)
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
-
-                    AssignUtf8Name(mdName, name);
-
-                    const auto getValue = [&](ICorDebugValue **ppResultValue, std::string *pFallbackTypeName) -> HRESULT
-                    {
-                        if ((fieldAttr & fdLiteral) != 0)
-                        {
-                            SigConstant sigConstant;
-                            IfFailRet(ParseLiteralFieldSig(trMDImport, pSig, pSig + cbSig, sigConstant));
-
-                            std::string realDisplayTypeName;
-                            IfFailRet(EvalExec::CreateLiteralFieldValue(pThread, sigConstant, pRawValue,
-                                                                        rawValueLength, ppResultValue, realDisplayTypeName));
-
-                            if (pFallbackTypeName != nullptr)
-                            {
-                                *pFallbackTypeName = std::move(realDisplayTypeName);
-                            }
-                        }
-                        else if ((fieldAttr & fdStatic) != 0)
-                        {
-                            if (pThread == nullptr)
-                            {
-                                return E_FAIL;
-                            }
-
-                            ToRelease<ICorDebugFrame> trFrame;
-                            IfFailRet(GetFrameAt(pThread, frameLevel, &trFrame));
-                            if (trFrame == nullptr)
-                            {
-                                return E_FAIL;
-                            }
-
-                            if (!staticFieldsInitializationChecked)
-                            {
-                                staticFieldsInitializationChecked = true;
-                                staticFieldsInitializationStatus = InitializeStaticFields(pThread, trType, specifier);
-                            }
-                            IfFailRet(staticFieldsInitializationStatus);
-
-                            ToRelease<ICorDebugValue> trResultValue;
-                            hr = trType->GetStaticFieldValue(fieldDef, trFrame, &trResultValue);
-                            if (hr == CORDBG_E_STATIC_VAR_NOT_AVAILABLE)
-                            {
-                                SigElementType sigElementType;
-                                IfFailRet(ParseFieldSig(trMDImport, pSig, pSig + cbSig, sigElementType));
-                                std::string realDisplayTypeName;
-                                IfFailRet(EvalExec::CreateStaticFieldDefaultValue(pThread, sigElementType, ppResultValue, realDisplayTypeName));
-                                if (pFallbackTypeName != nullptr)
-                                {
-                                    *pFallbackTypeName = std::move(realDisplayTypeName);
-                                }
-                                return S_OK;
-                            }
-                            IfFailRet(hr);
-
-                            IfFailRet(RecreateAsPrimitiveValue(pThread, trResultValue, ppResultValue));
-                        }
-                        else
-                        {
-                            // Re-acquire trValue from pFrontValue, since it could be neutered by an eval call in `cb` on a previous iteration.
-                            trValue.Free();
-                            IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(pFrontValue, &trValue, &isNull));
-                            ToRelease<ICorDebugObjectValue> trObjValue;
-                            IfFailRet(trValue->QueryInterface(IID_ICorDebugObjectValue, reinterpret_cast<void **>(&trObjValue)));
-                            IfFailRet(trObjValue->GetFieldValue(trClass, fieldDef, ppResultValue));
-                        }
-
-                        return S_OK;
-                    };
-
-                    if (browsableState == DebuggerBrowsableState::RootHidden)
-                    {
-                        ToRelease<ICorDebugValue> trResultValue;
-                        if (SUCCEEDED(getValue(&trResultValue, nullptr)))
-                        {
-                            queueRootHiddenMemberValue(trResultValue);
-                        }
-                        if (!walkContainer)
-                        {
-                            return S_OK; // Return success to continue walking.
-                        }
-                    }
-
-                    HasDebuggerAttribute(trMDImport, fieldDef, DebuggerAttribute::Display, textWithEval);
-
-                    IfFailRet(cb(trType, isStatic, name, getValue, nullptr, &textWithEval));
-                    if (hr == S_CAN_EXIT)
-                    {
-                        return S_CAN_EXIT; // Fast exit from the loop.
-                    }
-
-                    return S_OK; // Return success to continue walking.
-                }));
-            if (hr == S_CAN_EXIT)
+            IfFailRet(MetadataEnumerations::ForEachField(trMDImport, currentTypeDef, [&](mdFieldDef fieldDef) -> HRESULT
             {
-                return S_CAN_EXIT;
-            }
-
-            IfFailRet(MetadataEnumerations::ForEachProperty(trMDImport, currentTypeDef,
-                [&](mdProperty propertyDef) -> HRESULT
+                DWORD fieldAttr = 0;
+                PCCOR_SIGNATURE pSig = nullptr;
+                ULONG cbSig = 0;
+                UVCP_CONSTANT pRawValue = nullptr;
+                ULONG rawValueLength = 0;
+                // The name, signature and raw value are read in one metadata call. Typical names
+                // are read into a stack buffer without a heap allocation.
+                const auto readFieldName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
                 {
-                    mdMethodDef mdGetter = mdMethodDefNil;
-                    mdMethodDef mdSetter = mdMethodDefNil;
-                    const auto readPropertyName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
-                    {
-                        return trMDImport->GetPropertyProps(propertyDef, nullptr, buf, size, pNeeded, nullptr,
-                                                            nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                            &mdSetter, &mdGetter, nullptr, 0, nullptr);
-                    };
-                    if (FAILED(MetadataName::ReadWString(readPropertyName, mdName)))
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
+                    return trMDImport->GetFieldProps(fieldDef, nullptr, buf, size, pNeeded, &fieldAttr, &pSig, &cbSig,
+                                                     nullptr, &pRawValue, &rawValueLength);
+                };
+                if (FAILED(MetadataName::ReadWString(readFieldName, mdName)))
+                {
+                    return S_OK; // Return success to continue walking.
+                }
 
-                    DWORD getterAttr = 0;
-                    PCCOR_SIGNATURE pSig = nullptr;
-                    ULONG cbSig = 0;
-                    if (FAILED(trMDImport->GetMethodProps(mdGetter, nullptr, nullptr, 0, nullptr, &getterAttr,
-                                                          &pSig, &cbSig, nullptr, nullptr)))
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
+                if (isTypeProxyValue && !showHidden && (fieldAttr & fdFieldAccessMask) != fdPublic)
+                {
+                    return S_OK; // Return success to continue walking.
+                }
 
-                    if (isTypeProxyValue && !showHidden &&
-                        (getterAttr & mdMemberAccessMask) != mdPublic)
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
+                // Prevent access to internal compiler-added fields (without a visible name).
+                // They should be accessed by debugger routines only and hidden from the user/IDE.
+                // More about compiler-generated names in the Roslyn sources:
+                // https://github.com/dotnet/roslyn/blob/315c2e149ba7889b0937d872274c33fcbfe9af5f/src/Compilers/CSharp/Portable/Symbols/Synthesized/GeneratedNames.cs
+                // Note, uncontrolled access to an internal compiler-added field or its properties may break debugger
+                // work.
+                if (!showHidden && MetadataHelpers::IsSynthesizedLocalName(mdName))
+                {
+                    return S_OK; // Return success to continue walking.
+                }
 
-                    const bool isStatic = (getterAttr & mdStatic) != 0;
-                    if (isNull == TRUE && !isStatic)
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
+                const bool isStatic = (fieldAttr & fdStatic) != 0;
+                if (isNull == TRUE && !isStatic)
+                {
+                    return S_OK; // Return success to continue walking.
+                }
 
-                    // A bit hacky, but a fast way to detect an indexer:
-                    // a property getter that takes arguments is an indexer for sure.
-                    // Note, a static parameterized property (not supported in C#, but possible in other .NET
-                    // languages) has a getter that takes arguments too, so it is skipped by the same check.
-                    uint32_t argCount = 0;
-                    if (SUCCEEDED(GetMethodArgCount(pSig, pSig + cbSig, argCount)) &&
-                        argCount > 0)
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
+                // The browsable attribute is checked after the cheaper filters above, so filtered members skip its
+                // lookup.
+                const DebuggerBrowsableState browsableState =
+                    showInRaw ? DebuggerBrowsableState::Collapsed
+                              : GetDebuggerBrowsableAttributeState(trMDImport, fieldDef);
+                if (browsableState == DebuggerBrowsableState::Never)
+                {
+                    return S_OK; // Return success to continue walking.
+                }
 
-                    // The browsable attribute is checked after the cheaper filters above, so filtered members skip its lookup.
-                    const DebuggerBrowsableState browsableState = showInRaw ? DebuggerBrowsableState::Collapsed :
-                                                                              GetDebuggerBrowsableAttributeState(trMDImport, propertyDef);
-                    if (browsableState == DebuggerBrowsableState::Never)
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
+                AssignUtf8Name(mdName, name);
 
-                    const auto getValue = [&](ICorDebugValue **ppResultValue, std::string *) -> HRESULT
+                const auto getValue = [&](ICorDebugValue **ppResultValue, std::string *pFallbackTypeName) -> HRESULT
+                {
+                    if ((fieldAttr & fdLiteral) != 0)
+                    {
+                        SigConstant sigConstant;
+                        IfFailRet(ParseLiteralFieldSig(trMDImport, pSig, pSig + cbSig, sigConstant));
+
+                        std::string realDisplayTypeName;
+                        IfFailRet(EvalExec::CreateLiteralFieldValue(pThread, sigConstant, pRawValue, rawValueLength,
+                                                                    ppResultValue, realDisplayTypeName));
+
+                        if (pFallbackTypeName != nullptr)
+                        {
+                            *pFallbackTypeName = std::move(realDisplayTypeName);
+                        }
+                    }
+                    else if ((fieldAttr & fdStatic) != 0)
                     {
                         if (pThread == nullptr)
                         {
                             return E_FAIL;
                         }
 
-                        ToRelease<ICorDebugFunction> trFunc;
-                        IfFailRet(trModule->GetFunctionFromToken(mdGetter, &trFunc));
+                        ToRelease<ICorDebugFrame> trFrame;
+                        IfFailRet(GetFrameAt(pThread, frameLevel, &trFrame));
+                        if (trFrame == nullptr)
+                        {
+                            return E_FAIL;
+                        }
 
-                        return EvalExec::CallFunction(pThread, trFunc, trType.GetPtr(), nullptr,
-                                                      isStatic ? nullptr : &pFrontValue, isStatic ? 0 : 1,
-                                                      specifier, ppResultValue);
-                    };
+                        if (!staticFieldsInitializationChecked)
+                        {
+                            staticFieldsInitializationChecked = true;
+                            staticFieldsInitializationStatus = InitializeStaticFields(pThread, trType, specifier);
+                        }
+                        IfFailRet(staticFieldsInitializationStatus);
 
-                    if (browsableState == DebuggerBrowsableState::RootHidden)
-                    {
                         ToRelease<ICorDebugValue> trResultValue;
-                        if (SUCCEEDED(getValue(&trResultValue, nullptr)))
+                        hr = trType->GetStaticFieldValue(fieldDef, trFrame, &trResultValue);
+                        if (hr == CORDBG_E_STATIC_VAR_NOT_AVAILABLE)
                         {
-                            queueRootHiddenMemberValue(trResultValue);
+                            SigElementType sigElementType;
+                            IfFailRet(ParseFieldSig(trMDImport, pSig, pSig + cbSig, sigElementType));
+                            std::string realDisplayTypeName;
+                            IfFailRet(EvalExec::CreateStaticFieldDefaultValue(pThread, sigElementType, ppResultValue,
+                                                                              realDisplayTypeName));
+                            if (pFallbackTypeName != nullptr)
+                            {
+                                *pFallbackTypeName = std::move(realDisplayTypeName);
+                            }
+                            return S_OK;
                         }
-                        if (!walkContainer)
-                        {
-                            return S_OK; // Return success to continue walking.
-                        }
-                    }
+                        IfFailRet(hr);
 
-                    AssignUtf8Name(mdName, propertyName);
-
-                    HasDebuggerAttribute(trMDImport, propertyDef, DebuggerAttribute::Display, textWithEval);
-
-                    if (provideSetterData)
-                    {
-                        ToRelease<ICorDebugFunction> trFuncSetter;
-                        if (FAILED(trModule->GetFunctionFromToken(mdSetter, &trFuncSetter)))
-                        {
-                            trFuncSetter.Free();
-                        }
-                        SetterData setterData(isStatic ? nullptr : pFrontValue, trType, trFuncSetter);
-                        IfFailRet(cb(trType, isStatic, propertyName, getValue, &setterData, &textWithEval));
-                        if (hr == S_CAN_EXIT)
-                        {
-                            return S_CAN_EXIT; // Fast exit from the loop.
-                        }
+                        IfFailRet(RecreateAsPrimitiveValue(pThread, trResultValue, ppResultValue));
                     }
                     else
                     {
-                        IfFailRet(cb(trType, isStatic, propertyName, getValue, nullptr, &textWithEval));
-                        if (hr == S_CAN_EXIT)
-                        {
-                            return S_CAN_EXIT; // Fast exit from the loop.
-                        }
+                        // Re-acquire trValue from pFrontValue, since it could be neutered by an eval call in `cb` on a
+                        // previous iteration.
+                        trValue.Free();
+                        IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(pFrontValue, &trValue, &isNull));
+                        ToRelease<ICorDebugObjectValue> trObjValue;
+                        IfFailRet(
+                            trValue->QueryInterface(IID_ICorDebugObjectValue, reinterpret_cast<void **>(&trObjValue)));
+                        IfFailRet(trObjValue->GetFieldValue(trClass, fieldDef, ppResultValue));
                     }
 
+                    return S_OK;
+                };
+
+                if (browsableState == DebuggerBrowsableState::RootHidden)
+                {
+                    ToRelease<ICorDebugValue> trResultValue;
+                    if (SUCCEEDED(getValue(&trResultValue, nullptr)))
+                    {
+                        queueRootHiddenMemberValue(trResultValue);
+                    }
+                    if (!walkContainer)
+                    {
+                        return S_OK; // Return success to continue walking.
+                    }
+                }
+
+                HasDebuggerAttribute(trMDImport, fieldDef, DebuggerAttribute::Display, textWithEval);
+
+                IfFailRet(cb(trType, isStatic, name, getValue, nullptr, &textWithEval));
+                if (hr == S_CAN_EXIT)
+                {
+                    return S_CAN_EXIT; // Fast exit from the loop.
+                }
+
+                return S_OK; // Return success to continue walking.
+            }));
+            if (hr == S_CAN_EXIT)
+            {
+                return S_CAN_EXIT;
+            }
+
+            IfFailRet(MetadataEnumerations::ForEachProperty(trMDImport, currentTypeDef,
+                                                            [&](mdProperty propertyDef) -> HRESULT
+            {
+                mdMethodDef mdGetter = mdMethodDefNil;
+                mdMethodDef mdSetter = mdMethodDefNil;
+                const auto readPropertyName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+                {
+                    return trMDImport->GetPropertyProps(propertyDef, nullptr, buf, size, pNeeded, nullptr, nullptr,
+                                                        nullptr, nullptr, nullptr, nullptr, &mdSetter, &mdGetter,
+                                                        nullptr, 0, nullptr);
+                };
+                if (FAILED(MetadataName::ReadWString(readPropertyName, mdName)))
+                {
                     return S_OK; // Return success to continue walking.
-                }));
+                }
+
+                DWORD getterAttr = 0;
+                PCCOR_SIGNATURE pSig = nullptr;
+                ULONG cbSig = 0;
+                if (FAILED(trMDImport->GetMethodProps(mdGetter, nullptr, nullptr, 0, nullptr, &getterAttr, &pSig,
+                                                      &cbSig, nullptr, nullptr)))
+                {
+                    return S_OK; // Return success to continue walking.
+                }
+
+                if (isTypeProxyValue && !showHidden && (getterAttr & mdMemberAccessMask) != mdPublic)
+                {
+                    return S_OK; // Return success to continue walking.
+                }
+
+                const bool isStatic = (getterAttr & mdStatic) != 0;
+                if (isNull == TRUE && !isStatic)
+                {
+                    return S_OK; // Return success to continue walking.
+                }
+
+                // A bit hacky, but a fast way to detect an indexer:
+                // a property getter that takes arguments is an indexer for sure.
+                // Note, a static parameterized property (not supported in C#, but possible in other .NET
+                // languages) has a getter that takes arguments too, so it is skipped by the same check.
+                uint32_t argCount = 0;
+                if (SUCCEEDED(GetMethodArgCount(pSig, pSig + cbSig, argCount)) && argCount > 0)
+                {
+                    return S_OK; // Return success to continue walking.
+                }
+
+                // The browsable attribute is checked after the cheaper filters above, so filtered members skip its
+                // lookup.
+                const DebuggerBrowsableState browsableState =
+                    showInRaw ? DebuggerBrowsableState::Collapsed
+                              : GetDebuggerBrowsableAttributeState(trMDImport, propertyDef);
+                if (browsableState == DebuggerBrowsableState::Never)
+                {
+                    return S_OK; // Return success to continue walking.
+                }
+
+                const auto getValue = [&](ICorDebugValue **ppResultValue, std::string *) -> HRESULT
+                {
+                    if (pThread == nullptr)
+                    {
+                        return E_FAIL;
+                    }
+
+                    ToRelease<ICorDebugFunction> trFunc;
+                    IfFailRet(trModule->GetFunctionFromToken(mdGetter, &trFunc));
+
+                    return EvalExec::CallFunction(pThread, trFunc, trType.GetPtr(), nullptr,
+                                                  isStatic ? nullptr : &pFrontValue, isStatic ? 0 : 1, specifier,
+                                                  ppResultValue);
+                };
+
+                if (browsableState == DebuggerBrowsableState::RootHidden)
+                {
+                    ToRelease<ICorDebugValue> trResultValue;
+                    if (SUCCEEDED(getValue(&trResultValue, nullptr)))
+                    {
+                        queueRootHiddenMemberValue(trResultValue);
+                    }
+                    if (!walkContainer)
+                    {
+                        return S_OK; // Return success to continue walking.
+                    }
+                }
+
+                AssignUtf8Name(mdName, propertyName);
+
+                HasDebuggerAttribute(trMDImport, propertyDef, DebuggerAttribute::Display, textWithEval);
+
+                if (provideSetterData)
+                {
+                    ToRelease<ICorDebugFunction> trFuncSetter;
+                    if (FAILED(trModule->GetFunctionFromToken(mdSetter, &trFuncSetter)))
+                    {
+                        trFuncSetter.Free();
+                    }
+                    SetterData setterData(isStatic ? nullptr : pFrontValue, trType, trFuncSetter);
+                    IfFailRet(cb(trType, isStatic, propertyName, getValue, &setterData, &textWithEval));
+                    if (hr == S_CAN_EXIT)
+                    {
+                        return S_CAN_EXIT; // Fast exit from the loop.
+                    }
+                }
+                else
+                {
+                    IfFailRet(cb(trType, isStatic, propertyName, getValue, nullptr, &textWithEval));
+                    if (hr == S_CAN_EXIT)
+                    {
+                        return S_CAN_EXIT; // Fast exit from the loop.
+                    }
+                }
+
+                return S_OK; // Return success to continue walking.
+            }));
             if (hr == S_CAN_EXIT)
             {
                 return S_CAN_EXIT;
@@ -1126,13 +1139,13 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
 
             std::string metadataBaseTypeName;
             ToRelease<ICorDebugType> trBaseType;
-            if (SUCCEEDED(trType->GetBase(&trBaseType)) && trBaseType != nullptr &&
+            if (SUCCEEDED(trType->GetBase(&trBaseType)) &&
+                trBaseType != nullptr &&
                 SUCCEEDED(MetadataHelpers::GetFQMDTypeNameByICorType(trBaseType, metadataBaseTypeName)))
             {
                 trType.Free();
 
-                if (metadataBaseTypeName != "System.Object" &&
-                    metadataBaseTypeName != "System.ValueType")
+                if (metadataBaseTypeName != "System.Object" && metadataBaseTypeName != "System.ValueType")
                 {
                     // Add fields of the base class.
                     trType = trBaseType.Detach();
@@ -1210,7 +1223,8 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
         BOOL isNull = FALSE;
         ToRelease<ICorDebugValue> trDerefValue;
         if (FAILED(EvalValueHelpers::DereferenceAndUnboxValue(pValue, &trDerefValue, &isNull)) ||
-            trDerefValue == nullptr || isNull == TRUE)
+            trDerefValue == nullptr ||
+            isNull == TRUE)
         {
             return; // Nothing to unwrap.
         }
@@ -1218,7 +1232,8 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
         ToRelease<ICorDebugValue2> trValue2;
         ToRelease<ICorDebugType> trValueType;
         if (FAILED(trDerefValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2))) ||
-            FAILED(trValue2->GetExactType(&trValueType)) || trValueType == nullptr)
+            FAILED(trValue2->GetExactType(&trValueType)) ||
+            trValueType == nullptr)
         {
             return; // Nothing to unwrap.
         }
@@ -1258,241 +1273,245 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
             bool staticFieldsInitializationChecked = false;
             HRESULT staticFieldsInitializationStatus = S_OK;
 
-            IfFailRet(MetadataEnumerations::ForEachField(trMDImport, currentTypeDef,
-                [&](mdFieldDef fieldDef) -> HRESULT
-                {
-                    DWORD fieldAttr = 0;
-                    PCCOR_SIGNATURE pSig = nullptr;
-                    ULONG cbSig = 0;
-                    UVCP_CONSTANT pRawValue = nullptr;
-                    ULONG rawValueLength = 0;
-                    // The name, signature and raw value are read in one metadata call. Typical names
-                    // are read into a stack buffer without a heap allocation.
-                    const auto readFieldName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
-                    {
-                        return trMDImport->GetFieldProps(fieldDef, nullptr, buf, size, pNeeded, &fieldAttr,
-                                                         &pSig, &cbSig, nullptr, &pRawValue, &rawValueLength);
-                    };
-                    if (FAILED(MetadataName::ReadWString(readFieldName, mdName)))
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
-
-                    if ((fieldAttr & fdStatic) == 0)
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
-
-                    // Prevent access to internal compiler-added fields (without a visible name).
-                    // They should be accessed by debugger routines only and hidden from the user/IDE.
-                    // More about compiler-generated names in the Roslyn sources:
-                    // https://github.com/dotnet/roslyn/blob/315c2e149ba7889b0937d872274c33fcbfe9af5f/src/Compilers/CSharp/Portable/Symbols/Synthesized/GeneratedNames.cs
-                    // Note, uncontrolled access to an internal compiler-added field or its properties may break debugger work.
-                    if (!showHidden && MetadataHelpers::IsSynthesizedLocalName(mdName))
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
-
-                    // The browsable attribute is checked after the cheaper filters above, so filtered members skip its lookup.
-                    const DebuggerBrowsableState browsableState = showInRaw ? DebuggerBrowsableState::Collapsed :
-                                                                              GetDebuggerBrowsableAttributeState(trMDImport, fieldDef);
-                    if (browsableState == DebuggerBrowsableState::Never)
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
-
-                    AssignUtf8Name(mdName, name);
-
-                    const auto getValue = [&](ICorDebugValue **ppResultValue, std::string *pFallbackTypeName) -> HRESULT
-                    {
-                        if ((fieldAttr & fdLiteral) != 0)
-                        {
-                            SigConstant sigConstant;
-                            IfFailRet(ParseLiteralFieldSig(trMDImport, pSig, pSig + cbSig, sigConstant));
-
-                            std::string realDisplayTypeName;
-                            IfFailRet(EvalExec::CreateLiteralFieldValue(pThread, sigConstant, pRawValue,
-                                                                        rawValueLength, ppResultValue, realDisplayTypeName));
-
-                            if (pFallbackTypeName != nullptr)
-                            {
-                                *pFallbackTypeName = std::move(realDisplayTypeName);
-                            }
-                        }
-                        else
-                        {
-                            if (pThread == nullptr)
-                            {
-                                return E_FAIL;
-                            }
-
-                            ToRelease<ICorDebugFrame> trFrame;
-                            IfFailRet(GetFrameAt(pThread, frameLevel, &trFrame));
-                            if (trFrame == nullptr)
-                            {
-                                return E_FAIL;
-                            }
-
-                            if (!staticFieldsInitializationChecked)
-                            {
-                                staticFieldsInitializationChecked = true;
-                                staticFieldsInitializationStatus = InitializeStaticFields(pThread, trType, specifier);
-                            }
-                            IfFailRet(staticFieldsInitializationStatus);
-
-                            ToRelease<ICorDebugValue> trResultValue;
-                            hr = trType->GetStaticFieldValue(fieldDef, trFrame, &trResultValue);
-                            if (hr == CORDBG_E_STATIC_VAR_NOT_AVAILABLE)
-                            {
-                                SigElementType sigElementType;
-                                IfFailRet(ParseFieldSig(trMDImport, pSig, pSig + cbSig, sigElementType));
-                                std::string realDisplayTypeName;
-                                IfFailRet(EvalExec::CreateStaticFieldDefaultValue(pThread, sigElementType, ppResultValue, realDisplayTypeName));
-                                if (pFallbackTypeName != nullptr)
-                                {
-                                    *pFallbackTypeName = std::move(realDisplayTypeName);
-                                }
-                                return S_OK;
-                            }
-                            IfFailRet(hr);
-
-                            IfFailRet(RecreateAsPrimitiveValue(pThread, trResultValue, ppResultValue));
-                        }
-
-                        return S_OK;
-                    };
-
-                    if (browsableState == DebuggerBrowsableState::RootHidden)
-                    {
-                        ToRelease<ICorDebugValue> trResultValue;
-                        if (SUCCEEDED(getValue(&trResultValue, nullptr)))
-                        {
-                            queueRootHiddenMemberType(trResultValue);
-                        }
-                        if (!walkContainer)
-                        {
-                            return S_OK; // Return success to continue walking.
-                        }
-                    }
-
-                    HasDebuggerAttribute(trMDImport, fieldDef, DebuggerAttribute::Display, textWithEval);
-
-                    IfFailRet(cb(trType, name, getValue, nullptr, &textWithEval));
-                    if (hr == S_CAN_EXIT)
-                    {
-                        return S_CAN_EXIT; // Fast exit from the loop.
-                    }
-
-                    return S_OK; // Return success to continue walking.
-                }));
-            if (hr == S_CAN_EXIT)
+            IfFailRet(MetadataEnumerations::ForEachField(trMDImport, currentTypeDef, [&](mdFieldDef fieldDef) -> HRESULT
             {
-                return S_CAN_EXIT;
-            }
-
-            IfFailRet(MetadataEnumerations::ForEachProperty(trMDImport, currentTypeDef,
-                [&](mdProperty propertyDef) -> HRESULT
+                DWORD fieldAttr = 0;
+                PCCOR_SIGNATURE pSig = nullptr;
+                ULONG cbSig = 0;
+                UVCP_CONSTANT pRawValue = nullptr;
+                ULONG rawValueLength = 0;
+                // The name, signature and raw value are read in one metadata call. Typical names
+                // are read into a stack buffer without a heap allocation.
+                const auto readFieldName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
                 {
-                    mdMethodDef mdGetter = mdMethodDefNil;
-                    mdMethodDef mdSetter = mdMethodDefNil;
-                    const auto readPropertyName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
-                    {
-                        return trMDImport->GetPropertyProps(propertyDef, nullptr, buf, size, pNeeded, nullptr,
-                                                            nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                            &mdSetter, &mdGetter, nullptr, 0, nullptr);
-                    };
-                    if (FAILED(MetadataName::ReadWString(readPropertyName, mdName)))
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
+                    return trMDImport->GetFieldProps(fieldDef, nullptr, buf, size, pNeeded, &fieldAttr, &pSig, &cbSig,
+                                                     nullptr, &pRawValue, &rawValueLength);
+                };
+                if (FAILED(MetadataName::ReadWString(readFieldName, mdName)))
+                {
+                    return S_OK; // Return success to continue walking.
+                }
 
-                    DWORD getterAttr = 0;
-                    PCCOR_SIGNATURE pSig = nullptr;
-                    ULONG cbSig = 0;
-                    if (FAILED(trMDImport->GetMethodProps(mdGetter, nullptr, nullptr, 0, nullptr, &getterAttr,
-                                                          &pSig, &cbSig, nullptr, nullptr)))
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
+                if ((fieldAttr & fdStatic) == 0)
+                {
+                    return S_OK; // Return success to continue walking.
+                }
 
-                    if ((getterAttr & mdStatic) == 0)
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
+                // Prevent access to internal compiler-added fields (without a visible name).
+                // They should be accessed by debugger routines only and hidden from the user/IDE.
+                // More about compiler-generated names in the Roslyn sources:
+                // https://github.com/dotnet/roslyn/blob/315c2e149ba7889b0937d872274c33fcbfe9af5f/src/Compilers/CSharp/Portable/Symbols/Synthesized/GeneratedNames.cs
+                // Note, uncontrolled access to an internal compiler-added field or its properties may break debugger
+                // work.
+                if (!showHidden && MetadataHelpers::IsSynthesizedLocalName(mdName))
+                {
+                    return S_OK; // Return success to continue walking.
+                }
 
-                    // A bit hacky, but a fast way to skip a static parameterized property:
-                    // a static property getter that takes arguments cannot be evaluated without them.
-                    uint32_t argCount = 0;
-                    if (SUCCEEDED(GetMethodArgCount(pSig, pSig + cbSig, argCount)) &&
-                        argCount > 0)
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
+                // The browsable attribute is checked after the cheaper filters above, so filtered members skip its
+                // lookup.
+                const DebuggerBrowsableState browsableState =
+                    showInRaw ? DebuggerBrowsableState::Collapsed
+                              : GetDebuggerBrowsableAttributeState(trMDImport, fieldDef);
+                if (browsableState == DebuggerBrowsableState::Never)
+                {
+                    return S_OK; // Return success to continue walking.
+                }
 
-                    // The browsable attribute is checked after the cheaper filters above, so filtered members skip its lookup.
-                    const DebuggerBrowsableState browsableState = showInRaw ? DebuggerBrowsableState::Collapsed :
-                                                                              GetDebuggerBrowsableAttributeState(trMDImport, propertyDef);
-                    if (browsableState == DebuggerBrowsableState::Never)
-                    {
-                        return S_OK; // Return success to continue walking.
-                    }
+                AssignUtf8Name(mdName, name);
 
-                    const auto getValue = [&](ICorDebugValue **ppResultValue, std::string *) -> HRESULT
+                const auto getValue = [&](ICorDebugValue **ppResultValue, std::string *pFallbackTypeName) -> HRESULT
+                {
+                    if ((fieldAttr & fdLiteral) != 0)
+                    {
+                        SigConstant sigConstant;
+                        IfFailRet(ParseLiteralFieldSig(trMDImport, pSig, pSig + cbSig, sigConstant));
+
+                        std::string realDisplayTypeName;
+                        IfFailRet(EvalExec::CreateLiteralFieldValue(pThread, sigConstant, pRawValue, rawValueLength,
+                                                                    ppResultValue, realDisplayTypeName));
+
+                        if (pFallbackTypeName != nullptr)
+                        {
+                            *pFallbackTypeName = std::move(realDisplayTypeName);
+                        }
+                    }
+                    else
                     {
                         if (pThread == nullptr)
                         {
                             return E_FAIL;
                         }
 
-                        ToRelease<ICorDebugFunction> trFunc;
-                        IfFailRet(trModule->GetFunctionFromToken(mdGetter, &trFunc));
+                        ToRelease<ICorDebugFrame> trFrame;
+                        IfFailRet(GetFrameAt(pThread, frameLevel, &trFrame));
+                        if (trFrame == nullptr)
+                        {
+                            return E_FAIL;
+                        }
 
-                        return EvalExec::CallFunction(pThread, trFunc, trType.GetPtr(), nullptr,
-                                                      nullptr, 0, specifier, ppResultValue);
-                    };
+                        if (!staticFieldsInitializationChecked)
+                        {
+                            staticFieldsInitializationChecked = true;
+                            staticFieldsInitializationStatus = InitializeStaticFields(pThread, trType, specifier);
+                        }
+                        IfFailRet(staticFieldsInitializationStatus);
 
-                    if (browsableState == DebuggerBrowsableState::RootHidden)
-                    {
                         ToRelease<ICorDebugValue> trResultValue;
-                        if (SUCCEEDED(getValue(&trResultValue, nullptr)))
+                        hr = trType->GetStaticFieldValue(fieldDef, trFrame, &trResultValue);
+                        if (hr == CORDBG_E_STATIC_VAR_NOT_AVAILABLE)
                         {
-                            queueRootHiddenMemberType(trResultValue);
+                            SigElementType sigElementType;
+                            IfFailRet(ParseFieldSig(trMDImport, pSig, pSig + cbSig, sigElementType));
+                            std::string realDisplayTypeName;
+                            IfFailRet(EvalExec::CreateStaticFieldDefaultValue(pThread, sigElementType, ppResultValue,
+                                                                              realDisplayTypeName));
+                            if (pFallbackTypeName != nullptr)
+                            {
+                                *pFallbackTypeName = std::move(realDisplayTypeName);
+                            }
+                            return S_OK;
                         }
-                        if (!walkContainer)
-                        {
-                            return S_OK; // Return success to continue walking.
-                        }
+                        IfFailRet(hr);
+
+                        IfFailRet(RecreateAsPrimitiveValue(pThread, trResultValue, ppResultValue));
                     }
 
-                    AssignUtf8Name(mdName, propertyName);
+                    return S_OK;
+                };
 
-                    HasDebuggerAttribute(trMDImport, propertyDef, DebuggerAttribute::Display, textWithEval);
-
-                    if (provideSetterData)
+                if (browsableState == DebuggerBrowsableState::RootHidden)
+                {
+                    ToRelease<ICorDebugValue> trResultValue;
+                    if (SUCCEEDED(getValue(&trResultValue, nullptr)))
                     {
-                        ToRelease<ICorDebugFunction> trFuncSetter;
-                        if (FAILED(trModule->GetFunctionFromToken(mdSetter, &trFuncSetter)))
-                        {
-                            trFuncSetter.Free();
-                        }
-                        SetterData setterData(nullptr, trType, trFuncSetter);
-                        IfFailRet(cb(trType, propertyName, getValue, &setterData, &textWithEval));
-                        if (hr == S_CAN_EXIT)
-                        {
-                            return S_CAN_EXIT; // Fast exit from the loop.
-                        }
+                        queueRootHiddenMemberType(trResultValue);
                     }
-                    else
+                    if (!walkContainer)
                     {
-                        IfFailRet(cb(trType, propertyName, getValue, nullptr, &textWithEval));
-                        if (hr == S_CAN_EXIT)
-                        {
-                            return S_CAN_EXIT; // Fast exit from the loop.
-                        }
+                        return S_OK; // Return success to continue walking.
                     }
+                }
 
+                HasDebuggerAttribute(trMDImport, fieldDef, DebuggerAttribute::Display, textWithEval);
+
+                IfFailRet(cb(trType, name, getValue, nullptr, &textWithEval));
+                if (hr == S_CAN_EXIT)
+                {
+                    return S_CAN_EXIT; // Fast exit from the loop.
+                }
+
+                return S_OK; // Return success to continue walking.
+            }));
+            if (hr == S_CAN_EXIT)
+            {
+                return S_CAN_EXIT;
+            }
+
+            IfFailRet(MetadataEnumerations::ForEachProperty(trMDImport, currentTypeDef,
+                                                            [&](mdProperty propertyDef) -> HRESULT
+            {
+                mdMethodDef mdGetter = mdMethodDefNil;
+                mdMethodDef mdSetter = mdMethodDefNil;
+                const auto readPropertyName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+                {
+                    return trMDImport->GetPropertyProps(propertyDef, nullptr, buf, size, pNeeded, nullptr, nullptr,
+                                                        nullptr, nullptr, nullptr, nullptr, &mdSetter, &mdGetter,
+                                                        nullptr, 0, nullptr);
+                };
+                if (FAILED(MetadataName::ReadWString(readPropertyName, mdName)))
+                {
                     return S_OK; // Return success to continue walking.
-                }));
+                }
+
+                DWORD getterAttr = 0;
+                PCCOR_SIGNATURE pSig = nullptr;
+                ULONG cbSig = 0;
+                if (FAILED(trMDImport->GetMethodProps(mdGetter, nullptr, nullptr, 0, nullptr, &getterAttr, &pSig,
+                                                      &cbSig, nullptr, nullptr)))
+                {
+                    return S_OK; // Return success to continue walking.
+                }
+
+                if ((getterAttr & mdStatic) == 0)
+                {
+                    return S_OK; // Return success to continue walking.
+                }
+
+                // A bit hacky, but a fast way to skip a static parameterized property:
+                // a static property getter that takes arguments cannot be evaluated without them.
+                uint32_t argCount = 0;
+                if (SUCCEEDED(GetMethodArgCount(pSig, pSig + cbSig, argCount)) && argCount > 0)
+                {
+                    return S_OK; // Return success to continue walking.
+                }
+
+                // The browsable attribute is checked after the cheaper filters above, so filtered members skip its
+                // lookup.
+                const DebuggerBrowsableState browsableState =
+                    showInRaw ? DebuggerBrowsableState::Collapsed
+                              : GetDebuggerBrowsableAttributeState(trMDImport, propertyDef);
+                if (browsableState == DebuggerBrowsableState::Never)
+                {
+                    return S_OK; // Return success to continue walking.
+                }
+
+                const auto getValue = [&](ICorDebugValue **ppResultValue, std::string *) -> HRESULT
+                {
+                    if (pThread == nullptr)
+                    {
+                        return E_FAIL;
+                    }
+
+                    ToRelease<ICorDebugFunction> trFunc;
+                    IfFailRet(trModule->GetFunctionFromToken(mdGetter, &trFunc));
+
+                    return EvalExec::CallFunction(pThread, trFunc, trType.GetPtr(), nullptr, nullptr, 0, specifier,
+                                                  ppResultValue);
+                };
+
+                if (browsableState == DebuggerBrowsableState::RootHidden)
+                {
+                    ToRelease<ICorDebugValue> trResultValue;
+                    if (SUCCEEDED(getValue(&trResultValue, nullptr)))
+                    {
+                        queueRootHiddenMemberType(trResultValue);
+                    }
+                    if (!walkContainer)
+                    {
+                        return S_OK; // Return success to continue walking.
+                    }
+                }
+
+                AssignUtf8Name(mdName, propertyName);
+
+                HasDebuggerAttribute(trMDImport, propertyDef, DebuggerAttribute::Display, textWithEval);
+
+                if (provideSetterData)
+                {
+                    ToRelease<ICorDebugFunction> trFuncSetter;
+                    if (FAILED(trModule->GetFunctionFromToken(mdSetter, &trFuncSetter)))
+                    {
+                        trFuncSetter.Free();
+                    }
+                    SetterData setterData(nullptr, trType, trFuncSetter);
+                    IfFailRet(cb(trType, propertyName, getValue, &setterData, &textWithEval));
+                    if (hr == S_CAN_EXIT)
+                    {
+                        return S_CAN_EXIT; // Fast exit from the loop.
+                    }
+                }
+                else
+                {
+                    IfFailRet(cb(trType, propertyName, getValue, nullptr, &textWithEval));
+                    if (hr == S_CAN_EXIT)
+                    {
+                        return S_CAN_EXIT; // Fast exit from the loop.
+                    }
+                }
+
+                return S_OK; // Return success to continue walking.
+            }));
             if (hr == S_CAN_EXIT)
             {
                 return S_CAN_EXIT;
@@ -1500,13 +1519,13 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
 
             std::string metadataBaseTypeName;
             ToRelease<ICorDebugType> trBaseType;
-            if (SUCCEEDED(trType->GetBase(&trBaseType)) && trBaseType != nullptr &&
+            if (SUCCEEDED(trType->GetBase(&trBaseType)) &&
+                trBaseType != nullptr &&
                 SUCCEEDED(MetadataHelpers::GetFQMDTypeNameByICorType(trBaseType, metadataBaseTypeName)))
             {
                 trType.Free();
 
-                if (metadataBaseTypeName != "System.Object" &&
-                    metadataBaseTypeName != "System.ValueType")
+                if (metadataBaseTypeName != "System.Object" && metadataBaseTypeName != "System.ValueType")
                 {
                     // Add fields of the base class.
                     trType = trBaseType.Detach();

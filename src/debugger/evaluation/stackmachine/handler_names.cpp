@@ -13,7 +13,8 @@
 namespace dncdbg::EvalStackMachine
 {
 
-HRESULT IdentifierName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &/*output*/, const EvalData &/*ed*/)
+HRESULT IdentifierName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string & /*output*/,
+                       const EvalData & /*ed*/)
 {
     // The internal names are restored in place, since the copy is needed for the stack entry anyway.
     std::string argString = opcode.str;
@@ -25,7 +26,8 @@ HRESULT IdentifierName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &
     return S_OK;
 }
 
-HRESULT GenericName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
+HRESULT GenericName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
+                    const EvalData &ed)
 {
     HRESULT hr = S_OK;
     const uint32_t argCount = opcode.count;
@@ -77,11 +79,12 @@ HRESULT GenericName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &eva
     return S_OK;
 }
 
-HRESULT MemberBindingExpression(const Parser::Opcode &/*opcode*/, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
+HRESULT MemberBindingExpression(const Parser::Opcode & /*opcode*/, std::list<EvalStackEntry> &evalStack,
+                                std::string &output, const EvalData &ed)
 {
     assert(evalStack.size() > 1);
     assert(evalStack.front().identifiers.size() == 1); // Exactly one unresolved identifier must be here.
-    assert(!evalStack.front().trValue); // The front element should hold only an unresolved identifier.
+    assert(!evalStack.front().trValue);                // The front element should hold only an unresolved identifier.
 
     // The identifier is moved out, since the entry holding it is removed from the stack.
     std::string identifier = std::move(evalStack.front().identifiers.at(0));
@@ -103,7 +106,8 @@ HRESULT MemberBindingExpression(const Parser::Opcode &/*opcode*/, std::list<Eval
     resultEntry.setterData = std::move(setterData);
 
     ToRelease<ICorDebugReferenceValue> trReferenceValue;
-    IfFailRet(resultEntry.trValue->QueryInterface(IID_ICorDebugReferenceValue, reinterpret_cast<void **>(&trReferenceValue)));
+    IfFailRet(
+        resultEntry.trValue->QueryInterface(IID_ICorDebugReferenceValue, reinterpret_cast<void **>(&trReferenceValue)));
     BOOL isNull = FALSE;
     IfFailRet(trReferenceValue->IsNull(&isNull));
 
@@ -120,10 +124,11 @@ HRESULT MemberBindingExpression(const Parser::Opcode &/*opcode*/, std::list<Eval
     return S_OK;
 }
 
-HRESULT SimpleMemberAccessExpression(const Parser::Opcode &/*opcode*/, std::list<EvalStackEntry> &evalStack, std::string &/*output*/, const EvalData &/*ed*/)
+HRESULT SimpleMemberAccessExpression(const Parser::Opcode & /*opcode*/, std::list<EvalStackEntry> &evalStack,
+                                     std::string & /*output*/, const EvalData & /*ed*/)
 {
     assert(evalStack.size() > 1);
-    assert(!evalStack.front().trValue); // The front element should hold only an unresolved identifier.
+    assert(!evalStack.front().trValue);                // The front element should hold only an unresolved identifier.
     assert(evalStack.front().identifiers.size() == 1); // Exactly one unresolved identifier must be here.
 
     // The identifier is moved out, since the entry holding it is removed from the stack.
@@ -140,12 +145,14 @@ HRESULT SimpleMemberAccessExpression(const Parser::Opcode &/*opcode*/, std::list
     return S_OK;
 }
 
-HRESULT QualifiedName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
+HRESULT QualifiedName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
+                      const EvalData &ed)
 {
     return SimpleMemberAccessExpression(opcode, evalStack, output, ed);
 }
 
-HRESULT ThisExpression(const Parser::Opcode &/*opcode*/, std::list<EvalStackEntry> &evalStack, std::string &/*output*/, const EvalData &/*ed*/)
+HRESULT ThisExpression(const Parser::Opcode & /*opcode*/, std::list<EvalStackEntry> &evalStack,
+                       std::string & /*output*/, const EvalData & /*ed*/)
 {
     EvalStackEntry &entry = evalStack.emplace_front();
     entry.identifiers.emplace_back("this");

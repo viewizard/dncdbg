@@ -34,8 +34,9 @@ PDB::SequencePoint &GetStepStartSP()
     return stepStartSP;
 }
 
-// Previous step-in was made in a method that must not be stepped. We need to store this information in order to step in again as soon as we leave this method.
-// Usually this is code related to step filtering, but in some cases we could also filter compiler-generated code and code covered by the StepThrough attribute.
+// Previous step-in was made in a method that must not be stepped. We need to store this information in order to step in
+// again as soon as we leave this method. Usually this is code related to step filtering, but in some cases we could
+// also filter compiler-generated code and code covered by the StepThrough attribute.
 bool &GetFilteredPrevStep()
 {
     static bool filteredPrevStep{false};
@@ -98,8 +99,9 @@ HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType)
 HRESULT ManagedCallbackBreakpoint(ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThread)
 {
     HRESULT hr = S_OK;
-    // Check async stepping-related breakpoints first: the user can't set up breakpoints at await block yield or resume offsets manually,
-    // so async stepping-related breakpoints are not part of any user breakpoint-related data (which will be checked in a separate thread, see code below).
+    // Check async stepping-related breakpoints first: the user can't set up breakpoints at await block yield or resume
+    // offsets manually, so async stepping-related breakpoints are not part of any user breakpoint-related data (which
+    // will be checked in a separate thread, see code below).
     IfFailRet(AsyncStepper::ManagedCallbackBreakpoint(pThread));
     if (hr == S_IGNORE)
     {
@@ -112,8 +114,8 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugAppDomain *pAppDomain, ICorDebugThrea
 HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason reason)
 {
     // From ECMA-335. Stored as non-owning views, so lookups do not allocate on the stepping hot path.
-    static constexpr std::array operatorMethodNames
-    {
+    static constexpr std::array operatorMethodNames{
+        // clang-format off
         // Cast operators
         WSTRING_VIEW{W("op_Implicit")},
         WSTRING_VIEW{W("op_Explicit")},
@@ -164,6 +166,7 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
         WSTRING_VIEW{W("op_BitwiseOrAssignment")},          // |=
         WSTRING_VIEW{W("op_Comma")},                        // ,
         WSTRING_VIEW{W("op_DivisionAssignment")}            // /=
+        // clang-format on
     };
 
     // All operator method names start with this prefix, so a single comparison rejects any other method name
@@ -197,9 +200,10 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
     const bool checkStepFiltering = Config::GetStepFiltering() && reason == CorDebugStepReason::STEP_CALL;
     const bool justMyCode = Config::GetJustMyCode();
 
-    // Metadata is needed only for the step filtering and attribute checks, so the metadata interface and the method name
-    // are not queried for any other step completion.
-    static constexpr ULONG nameBufferSize = 32; // Includes the null terminator, fits the longest operator name (op_UnsignedRightShiftAssignment).
+    // Metadata is needed only for the step filtering and attribute checks, so the metadata interface and the method
+    // name are not queried for any other step completion.
+    // Includes the null terminator, fits the longest operator name (op_UnsignedRightShiftAssignment).
+    static constexpr ULONG nameBufferSize = 32;
     std::array<WCHAR, nameBufferSize> szMethodName{};
     ULONG methodNameLength = 0; // Excludes the null terminator, 0 if the name doesn't fit the buffer.
     mdTypeDef typeDef = mdTypeDefNil;
@@ -237,27 +241,28 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
         }
 
         bool propertyMatched = false;
-        MetadataEnumerations::ForEachProperty(trMDImport, typeDef,
-            [&](mdProperty propertyDef) -> HRESULT
+        MetadataEnumerations::ForEachProperty(trMDImport, typeDef, [&](mdProperty propertyDef) -> HRESULT
+        {
+            mdMethodDef mdSetter = mdMethodDefNil;
+            mdMethodDef mdGetter = mdMethodDefNil;
+            if (FAILED(trMDImport->GetPropertyProps(propertyDef, nullptr, nullptr, 0, nullptr, nullptr, nullptr,
+                                                    nullptr, nullptr, nullptr, nullptr, &mdSetter, &mdGetter, nullptr,
+                                                    0, nullptr)) ||
+                (mdSetter != methodDef && mdGetter != methodDef))
             {
-                mdMethodDef mdSetter = mdMethodDefNil;
-                mdMethodDef mdGetter = mdMethodDefNil;
-                if (FAILED(trMDImport->GetPropertyProps(propertyDef, nullptr, nullptr, 0, nullptr, nullptr, nullptr, nullptr,
-                                                        nullptr, nullptr, nullptr, &mdSetter, &mdGetter, nullptr, 0, nullptr)) ||
-                    (mdSetter != methodDef && mdGetter != methodDef))
-                {
-                    return S_OK; // Return success to continue walking.
-                }
+                return S_OK; // Return success to continue walking.
+            }
 
-                propertyMatched = true;
-                return S_CAN_EXIT; // Fast exit from the loop.
-            });
+            propertyMatched = true;
+            return S_CAN_EXIT; // Fast exit from the loop.
+        });
 
         return propertyMatched;
     };
 
     // https://docs.microsoft.com/en-us/visualstudio/debugger/navigating-through-code-with-the-debugger?view=vs-2019#BKMK_Step_into_properties_and_operators_in_managed_code
-    // The debugger steps over properties and operators in managed code by default. In most cases, this provides a better debugging experience.
+    // The debugger steps over properties and operators in managed code by default. In most cases, this provides a
+    // better debugging experience.
     if (checkStepFiltering && methodShouldBeFiltered())
     {
         IfFailRet(SimpleStepper::SetupStep(pThread, StepType::StepOut));
@@ -274,13 +279,13 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
     uint32_t ipOffset = 0;
     IfFailRet(trILFrame->GetIP(&ipOffset, &mappingResult));
     trILFrame.Free();
-    if (mappingResult == MAPPING_UNMAPPED_ADDRESS ||
-        mappingResult == MAPPING_NO_INFO)
+    if (mappingResult == MAPPING_UNMAPPED_ADDRESS || mappingResult == MAPPING_NO_INFO)
     {
         return E_FAIL;
     }
 
-    // Same behavior as MS vsdbg and MSVS C# debugger have - step only for code with PDB loaded (no matter JMC enabled or not by user).
+    // Same behavior as MS vsdbg and MSVS C# debugger have - step only for code with PDB loaded (no matter JMC enabled
+    // or not by user).
     uint32_t ilNextUserCodeOffset = 0;
     hr = DebugInfo::GetNextUserCodeILOffset(trModule, methodDef, ipOffset, ilNextUserCodeOffset);
     if (SUCCEEDED(hr))
@@ -289,14 +294,16 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
         {
             if (ipOffset != ilNextUserCodeOffset)
             {
-                // Step completed on some compiler-generated (non-user) code inside user code (for example, `finally` block related code)
+                // Step completed on some compiler-generated (non-user) code inside user code (for example, `finally`
+                // block related code)
                 IfFailRet(SimpleStepper::SetupStep(pThread, initialStepType));
                 return S_IGNORE;
             }
             else
             {
-                // Step completed on the same location in source as it was started; this happens when some user code block has several
-                // SequencePoints for the same line (for example, `using` related code could mix user/compiler-generated code for the same line).
+                // Step completed on the same location in source as it was started; this happens when some user code
+                // block has several SequencePoints for the same line (for example, `using` related code could mix
+                // user/compiler-generated code for the same line).
                 CORDB_ADDRESS modAddress = 0;
                 IfFailRet(trModule->GetBaseAddress(&modAddress));
                 PDB::SequencePoint sp;
@@ -313,7 +320,8 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
                 }
             }
         }
-        // Current IL offset is less than the IL offset of the next user code line (for example, step-in into an async method)
+        // Current IL offset is less than the IL offset of the next user code line (for example, step-in into an async
+        // method)
         else if (reason == CorDebugStepReason::STEP_CALL && ipOffset < ilNextUserCodeOffset)
         {
             IfFailRet(SimpleStepper::SetupStep(pThread, StepType::StepOver));

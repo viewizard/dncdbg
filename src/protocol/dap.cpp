@@ -13,17 +13,17 @@
 #include "utils/logger.h"
 #include "utils/print.h"
 #include "utils/remote_server.h"
-#include <json/json.hpp>
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <charconv>
 #include <chrono>
-#include <cstddef>
 #include <condition_variable>
+#include <cstddef>
 #include <deque>
 #include <exception>
 #include <iostream>
+#include <json/json.hpp>
 #include <mutex>
 #include <stdexcept>
 #include <string_view>
@@ -101,9 +101,10 @@ std::deque<CommandQueueEntry> &GetPendingLaunchAttachQueue()
     return pendingLaunchAttachQueue;
 }
 
+// clang-format off
 // Make sure we continue adding new commands to the queue only after the current command execution is finished.
-// Note, restart, launch and attach prevent a deadlock in the _dup() call during std::getline() from stdin in the main thread.
-// Sorted by name (ASCII) for binary-search lookup (see ContainsSortedName()).
+// Note, restart, launch and attach prevent a deadlock in the _dup() call during std::getline() from stdin in the main
+// thread. Sorted by name (ASCII) for binary-search lookup (see ContainsSortedName()).
 constexpr std::array syncCommandExecutionSet{
     std::string_view{"attach"},
     std::string_view{"configurationDone"},
@@ -111,8 +112,7 @@ constexpr std::array syncCommandExecutionSet{
     std::string_view{"disconnect"},
     std::string_view{"launch"},
     std::string_view{"restart"},
-    std::string_view{"terminate"}
-};
+    std::string_view{"terminate"}};
 
 // Commands that trigger the command queue cancellation routine.
 constexpr std::array cancelCommandQueueSet{
@@ -124,8 +124,7 @@ constexpr std::array cancelCommandQueueSet{
     std::string_view{"restart"},
     std::string_view{"stepIn"},
     std::string_view{"stepOut"},
-    std::string_view{"terminate"}
-};
+    std::string_view{"terminate"}};
 
 // Don't cancel commands related to debugger configuration. For example, breakpoint setup could be done at any time
 // (even if process is not attached at all).
@@ -140,14 +139,26 @@ constexpr std::array debuggerSetupCommandSet{
     std::string_view{"setBreakpoints"},
     std::string_view{"setExceptionBreakpoints"},
     std::string_view{"setFunctionBreakpoints"},
-    std::string_view{"terminate"}
-};
+    std::string_view{"terminate"}};
+// clang-format on
 
-static_assert(IsSortedByName(syncCommandExecutionSet, [](std::string_view name) { return name; }),
+static_assert(IsSortedByName(syncCommandExecutionSet,
+                             [](std::string_view name)
+{
+    return name;
+}),
               "The sync command execution set must be strictly sorted by name.");
-static_assert(IsSortedByName(cancelCommandQueueSet, [](std::string_view name) { return name; }),
+static_assert(IsSortedByName(cancelCommandQueueSet,
+                             [](std::string_view name)
+{
+    return name;
+}),
               "The cancel command queue set must be strictly sorted by name.");
-static_assert(IsSortedByName(debuggerSetupCommandSet, [](std::string_view name) { return name; }),
+static_assert(IsSortedByName(debuggerSetupCommandSet,
+                             [](std::string_view name)
+{
+    return name;
+}),
               "The debugger setup command set must be strictly sorted by name.");
 
 std::string ReadData(std::istream &stream)
@@ -187,8 +198,7 @@ std::string ReadData(std::istream &stream)
             break; // header and content delimiter
         }
 
-        if (line.size() > CONTENT_LENGTH.size() &&
-            line.compare(0, CONTENT_LENGTH.size(), CONTENT_LENGTH) == 0)
+        if (line.size() > CONTENT_LENGTH.size() && line.compare(0, CONTENT_LENGTH.size(), CONTENT_LENGTH) == 0)
         {
             if (contentLenFound)
             {
@@ -210,8 +220,10 @@ std::string ReadData(std::istream &stream)
             // Trailing whitespace is tolerated, but any other character after the number is a
             // protocol violation. A negative length is rejected as well: from_chars() does not
             // accept a sign for an unsigned type, so it is reported as an error.
-            const bool hasNonBlankTail = std::any_of(numberEnd, parseEnd,
-                                                     [](char ch) { return !IsBlank(ch); });
+            const bool hasNonBlankTail = std::any_of(numberEnd, parseEnd, [](char ch)
+            {
+                return !IsBlank(ch);
+            });
             if (parseErr != std::errc{} || hasNonBlankTail)
             {
                 LOGE(log << "protocol violation: '" << line << "'");
@@ -318,14 +330,20 @@ class CommandExecutor
     bool WaitFor(std::chrono::milliseconds timeout)
     {
         std::unique_lock lock(m_mutex);
-        return m_doneCV.wait_for(lock, timeout, [this] { return m_done; });
+        return m_doneCV.wait_for(lock, timeout, [this]
+        {
+            return m_done;
+        });
     }
 
     // Blocks until the last submitted command (if any) has finished.
     void WaitIdle()
     {
         std::unique_lock lock(m_mutex);
-        m_doneCV.wait(lock, [this] { return m_done; });
+        m_doneCV.wait(lock, [this]
+        {
+            return m_done;
+        });
     }
 
     // Returns the result of the last submitted command. Must be called only after WaitFor() returned
@@ -352,7 +370,10 @@ class CommandExecutor
         std::unique_lock lock(m_mutex);
         while (true)
         {
-            m_jobCV.wait(lock, [this] { return m_job != nullptr || m_stop; });
+            m_jobCV.wait(lock, [this]
+            {
+                return m_job != nullptr || m_stop;
+            });
             if (m_job == nullptr)
             {
                 return; // stop requested and no command is pending
@@ -406,7 +427,10 @@ void CommandsWorker()
     {
         // Note, during commandsCV.wait() (waiting for a notify_one call with an entry added to the queue),
         // commandsMutex will be unlocked (see std::condition_variable for more info).
-        commandsCV.wait(lockCommandsMutex, [&commandsQueue] { return !commandsQueue.empty(); });
+        commandsCV.wait(lockCommandsMutex, [&commandsQueue]
+        {
+            return !commandsQueue.empty();
+        });
 
         CommandQueueEntry c = std::move(commandsQueue.front());
         commandsQueue.pop_front();
@@ -485,8 +509,8 @@ void CommandsWorker()
             executor.WaitIdle();
             break;
         }
-        // The Debug Adapter Protocol specifies that `InitializedEvent` occurs after the `InitializeRequest` has returned:
-        // https://microsoft.github.io/debug-adapter-protocol/specification#arrow_left-initialized-event
+        // The Debug Adapter Protocol specifies that `InitializedEvent` occurs after the `InitializeRequest` has
+        // returned: https://microsoft.github.io/debug-adapter-protocol/specification#arrow_left-initialized-event
         else if (c.command == "initialize" && SUCCEEDED(hr))
         {
             DAP::EmitInitializedEvent();
@@ -517,7 +541,8 @@ void CommandsWorker()
 std::deque<CommandQueueEntry>::iterator CancelCommand(const std::deque<CommandQueueEntry>::iterator &iter)
 {
     iter->response.emplace("success", false);
-    iter->response.emplace("message", std::string("Error processing '") + iter->command + "' request. The operation was canceled.");
+    iter->response.emplace(
+        "message", std::string("Error processing '") + iter->command + "' request. The operation was canceled.");
     DAP::EmitMessageWithLog(LOG_RESPONSE, iter->response);
     return GetCommandsQueue().erase(iter);
 }
@@ -686,7 +711,10 @@ void CommandLoop()
 
             if (commandSyncFlag)
             {
-                commandSyncCV.wait(lockCommandsMutex, [&commandSyncFlag] { return !commandSyncFlag; });
+                commandSyncCV.wait(lockCommandsMutex, [&commandSyncFlag]
+                {
+                    return !commandSyncFlag;
+                });
             }
 
             // After `configurationDone` is processed, flush pending `launch`/`attach`
@@ -706,7 +734,10 @@ void CommandLoop()
                     commandsQueue.emplace_back(std::move(pending));
                     commandsCV.notify_one(); // notify_one with lock
 
-                    commandSyncCV.wait(lockCommandsMutex, [&commandSyncFlag] { return !commandSyncFlag; });
+                    commandSyncCV.wait(lockCommandsMutex, [&commandSyncFlag]
+                    {
+                        return !commandSyncFlag;
+                    });
                 }
             }
 

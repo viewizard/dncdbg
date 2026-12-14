@@ -61,9 +61,9 @@ template <typename UserThreadsType>
 {
     return std::lower_bound(userThreads.begin(), userThreads.end(), threadId,
                             [](const UserThread &userThread, ThreadId id)
-                            {
-                                return userThread.first < id;
-                            });
+    {
+        return userThread.first < id;
+    });
 }
 
 void GetThreadNameInternal(ICorDebugThread *pThread, std::string &threadName)
@@ -71,37 +71,37 @@ void GetThreadNameInternal(ICorDebugThread *pThread, std::string &threadName)
     threadName = noThreadName;
 
     ToRelease<ICorDebugValue> trThreadObject;
-    if (pThread == nullptr ||
-        FAILED(pThread->GetObject(&trThreadObject)))
+    if (pThread == nullptr || FAILED(pThread->GetObject(&trThreadObject)))
     {
         return;
     }
 
     HRESULT hr = S_OK;
     Walkers::WalkMembers(trThreadObject, pThread, FrameLevel{0}, false, FormatSpecifier::None,
-        [&](ICorDebugType *, bool, const std::string &memberName,
-            const Walkers::GetValueCallback &getValue, Walkers::SetterData *, std::string *) -> HRESULT
+                         [&](ICorDebugType *, bool, const std::string &memberName,
+                             const Walkers::GetValueCallback &getValue, Walkers::SetterData *, std::string *) -> HRESULT
+    {
+        // Note, only the field here (not the `Name` property), since we can't guarantee code execution (calling the
+        // property's getter): this thread can be in an inconsistent state for evaluation, or the thread could have
+        // broken in optimized code.
+        if (memberName != "_name")
         {
-            // Note, only the field here (not the `Name` property), since we can't guarantee code execution (calling the property's getter):
-            // this thread can be in an inconsistent state for evaluation, or the thread could have broken in optimized code.
-            if (memberName != "_name")
-            {
-                return S_OK;
-            }
+            return S_OK;
+        }
 
-            ToRelease<ICorDebugValue> trResultValue;
-            IfFailRet(getValue(&trResultValue, nullptr));
+        ToRelease<ICorDebugValue> trResultValue;
+        IfFailRet(getValue(&trResultValue, nullptr));
 
-            BOOL isNull = TRUE;
-            ToRelease<ICorDebugValue> trValue;
-            IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(trResultValue, &trValue, &isNull));
-            if (isNull == FALSE)
-            {
-                IfFailRet(PrintStringValue(trValue, threadName));
-            }
+        BOOL isNull = TRUE;
+        ToRelease<ICorDebugValue> trValue;
+        IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(trResultValue, &trValue, &isNull));
+        if (isNull == FALSE)
+        {
+            IfFailRet(PrintStringValue(trValue, threadName));
+        }
 
-            return S_CAN_EXIT; // Fast exit from the loop.
-        });
+        return S_CAN_EXIT; // Fast exit from the loop.
+    });
 }
 
 } // unnamed namespace

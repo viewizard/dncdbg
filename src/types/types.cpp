@@ -101,7 +101,8 @@ class IndexedStorage
     // returns a pair containing an iterator pointing to the newly created
     // element and a boolean value which is false when the element is already
     // present in the container, or true if a new element was created.
-    template <typename... Args> std::pair<iterator, bool> emplace(Args &&...args)
+    template <typename... Args>
+    std::pair<iterator, bool> emplace(Args &&...args)
     {
         MappedType data{std::forward<Args>(args)...};
         return insert(std::move(data));
@@ -174,8 +175,10 @@ class IndexedStorage
 
     iterator DoInsert(const MappedType &val)
     {
-        return std::find_if(m_data.cbegin(), m_data.cend(),
-                            [&](const ValueType &other) { return other.second == val; });
+        return std::find_if(m_data.cbegin(), m_data.cend(), [&](const ValueType &other)
+        {
+            return other.second == val;
+        });
     }
 
     [[nodiscard]] KeyType NextId() const noexcept
@@ -258,7 +261,8 @@ FrameId::FrameId(ThreadId thread, FrameLevel level)
 {
 }
 
-FrameId::FrameId(int n) noexcept : m_id(n)
+FrameId::FrameId(int n) noexcept
+    : m_id(n)
 {
 }
 

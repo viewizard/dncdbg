@@ -52,9 +52,9 @@ struct MemoryDataDirectory
 
 struct MemoryRsdsHeader
 {
-    uint32_t signature;          // Magic "RSDS" (0x53445352)
-    uint8_t  guid[guidSize];    // The target PDB GUID  // NOLINT(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
-    uint32_t age;                // The target PDB Age (for Portable PDB, it is always 1)
+    uint32_t signature;     // Magic "RSDS" (0x53445352)
+    uint8_t guid[guidSize]; // The target PDB GUID  // NOLINT(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
+    uint32_t age;           // The target PDB Age (for Portable PDB, it is always 1)
     // Followed immediately by a null-terminated UTF-8 string containing the PDB Path
 };
 
@@ -62,9 +62,9 @@ struct MemorySectionHeader
 {
     char name[sectionNameSize]; // NOLINT(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
     uint32_t virtual_size;
-    uint32_t virtual_address;       // RVA of section
+    uint32_t virtual_address; // RVA of section
     uint32_t size_of_raw_data;
-    uint32_t pointer_to_raw_data;   // File offset of section
+    uint32_t pointer_to_raw_data; // File offset of section
     uint32_t pointer_to_relocations;
     uint32_t pointer_to_linenumbers;
     uint16_t number_of_relocations;
@@ -78,10 +78,10 @@ struct MemoryDebugDirectory
     uint32_t time_date_stamp;
     uint16_t major_version;
     uint16_t minor_version;
-    uint32_t type;               // 2 = CODEVIEW (RSDS)
-    uint32_t size_of_data;       // Size of the entire CodeView block
-    uint32_t address_of_raw_data;// RVA of the CodeView data in memory (loaded layout)
-    uint32_t pointer_to_raw_data;// File offset of the CodeView data (file layout)
+    uint32_t type;                // 2 = CODEVIEW (RSDS)
+    uint32_t size_of_data;        // Size of the entire CodeView block
+    uint32_t address_of_raw_data; // RVA of the CodeView data in memory (loaded layout)
+    uint32_t pointer_to_raw_data; // File offset of the CodeView data (file layout)
 };
 
 struct MemoryMpdbHeader
@@ -91,7 +91,8 @@ struct MemoryMpdbHeader
 };
 #pragma pack(pop)
 
-bool DecompressDeflateBuffer(const unsigned char *compressedData, size_t compressedSize, std::vector<uint8_t> &outBuffer, size_t uncompressedSize)
+bool DecompressDeflateBuffer(const unsigned char *compressedData, size_t compressedSize,
+                             std::vector<uint8_t> &outBuffer, size_t uncompressedSize)
 {
     outBuffer.resize(uncompressedSize);
 
@@ -134,7 +135,8 @@ DebugInfoMap &GetDebugInfoMap()
     return debugInfoMap;
 }
 
-HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::string &pathPdb, std::vector<uint8_t> &embeddedPDB)
+HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::string &pathPdb,
+                         std::vector<uint8_t> &embeddedPDB)
 {
     HRESULT hr = S_OK;
 
@@ -239,8 +241,7 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
     };
 
     // Helper: Process debug directories and extract PDB info
-    auto processDebugDirectories = [&](const std::vector<MemoryDebugDirectory> &dirs,
-                                       auto getRawAddr) -> bool
+    auto processDebugDirectories = [&](const std::vector<MemoryDebugDirectory> &dirs, auto getRawAddr) -> bool
     {
         bool foundCodeView = false;
         bool foundEmbedded = false;
@@ -272,7 +273,9 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
             }
 
             MemoryRsdsHeader rsds{};
-            if (FAILED(readProcessMemory(rsdsAddr, &rsds, sizeof(rsds))) || rsds.signature != rsdsMagic || rsds.age != 1)
+            if (FAILED(readProcessMemory(rsdsAddr, &rsds, sizeof(rsds))) ||
+                rsds.signature != rsdsMagic ||
+                rsds.age != 1)
             {
                 continue;
             }
@@ -302,8 +305,8 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
     // Loaded layout (ReadyToRun DLLs): RVA directly maps to VA
     const auto loadedLayout = [&]() -> HRESULT
     {
-        if (SUCCEEDED(readProcessMemory(moduleBaseAddress + debugDataDir.virtual_address,
-                                        debugDirs.data(), debugDirsSize)))
+        if (SUCCEEDED(
+                readProcessMemory(moduleBaseAddress + debugDataDir.virtual_address, debugDirs.data(), debugDirsSize)))
         {
             const auto getRsdsAddrLoaded = [&](const MemoryDebugDirectory &dir) -> CORDB_ADDRESS
             {
@@ -348,8 +351,7 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
         {
             for (const auto &section : sections)
             {
-                if (rva >= section.virtual_address &&
-                    rva < section.virtual_address + section.size_of_raw_data)
+                if (rva >= section.virtual_address && rva < section.virtual_address + section.size_of_raw_data)
                 {
                     return section.pointer_to_raw_data + (rva - section.virtual_address);
                 }
@@ -365,8 +367,7 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
         }
 
         // Read debug directory entries from file offset
-        if (FAILED(readProcessMemory(moduleBaseAddress + debugDirFileOffset,
-                                     debugDirs.data(), debugDirsSize)))
+        if (FAILED(readProcessMemory(moduleBaseAddress + debugDirFileOffset, debugDirs.data(), debugDirsSize)))
         {
             return E_FAIL;
         }
@@ -386,16 +387,14 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
 
     if (isInMemory == TRUE)
     {
-        if (SUCCEEDED(loadedLayout()) ||
-            SUCCEEDED(fileLayout())) // Fallback to file layout.
+        if (SUCCEEDED(loadedLayout()) || SUCCEEDED(fileLayout())) // Fallback to file layout.
         {
             return S_OK;
         }
     }
     else
     {
-        if (SUCCEEDED(fileLayout()) ||
-            SUCCEEDED(loadedLayout())) // Fallback to loaded layout.
+        if (SUCCEEDED(fileLayout()) || SUCCEEDED(loadedLayout())) // Fallback to loaded layout.
         {
             return S_OK;
         }
@@ -413,7 +412,8 @@ HRESULT LoadPDB(ICorDebugModule *pModule, mdhandle_t &pdbHandle, MemoryBuffer &m
 
     if (!embeddedPDB.empty())
     {
-        return md_create_handle(embeddedPDB.data(), static_cast<uint32_t>(embeddedPDB.size()), &pdbHandle) ? S_OK : E_FAIL;
+        return md_create_handle(embeddedPDB.data(), static_cast<uint32_t>(embeddedPDB.size()), &pdbHandle) ? S_OK
+                                                                                                           : E_FAIL;
     }
 
     if (SUCCEEDED(PDBReader::OpenPDB(pdbFilePath, pdbId, memBuff, pdbHandle)))
@@ -501,7 +501,8 @@ bool IsPathSuffixMatch(const std::string &fixedFilePath, const std::string &sour
 
     const size_t suffixPos = sourceFilePath.size() - fixedFilePath.size();
 
-    // Prevent partial path matches; for example, the source "folder/source.cs" should not match the requested path "der/source.cs".
+    // Prevent partial path matches; for example, the source "folder/source.cs" should not match the requested path
+    // "der/source.cs".
     if (suffixPos > 0 && !IsPathDelimiter(fixedFilePath.at(0)) && !IsPathDelimiter(sourceFilePath.at(suffixPos - 1)))
     {
         return false;
@@ -563,11 +564,10 @@ void FindPDBInfoAndSourceIndex(const Source &source, CORDB_ADDRESS modAddress, c
         }
 
         // Sort by module address so the result does not depend on hash map iteration order.
-        std::sort(candidates.begin(), candidates.end(),
-                  [](const Candidate &a, const Candidate &b) -> bool
-                  {
-                      return a.modAddr < b.modAddr;
-                  });
+        std::sort(candidates.begin(), candidates.end(), [](const Candidate &a, const Candidate &b) -> bool
+        {
+            return a.modAddr < b.modAddr;
+        });
     }
 
     if (candidates.empty())
@@ -578,11 +578,11 @@ void FindPDBInfoAndSourceIndex(const Source &source, CORDB_ADDRESS modAddress, c
     fixedFilePath = CanonicalizeFilePath(fixedFilePath);
 
     // Checked once for all candidates: true if the request carries at least one complete checksum.
-    const bool hasRequestedChecksum = std::any_of(source.checksums.cbegin(), source.checksums.cend(),
-        [](const Checksum &entry) -> bool
-        {
-            return !entry.algorithm.empty() && !entry.checksum.empty();
-        });
+    const bool hasRequestedChecksum =
+        std::any_of(source.checksums.cbegin(), source.checksums.cend(), [](const Checksum &entry) -> bool
+    {
+        return !entry.algorithm.empty() && !entry.checksum.empty();
+    });
 
     // Buffers are declared outside the loops so their capacity is reused by every GetSourceFile() call.
     std::string sourceFilePath;
@@ -619,11 +619,11 @@ void FindPDBInfoAndSourceIndex(const Source &source, CORDB_ADDRESS modAddress, c
             if (hasRequestedChecksum && !algorithm.empty() && !checksum.empty())
             {
                 // Entries with an empty algorithm or checksum never match a non-empty PDB checksum.
-                const auto checksumIt = std::find_if(source.checksums.cbegin(), source.checksums.cend(),
-                    [&](const Checksum &entry) -> bool
-                    {
-                        return entry.algorithm == algorithm && entry.checksum == checksum;
-                    });
+                const auto checksumIt =
+                    std::find_if(source.checksums.cbegin(), source.checksums.cend(), [&](const Checksum &entry) -> bool
+                {
+                    return entry.algorithm == algorithm && entry.checksum == checksum;
+                });
                 if (checksumIt != source.checksums.cend())
                 {
                     setMatch(sourceIndex, modAddr, pdbInfo);
@@ -703,8 +703,7 @@ HRESULT GetStepRangeFromCurrentIP(ICorDebugThread *pThread, COR_DEBUG_STEP_RANGE
     uint32_t ilOffset = 0;
     CorDebugMappingResult mappingResult = MAPPING_NO_INFO;
     IfFailRet(trILFrame->GetIP(&ilOffset, &mappingResult));
-    if (mappingResult == MAPPING_UNMAPPED_ADDRESS ||
-        mappingResult == MAPPING_NO_INFO)
+    if (mappingResult == MAPPING_UNMAPPED_ADDRESS || mappingResult == MAPPING_NO_INFO)
     {
         return E_FAIL;
     }
@@ -715,11 +714,11 @@ HRESULT GetStepRangeFromCurrentIP(ICorDebugThread *pThread, COR_DEBUG_STEP_RANGE
     uint32_t ilStartOffset = 0;
     uint32_t ilEndOffset = 0;
 
-    IfFailRet(GetPDBInfo(modAddress,
-        [&](const PDBInfo &pdbInfo) -> HRESULT
-        {
-            return PDBReader::GetStepRangeFromILOffset(pdbInfo.m_pdbHandle, methodToken, ilOffset, ilStartOffset, ilEndOffset);
-        }));
+    IfFailRet(GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
+    {
+        return PDBReader::GetStepRangeFromILOffset(pdbInfo.m_pdbHandle, methodToken, ilOffset, ilStartOffset,
+                                                   ilEndOffset);
+    }));
 
     if (ilStartOffset == ilEndOffset)
     {
@@ -757,16 +756,16 @@ void TryLoadModuleSymbols(ICorDebugModule *pModule, Module &module)
     PDB::SourceNameMap sourceFileNameToIndicesMap;
     if (FAILED(PDBReader::GetAllSourceFiles(pdbHandle, sourceFileNameToIndicesMap)))
     {
-        DAP::EmitOutputEvent({OutputCategory::StdErr,
-            "Could not load source file names related info from PDB file.\n"});
+        DAP::EmitOutputEvent(
+            {OutputCategory::StdErr, "Could not load source file names related info from PDB file.\n"});
     }
 
     PDB::SourceMethodRanges sourceMethodRanges;
     if (FAILED(DebugSources::FillMethodRanges(pModule, pdbHandle, sourceMethodRanges)))
     {
         DAP::EmitOutputEvent({OutputCategory::StdErr,
-            "Could not load source lines related info from PDB file. Could produce failures during "
-            "breakpoint's source path resolve in future.\n"});
+                              "Could not load source lines related info from PDB file. Could produce failures during "
+                              "breakpoint's source path resolve in future.\n"});
     }
 
     std::unordered_map<uint32_t, uint32_t> moveNextToKickoff;
@@ -791,16 +790,21 @@ void TryLoadModuleSymbols(ICorDebugModule *pModule, Module &module)
             if (!md_create_handle(memBuff.Data(), static_cast<uint32_t>(memBuff.Size()), &pdbHandle))
             {
                 DAP::EmitOutputEvent({OutputCategory::StdErr,
-                    "Could not re-create the PDB handle after flushing memory-mapped data.\n"});
+                                      "Could not re-create the PDB handle after flushing memory-mapped data.\n"});
                 return;
             }
         }
     }
 
     pModule->AddRef();
-    PDBInfo pdbInfo{pdbHandle, std::move(memBuff), std::move(embeddedPDB), pModule,
-                    std::move(sourceFileNameToIndicesMap), std::move(sourceMethodRanges),
-                    std::move(moveNextToKickoff), std::move(kickoffToMoveNext)};
+    PDBInfo pdbInfo{pdbHandle,
+                    std::move(memBuff),
+                    std::move(embeddedPDB),
+                    pModule,
+                    std::move(sourceFileNameToIndicesMap),
+                    std::move(sourceMethodRanges),
+                    std::move(moveNextToKickoff),
+                    std::move(kickoffToMoveNext)};
     {
         const std::scoped_lock lock(GetDebugInfoMutex());
         GetDebugInfoMap().emplace(modAddress, std::move(pdbInfo));
@@ -823,12 +827,11 @@ void UnloadModuleSymbols(ICorDebugModule *pModule)
     }
 
     std::vector<Source> removedSources;
-    GetPDBInfo(modAddress,
-        [&](const PDBInfo &pdbInfo) -> HRESULT
-        {
-            removedSources = SourceReference::UnloadModule(pdbInfo.m_pdbHandle, modAddress);
-            return S_OK;
-        });
+    GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
+    {
+        removedSources = SourceReference::UnloadModule(pdbInfo.m_pdbHandle, modAddress);
+        return S_OK;
+    });
 
     // Emit events after all debugger-internal locks are released to avoid holding them during protocol I/O.
     for (auto &source : removedSources)
@@ -848,16 +851,16 @@ HRESULT GetFrameNamedLocalVariable(ICorDebugModule *pModule, mdMethodDef methodT
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 
-    IfFailRet(GetPDBInfo(modAddress,
-        [&](const PDBInfo &pdbInfo) -> HRESULT
-        {
-            return PDBReader::GetLocalVariableName(pdbInfo.m_pdbHandle, methodToken, ilOffset, localIndex, localName);
-        }));
+    IfFailRet(GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
+    {
+        return PDBReader::GetLocalVariableName(pdbInfo.m_pdbHandle, methodToken, ilOffset, localIndex, localName);
+    }));
 
     return S_OK;
 }
 
-bool IsHoistedLocalInScope(ICorDebugModule *pModule, mdMethodDef methodToken, uint32_t ilOffset, uint32_t hoistedLocalIndex)
+bool IsHoistedLocalInScope(ICorDebugModule *pModule, mdMethodDef methodToken, uint32_t ilOffset,
+                           uint32_t hoistedLocalIndex)
 {
     CORDB_ADDRESS modAddress = 0;
     if (FAILED(pModule->GetBaseAddress(&modAddress)))
@@ -866,27 +869,26 @@ bool IsHoistedLocalInScope(ICorDebugModule *pModule, mdMethodDef methodToken, ui
     }
 
     bool result = true; // Default to showing variable (fail-open)
-    GetPDBInfo(modAddress,
-        [&](const PDBInfo &pdbInfo) -> HRESULT
-        {
-            result = PDBReader::IsHoistedLocalInScope(pdbInfo.m_pdbHandle, methodToken, ilOffset, hoistedLocalIndex);
-            return S_OK;
-        });
+    GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
+    {
+        result = PDBReader::IsHoistedLocalInScope(pdbInfo.m_pdbHandle, methodToken, ilOffset, hoistedLocalIndex);
+        return S_OK;
+    });
 
     return result;
 }
 
-HRESULT GetNextUserCodeILOffset(ICorDebugModule *pModule, mdMethodDef methodToken, uint32_t ilOffset, uint32_t &ilNextOffset)
+HRESULT GetNextUserCodeILOffset(ICorDebugModule *pModule, mdMethodDef methodToken, uint32_t ilOffset,
+                                uint32_t &ilNextOffset)
 {
     HRESULT hr = S_OK;
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 
-    return GetPDBInfo(modAddress,
-        [&](const PDBInfo &pdbInfo) -> HRESULT
-        {
-            return PDBReader::GetNextUserCodeILOffset(pdbInfo.m_pdbHandle, methodToken, ilOffset, ilNextOffset);
-        });
+    return GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
+    {
+        return PDBReader::GetNextUserCodeILOffset(pdbInfo.m_pdbHandle, methodToken, ilOffset, ilNextOffset);
+    });
 }
 
 HRESULT GetNextUserCodeILOffset(ICorDebugFrame *pFrame, uint32_t &ilOffset, uint32_t &ilNextOffset)
@@ -904,8 +906,7 @@ HRESULT GetNextUserCodeILOffset(ICorDebugFrame *pFrame, uint32_t &ilOffset, uint
 
     CorDebugMappingResult mappingResult = MAPPING_NO_INFO;
     IfFailRet(trILFrame->GetIP(&ilOffset, &mappingResult));
-    if (mappingResult == MAPPING_UNMAPPED_ADDRESS ||
-        mappingResult == MAPPING_NO_INFO)
+    if (mappingResult == MAPPING_UNMAPPED_ADDRESS || mappingResult == MAPPING_NO_INFO)
     {
         return E_FAIL;
     }
@@ -916,25 +917,23 @@ HRESULT GetNextUserCodeILOffset(ICorDebugFrame *pFrame, uint32_t &ilOffset, uint
     return GetNextUserCodeILOffset(trModule, methodToken, ilOffset, ilNextOffset);
 }
 
-HRESULT GetSourceFile(const PDB::GlobalFileIndex &globalFileIndex, std::string &sourceFilePath,
-                      std::string &algorithm, std::string &checksum)
+HRESULT GetSourceFile(const PDB::GlobalFileIndex &globalFileIndex, std::string &sourceFilePath, std::string &algorithm,
+                      std::string &checksum)
 {
-    return GetPDBInfo(globalFileIndex.modAddress,
-        [&](const PDBInfo &pdbInfo) -> HRESULT
-        {
-            return PDBReader::GetSourceFile(pdbInfo.m_pdbHandle, globalFileIndex.sourceFileIndex,
-                                            sourceFilePath, algorithm, checksum);
-        });
+    return GetPDBInfo(globalFileIndex.modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
+    {
+        return PDBReader::GetSourceFile(pdbInfo.m_pdbHandle, globalFileIndex.sourceFileIndex, sourceFilePath, algorithm,
+                                        checksum);
+    });
 }
 
 HRESULT GetSequencePointByILOffset(CORDB_ADDRESS modAddress, mdMethodDef methodToken, uint32_t ilOffset,
                                    PDB::SequencePoint &sequencePoint)
 {
-    return GetPDBInfo(modAddress,
-        [&](const PDBInfo &pdbInfo) -> HRESULT
-        {
-            return PDBReader::GetSequencePointByILOffset(pdbInfo.m_pdbHandle, methodToken, ilOffset, sequencePoint);
-        });
+    return GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
+    {
+        return PDBReader::GetSequencePointByILOffset(pdbInfo.m_pdbHandle, methodToken, ilOffset, sequencePoint);
+    });
 }
 
 HRESULT GetSequencePointByFrame(ICorDebugFrame *pFrame, PDB::SequencePoint &sequencePoint,
@@ -954,8 +953,7 @@ HRESULT GetSequencePointByFrame(ICorDebugFrame *pFrame, PDB::SequencePoint &sequ
     uint32_t ilOffset = 0;
     CorDebugMappingResult mappingResult = MAPPING_NO_INFO;
     IfFailRet(trILFrame->GetIP(&ilOffset, &mappingResult));
-    if (mappingResult == MAPPING_UNMAPPED_ADDRESS ||
-        mappingResult == MAPPING_NO_INFO)
+    if (mappingResult == MAPPING_UNMAPPED_ADDRESS || mappingResult == MAPPING_NO_INFO)
     {
         return E_FAIL;
     }
@@ -976,9 +974,8 @@ HRESULT GetSequencePointByFrame(ICorDebugFrame *pFrame, PDB::SequencePoint &sequ
     return S_OK;
 }
 
-HRESULT ResolveBreakpoint(CORDB_ADDRESS modAddress, const Source &source, int32_t sourceLine,
-                          int32_t sourceColumn, PDB::GlobalFileIndex *pGlobalFileIndex,
-                          std::vector<PDB::ResolvedBreakpoint> &resolvedPoints)
+HRESULT ResolveBreakpoint(CORDB_ADDRESS modAddress, const Source &source, int32_t sourceLine, int32_t sourceColumn,
+                          PDB::GlobalFileIndex *pGlobalFileIndex, std::vector<PDB::ResolvedBreakpoint> &resolvedPoints)
 {
     PDBReader::SequencePointsBuffer seqPointsBuffer;
     if (source.sourceReference > 0)
@@ -994,12 +991,11 @@ HRESULT ResolveBreakpoint(CORDB_ADDRESS modAddress, const Source &source, int32_
             *pGlobalFileIndex = globalFileIndex;
         }
 
-        return GetPDBInfo(globalFileIndex.modAddress,
-            [&](const PDBInfo &pdbInfo) -> HRESULT
-            {
-                return DebugSources::ResolveBreakpoints(pdbInfo, globalFileIndex.sourceFileIndex, sourceLine, sourceColumn,
-                                                        resolvedPoints, seqPointsBuffer);
-            });
+        return GetPDBInfo(globalFileIndex.modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
+        {
+            return DebugSources::ResolveBreakpoints(pdbInfo, globalFileIndex.sourceFileIndex, sourceLine, sourceColumn,
+                                                    resolvedPoints, seqPointsBuffer);
+        });
     }
 
     const std::scoped_lock lockDebugInfoInfo(GetDebugInfoMutex());
@@ -1024,11 +1020,10 @@ HRESULT GetLocalConstants(ICorDebugModule *pModule, mdMethodDef methodToken, uin
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 
-    return GetPDBInfo(modAddress,
-        [&](const PDBInfo &pdbInfo) -> HRESULT
-        {
-            return PDBReader::GetLocalConstants(pdbInfo.m_pdbHandle, methodToken, ilOffset, constants);
-        });
+    return GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
+    {
+        return PDBReader::GetLocalConstants(pdbInfo.m_pdbHandle, methodToken, ilOffset, constants);
+    });
 }
 
 bool IsStateMachineKickoffMethod(ICorDebugFunction *pFunction)
@@ -1045,12 +1040,11 @@ bool IsStateMachineKickoffMethod(ICorDebugFunction *pFunction)
     }
 
     bool res = false;
-    GetPDBInfo(modAddress,
-        [&](const PDBInfo &pdbInfo) -> HRESULT
-        {
-            res = pdbInfo.m_kickoffToMoveNext.find(methodToken) != pdbInfo.m_kickoffToMoveNext.cend();
-            return S_OK;
-        });
+    GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
+    {
+        res = pdbInfo.m_kickoffToMoveNext.find(methodToken) != pdbInfo.m_kickoffToMoveNext.cend();
+        return S_OK;
+    });
 
     return res;
 }
@@ -1062,18 +1056,17 @@ HRESULT GetStateMachineKickoffMethod(ICorDebugModule *pModule, mdMethodDef moveN
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 
-    return GetPDBInfo(modAddress,
-        [&](const PDBInfo &pdbInfo) -> HRESULT
+    return GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
+    {
+        const auto find = pdbInfo.m_moveNextToKickoff.find(moveNextMethodToken);
+        if (find == pdbInfo.m_moveNextToKickoff.cend())
         {
-            const auto find = pdbInfo.m_moveNextToKickoff.find(moveNextMethodToken);
-            if (find == pdbInfo.m_moveNextToKickoff.cend())
-            {
-                return E_FAIL;
-            }
+            return E_FAIL;
+        }
 
-            kickoffMethodToken = find->second;
-            return S_OK;
-        });
+        kickoffMethodToken = find->second;
+        return S_OK;
+    });
 }
 
 HRESULT GetImportsAndAliases(ICorDebugModule *pModule, mdMethodDef methodToken, uint32_t ilOffset,
@@ -1083,11 +1076,10 @@ HRESULT GetImportsAndAliases(ICorDebugModule *pModule, mdMethodDef methodToken, 
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 
-    return GetPDBInfo(modAddress,
-        [&](const PDBInfo &pdbInfo) -> HRESULT
-        {
-            return PDBReader::GetImportsAndAliases(pdbInfo.m_pdbHandle, methodToken, ilOffset, pdbImports);
-        });
+    return GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
+    {
+        return PDBReader::GetImportsAndAliases(pdbInfo.m_pdbHandle, methodToken, ilOffset, pdbImports);
+    });
 }
 
 HRESULT GetSourceContent(const Source &source, std::string &sourceContent)
@@ -1106,11 +1098,10 @@ HRESULT GetSourceContent(const Source &source, std::string &sourceContent)
             return DownloadSource(url, sourceContent) ? S_OK : E_FAIL;
         }
 
-        return GetPDBInfo(globalFileIndex.modAddress,
-            [&](const PDBInfo &pdbInfo) -> HRESULT
-            {
-                return PDBReader::GetEmbeddedSource(pdbInfo.m_pdbHandle, globalFileIndex.sourceFileIndex, sourceContent);
-            });
+        return GetPDBInfo(globalFileIndex.modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
+        {
+            return PDBReader::GetEmbeddedSource(pdbInfo.m_pdbHandle, globalFileIndex.sourceFileIndex, sourceContent);
+        });
     }
 
     if (source.path.empty())
@@ -1171,16 +1162,15 @@ HRESULT GetBreakpointLocations(const Source &source, const BreakpointLocation &r
             return E_INVALIDARG;
         }
 
-        return GetPDBInfo(globalFileIndex.modAddress,
-            [&](const PDBInfo &pdbInfo) -> HRESULT
-            {
-                std::vector<mdMethodDef> methodTokens;
-                IfFailRet(DebugSources::FindMethodsInRange(pdbInfo, globalFileIndex.sourceFileIndex, rangeToSearch,
-                                                           methodTokens));
+        return GetPDBInfo(globalFileIndex.modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
+        {
+            std::vector<mdMethodDef> methodTokens;
+            IfFailRet(DebugSources::FindMethodsInRange(pdbInfo, globalFileIndex.sourceFileIndex, rangeToSearch,
+                                                       methodTokens));
 
-                return PDBReader::GetBreakpointLocations(pdbInfo.m_pdbHandle, methodTokens,
-                                                         globalFileIndex.sourceFileIndex, rangeToSearch, locations, seqPointsBuffer);
-            });
+            return PDBReader::GetBreakpointLocations(pdbInfo.m_pdbHandle, methodTokens, globalFileIndex.sourceFileIndex,
+                                                     rangeToSearch, locations, seqPointsBuffer);
+        });
     }
 
     const std::scoped_lock lockDebugInfoInfo(GetDebugInfoMutex());
@@ -1197,8 +1187,8 @@ HRESULT GetBreakpointLocations(const Source &source, const BreakpointLocation &r
     std::vector<mdMethodDef> methodTokens;
     IfFailRet(DebugSources::FindMethodsInRange(*pPDBInfo, resolvedSourceFileIndex, rangeToSearch, methodTokens));
 
-    return PDBReader::GetBreakpointLocations(pPDBInfo->m_pdbHandle, methodTokens,
-                                             resolvedSourceFileIndex, rangeToSearch, locations, seqPointsBuffer);
+    return PDBReader::GetBreakpointLocations(pPDBInfo->m_pdbHandle, methodTokens, resolvedSourceFileIndex,
+                                             rangeToSearch, locations, seqPointsBuffer);
 }
 
 void Initialize()

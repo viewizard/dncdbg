@@ -39,7 +39,8 @@ HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType)
     ToRelease<ICorDebugStepper> trStepper;
     IfFailRet(pThread->CreateStepper(&trStepper));
 
-    constexpr auto mask = static_cast<CorDebugIntercept>(INTERCEPT_ALL & ~(INTERCEPT_SECURITY | INTERCEPT_CLASS_INIT)); // NOLINT(bugprone-signed-bitwise, clang-analyzer-optin.core.EnumCastOutOfRange)
+    // NOLINTNEXTLINE(bugprone-signed-bitwise, clang-analyzer-optin.core.EnumCastOutOfRange)
+    constexpr auto mask = static_cast<CorDebugIntercept>(INTERCEPT_ALL & ~(INTERCEPT_SECURITY | INTERCEPT_CLASS_INIT));
     IfFailRet(trStepper->SetInterceptMask(mask));
     IfFailRet(trStepper->SetUnmappedStopMask(STOP_NONE));
 

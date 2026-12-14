@@ -12,11 +12,11 @@
 #include <specstrings_undef.h>
 #endif
 
-#include "types/types.h"
 #include "types/protocol.h"
-#include <gsl/span>
+#include "types/types.h"
 #include <cstddef>
 #include <cstdint>
+#include <gsl/span>
 #include <map>
 #include <string>
 #include <vector>
@@ -74,16 +74,16 @@ HRESULT SetVariable(const std::string &name, const std::string &value, uint32_t 
 HRESULT SetExpression(FrameId frameId, const std::string &expression, const std::string &value, std::string &output);
 HRESULT GetExceptionInfo(ThreadId threadId, ExceptionInfo &exceptionInfo);
 void GetModules(int startModule, int moduleCount, std::vector<Module> &modules, size_t &totalModules);
-HRESULT GetGotoTarget(const Source &source, int32_t line, int32_t column,
-                      std::vector<GotoTarget> &targets, std::string &output);
+HRESULT GetGotoTarget(const Source &source, int32_t line, int32_t column, std::vector<GotoTarget> &targets,
+                      std::string &output);
 HRESULT Goto(ThreadId threadId, uint32_t targetId, std::string &output);
 HRESULT GetSourceContent(const Source &source, std::string &sourceContent);
 void GetLoadedSources(std::vector<Source> &sources);
 HRESULT GetBreakpointLocations(const Source &source, const BreakpointLocation &rangeToSearch,
                                std::vector<BreakpointLocation> &locations);
 void SetSourceFileMap(std::map<std::string, std::string> &&map);
-HRESULT ReadMemory(const std::string &memoryReference, int32_t offset, uint32_t count,
-                   std::string &address, std::vector<uint8_t> &data);
+HRESULT ReadMemory(const std::string &memoryReference, int32_t offset, uint32_t count, std::string &address,
+                   std::vector<uint8_t> &data);
 HRESULT WriteMemory(const std::string &memoryReference, int32_t offset, const std::vector<uint8_t> &data);
 
 void WriteStdin(gsl::span<const char> text);

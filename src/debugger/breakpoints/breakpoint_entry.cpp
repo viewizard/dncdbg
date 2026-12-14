@@ -84,11 +84,13 @@ mdMethodDef GetEntryPointTokenFromFile(const std::string &path)
     // Locate the COM descriptor data directory entry (the PE32 and PE32+ optional header layouts differ).
     const std::streamoff optionalHeaderOffset =
         peOffset + static_cast<std::streamoff>(sizeof(DWORD) + sizeof(IMAGE_FILE_HEADER));
-    const std::streamoff dataDirectoryOffset = (optionalHeaderMagic == VAL16(IMAGE_NT_OPTIONAL_HDR32_MAGIC)) ?
-        static_cast<std::streamoff>(offsetof(IMAGE_OPTIONAL_HEADER32, DataDirectory)) :
-        static_cast<std::streamoff>(offsetof(IMAGE_OPTIONAL_HEADER64, DataDirectory));
-    const std::streamoff comDataDirectoryOffset = dataDirectoryOffset +
-        (static_cast<std::streamoff>(IMAGE_DIRECTORY_ENTRY_COMHEADER) * static_cast<std::streamoff>(sizeof(IMAGE_DATA_DIRECTORY)));
+    const std::streamoff dataDirectoryOffset =
+        (optionalHeaderMagic == VAL16(IMAGE_NT_OPTIONAL_HDR32_MAGIC))
+            ? static_cast<std::streamoff>(offsetof(IMAGE_OPTIONAL_HEADER32, DataDirectory))
+            : static_cast<std::streamoff>(offsetof(IMAGE_OPTIONAL_HEADER64, DataDirectory));
+    const std::streamoff comDataDirectoryOffset =
+        dataDirectoryOffset + (static_cast<std::streamoff>(IMAGE_DIRECTORY_ENTRY_COMHEADER) *
+                               static_cast<std::streamoff>(sizeof(IMAGE_DATA_DIRECTORY)));
     const auto sizeOfOptionalHeader = static_cast<std::streamoff>(VAL16(fileHeader.SizeOfOptionalHeader));
     if (comDataDirectoryOffset > sizeOfOptionalHeader ||
         sizeOfOptionalHeader - comDataDirectoryOffset < static_cast<std::streamoff>(sizeof(ULONG)))
@@ -116,7 +118,8 @@ mdMethodDef GetEntryPointTokenFromFile(const std::string &path)
     }
 
     // Read the whole section table with a single stream call instead of one call per section.
-    // The table is allocated on the heap because it can hold up to 65535 entries (40 bytes each), which is too large for the stack.
+    // The table is allocated on the heap because it can hold up to 65535 entries (40 bytes each), which is too large
+    // for the stack.
     std::vector<IMAGE_SECTION_HEADER> sectionHeaders(numberOfSections);
     if (!file.read(reinterpret_cast<char *>(sectionHeaders.data()),
                    static_cast<std::streamsize>(numberOfSections * sizeof(IMAGE_SECTION_HEADER))))
@@ -134,9 +137,8 @@ mdMethodDef GetEntryPointTokenFromFile(const std::string &path)
         }
 
         // The COR20 header is located at corRVA within the raw data of this section.
-        const std::streamoff corHeaderOffset =
-            static_cast<std::streamoff>(corRVA - sectionVirtualAddress) +
-            static_cast<std::streamoff>(VAL32(sectionHeader.PointerToRawData));
+        const std::streamoff corHeaderOffset = static_cast<std::streamoff>(corRVA - sectionVirtualAddress) +
+                                               static_cast<std::streamoff>(VAL32(sectionHeader.PointerToRawData));
         IMAGE_COR20_HEADER corHeader{};
         if (!file.seekg(corHeaderOffset, std::ios::beg) ||
             !file.read(reinterpret_cast<char *>(&corHeader), sizeof(corHeader)) ||
@@ -145,7 +147,8 @@ mdMethodDef GetEntryPointTokenFromFile(const std::string &path)
             return mdMethodDefNil;
         }
 
-        return static_cast<mdMethodDef>(VAL32(corHeader.EntryPointToken)); // NOLINT(cppcoreguidelines-pro-type-union-access)
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
+        return static_cast<mdMethodDef>(VAL32(corHeader.EntryPointToken));
     }
 
     return mdMethodDefNil;
@@ -157,51 +160,51 @@ mdMethodDef GetEntryPointTokenFromFile(const std::string &path)
 // [in] mdMainClass - class token with Main method in module pModule;
 // [out] entryPointToken - corrected method token;
 // [out] entryPointOffset - corrected IL offset on first user code line.
-HRESULT TrySetupAsyncEntryBreakpoint(ICorDebugModule *pModule, IMetaDataImport *pMDImport,
-                                     mdTypeDef mdMainClass, mdMethodDef &entryPointToken, uint32_t &entryPointOffset)
+HRESULT TrySetupAsyncEntryBreakpoint(ICorDebugModule *pModule, IMetaDataImport *pMDImport, mdTypeDef mdMainClass,
+                                     mdMethodDef &entryPointToken, uint32_t &entryPointOffset)
 {
     // In case of an async method, the compiler uses `Namespace.ClassName.<Main>()` as the entry method, which calls
-    // `Namespace.ClassName.Main()`, which creates `Namespace.ClassName.<Main>d__0` and starts the state machine routine.
-    // In this case, the "real entry method" with user code from the initial `Main()` method will be in:
+    // `Namespace.ClassName.Main()`, which creates `Namespace.ClassName.<Main>d__0` and starts the state machine
+    // routine. In this case, the "real entry method" with user code from the initial `Main()` method will be in:
     // Namespace.ClassName.<Main>d__0.MoveNext()
     // Note, the number in the "<Main>d__0" class name could be different.
     // Note, `Namespace.ClassName` could be different (see the `-main` compiler option).
-    // Note, the `Namespace.ClassName.<Main>d__0` type has the same enclosing class as the `Namespace.ClassName.<Main>()` method.
+    // Note, the `Namespace.ClassName.<Main>d__0` type has the same enclosing class as the
+    // `Namespace.ClassName.<Main>()` method.
     HRESULT hr = S_OK;
     mdMethodDef resultToken = mdMethodDefNil;
-    IfFailRet(MetadataEnumerations::ForEachTypeDef(pMDImport,
-        [&](mdTypeDef typeDef) -> HRESULT
+    IfFailRet(MetadataEnumerations::ForEachTypeDef(pMDImport, [&](mdTypeDef typeDef) -> HRESULT
+    {
+        mdTypeDef mdEnclosingClass = mdTypeDefNil;
+        if (FAILED(pMDImport->GetNestedClassProps(typeDef, &mdEnclosingClass)) || mdEnclosingClass != mdMainClass)
         {
-            mdTypeDef mdEnclosingClass = mdTypeDefNil;
-            if (FAILED(pMDImport->GetNestedClassProps(typeDef, &mdEnclosingClass)) || mdEnclosingClass != mdMainClass)
-            {
-                return S_OK;
-            }
+            return S_OK;
+        }
 
-            const auto readTypeName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
-            {
-                // The type flags are not needed, so they are not fetched.
-                return pMDImport->GetTypeDefProps(typeDef, buf, size, pNeeded, nullptr, nullptr);
-            };
-            std::string className;
-            IfFailRet(MetadataName::ReadUtf8(readTypeName, className));
-            // The compiler-generated state machine type name starts with "<Main>d__".
-            static constexpr std::string_view stateMachinePrefix = "<Main>d__";
-            if (std::string_view(className).substr(0, stateMachinePrefix.size()) != stateMachinePrefix)
-            {
-                return S_OK;
-            }
+        const auto readTypeName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+        {
+            // The type flags are not needed, so they are not fetched.
+            return pMDImport->GetTypeDefProps(typeDef, buf, size, pNeeded, nullptr, nullptr);
+        };
+        std::string className;
+        IfFailRet(MetadataName::ReadUtf8(readTypeName, className));
+        // The compiler-generated state machine type name starts with "<Main>d__".
+        static constexpr std::string_view stateMachinePrefix = "<Main>d__";
+        if (std::string_view(className).substr(0, stateMachinePrefix.size()) != stateMachinePrefix)
+        {
+            return S_OK;
+        }
 
-            IfFailRet(MetadataEnumerations::ForEachMethodWithName(pMDImport, W("MoveNext"), typeDef,
-                [&](mdMethodDef methodDef) -> HRESULT
-                {
-                    resultToken = methodDef;
-                    return S_CAN_EXIT;
-                }));
-
-            // Stop the enumeration once the entry token is found.
-            return resultToken == mdMethodDefNil ? S_OK : S_CAN_EXIT;
+        IfFailRet(MetadataEnumerations::ForEachMethodWithName(pMDImport, W("MoveNext"), typeDef,
+                                                              [&](mdMethodDef methodDef) -> HRESULT
+        {
+            resultToken = methodDef;
+            return S_CAN_EXIT;
         }));
+
+        // Stop the enumeration once the entry token is found.
+        return resultToken == mdMethodDefNil ? S_OK : S_CAN_EXIT;
+    }));
 
     if (resultToken == mdMethodDefNil)
     {
@@ -232,8 +235,7 @@ HRESULT ManagedCallbackLoadModule(ICorDebugModule *pModule)
     HRESULT hr = S_OK;
     mdMethodDef entryPointToken = GetEntryPointTokenFromFile(Modules::GetModuleFilePath(pModule));
     // Note, for some reason, in CoreCLR 6.0 System.Private.CoreLib.dll has token "0" as the entry point RVA.
-    if (entryPointToken == mdMethodDefNil ||
-        TypeFromToken(entryPointToken) != mdtMethodDef)
+    if (entryPointToken == mdMethodDefNil || TypeFromToken(entryPointToken) != mdtMethodDef)
     {
         return S_FALSE;
     }
@@ -246,15 +248,16 @@ HRESULT ManagedCallbackLoadModule(ICorDebugModule *pModule)
         mdTypeDef mdMainClass = mdTypeDefNil;
         const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
         {
-            return trMDImport->GetMethodProps(entryPointToken, &mdMainClass, buf, size, pNeeded,
-                                              nullptr, nullptr, nullptr, nullptr, nullptr);
+            return trMDImport->GetMethodProps(entryPointToken, &mdMainClass, buf, size, pNeeded, nullptr, nullptr,
+                                              nullptr, nullptr, nullptr);
         };
         std::string funcName;
         IfFailRet(MetadataName::ReadUtf8(readMethodName, funcName));
-        // The `Main` method is the entry point of a C# application. (Libraries and services do not require a Main method as an entry point.)
+        // The `Main` method is the entry point of a C# application. (Libraries and services do not require a Main
+        // method as an entry point.)
         // https://docs.microsoft.com/en-us/dotnet/csharp/programming-guide/main-and-command-args/
-        // In case of an async method as the entry method, GetEntryPointTokenFromFile() should return the compiler-generated method `<Main>`, plus,
-        // this should be a method without user code.
+        // In case of an async method as the entry method, GetEntryPointTokenFromFile() should return the
+        // compiler-generated method `<Main>`, plus, this should be a method without user code.
         if (funcName == "<Main>")
         {
             TrySetupAsyncEntryBreakpoint(pModule, trMDImport, mdMainClass, entryPointToken, entryPointOffset);
@@ -267,7 +270,8 @@ HRESULT ManagedCallbackLoadModule(ICorDebugModule *pModule)
     CORDB_ADDRESS modAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&modAddress));
     ToRelease<ICorDebugFunctionBreakpoint> trFuncBreakpoint;
-    IfFailRet(BreakpointHelpers::ActivateManagedBreakpoint(modAddress, entryPointToken, entryPointOffset, pModule, &trFuncBreakpoint));
+    IfFailRet(BreakpointHelpers::ActivateManagedBreakpoint(modAddress, entryPointToken, entryPointOffset, pModule,
+                                                           &trFuncBreakpoint));
     trEntryBreakpoint = trFuncBreakpoint.Detach();
 
     return S_OK;
@@ -285,7 +289,8 @@ HRESULT CheckBreakpointHit(ICorDebugBreakpoint *pBreakpoint)
 
     HRESULT hr = S_OK;
     ToRelease<ICorDebugFunctionBreakpoint> trFunctionBreakpoint;
-    IfFailRet(pBreakpoint->QueryInterface(IID_ICorDebugFunctionBreakpoint, reinterpret_cast<void **>(&trFunctionBreakpoint)));
+    IfFailRet(
+        pBreakpoint->QueryInterface(IID_ICorDebugFunctionBreakpoint, reinterpret_cast<void **>(&trFunctionBreakpoint)));
     IfFailRet(BreakpointHelpers::IsSameFunctionBreakpoint(trFunctionBreakpoint, trEntryBreakpoint));
     if (hr == S_FALSE)
     {

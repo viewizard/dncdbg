@@ -8,12 +8,12 @@
 
 #include "types/protocol.h"
 #include "utils/hresult.h"
-#include <json/json.hpp>
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <json/json.hpp>
 #include <string>
 #include <string_view>
 
@@ -39,13 +39,11 @@ struct ExceptionFilterEntry
 inline constexpr std::array exceptionFilters{
     ExceptionFilterEntry{"all", ExceptionBreakpointFilter::Throw},
     ExceptionFilterEntry{"unhandled", ExceptionBreakpointFilter::Unhandled},
-    ExceptionFilterEntry{"user-unhandled", ExceptionBreakpointFilter::UserUnhandled}
-};
+    ExceptionFilterEntry{"user-unhandled", ExceptionBreakpointFilter::UserUnhandled}};
 
 // Binary search in a name-sorted array of `std::string_view` entries (ASCII order).
 template <size_t Size>
-[[nodiscard]] bool ContainsSortedName(const std::array<std::string_view, Size> &sortedNames,
-                                      std::string_view name)
+[[nodiscard]] bool ContainsSortedName(const std::array<std::string_view, Size> &sortedNames, std::string_view name)
 {
     const auto entryIt = std::lower_bound(sortedNames.cbegin(), sortedNames.cend(), name);
     return entryIt != sortedNames.cend() && *entryIt == name;
@@ -72,7 +70,11 @@ constexpr bool IsSortedByName(const std::array<T, Size> &entries, NameGetter get
     return true;
 }
 
-static_assert(IsSortedByName(exceptionFilters, [](const ExceptionFilterEntry &entry) { return entry.name; }),
+static_assert(IsSortedByName(exceptionFilters,
+                             [](const ExceptionFilterEntry &entry)
+{
+    return entry.name;
+}),
               "The exception filter table must be strictly sorted by name.");
 
 // ASCII whitespace test. It accepts the same characters as std::isspace() in the "C" locale, but it

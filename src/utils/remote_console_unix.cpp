@@ -25,11 +25,10 @@ bool RemoteConsoleServer::PlatformStartup()
     // Ignore SIGPIPE so a send() to a closed socket returns EPIPE instead of
     // killing the process. Done once for the whole process.
     static std::once_flag sigpipeOnce;
-    std::call_once(sigpipeOnce,
-                   []
-                   {
-                       static_cast<void>(::signal(SIGPIPE, SIG_IGN));
-                   });
+    std::call_once(sigpipeOnce, []
+    {
+        static_cast<void>(::signal(SIGPIPE, SIG_IGN));
+    });
     return true;
 }
 

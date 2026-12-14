@@ -59,8 +59,7 @@ HRESULT GetFullyQualifiedIlOffset(ICorDebugFrame *pFrame, ICorDebugFunction *pFu
     uint32_t ilOffset = 0;
     CorDebugMappingResult mappingResult = MAPPING_NO_INFO;
     IfFailRet(trILFrame->GetIP(&ilOffset, &mappingResult));
-    if (mappingResult == MAPPING_UNMAPPED_ADDRESS ||
-        mappingResult == MAPPING_NO_INFO)
+    if (mappingResult == MAPPING_UNMAPPED_ADDRESS || mappingResult == MAPPING_NO_INFO)
     {
         return E_FAIL;
     }
@@ -108,8 +107,7 @@ void SetLastStoppedIlOffset(ICorDebugThread *pThread)
 {
     FullyQualifiedIlOffset fullyQualifiedIlOffset;
 
-    if (pThread != nullptr &&
-        FAILED(GetFullyQualifiedIlOffset(pThread, fullyQualifiedIlOffset)))
+    if (pThread != nullptr && FAILED(GetFullyQualifiedIlOffset(pThread, fullyQualifiedIlOffset)))
     {
         fullyQualifiedIlOffset.Reset();
     }
@@ -168,8 +166,7 @@ HRESULT ManagedCallbackBreak(ICorDebugThread *pThread, ThreadId lastStoppedThrea
         lastStoppedIlOffset = GetLastStoppedIlOffset();
     }
 
-    if (lastStoppedIlOffset.modAddress == 0 ||
-        lastStoppedIlOffset.methodToken == mdMethodDefNil)
+    if (lastStoppedIlOffset.modAddress == 0 || lastStoppedIlOffset.methodToken == mdMethodDefNil)
     {
         return S_OK;
     }
@@ -198,8 +195,8 @@ HRESULT ManagedCallbackBreak(ICorDebugThread *pThread, ThreadId lastStoppedThrea
                                                     lastStoppedIlOffset.ilOffset, lastSP));
 
     PDB::SequencePoint curSP;
-    IfFailRet(DebugInfo::GetSequencePointByILOffset(fullyQualifiedIlOffset.modAddress, fullyQualifiedIlOffset.methodToken,
-                                                    fullyQualifiedIlOffset.ilOffset, curSP));
+    IfFailRet(DebugInfo::GetSequencePointByILOffset(
+        fullyQualifiedIlOffset.modAddress, fullyQualifiedIlOffset.methodToken, fullyQualifiedIlOffset.ilOffset, curSP));
 
     if (lastSP.startLine != curSP.startLine ||
         lastSP.startColumn != curSP.startColumn ||

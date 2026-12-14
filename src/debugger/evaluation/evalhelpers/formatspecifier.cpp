@@ -24,6 +24,7 @@ struct FormatSpecifierEntry
 // The table is sorted by `name`, so ParseFormatSpecifier() binary-searches it. This keeps the parse
 // free of hashing, heap allocations and the dynamic initialization of a lookup container.
 constexpr std::array formatSpecifiers{
+    // clang-format off
     FormatSpecifierEntry{"ac",      FormatSpecifier::ForceEvaluation},
     FormatSpecifierEntry{"d",       FormatSpecifier::DecimalInteger},
     FormatSpecifierEntry{"dynamic", FormatSpecifier::Dynamic},
@@ -33,6 +34,7 @@ constexpr std::array formatSpecifiers{
     FormatSpecifierEntry{"nse",     FormatSpecifier::EvaluatesWithNoSideEffects},
     FormatSpecifierEntry{"raw",     FormatSpecifier::DisplaysInRawMode},
     FormatSpecifierEntry{"results", FormatSpecifier::Results}
+    // clang-format on
 };
 
 // Checks at compile time that the table is strictly ascending by name, as std::lower_bound() requires.
@@ -66,15 +68,16 @@ void ParseFormatSpecifier(std::string_view expressionWithFormat, std::string &ex
     // without building intermediate strings.
     std::string_view candidate = expressionWithFormat;
 
-    for (size_t commaPos = candidate.rfind(','); commaPos != std::string_view::npos;
-         commaPos = candidate.rfind(','))
+    for (size_t commaPos = candidate.rfind(','); commaPos != std::string_view::npos; commaPos = candidate.rfind(','))
     {
         // The text strictly after the last comma is the candidate format specifier name.
         const std::string_view name = candidate.substr(commaPos + 1);
 
         const auto found = std::lower_bound(formatSpecifiers.cbegin(), formatSpecifiers.cend(), name,
                                             [](const FormatSpecifierEntry &entry, std::string_view formatName)
-                                            { return entry.name < formatName; });
+        {
+            return entry.name < formatName;
+        });
         if (found == formatSpecifiers.cend() || found->name != name)
         {
             // Stop as soon as a comma-separated tail is not a known specifier:

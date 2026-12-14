@@ -52,26 +52,26 @@ HRESULT CallIndexer(const EvalData &ed, ICorDebugValue *pObjectValue, ICorDebugV
     IfFailRet(trRealValue2->GetExactType(&trRealType));
 
     ToRelease<ICorDebugFunction> trFunc;
-    IfFailRet(Walkers::WalkIndexers(trRealType,
-        [&](std::vector<SigElementType> &methodArgs,
-            const Walkers::GetFunctionCallback &getFunction) -> HRESULT
+    IfFailRet(Walkers::WalkIndexers(
+        trRealType,
+        [&](std::vector<SigElementType> &methodArgs, const Walkers::GetFunctionCallback &getFunction) -> HRESULT
+    {
+        if (funcArgs.size() != methodArgs.size())
         {
-            if (funcArgs.size() != methodArgs.size())
+            return S_OK; // Return success to continue walking.
+        }
+
+        for (size_t i = 0; i < funcArgs.size(); ++i)
+        {
+            // TODO: implicit casts must be handled here.
+            if (funcArgs.at(i) != methodArgs.at(i))
             {
                 return S_OK; // Return success to continue walking.
             }
-
-            for (size_t i = 0; i < funcArgs.size(); ++i)
-            {
-                // TODO: implicit casts must be handled here.
-                if (funcArgs.at(i) != methodArgs.at(i))
-                {
-                    return S_OK; // Return success to continue walking.
-                }
-            }
-            IfFailRet(getFunction(&trFunc));
-            return S_CAN_EXIT; // Fast exit from the loop, since we already found trFunc.
-        }));
+        }
+        IfFailRet(getFunction(&trFunc));
+        return S_CAN_EXIT; // Fast exit from the loop, since we already found trFunc.
+    }));
 
     if (trFunc == nullptr)
     {
@@ -93,8 +93,8 @@ HRESULT CallIndexer(const EvalData &ed, ICorDebugValue *pObjectValue, ICorDebugV
     IfFailRet(trValue2->GetExactType(&trType));
 
     resultEntry.ResetEntry();
-    return EvalExec::CallFunction(ed.pThread, trFunc, trType.GetPtr(), nullptr, pValueArgs.data(),
-                                  argCount + 1, ed.specifier, &resultEntry.trValue);
+    return EvalExec::CallFunction(ed.pThread, trFunc, trType.GetPtr(), nullptr, pValueArgs.data(), argCount + 1,
+                                  ed.specifier, &resultEntry.trValue);
 }
 
 HRESULT ElementAccessHelper(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
@@ -160,9 +160,7 @@ HRESULT ElementAccessHelper(const Parser::Opcode &opcode, std::list<EvalStackEnt
         return EvalValueHelpers::GetArrayElement(trRealValue, indexes, &resultEntry.trValue);
     }
 
-    if (elemType == ELEMENT_TYPE_STRING ||
-        elemType == ELEMENT_TYPE_CLASS ||
-        elemType == ELEMENT_TYPE_VALUETYPE)
+    if (elemType == ELEMENT_TYPE_STRING || elemType == ELEMENT_TYPE_CLASS || elemType == ELEMENT_TYPE_VALUETYPE)
     {
         return CallIndexer(ed, trObjectValue.GetPtr(), trRealValue.GetPtr(), trIndexValues, resultEntry);
     }
@@ -172,12 +170,14 @@ HRESULT ElementAccessHelper(const Parser::Opcode &opcode, std::list<EvalStackEnt
 
 } // unnamed namespace
 
-HRESULT ElementAccessExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
+HRESULT ElementAccessExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
+                                const EvalData &ed)
 {
     return ElementAccessHelper(opcode, evalStack, output, ed, PreventBindingOnNull::No);
 }
 
-HRESULT ElementBindingExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output, const EvalData &ed)
+HRESULT ElementBindingExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack,
+                                 std::string &output, const EvalData &ed)
 {
     return ElementAccessHelper(opcode, evalStack, output, ed, PreventBindingOnNull::Yes);
 }

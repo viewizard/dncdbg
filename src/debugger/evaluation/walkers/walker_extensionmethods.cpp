@@ -97,8 +97,10 @@ void AddTypeName(std::vector<std::string> &names, std::string_view name)
 [[nodiscard]] bool IsThisParamMatch(const ExtensionMethodInfo &method, CorElementType elemType,
                                     const std::vector<std::string> &ifaceTypeNames)
 {
-    if (elemType == ELEMENT_TYPE_CLASS || elemType == ELEMENT_TYPE_VALUETYPE ||
-        elemType == ELEMENT_TYPE_SZARRAY || elemType == ELEMENT_TYPE_ARRAY)
+    if (elemType == ELEMENT_TYPE_CLASS ||
+        elemType == ELEMENT_TYPE_VALUETYPE ||
+        elemType == ELEMENT_TYPE_SZARRAY ||
+        elemType == ELEMENT_TYPE_ARRAY)
     {
         return HasTypeName(ifaceTypeNames, method.thisTypeName);
     }
@@ -135,24 +137,23 @@ HRESULT FillClassAndInterfaceNames(ICorDebugType *pInputType, std::vector<std::s
 
         AddTypeName(names, typeName);
 
-        MetadataEnumerations::ForEachInterfaceImpl(trMDImport, typeDef,
-            [&](mdInterfaceImpl ifaceImpl) -> HRESULT
+        MetadataEnumerations::ForEachInterfaceImpl(trMDImport, typeDef, [&](mdInterfaceImpl ifaceImpl) -> HRESULT
+        {
+            mdToken tkIface = mdTokenNil;
+            if (FAILED(trMDImport->GetInterfaceImplProps(ifaceImpl, nullptr, &tkIface)))
             {
-                mdToken tkIface = mdTokenNil;
-                if (FAILED(trMDImport->GetInterfaceImplProps(ifaceImpl, nullptr, &tkIface)))
-                {
-                    return S_OK;
-                }
-
-                std::string ifaceTypeName;
-                if (FAILED(MetadataHelpers::GetFQMDTypeNameByToken(tkIface, trMDImport, ifaceTypeName)))
-                {
-                    return S_OK;
-                }
-
-                AddTypeName(names, ifaceTypeName);
                 return S_OK;
-            });
+            }
+
+            std::string ifaceTypeName;
+            if (FAILED(MetadataHelpers::GetFQMDTypeNameByToken(tkIface, trMDImport, ifaceTypeName)))
+            {
+                return S_OK;
+            }
+
+            AddTypeName(names, ifaceTypeName);
+            return S_OK;
+        });
 
         ToRelease<ICorDebugType> trBaseType;
         if (FAILED(trCurrentType->GetBase(&trBaseType)) || trBaseType == nullptr)
@@ -189,7 +190,8 @@ HRESULT FillModuleExtensionMethodsCache(ICorDebugModule *pModule)
 
     ToRelease<IMetaDataAssemblyImport> trAssemblyImport;
     mdAssembly assemblyToken = mdAssemblyNil;
-    if (SUCCEEDED(pModule->GetMetaDataInterface(IID_IMetaDataAssemblyImport, reinterpret_cast<IUnknown **>(&trAssemblyImport))) &&
+    if (SUCCEEDED(pModule->GetMetaDataInterface(IID_IMetaDataAssemblyImport,
+                                                reinterpret_cast<IUnknown **>(&trAssemblyImport))) &&
         SUCCEEDED(trAssemblyImport->GetAssemblyFromScope(&assemblyToken)) &&
         !HasAttribute(trMDImport, assemblyToken, extensionAttribute))
     {
@@ -200,44 +202,44 @@ HRESULT FillModuleExtensionMethodsCache(ICorDebugModule *pModule)
     // Reused between methods: ParseMethodSig() clears them on entry.
     SigElementType returnElementType;
     std::vector<SigElementType> argElementTypes;
-    IfFailRet(MetadataEnumerations::ForEachTypeDef(trMDImport,
-        [&](mdTypeDef typeDef) -> HRESULT
+    IfFailRet(MetadataEnumerations::ForEachTypeDef(trMDImport, [&](mdTypeDef typeDef) -> HRESULT
+    {
+        if (!HasAttribute(trMDImport, typeDef, extensionAttribute))
         {
-            if (!HasAttribute(trMDImport, typeDef, extensionAttribute))
+            return S_OK;
+        }
+
+        IfFailRet(MetadataEnumerations::ForEachMethod(trMDImport, typeDef, [&](mdMethodDef methodDef) -> HRESULT
+        {
+            DWORD methodAttr = 0;
+            PCCOR_SIGNATURE pSig = nullptr;
+            ULONG cbSig = 0;
+            if (FAILED(trMDImport->GetMethodProps(methodDef, nullptr, nullptr, 0, nullptr, &methodAttr, &pSig, &cbSig,
+                                                  nullptr, nullptr)) ||
+                // NOLINTNEXTLINE(bugprone-signed-bitwise)
+                (methodAttr & (mdMemberAccessMask | mdStatic)) != (mdPublic | mdStatic) ||
+                !HasAttribute(trMDImport, methodDef, extensionAttribute) ||
+                pSig == nullptr ||
+                cbSig == 0)
             {
                 return S_OK;
             }
 
-            IfFailRet(MetadataEnumerations::ForEachMethod(trMDImport, typeDef,
-                [&](mdMethodDef methodDef) -> HRESULT
-                {
-                    DWORD methodAttr = 0;
-                    PCCOR_SIGNATURE pSig = nullptr;
-                    ULONG cbSig = 0;
-                    if (FAILED(trMDImport->GetMethodProps(methodDef, nullptr, nullptr, 0, nullptr,
-                                                          &methodAttr, &pSig, &cbSig, nullptr, nullptr)) ||
-                        (methodAttr & (mdMemberAccessMask | mdStatic)) != (mdPublic | mdStatic) || // NOLINT(bugprone-signed-bitwise)
-                        !HasAttribute(trMDImport, methodDef, extensionAttribute) ||
-                        pSig == nullptr || cbSig == 0)
-                    {
-                        return S_OK;
-                    }
+            // Extension methods explicitly provide `this` as the first parameter.
+            if (FAILED(ParseMethodSig(trMDImport, methodDef, pSig, pSig + cbSig, returnElementType, argElementTypes,
+                                      false)) ||
+                argElementTypes.empty())
+            {
+                return S_OK;
+            }
 
-                    // Extension methods explicitly provide `this` as the first parameter.
-                    if (FAILED(ParseMethodSig(trMDImport, methodDef, pSig, pSig + cbSig, returnElementType,
-                                              argElementTypes, false)) ||
-                        argElementTypes.empty())
-                    {
-                        return S_OK;
-                    }
-
-                    SigElementType &thisArg = argElementTypes.at(0);
-                    moduleMethods.emplace_back(methodDef, thisArg.elemType, std::move(thisArg.metadataTypeName));
-                    return S_OK;
-                }));
-
+            SigElementType &thisArg = argElementTypes.at(0);
+            moduleMethods.emplace_back(methodDef, thisArg.elemType, std::move(thisArg.metadataTypeName));
             return S_OK;
         }));
+
+        return S_OK;
+    }));
 
     if (moduleMethods.empty())
     {
@@ -285,16 +287,11 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
         AddTypeName(ifaceTypeNames, typeName);
 
         // Base Class Library collection interfaces for arrays.
-        for (const char *ifaceName : {
-                    "System.Collections.Generic.IList`1",
-                    "System.Collections.Generic.ICollection`1",
-                    "System.Collections.Generic.IEnumerable`1",
-                    "System.Collections.Generic.IReadOnlyList`1",
-                    "System.Collections.Generic.IReadOnlyCollection`1",
-                    "System.Collections.IList",
-                    "System.Collections.ICollection",
-                    "System.Collections.IEnumerable"
-                })
+        for (const char *ifaceName :
+             {"System.Collections.Generic.IList`1", "System.Collections.Generic.ICollection`1",
+              "System.Collections.Generic.IEnumerable`1", "System.Collections.Generic.IReadOnlyList`1",
+              "System.Collections.Generic.IReadOnlyCollection`1", "System.Collections.IList",
+              "System.Collections.ICollection", "System.Collections.IEnumerable"})
         {
             AddTypeName(ifaceTypeNames, ifaceName);
         }
@@ -307,11 +304,8 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
         AddTypeName(ifaceTypeNames, typeName);
 
         // Base Class Library collection interfaces for arrays.
-        for (const char *ifaceName : {
-                    "System.Collections.IList",
-                    "System.Collections.ICollection",
-                    "System.Collections.IEnumerable"
-                })
+        for (const char *ifaceName :
+             {"System.Collections.IList", "System.Collections.ICollection", "System.Collections.IEnumerable"})
         {
             AddTypeName(ifaceTypeNames, ifaceName);
         }
@@ -321,10 +315,7 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
         // Note, strings don't need a metadata type name, since they use elemType for the check.
 
         // Base Class Library collection interfaces for strings.
-        for (const char *ifaceName : {
-                    "System.Collections.Generic.IEnumerable`1",
-                    "System.Collections.IEnumerable"
-                })
+        for (const char *ifaceName : {"System.Collections.Generic.IEnumerable`1", "System.Collections.IEnumerable"})
         {
             AddTypeName(ifaceTypeNames, ifaceName);
         }
@@ -354,9 +345,10 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
 
             PCCOR_SIGNATURE pSig = nullptr;
             ULONG cbSig = 0;
-            if (FAILED(pMDImport->GetMethodProps(method.methodDef, nullptr, nullptr, 0, nullptr, nullptr,
-                                                 &pSig, &cbSig, nullptr, nullptr)) ||
-                pSig == nullptr || cbSig == 0)
+            if (FAILED(pMDImport->GetMethodProps(method.methodDef, nullptr, nullptr, 0, nullptr, nullptr, &pSig, &cbSig,
+                                                 nullptr, nullptr)) ||
+                pSig == nullptr ||
+                cbSig == 0)
             {
                 continue;
             }
@@ -371,8 +363,8 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
 
             const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
             {
-                return pMDImport->GetMethodProps(method.methodDef, nullptr, buf, size, pNeeded,
-                                                 nullptr, nullptr, nullptr, nullptr, nullptr);
+                return pMDImport->GetMethodProps(method.methodDef, nullptr, buf, size, pNeeded, nullptr, nullptr,
+                                                 nullptr, nullptr, nullptr);
             };
             std::string funcName;
             if (FAILED(MetadataName::ReadUtf8(readMethodName, funcName)))

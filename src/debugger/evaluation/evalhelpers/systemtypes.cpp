@@ -27,6 +27,7 @@ struct SystemTypeNameEntry
 // validates it. Keeping the table compile-time constant avoids hashing, heap allocations and the
 // dynamic initialization of a lookup container.
 constexpr std::array systemTypeNames{
+    // clang-format off
     SystemTypeNameEntry{SystemType::Void,    W("System.Void")},
     SystemTypeNameEntry{SystemType::Boolean, W("System.Boolean")},
     SystemTypeNameEntry{SystemType::Char,    W("System.Char")},
@@ -45,7 +46,8 @@ constexpr std::array systemTypeNames{
     SystemTypeNameEntry{SystemType::Decimal, W("System.Decimal")},
     SystemTypeNameEntry{SystemType::Array,   W("System.Array")},
     SystemTypeNameEntry{SystemType::Enum,    W("System.Enum")},
-    SystemTypeNameEntry{SystemType::String,  W("System.String")},
+    SystemTypeNameEntry{SystemType::String,  W("System.String")}
+    // clang-format on
 };
 
 static_assert(systemTypeNames.size() == static_cast<size_t>(SystemType::Size),
@@ -76,6 +78,7 @@ struct ElementTypeEntry
 // Built-in element types that have a system type counterpart. The table is used at compile time to
 // fill the lookup table below.
 constexpr std::array elementTypeEntries{
+    // clang-format off
     ElementTypeEntry{ELEMENT_TYPE_VOID,    SystemType::Void},
     ElementTypeEntry{ELEMENT_TYPE_BOOLEAN, SystemType::Boolean},
     ElementTypeEntry{ELEMENT_TYPE_CHAR,    SystemType::Char},
@@ -93,7 +96,8 @@ constexpr std::array elementTypeEntries{
     ElementTypeEntry{ELEMENT_TYPE_U,       SystemType::UIntPtr},
     ElementTypeEntry{ELEMENT_TYPE_ARRAY,   SystemType::Array},
     ElementTypeEntry{ELEMENT_TYPE_SZARRAY, SystemType::Array},
-    ElementTypeEntry{ELEMENT_TYPE_STRING,  SystemType::String},
+    ElementTypeEntry{ELEMENT_TYPE_STRING,  SystemType::String}
+    // clang-format on
 };
 
 // Maps a built-in element type to the corresponding system type. `SystemType::Size` marks an element

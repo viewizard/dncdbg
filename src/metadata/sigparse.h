@@ -13,8 +13,8 @@
 #endif
 
 #include <string>
-#include <vector>
 #include <utility>
+#include <vector>
 
 namespace dncdbg
 {
@@ -65,10 +65,11 @@ struct SigElementType
 // right after the type.
 struct SigConstant
 {
-    SigElementType elementType;          // the constant value type
-    std::vector<std::string> args;       // "display" names of the parsed generic arguments
-    PCCOR_SIGNATURE pRawValue{nullptr};  // the constant value encoded in the signature (local constants only), nullptr otherwise
-    ULONG rawValueLength{0};             // the size of the constant value encoded in the signature, in bytes
+    SigElementType elementType;    // the constant value type
+    std::vector<std::string> args; // "display" names of the parsed generic arguments
+    // the constant value encoded in the signature (local constants only), nullptr otherwise
+    PCCOR_SIGNATURE pRawValue{nullptr};
+    ULONG rawValueLength{0}; // the size of the constant value encoded in the signature, in bytes
 
     void Clear()
     {
@@ -79,8 +80,8 @@ struct SigConstant
     }
 };
 
-HRESULT ParseElementType(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd,
-                         DWORD flags, SigElementType &sigElementType, std::vector<std::string> *args = nullptr,
+HRESULT ParseElementType(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd, DWORD flags,
+                         SigElementType &sigElementType, std::vector<std::string> *args = nullptr,
                          bool addElementTypeName = false);
 
 HRESULT ParseMethodSig(IMetaDataImport *pMDImport, mdMethodDef methodDef, PCCOR_SIGNATURE pSig, PCCOR_SIGNATURE pSigEnd,
@@ -98,7 +99,8 @@ HRESULT ParseLiteralLocalSig(IMetaDataImport *pMDImport, PCCOR_SIGNATURE pSig, P
                              SigConstant &sigConstant);
 
 HRESULT ApplyGenericTypeParameters(const std::vector<SigElementType> &genericTypeParameters, SigElementType &methodArg);
-HRESULT ApplyGenericMethodParameters(const std::vector<SigElementType> &genericMethodParameters, SigElementType &methodArg);
+HRESULT ApplyGenericMethodParameters(const std::vector<SigElementType> &genericMethodParameters,
+                                     SigElementType &methodArg);
 
 HRESULT GetMethodArgCount(PCCOR_SIGNATURE pSig, PCCOR_SIGNATURE pSigEnd, uint32_t &count);
 

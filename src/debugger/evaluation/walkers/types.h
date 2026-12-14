@@ -71,8 +71,8 @@ using ReturnElementType = SigElementType;
 using WalkIndexersCallback = FunctionRef<HRESULT(std::vector<SigElementType> &, GetFunctionCallback)>;
 using WalkMembersCallback = FunctionRef<HRESULT(ICorDebugType *, bool, const std::string &, const GetValueCallback &,
                                                 SetterData *, std::string *)>;
-using WalkStaticMembersCallback = FunctionRef<HRESULT(ICorDebugType *, const std::string &, const GetValueCallback &,
-                                                      SetterData *, std::string *)>;
+using WalkStaticMembersCallback =
+    FunctionRef<HRESULT(ICorDebugType *, const std::string &, const GetValueCallback &, SetterData *, std::string *)>;
 using WalkMethodsCallback = FunctionRef<HRESULT(bool, const std::string &, ReturnElementType &,
                                                 std::vector<SigElementType> &, uint32_t, GetFunctionCallback)>;
 using WalkStackVarsCallback = FunctionRef<HRESULT(const std::string &, const GetValueCallback &)>;
