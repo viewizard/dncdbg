@@ -30,13 +30,13 @@ using dncdbg::DLOpen;
 using dncdbg::DLSym;
 
 #if defined(__APPLE__)
-constexpr const char *kSystemLibrary = "libSystem.B.dylib";
+constexpr const char *systemLibrary = "libSystem.B.dylib";
 #else
-constexpr const char *kSystemLibrary = "libc.so.6";
+constexpr const char *systemLibrary = "libc.so.6";
 #endif
 
 // The symbol is exported by the system library on both macOS and Linux.
-constexpr const char *kSystemSymbol = "getpid";
+constexpr const char *systemSymbol = "getpid";
 
 using GetPidFn = pid_t (*)();
 
@@ -131,17 +131,17 @@ class DynLibsUnixTest : public ::testing::Test
 
 TEST_F(DynLibsUnixTest, DLOpenSystemLibraryReturnsHandle)
 {
-    DLHandle handle = DLOpen(kSystemLibrary);
+    DLHandle handle = DLOpen(systemLibrary);
     ASSERT_NE(handle, nullptr);
     EXPECT_TRUE(DLClose(handle));
 }
 
 TEST_F(DynLibsUnixTest, DLSymResolvesFunctionFromLibrary)
 {
-    DLHandle handle = DLOpen(kSystemLibrary);
+    DLHandle handle = DLOpen(systemLibrary);
     ASSERT_NE(handle, nullptr);
 
-    void *symbol = DLSym(handle, kSystemSymbol);
+    void *symbol = DLSym(handle, systemSymbol);
     ASSERT_NE(symbol, nullptr);
     EXPECT_EQ(reinterpret_cast<GetPidFn>(symbol)(), ::getpid());
 
@@ -150,14 +150,14 @@ TEST_F(DynLibsUnixTest, DLSymResolvesFunctionFromLibrary)
 
 TEST_F(DynLibsUnixTest, DLOpenTwiceReturnsIndependentlyUsableHandles)
 {
-    DLHandle first = DLOpen(kSystemLibrary);
+    DLHandle first = DLOpen(systemLibrary);
     ASSERT_NE(first, nullptr);
-    DLHandle second = DLOpen(kSystemLibrary);
+    DLHandle second = DLOpen(systemLibrary);
     ASSERT_NE(second, nullptr);
 
     // Closing one reference must not invalidate the other one.
     EXPECT_TRUE(DLClose(first));
-    void *symbol = DLSym(second, kSystemSymbol);
+    void *symbol = DLSym(second, systemSymbol);
     ASSERT_NE(symbol, nullptr);
     EXPECT_EQ(reinterpret_cast<GetPidFn>(symbol)(), ::getpid());
 
@@ -166,7 +166,7 @@ TEST_F(DynLibsUnixTest, DLOpenTwiceReturnsIndependentlyUsableHandles)
 
 TEST_F(DynLibsUnixTest, DLSymMissingSymbolFails)
 {
-    DLHandle handle = DLOpen(kSystemLibrary);
+    DLHandle handle = DLOpen(systemLibrary);
     ASSERT_NE(handle, nullptr);
 
     EXPECT_EQ(DLSym(handle, "dncdbg_no_such_symbol"), nullptr);
@@ -190,7 +190,7 @@ TEST_F(DynLibsUnixTest, DLOpenMissingFileReportsErrorToStderr)
 
 TEST_F(DynLibsUnixTest, DLSymMissingSymbolReportsErrorToStderr)
 {
-    DLHandle handle = DLOpen(kSystemLibrary);
+    DLHandle handle = DLOpen(systemLibrary);
     ASSERT_NE(handle, nullptr);
 
     StderrCapture capture(Dir() / "stderr.txt");
@@ -208,13 +208,13 @@ TEST_F(DynLibsUnixTest, DLSymMissingSymbolReportsErrorToStderr)
 // must not print the stale error again.
 TEST_F(DynLibsUnixTest, DLSymSuccessAfterFailureDoesNotReportStaleError)
 {
-    DLHandle handle = DLOpen(kSystemLibrary);
+    DLHandle handle = DLOpen(systemLibrary);
     ASSERT_NE(handle, nullptr);
     EXPECT_EQ(DLSym(handle, "dncdbg_no_such_symbol"), nullptr);
 
     StderrCapture capture(Dir() / "stderr.txt");
     ASSERT_TRUE(capture.Start());
-    const void *symbol = DLSym(handle, kSystemSymbol);
+    const void *symbol = DLSym(handle, systemSymbol);
     const std::string output = capture.Stop();
 
     EXPECT_NE(symbol, nullptr);

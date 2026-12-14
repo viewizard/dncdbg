@@ -28,27 +28,27 @@ namespace
 using dncdbg::IORedirect;
 using ioredirect_test::AsBytes;
 using ioredirect_test::GetStdStreamIdentity;
-using ioredirect_test::kOutputTimeout;
-using ioredirect_test::kResetTimeout;
+using ioredirect_test::outputTimeout;
+using ioredirect_test::resetTimeout;
 using ioredirect_test::OutputRecorder;
 using ioredirect_test::RecordOutput;
 using ioredirect_test::StdStreamIdentity;
 using ioredirect_test::StreamType;
 
 // The test executable re-launches itself to create child processes with a known behavior. The mode is
-// handled before main() (see kChildModeInitialized), so GoogleTest never runs inside a child process.
-constexpr std::wstring_view kChildSwitch = L"--dncdbg-ioredirect-test-child=";
-constexpr std::wstring_view kStdoutMode = L"stdout";
-constexpr std::wstring_view kStderrMode = L"stderr";
-constexpr std::wstring_view kCatMode = L"cat";
-constexpr std::wstring_view kSleepMode = L"sleep";
-constexpr std::wstring_view kExitMode = L"exit:";
-constexpr std::wstring_view kLargeMode = L"large:";
+// handled before main() (see childModeInitialized), so GoogleTest never runs inside a child process.
+constexpr std::wstring_view childSwitch = L"--dncdbg-ioredirect-test-child=";
+constexpr std::wstring_view stdoutMode = L"stdout";
+constexpr std::wstring_view stderrMode = L"stderr";
+constexpr std::wstring_view catMode = L"cat";
+constexpr std::wstring_view sleepMode = L"sleep";
+constexpr std::wstring_view exitMode = L"exit:";
+constexpr std::wstring_view largeMode = L"large:";
 
-constexpr DWORD kProcessWaitTimeoutMs = 10000;
-constexpr std::chrono::milliseconds kChildExitTimeout{10000};
+constexpr DWORD processWaitTimeoutMs = 10000;
+constexpr std::chrono::milliseconds childExitTimeout{10000};
 // Must match the size of the worker read buffer in IORedirect (readBufferSize).
-constexpr size_t kMaxReadChunkSize = 16384;
+constexpr size_t maxReadChunkSize = 16384;
 
 // Writes the whole buffer to a handle. Used only in the child process.
 void WriteAll(HANDLE handle, const char *data, size_t size)
@@ -98,43 +98,43 @@ void CopyStdinToStdout()
 int RunChildModeIfRequested()
 {
     const std::wstring_view commandLine(GetCommandLineW());
-    const size_t switchPos = commandLine.find(kChildSwitch);
+    const size_t switchPos = commandLine.find(childSwitch);
     if (switchPos == std::wstring_view::npos)
     {
         return 0;
     }
 
     // The child mode is the last argument, so the command line is null-terminated right after it.
-    const std::wstring_view mode = commandLine.substr(switchPos + kChildSwitch.size());
-    const wchar_t *modeArgument = commandLine.data() + switchPos + kChildSwitch.size();
+    const std::wstring_view mode = commandLine.substr(switchPos + childSwitch.size());
+    const wchar_t *modeArgument = commandLine.data() + switchPos + childSwitch.size();
 
-    if (mode == kStdoutMode)
+    if (mode == stdoutMode)
     {
         WriteAll(GetStdHandle(STD_OUTPUT_HANDLE), "hello", 5);
         ExitProcess(0);
     }
-    if (mode == kStderrMode)
+    if (mode == stderrMode)
     {
         WriteAll(GetStdHandle(STD_ERROR_HANDLE), "oops", 4);
         ExitProcess(0);
     }
-    if (mode == kCatMode)
+    if (mode == catMode)
     {
         CopyStdinToStdout();
         ExitProcess(0);
     }
-    if (mode == kSleepMode)
+    if (mode == sleepMode)
     {
         Sleep(INFINITE);
     }
-    if (mode.substr(0, kExitMode.size()) == kExitMode)
+    if (mode.substr(0, exitMode.size()) == exitMode)
     {
-        const unsigned long exitCode = std::wcstoul(modeArgument + kExitMode.size(), nullptr, 10);
+        const unsigned long exitCode = std::wcstoul(modeArgument + exitMode.size(), nullptr, 10);
         ExitProcess(static_cast<UINT>(exitCode));
     }
-    if (mode.substr(0, kLargeMode.size()) == kLargeMode)
+    if (mode.substr(0, largeMode.size()) == largeMode)
     {
-        const size_t count = static_cast<size_t>(std::wcstoull(modeArgument + kLargeMode.size(), nullptr, 10));
+        const size_t count = static_cast<size_t>(std::wcstoull(modeArgument + largeMode.size(), nullptr, 10));
         const std::vector<char> data(count, 'x');
         WriteAll(GetStdHandle(STD_OUTPUT_HANDLE), data.data(), data.size());
         ExitProcess(0);
@@ -143,7 +143,7 @@ int RunChildModeIfRequested()
     return 0;
 }
 
-[[maybe_unused]] const int kChildModeInitialized = RunChildModeIfRequested();
+[[maybe_unused]] const int childModeInitialized = RunChildModeIfRequested();
 
 std::wstring GetCurrentExecutablePath()
 {
@@ -175,7 +175,7 @@ class ChildProcess
 
     explicit ChildProcess(const std::wstring &mode)
     {
-        std::wstring commandLine = L"\"" + GetCurrentExecutablePath() + L"\" " + std::wstring(kChildSwitch) + mode;
+        std::wstring commandLine = L"\"" + GetCurrentExecutablePath() + L"\" " + std::wstring(childSwitch) + mode;
 
         // The standard handles are passed explicitly, so the child gets exactly the redirected streams.
         STARTUPINFOW startupInfo{};
@@ -206,7 +206,7 @@ class ChildProcess
         {
             // Does nothing if the process has already exited.
             TerminateProcess(processInfo_.hProcess, 0);
-            WaitForSingleObject(processInfo_.hProcess, kProcessWaitTimeoutMs);
+            WaitForSingleObject(processInfo_.hProcess, processWaitTimeoutMs);
             CloseHandle(processInfo_.hProcess);
         }
     }
@@ -256,9 +256,9 @@ TEST_F(IORedirectWin32Test, ChildStdoutIsDeliveredToStdoutCallback)
     IORedirect redirect(RecordOutput(recorder_));
     const auto child = ExecChild(redirect, std::wstring(L"stdout"));
 
-    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 5, kOutputTimeout));
+    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 5, outputTimeout));
     DWORD exitCode = 0;
-    ASSERT_TRUE(child->WaitForExit(exitCode, kChildExitTimeout));
+    ASSERT_TRUE(child->WaitForExit(exitCode, childExitTimeout));
     EXPECT_EQ(exitCode, 0U);
     EXPECT_EQ(recorder_->Stdout(), "hello");
     EXPECT_TRUE(recorder_->Stderr().empty());
@@ -269,9 +269,9 @@ TEST_F(IORedirectWin32Test, ChildStderrIsDeliveredToStderrCallback)
     IORedirect redirect(RecordOutput(recorder_));
     const auto child = ExecChild(redirect, std::wstring(L"stderr"));
 
-    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stderr, 4, kOutputTimeout));
+    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stderr, 4, outputTimeout));
     DWORD exitCode = 0;
-    ASSERT_TRUE(child->WaitForExit(exitCode, kChildExitTimeout));
+    ASSERT_TRUE(child->WaitForExit(exitCode, childExitTimeout));
     EXPECT_EQ(recorder_->Stderr(), "oops");
     EXPECT_TRUE(recorder_->Stdout().empty());
 }
@@ -282,26 +282,26 @@ TEST_F(IORedirectWin32Test, ChildExitCodeIsReturned)
     const auto child = ExecChild(redirect, std::wstring(L"exit:42"));
 
     DWORD exitCode = 0;
-    ASSERT_TRUE(child->WaitForExit(exitCode, kChildExitTimeout));
+    ASSERT_TRUE(child->WaitForExit(exitCode, childExitTimeout));
     EXPECT_EQ(exitCode, 42U);
 }
 
 TEST_F(IORedirectWin32Test, LargeOutputIsDeliveredInChunksWithoutLoss)
 {
-    constexpr size_t kSize = 300000;
+    constexpr size_t size = 300000;
     IORedirect redirect(RecordOutput(recorder_));
-    const auto child = ExecChild(redirect, L"large:" + std::to_wstring(kSize));
+    const auto child = ExecChild(redirect, L"large:" + std::to_wstring(size));
 
-    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, kSize, kOutputTimeout));
+    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, size, outputTimeout));
     DWORD exitCode = 0;
-    ASSERT_TRUE(child->WaitForExit(exitCode, kChildExitTimeout));
+    ASSERT_TRUE(child->WaitForExit(exitCode, childExitTimeout));
 
     const std::string output = recorder_->Stdout();
-    EXPECT_EQ(output.size(), kSize);
+    EXPECT_EQ(output.size(), size);
     EXPECT_TRUE(std::all_of(output.begin(), output.end(), [](char c) { return c == 'x'; }));
     // The data does not fit into one read, so it must arrive in several chunks, none larger than the buffer.
     EXPECT_GT(recorder_->CallbackCount(), 1U);
-    EXPECT_LE(recorder_->MaxChunkSize(), kMaxReadChunkSize);
+    EXPECT_LE(recorder_->MaxChunkSize(), maxReadChunkSize);
 }
 
 // ---------------------------------------------------------------------------
@@ -315,12 +315,12 @@ TEST_F(IORedirectWin32Test, WriteStdinIsReadByChildAndCloseStdinSignalsEof)
 
     const std::string input = "line one\nline two\n";
     EXPECT_EQ(redirect.WriteStdin(AsBytes(input)), static_cast<int>(input.size()));
-    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, input.size(), kOutputTimeout));
+    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, input.size(), outputTimeout));
     redirect.CloseStdin();
 
     // cat-style copy exits only after it reads EOF on stdin.
     DWORD exitCode = 0;
-    ASSERT_TRUE(child->WaitForExit(exitCode, kChildExitTimeout));
+    ASSERT_TRUE(child->WaitForExit(exitCode, childExitTimeout));
     EXPECT_EQ(exitCode, 0U);
     EXPECT_EQ(recorder_->Stdout(), input);
 }
@@ -341,9 +341,9 @@ TEST_F(IORedirectWin32Test, LargeStdinIsEchoedWithoutDeadlock)
     EXPECT_EQ(redirect.WriteStdin(AsBytes(input)), static_cast<int>(input.size()));
     redirect.CloseStdin();
 
-    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, input.size(), kOutputTimeout));
+    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, input.size(), outputTimeout));
     DWORD exitCode = 0;
-    ASSERT_TRUE(child->WaitForExit(exitCode, kChildExitTimeout));
+    ASSERT_TRUE(child->WaitForExit(exitCode, childExitTimeout));
     EXPECT_TRUE(recorder_->Stdout() == input) << "echoed data differs from the data written to stdin";
 }
 
@@ -353,7 +353,7 @@ TEST_F(IORedirectWin32Test, WriteStdinAfterChildExitReturnsError)
     const auto child = ExecChild(redirect, std::wstring(L"exit:0"));
 
     DWORD exitCode = 0;
-    ASSERT_TRUE(child->WaitForExit(exitCode, kChildExitTimeout));
+    ASSERT_TRUE(child->WaitForExit(exitCode, childExitTimeout));
 
     // The read end is gone, so the write fails and WritePipe() reports -1.
     EXPECT_EQ(redirect.WriteStdin(AsBytes("data")), -1);
@@ -375,7 +375,7 @@ TEST_F(IORedirectWin32Test, ResetDoesNotWaitForChildHoldingPipesOpen)
     redirect.Reset();
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
 
-    EXPECT_LT(elapsed, kResetTimeout);
+    EXPECT_LT(elapsed, resetTimeout);
 }
 
 TEST_F(IORedirectWin32Test, ExecRestoresStandardHandlesAfterChild)
@@ -384,9 +384,9 @@ TEST_F(IORedirectWin32Test, ExecRestoresStandardHandlesAfterChild)
     IORedirect redirect(RecordOutput(recorder_));
     const auto child = ExecChild(redirect, std::wstring(L"stdout"));
 
-    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 5, kOutputTimeout));
+    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 5, outputTimeout));
     DWORD exitCode = 0;
-    ASSERT_TRUE(child->WaitForExit(exitCode, kChildExitTimeout));
+    ASSERT_TRUE(child->WaitForExit(exitCode, childExitTimeout));
 
     EXPECT_EQ(GetStdStreamIdentity(), before);
 }

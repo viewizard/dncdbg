@@ -35,9 +35,9 @@ using dncdbg::RemoteServer;
 
 // Upper bound for every step that waits for the other side, so a broken implementation fails
 // the test instead of hanging the whole test run.
-constexpr std::chrono::seconds kIoTimeout{10};
+constexpr std::chrono::seconds ioTimeout{10};
 // Time given to the server to make progress when a test checks that something has NOT happened yet.
-constexpr std::chrono::milliseconds kQuietPeriod{200};
+constexpr std::chrono::milliseconds quietPeriod{200};
 
 [[noreturn]] void ThrowSystemError(const char *what)
 {
@@ -154,7 +154,7 @@ class TestClient
 
         // A reply that never arrives must fail the test instead of hanging it.
         timeval timeout{};
-        timeout.tv_sec = static_cast<time_t>(kIoTimeout.count());
+        timeout.tv_sec = static_cast<time_t>(ioTimeout.count());
         if (::setsockopt(m_socket.Get(), SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) < 0)
         {
             ThrowSystemError("setsockopt(SO_RCVTIMEO) failed");
@@ -259,7 +259,7 @@ class RemoteServerTest : public ::testing::Test
     template <typename T>
     bool WaitReady(std::future<T> &future)
     {
-        if (future.wait_for(kIoTimeout) == std::future_status::ready)
+        if (future.wait_for(ioTimeout) == std::future_status::ready)
         {
             return true;
         }
@@ -414,7 +414,7 @@ TEST_F(RemoteServerTest, InputBlocksUntilClientConnects)
         return ReadExactly(server.GetInputStream(), 5);
     });
 
-    std::this_thread::sleep_for(kQuietPeriod);
+    std::this_thread::sleep_for(quietPeriod);
     EXPECT_EQ(pending.wait_for(std::chrono::milliseconds{0}), std::future_status::timeout);
 
     TestClient client(port);
@@ -457,17 +457,17 @@ TEST_F(RemoteServerTest, InputReadsMixedChunkSizesInOrder)
     const uint16_t port = StartServer();
 
     // Spans several buffer refills.
-    constexpr size_t kPayloadSize = 4 * 4096 + 123;
-    const std::string payload = MakePayload(kPayloadSize);
+    constexpr size_t payloadSize = 4 * 4096 + 123;
+    const std::string payload = MakePayload(payloadSize);
     TestClient client(port);
     client.Send(payload);
 
     // Covers: a single byte, a read smaller than the buffer, a read just below and just at the
     // buffer size, and a read that bypasses the buffer. The remainder is read last.
-    constexpr size_t kChunks[] = {1, 100, 4095, 4096, 5000};
+    constexpr size_t chunks[] = {1, 100, 4095, 4096, 5000};
     std::istream &in = server.GetInputStream();
     std::string received;
-    for (const size_t chunk : kChunks)
+    for (const size_t chunk : chunks)
     {
         received += ReadExactly(in, chunk);
     }
@@ -526,7 +526,7 @@ TEST_F(RemoteServerTest, PendingReadReturnsEofWhenServerClosesBeforeClientConnec
         return server.GetInputStream().get();
     });
 
-    std::this_thread::sleep_for(kQuietPeriod);
+    std::this_thread::sleep_for(quietPeriod);
     EXPECT_TRUE(server.Close());
 
     ASSERT_TRUE(WaitReady(pending));
@@ -546,7 +546,7 @@ TEST_F(RemoteServerTest, PendingReadReturnsEofWhenServerClosesWhileClientIsConne
         return server.GetInputStream().get();
     });
 
-    std::this_thread::sleep_for(kQuietPeriod);
+    std::this_thread::sleep_for(quietPeriod);
     EXPECT_TRUE(server.Close());
 
     ASSERT_TRUE(WaitReady(pending));
@@ -602,7 +602,7 @@ TEST_F(RemoteServerTest, UnflushedOutputIsNotSentUntilFlush)
 
     std::ostream &out = server.GetOutputStream();
     out << "pending";
-    std::this_thread::sleep_for(kQuietPeriod);
+    std::this_thread::sleep_for(quietPeriod);
     EXPECT_FALSE(client.HasPendingData());
 
     out << std::flush;
@@ -619,8 +619,8 @@ TEST_F(RemoteServerTest, OutputCharacterWritesOverflowBufferInOrder)
     EXPECT_EQ(ReadExactly(server.GetInputStream(), 4), "ping");
 
     // More than the 4096-byte internal buffer, written one character at a time (overflow() path).
-    constexpr size_t kCount = 10000;
-    const std::string expected = MakePayload(kCount);
+    constexpr size_t count = 10000;
+    const std::string expected = MakePayload(count);
     std::ostream &out = server.GetOutputStream();
     for (const char c : expected)
     {
@@ -628,7 +628,7 @@ TEST_F(RemoteServerTest, OutputCharacterWritesOverflowBufferInOrder)
     }
     out << std::flush;
     EXPECT_TRUE(out.good());
-    EXPECT_EQ(client.Receive(kCount), expected);
+    EXPECT_EQ(client.Receive(count), expected);
     EXPECT_TRUE(server.Close());
 }
 

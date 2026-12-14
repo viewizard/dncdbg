@@ -20,7 +20,7 @@ namespace fs = std::filesystem;
 using dncdbg::DbgShim;
 
 // kernel32.dll is always loaded in a Windows process, and it does not export dbgshim functions.
-constexpr const char *kSystemLibrary = "kernel32.dll";
+constexpr const char *systemLibrary = "kernel32.dll";
 
 // A library that loads successfully but does not export the dbgshim functions must be rejected by
 // the GetProcAddress() check.
@@ -28,7 +28,7 @@ TEST(DbgShimWin32Test, ConstructorThrowsWhenLibraryLacksDbgShimExports)
 {
     try
     {
-        DbgShim shim(kSystemLibrary);
+        DbgShim shim(systemLibrary);
         FAIL() << "DbgShim must throw for a library without dbgshim exports";
     }
     catch (const std::invalid_argument &e)

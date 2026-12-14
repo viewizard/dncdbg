@@ -20,13 +20,13 @@ namespace fs = std::filesystem;
 using dncdbg::DbgShim;
 
 #if defined(__APPLE__)
-constexpr const char *kDbgShimFileName = "libdbgshim.dylib";
+constexpr const char *dbgShimFileName = "libdbgshim.dylib";
 // libSystem exports many symbols, but none of them are dbgshim exports.
-constexpr const char *kSystemLibrary = "libSystem.B.dylib";
+constexpr const char *systemLibrary = "libSystem.B.dylib";
 #else
-constexpr const char *kDbgShimFileName = "libdbgshim.so";
+constexpr const char *dbgShimFileName = "libdbgshim.so";
 // libc is always loaded in a Linux process, and it does not export dbgshim symbols.
-constexpr const char *kSystemLibrary = "libc.so.6";
+constexpr const char *systemLibrary = "libc.so.6";
 #endif
 
 // A library that loads successfully but does not export the dbgshim functions must be rejected by
@@ -35,7 +35,7 @@ TEST(DbgShimUnixTest, ConstructorThrowsWhenLibraryLacksDbgShimExports)
 {
     try
     {
-        DbgShim shim(kSystemLibrary);
+        DbgShim shim(systemLibrary);
         FAIL() << "DbgShim must throw for a library without dbgshim exports";
     }
     catch (const std::invalid_argument &e)
@@ -50,7 +50,7 @@ TEST(DbgShimUnixTest, ConstructorThrowsWhenLibraryLacksDbgShimExports)
 TEST(DbgShimUnixTest, DefaultConstructorLooksForLibraryNextToExecutable)
 {
     const std::string exeDir = fs::path(dncdbg::GetExeAbsPath()).parent_path().string();
-    const std::string expectedPath = (fs::path(exeDir) / kDbgShimFileName).string();
+    const std::string expectedPath = (fs::path(exeDir) / dbgShimFileName).string();
 
     try
     {

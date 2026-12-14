@@ -63,18 +63,18 @@ inline size_t RemainingBytes(const uint8_t *pCursor, const uint8_t *pEnd)
 bool UncompressUint(const uint8_t *&pBlob, const uint8_t *pEnd, uint32_t &length)
 {
     // ECMA-335 compressed unsigned integer encoding constants
-    static constexpr uint8_t kCompressedUintSentinelMarker = 0xFF;
-    static constexpr uint32_t kCompressedUintSentinelValue = 0xFFFFFFFF;
-    static constexpr uint8_t kCompressedUint1ByteMask = 0x80;
-    static constexpr uint8_t kCompressedUint2ByteMask = 0xC0;
-    static constexpr uint8_t kCompressedUint2ByteMarker = 0x80;
-    static constexpr uint8_t kCompressedUint2ByteBitsMask = 0x3F;
-    static constexpr uint8_t kCompressedUint4ByteMask = 0xE0;
-    static constexpr uint8_t kCompressedUint4ByteMarker = 0xC0;
-    static constexpr uint8_t kCompressedUint4ByteBitsMask = 0x1F;
-    static constexpr uint8_t kBitShift1Byte = 8;
-    static constexpr uint8_t kBitShift2Bytes = 16;
-    static constexpr uint8_t kBitShift3Bytes = 24;
+    static constexpr uint8_t compressedUintSentinelMarker = 0xFF;
+    static constexpr uint32_t compressedUintSentinelValue = 0xFFFFFFFF;
+    static constexpr uint8_t compressedUint1ByteMask = 0x80;
+    static constexpr uint8_t compressedUint2ByteMask = 0xC0;
+    static constexpr uint8_t compressedUint2ByteMarker = 0x80;
+    static constexpr uint8_t compressedUint2ByteBitsMask = 0x3F;
+    static constexpr uint8_t compressedUint4ByteMask = 0xE0;
+    static constexpr uint8_t compressedUint4ByteMarker = 0xC0;
+    static constexpr uint8_t compressedUint4ByteBitsMask = 0x1F;
+    static constexpr uint8_t bitShift1Byte = 8;
+    static constexpr uint8_t bitShift2Bytes = 16;
+    static constexpr uint8_t bitShift3Bytes = 24;
 
     if (pBlob >= pEnd)
     {
@@ -82,12 +82,12 @@ bool UncompressUint(const uint8_t *&pBlob, const uint8_t *pEnd, uint32_t &length
     }
 
     const uint8_t b1 = *pBlob++;
-    if (b1 == kCompressedUintSentinelMarker)
+    if (b1 == compressedUintSentinelMarker)
     {
-        length = kCompressedUintSentinelValue;
+        length = compressedUintSentinelValue;
         return true;
     }
-    if ((b1 & kCompressedUint1ByteMask) == 0)
+    if ((b1 & compressedUint1ByteMask) == 0)
     {
         length = b1;
         return true;
@@ -98,9 +98,9 @@ bool UncompressUint(const uint8_t *&pBlob, const uint8_t *pEnd, uint32_t &length
         return false;
     }
     const uint8_t b2 = *pBlob++;
-    if ((b1 & kCompressedUint2ByteMask) == kCompressedUint2ByteMarker)
+    if ((b1 & compressedUint2ByteMask) == compressedUint2ByteMarker)
     {
-        length = (static_cast<uint32_t>(b1 & kCompressedUint2ByteBitsMask) << kBitShift1Byte) | b2;
+        length = (static_cast<uint32_t>(b1 & compressedUint2ByteBitsMask) << bitShift1Byte) | b2;
         return true;
     }
 
@@ -110,10 +110,10 @@ bool UncompressUint(const uint8_t *&pBlob, const uint8_t *pEnd, uint32_t &length
     }
     const uint8_t b3 = *pBlob++;
     const uint8_t b4 = *pBlob++;
-    if ((b1 & kCompressedUint4ByteMask) == kCompressedUint4ByteMarker)
+    if ((b1 & compressedUint4ByteMask) == compressedUint4ByteMarker)
     {
-        length = (static_cast<uint32_t>(b1 & kCompressedUint4ByteBitsMask) << kBitShift3Bytes) |
-                 (static_cast<uint32_t>(b2) << kBitShift2Bytes) | (static_cast<uint32_t>(b3) << kBitShift1Byte) | b4;
+        length = (static_cast<uint32_t>(b1 & compressedUint4ByteBitsMask) << bitShift3Bytes) |
+                 (static_cast<uint32_t>(b2) << bitShift2Bytes) | (static_cast<uint32_t>(b3) << bitShift1Byte) | b4;
         return true;
     }
 
@@ -168,7 +168,7 @@ bool SkipBlobProlog(const uint8_t **ppbBlob, const uint8_t *pbBlobEnd)
 bool ReadUInt16LE(const uint8_t **ppbBlob, const uint8_t *pbBlobEnd, uint16_t &value)
 {
     // Metadata blobs are always little-endian, so the low byte comes first.
-    static constexpr uint8_t kBitShift1Byte = 8;
+    static constexpr uint8_t bitShift1Byte = 8;
 
     const uint8_t *pbBlob = *ppbBlob;
     // Ensure there are enough bytes remaining before accessing them.
@@ -178,7 +178,7 @@ bool ReadUInt16LE(const uint8_t **ppbBlob, const uint8_t *pbBlobEnd, uint16_t &v
     }
 
     value = static_cast<uint16_t>(pbBlob[0]) |
-            static_cast<uint16_t>(static_cast<uint16_t>(pbBlob[1]) << kBitShift1Byte);
+            static_cast<uint16_t>(static_cast<uint16_t>(pbBlob[1]) << bitShift1Byte);
     *ppbBlob = pbBlob + sizeof(uint16_t);
     return true;
 }

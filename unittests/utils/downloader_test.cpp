@@ -25,7 +25,7 @@ namespace
 
 std::atomic<std::uint32_t> &HttpRequestTimeoutStorage() noexcept
 {
-    static std::atomic<std::uint32_t> timeoutMs{downloader_test::kDefaultHttpRequestTimeoutMs};
+    static std::atomic<std::uint32_t> timeoutMs{downloader_test::defaultHttpRequestTimeoutMs};
     return timeoutMs;
 }
 
@@ -62,7 +62,7 @@ using downloader_test::MakeResponse;
 using Clock = std::chrono::steady_clock;
 
 // Binary-safe body: it contains CR/LF, a NUL byte and a non-ASCII byte.
-const std::string kBinaryBody("alpha\r\n\0beta\xff", 13);
+const std::string binaryBody("alpha\r\n\0beta\xff", 13);
 
 TEST_F(DownloaderTest, EmptyUrlIsRejected)
 {
@@ -124,11 +124,11 @@ TEST_F(DownloaderTest, UppercaseSchemeIsAccepted)
 
 TEST_F(DownloaderTest, GetReturnsBodyUnchanged)
 {
-    server->AddRoute("/data.bin", MakeResponse("200 OK", kBinaryBody));
+    server->AddRoute("/data.bin", MakeResponse("200 OK", binaryBody));
 
     std::string output = "previous";
     ASSERT_TRUE(dncdbg::DownloadSource(server->Url("/data.bin"), output)) << output;
-    EXPECT_EQ(output, kBinaryBody);
+    EXPECT_EQ(output, binaryBody);
 }
 
 TEST_F(DownloaderTest, QueryStringIsSent)
@@ -310,10 +310,10 @@ TEST_F(DownloaderTest, RepeatedDownloadsAreIndependent)
 
 TEST_F(DownloaderTest, ConcurrentDownloadsReturnTheirOwnBodies)
 {
-    static constexpr int kThreads = 4;
-    static constexpr int kRequestsPerThread = 5;
+    static constexpr int threads = 4;
+    static constexpr int requestsPerThread = 5;
     std::vector<std::string> bodies;
-    for (int i = 0; i < kThreads; ++i)
+    for (int i = 0; i < threads; ++i)
     {
         bodies.push_back("body-" + std::to_string(i));
         server->AddRoute("/thread" + std::to_string(i), MakeResponse("200 OK", bodies.back()));
@@ -321,12 +321,12 @@ TEST_F(DownloaderTest, ConcurrentDownloadsReturnTheirOwnBodies)
 
     std::atomic<int> failures{0};
     std::vector<std::thread> workers;
-    for (int i = 0; i < kThreads; ++i)
+    for (int i = 0; i < threads; ++i)
     {
         workers.emplace_back([this, i, &bodies, &failures]
         {
             const std::string url = server->Url("/thread" + std::to_string(i));
-            for (int j = 0; j < kRequestsPerThread; ++j)
+            for (int j = 0; j < requestsPerThread; ++j)
             {
                 std::string output;
                 if (!dncdbg::DownloadSource(url, output) || output != bodies[static_cast<size_t>(i)])

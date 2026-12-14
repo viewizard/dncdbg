@@ -19,7 +19,6 @@
 #include <cstring>
 #include <limits>
 #include <palrt.h> // S_OK, E_FAIL, FAILED, HRESULT_FROM_WIN32 (via pal.h chain)
-#include <string>
 #include <string_view>
 
 namespace dncdbg::DiagnosticIpc
@@ -31,32 +30,32 @@ namespace
 // The runtime creates its default diagnostic endpoint as a Unix domain socket
 // named "dotnet-diagnostic-{PID}-{disambiguation_key}-socket" in the temp
 // directory. These are the constant parts of that name.
-constexpr std::string_view kSocketPrefix = "dotnet-diagnostic-";
-constexpr std::string_view kSocketSuffix = "-socket";
-constexpr const char *kDefaultTempDir = "/tmp";
+constexpr std::string_view socketPrefix = "dotnet-diagnostic-";
+constexpr std::string_view socketSuffix = "-socket";
+constexpr const char *defaultTempDir = "/tmp";
 
 // sockaddr_un::sun_path limit on Linux/macOS.
-constexpr size_t kSunPathMax = sizeof(sockaddr_un::sun_path);
+constexpr size_t sunPathMax = sizeof(sockaddr_un::sun_path);
 
 // Decimal base for socket name parsing.
-constexpr uint64_t kDecimalBase = 10ULL;
+constexpr uint64_t decimalBase = 10ULL;
 
 // Maximum number of decimal digits in a PID. A longer digit run cannot be a valid
 // PID, and capping it keeps the accumulation in ParseSocketName() from overflowing.
-constexpr size_t kPidMaxDigits = static_cast<size_t>(std::numeric_limits<uint32_t>::digits10) + 1;
+constexpr size_t pidMaxDigits = static_cast<size_t>(std::numeric_limits<uint32_t>::digits10) + 1;
 
 // poll() error event mask; POLL* constants are plain int macros by POSIX API
 // definition, hence the unsigned casts.
-constexpr unsigned int kPollErrorMask = static_cast<unsigned int>(POLLERR) |
-                                        static_cast<unsigned int>(POLLHUP) |
-                                        static_cast<unsigned int>(POLLNVAL);
+constexpr unsigned int pollErrorMask = static_cast<unsigned int>(POLLERR) |
+                                       static_cast<unsigned int>(POLLHUP) |
+                                       static_cast<unsigned int>(POLLNVAL);
 
 // send() flags. Linux suppresses SIGPIPE per call with MSG_NOSIGNAL; macOS has no such flag,
 // so IpcStreamOpen() sets SO_NOSIGPIPE on the socket instead.
 #ifdef MSG_NOSIGNAL
-constexpr int kSendFlags = MSG_NOSIGNAL;
+constexpr int sendFlags = MSG_NOSIGNAL;
 #else
-constexpr int kSendFlags = 0;
+constexpr int sendFlags = 0;
 #endif
 
 // Parses "dotnet-diagnostic-{pid}-{key}-socket" and reports whether the entry
@@ -67,26 +66,26 @@ constexpr int kSendFlags = 0;
 bool ParseSocketName(const char *name, uint32_t targetPid)
 {
     const size_t nameLen = std::strlen(name);
-    if (nameLen <= kSocketPrefix.size() + kSocketSuffix.size())
+    if (nameLen <= socketPrefix.size() + socketSuffix.size())
     {
         return false;
     }
 
-    if (std::string_view(name, kSocketPrefix.size()) != kSocketPrefix ||
-        std::string_view(name + nameLen - kSocketSuffix.size(), kSocketSuffix.size()) != kSocketSuffix)
+    if (std::string_view(name, socketPrefix.size()) != socketPrefix ||
+        std::string_view(name + nameLen - socketSuffix.size(), socketSuffix.size()) != socketSuffix)
     {
         return false;
     }
 
-    // Parse PID: decimal digits, at most kPidMaxDigits (a longer run is not a
+    // Parse PID: decimal digits, at most pidMaxDigits (a longer run is not a
     // valid PID), followed by '-'.
-    const char *cursor = name + kSocketPrefix.size();
+    const char *cursor = name + socketPrefix.size();
     const char *const pidStart = cursor;
     uint64_t pid = 0;
     size_t digits = 0;
-    while (digits < kPidMaxDigits && *cursor >= '0' && *cursor <= '9')
+    while (digits < pidMaxDigits && *cursor >= '0' && *cursor <= '9')
     {
-        pid = (pid * kDecimalBase) + static_cast<uint64_t>(*cursor - '0');
+        pid = (pid * decimalBase) + static_cast<uint64_t>(*cursor - '0');
         ++cursor;
         ++digits;
     }
@@ -110,7 +109,7 @@ bool ParseSocketName(const char *name, uint32_t targetPid)
     // already known name length, so no second strlen() scan over the name is
     // needed and the length check is implied by the comparison itself.
     const size_t keyLen = nameLen - static_cast<size_t>(cursor - name);
-    return digits > 0 && std::string_view(cursor, keyLen) == kSocketSuffix;
+    return digits > 0 && std::string_view(cursor, keyLen) == socketSuffix;
 }
 
 // Returns the temp directory to scan: $TMPDIR if defined and non-empty,
@@ -124,7 +123,7 @@ std::string ResolveTempDir()
         return tmp;
     }
 
-    return kDefaultTempDir;
+    return defaultTempDir;
 }
 
 // Returns the monotonic clock value in milliseconds (steady_clock never goes backwards).
@@ -162,7 +161,7 @@ int PollReady(int fd, short events, unsigned timeoutMs)
             {
                 return 1;
             }
-            if ((revents & kPollErrorMask) != 0)
+            if ((revents & pollErrorMask) != 0)
             {
                 return -1;
             }
@@ -253,7 +252,7 @@ HRESULT IpcEndpointResolve(uint32_t pid, std::string &outEndpoint)
                  << ", using the first in lexical order: " << outEndpoint);
     }
 
-    if (outEndpoint.size() >= kSunPathMax)
+    if (outEndpoint.size() >= sunPathMax)
     {
         LOGE(log << "DiagnosticIpc: socket path is too long (" << outEndpoint.size() << "): " << outEndpoint);
         outEndpoint.clear();
@@ -272,15 +271,15 @@ HRESULT IpcEndpointResolve(uint32_t pid, std::string &outEndpoint)
 }
 
 // Connects an AF_UNIX SOCK_STREAM socket to `endpoint`. A non-blocking connect
-// with a kConnectTimeoutMs budget is used: fcntl(O_NONBLOCK) -> connect ->
+// with a connectTimeoutMs budget is used: fcntl(O_NONBLOCK) -> connect ->
 // poll(POLLOUT) -> getsockopt(SO_ERROR). The descriptor stays non-blocking on
 // purpose: the read / write loops rely on EAGAIN + poll() to enforce
-// kIoTimeoutMs. EINTR is handled on connect.
+// ioTimeoutMs. EINTR is handled on connect.
 HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
 {
-    outHandle = kInvalidIpcHandle;
+    outHandle = invalidIpcHandle;
 
-    if (endpoint.size() >= kSunPathMax)
+    if (endpoint.size() >= sunPathMax)
     {
         LOGE(log << "DiagnosticIpc: socket path is too long (" << endpoint.size() << "): " << endpoint);
         return E_FAIL;
@@ -337,7 +336,7 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
     if (connectResult < 0)
     {
         // EINPROGRESS or EINTR: wait for writability within the connect budget.
-        const int pollResult = PollReady(fd, POLLOUT, kConnectTimeoutMs);
+        const int pollResult = PollReady(fd, POLLOUT, connectTimeoutMs);
         if (pollResult <= 0)
         {
             LOGD(log << "DiagnosticIpc: connect() "
@@ -364,14 +363,14 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
 // Closes the socket descriptor; -1 is normalized to a no-op.
 void IpcStreamClose(IpcHandle handle)
 {
-    if (handle != kInvalidIpcHandle)
+    if (handle != invalidIpcHandle)
     {
         static_cast<void>(::close(handle));
     }
 }
 
 // read() loop until exactly `length` bytes are received: handles partial
-// reads, retries on EINTR, polls with a kIoTimeoutMs budget on EAGAIN /
+// reads, retries on EINTR, polls with an ioTimeoutMs budget on EAGAIN /
 // EWOULDBLOCK, treats EOF as an error.
 HRESULT IpcStreamReadAll(IpcHandle handle, uint8_t *buffer, size_t length)
 {
@@ -398,7 +397,7 @@ HRESULT IpcStreamReadAll(IpcHandle handle, uint8_t *buffer, size_t length)
 
         if (errno == EAGAIN || errno == EWOULDBLOCK)
         {
-            if (PollReady(handle, POLLIN, kIoTimeoutMs) <= 0)
+            if (PollReady(handle, POLLIN, ioTimeoutMs) <= 0)
             {
                 LOGE(log << "DiagnosticIpc: read() timed out, errno=" << errno);
                 return E_FAIL;
@@ -414,14 +413,14 @@ HRESULT IpcStreamReadAll(IpcHandle handle, uint8_t *buffer, size_t length)
 }
 
 // send() loop until exactly `length` bytes are sent: handles partial writes,
-// retries on EINTR, polls with a kIoTimeoutMs budget on EAGAIN / EWOULDBLOCK.
-// send() is used instead of write() so SIGPIPE is never raised (see kSendFlags).
+// retries on EINTR, polls with an ioTimeoutMs budget on EAGAIN / EWOULDBLOCK.
+// send() is used instead of write() so SIGPIPE is never raised (see sendFlags).
 HRESULT IpcStreamWriteAll(IpcHandle handle, const uint8_t *buffer, size_t length)
 {
     size_t total = 0;
     while (total < length)
     {
-        const ssize_t bytesWritten = ::send(handle, buffer + total, length - total, kSendFlags);
+        const ssize_t bytesWritten = ::send(handle, buffer + total, length - total, sendFlags);
         if (bytesWritten > 0)
         {
             total += static_cast<size_t>(bytesWritten);
@@ -435,7 +434,7 @@ HRESULT IpcStreamWriteAll(IpcHandle handle, const uint8_t *buffer, size_t length
 
         if (bytesWritten < 0 && (errno == EAGAIN || errno == EWOULDBLOCK))
         {
-            if (PollReady(handle, POLLOUT, kIoTimeoutMs) <= 0)
+            if (PollReady(handle, POLLOUT, ioTimeoutMs) <= 0)
             {
                 LOGE(log << "DiagnosticIpc: send() timed out, errno=" << errno);
                 return E_FAIL;

@@ -40,13 +40,13 @@ using dncdbg::RemoteConsoleServer;
 
 // Upper bound for every step that waits for the other side, so a broken implementation fails
 // the test instead of hanging the whole test run.
-constexpr std::chrono::milliseconds kIoTimeout{10000};
+constexpr std::chrono::milliseconds ioTimeout{10000};
 // Time given to the server to make progress when a test checks that something has NOT happened yet.
-constexpr std::chrono::milliseconds kQuietPeriod{200};
+constexpr std::chrono::milliseconds quietPeriod{200};
 // Polling step used by WaitUntil().
-constexpr std::chrono::milliseconds kPollInterval{5};
+constexpr std::chrono::milliseconds pollInterval{5};
 // Mirrors RemoteConsoleServer::readBufferSize (private), i.e. the largest chunk the callback can get.
-constexpr size_t kReadBufferSize = 4096;
+constexpr size_t readBufferSize = 4096;
 
 [[noreturn]] void ThrowSystemError(const char *what)
 {
@@ -162,7 +162,7 @@ class TestClient
 
         // A reply that never arrives must fail the test instead of hanging it.
         timeval timeout{};
-        timeout.tv_sec = static_cast<time_t>(kIoTimeout.count() / 1000);
+        timeout.tv_sec = static_cast<time_t>(ioTimeout.count() / 1000);
         if (::setsockopt(m_socket.Get(), SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) < 0)
         {
             ThrowSystemError("setsockopt(SO_RCVTIMEO) failed");
@@ -230,18 +230,18 @@ class TestClient
     Socket m_socket;
 };
 
-// Polls 'predicate' until it returns true or kIoTimeout expires.
+// Polls 'predicate' until it returns true or ioTimeout expires.
 template <typename Predicate>
 bool WaitUntil(Predicate predicate)
 {
-    const auto deadline = std::chrono::steady_clock::now() + kIoTimeout;
+    const auto deadline = std::chrono::steady_clock::now() + ioTimeout;
     while (!predicate())
     {
         if (std::chrono::steady_clock::now() >= deadline)
         {
             return false;
         }
-        std::this_thread::sleep_for(kPollInterval);
+        std::this_thread::sleep_for(pollInterval);
     }
     return true;
 }
@@ -335,12 +335,12 @@ std::string MakePayload(size_t size)
 }
 
 // Fixed-size record that identifies its writer and sequence number.
-constexpr size_t kRecordSize = 32;
+constexpr size_t recordSize = 32;
 
 std::string MakeRecord(size_t writer, size_t seq)
 {
     std::string record = "w" + std::to_string(writer) + ":" + std::to_string(seq) + ";";
-    record.resize(kRecordSize, '.');
+    record.resize(recordSize, '.');
     return record;
 }
 
@@ -518,7 +518,7 @@ TEST_F(RemoteConsoleTest, CloseWhileWaitingForClientReturnsPromptly)
     StartServer();
 
     std::future<bool> closed = std::async(std::launch::async, [this] { return server.Close(); });
-    ASSERT_EQ(closed.wait_for(kIoTimeout), std::future_status::ready);
+    ASSERT_EQ(closed.wait_for(ioTimeout), std::future_status::ready);
     EXPECT_TRUE(closed.get());
 }
 
@@ -530,7 +530,7 @@ TEST_F(RemoteConsoleTest, CloseWithIdleConnectedClientReturnsPromptlyAndEndsClie
 
     // The worker is blocked in recv() on the idle client; Close() must still return.
     std::future<bool> closed = std::async(std::launch::async, [this] { return server.Close(); });
-    ASSERT_EQ(closed.wait_for(kIoTimeout), std::future_status::ready);
+    ASSERT_EQ(closed.wait_for(ioTimeout), std::future_status::ready);
     EXPECT_TRUE(closed.get());
 
     // The server shut the connection down, so the client sees end-of-stream (an empty result).
@@ -569,7 +569,7 @@ TEST_F(RemoteConsoleTest, CallbackIsNotInvokedBeforeClientConnects)
     auto recorder = std::make_shared<Recorder>();
     StartServer(RecordTo(recorder));
 
-    std::this_thread::sleep_for(kQuietPeriod);
+    std::this_thread::sleep_for(quietPeriod);
     EXPECT_EQ(recorder->Calls(), 0u);
     EXPECT_TRUE(server.Close());
 }
@@ -580,10 +580,10 @@ TEST_F(RemoteConsoleTest, CallbackReceivesClientDataInOrder)
     const uint16_t port = StartServer(RecordTo(recorder));
 
     TestClient client(port);
-    constexpr std::string_view kText = "hello, console";
-    client.Send(kText);
-    ASSERT_TRUE(WaitForBytes(*recorder, kText.size()));
-    EXPECT_EQ(recorder->Data(), kText);
+    constexpr std::string_view text = "hello, console";
+    client.Send(text);
+    ASSERT_TRUE(WaitForBytes(*recorder, text.size()));
+    EXPECT_EQ(recorder->Data(), text);
     EXPECT_TRUE(server.Close());
 }
 
@@ -610,14 +610,14 @@ TEST_F(RemoteConsoleTest, CallbackChunksNeverExceedInternalBuffer)
     auto recorder = std::make_shared<Recorder>();
     const uint16_t port = StartServer(RecordTo(recorder));
 
-    const std::string payload = MakePayload(3 * kReadBufferSize + 123);
+    const std::string payload = MakePayload(3 * readBufferSize + 123);
     TestClient client(port);
     client.Send(payload);
     ASSERT_TRUE(WaitForBytes(*recorder, payload.size()));
 
     EXPECT_EQ(recorder->Data(), payload);
     EXPECT_GT(recorder->Calls(), 1u);
-    EXPECT_LE(recorder->MaxChunk(), kReadBufferSize);
+    EXPECT_LE(recorder->MaxChunk(), readBufferSize);
     EXPECT_TRUE(server.Close());
 }
 
@@ -635,7 +635,7 @@ TEST_F(RemoteConsoleTest, CallbackReceivesLargePayloadIntact)
     });
 
     ASSERT_TRUE(WaitForBytes(*recorder, payload.size()));
-    ASSERT_EQ(sending.wait_for(kIoTimeout), std::future_status::ready);
+    ASSERT_EQ(sending.wait_for(ioTimeout), std::future_status::ready);
     sending.get();
     EXPECT_TRUE(recorder->Data() == payload);
     EXPECT_TRUE(server.Close());
@@ -653,7 +653,7 @@ TEST_F(RemoteConsoleTest, CallbackRunsOnWorkerThreadNotOnCallerThread)
 
     TestClient client(port);
     client.Send("x");
-    ASSERT_EQ(idFuture.wait_for(kIoTimeout), std::future_status::ready);
+    ASSERT_EQ(idFuture.wait_for(ioTimeout), std::future_status::ready);
     EXPECT_NE(idFuture.get(), std::this_thread::get_id());
     EXPECT_TRUE(server.Close());
 }
@@ -666,7 +666,7 @@ TEST_F(RemoteConsoleTest, EmptyCallbackDiscardsDataAndServerStaysUsable)
     TestClient client(port);
     ASSERT_TRUE(WaitForConnection(server));
     client.Send("discarded");
-    std::this_thread::sleep_for(kQuietPeriod);
+    std::this_thread::sleep_for(quietPeriod);
 
     // The worker keeps reading and sending still works, so the data was consumed, not stuck.
     EXPECT_TRUE(server.SendData(AsSpan("ok")));
@@ -749,10 +749,10 @@ TEST_F(RemoteConsoleTest, CloseWaitsForBlockedCallbackToReturn)
 
     // Close() joins the worker, so it cannot finish while the callback is still blocked.
     std::future<bool> closed = std::async(std::launch::async, [this] { return server.Close(); });
-    EXPECT_EQ(closed.wait_for(kQuietPeriod), std::future_status::timeout);
+    EXPECT_EQ(closed.wait_for(quietPeriod), std::future_status::timeout);
 
     release->set_value();
-    ASSERT_EQ(closed.wait_for(kIoTimeout), std::future_status::ready);
+    ASSERT_EQ(closed.wait_for(ioTimeout), std::future_status::ready);
     EXPECT_TRUE(closed.get());
 }
 
@@ -844,7 +844,7 @@ TEST_F(RemoteConsoleTest, SendDataLargePayloadIsDeliveredCompletely)
     });
 
     EXPECT_TRUE(server.SendData(AsSpan(payload)));
-    ASSERT_EQ(received.wait_for(kIoTimeout), std::future_status::ready);
+    ASSERT_EQ(received.wait_for(ioTimeout), std::future_status::ready);
     EXPECT_TRUE(received.get() == payload);
     EXPECT_TRUE(server.Close());
 }
@@ -893,7 +893,7 @@ TEST_F(RemoteConsoleTest, OnlyFirstClientIsServed)
     // The server accepts exactly one client, so the second connection is never read from.
     TestClient second(port);
     second.Send("zzz");
-    std::this_thread::sleep_for(kQuietPeriod);
+    std::this_thread::sleep_for(quietPeriod);
 
     EXPECT_EQ(recorder->Data(), "abc");
     EXPECT_FALSE(server.SendData(AsSpan("to-second")));
@@ -906,21 +906,21 @@ TEST_F(RemoteConsoleTest, SendDataFromMultipleThreadsDoesNotInterleaveWithinCall
     TestClient client(port);
     ASSERT_TRUE(WaitForConnection(server));
 
-    static constexpr size_t kWriters = 4;
-    static constexpr size_t kRecordsPerWriter = 50;
-    const size_t total = kWriters * kRecordsPerWriter * kRecordSize;
+    static constexpr size_t countWriters = 4;
+    static constexpr size_t recordsPerWriter = 50;
+    const size_t total = countWriters * recordsPerWriter * recordSize;
 
     std::future<std::string> received = std::async(std::launch::async, [&client]
     {
-        return client.Receive(kWriters * kRecordsPerWriter * kRecordSize);
+        return client.Receive(countWriters * recordsPerWriter * recordSize);
     });
 
     std::vector<std::future<void>> writers;
-    for (size_t w = 0; w < kWriters; ++w)
+    for (size_t w = 0; w < countWriters; ++w)
     {
         writers.push_back(std::async(std::launch::async, [this, w]
         {
-            for (size_t seq = 0; seq < kRecordsPerWriter; ++seq)
+            for (size_t seq = 0; seq < recordsPerWriter; ++seq)
             {
                 EXPECT_TRUE(server.SendData(AsSpan(MakeRecord(w, seq))));
             }
@@ -928,20 +928,20 @@ TEST_F(RemoteConsoleTest, SendDataFromMultipleThreadsDoesNotInterleaveWithinCall
     }
     for (std::future<void> &writer : writers)
     {
-        ASSERT_EQ(writer.wait_for(kIoTimeout), std::future_status::ready);
+        ASSERT_EQ(writer.wait_for(ioTimeout), std::future_status::ready);
         writer.get();
     }
 
-    ASSERT_EQ(received.wait_for(kIoTimeout), std::future_status::ready);
+    ASSERT_EQ(received.wait_for(ioTimeout), std::future_status::ready);
     const std::string data = received.get();
     ASSERT_EQ(data.size(), total);
 
     // Every record must arrive whole (no interleaving inside one SendData call), and each
     // writer's records must keep their own order.
-    std::vector<size_t> nextSeq(kWriters, 0);
-    for (size_t offset = 0; offset < data.size(); offset += kRecordSize)
+    std::vector<size_t> nextSeq(countWriters, 0);
+    for (size_t offset = 0; offset < data.size(); offset += recordSize)
     {
-        const std::string record = data.substr(offset, kRecordSize);
+        const std::string record = data.substr(offset, recordSize);
         ASSERT_EQ(record[0], 'w');
         const size_t colon = record.find(':');
         const size_t semi = record.find(';');
@@ -949,7 +949,7 @@ TEST_F(RemoteConsoleTest, SendDataFromMultipleThreadsDoesNotInterleaveWithinCall
         ASSERT_NE(semi, std::string::npos);
         const size_t writer = std::stoul(record.substr(1, colon - 1));
         const size_t seq = std::stoul(record.substr(colon + 1, semi - colon - 1));
-        ASSERT_LT(writer, kWriters);
+        ASSERT_LT(writer, countWriters);
         EXPECT_EQ(seq, nextSeq[writer]) << "writer " << writer;
         EXPECT_EQ(record, MakeRecord(writer, seq));
         ++nextSeq[writer];
@@ -972,11 +972,11 @@ TEST_F(RemoteConsoleTest, CloseConcurrentWithSendDataDoesNotHang)
     });
 
     std::future<bool> closed = std::async(std::launch::async, [this] { return server.Close(); });
-    ASSERT_EQ(closed.wait_for(kIoTimeout), std::future_status::ready);
+    ASSERT_EQ(closed.wait_for(ioTimeout), std::future_status::ready);
     EXPECT_TRUE(closed.get());
 
     // Sends started after Close() fail; sends still in flight must have finished before Close() returned.
-    ASSERT_EQ(writer.wait_for(kIoTimeout), std::future_status::ready);
+    ASSERT_EQ(writer.wait_for(ioTimeout), std::future_status::ready);
     writer.get();
     EXPECT_FALSE(server.SendData(AsSpan("after")));
 }

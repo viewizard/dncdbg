@@ -40,6 +40,7 @@ enum class ConvResult : uint8_t
 class IconvDescriptor
 {
 public:
+
     IconvDescriptor(const char *toCode, const char *fromCode) noexcept : descriptor(iconv_open(toCode, fromCode)) {}
 
     ~IconvDescriptor()
@@ -88,6 +89,7 @@ public:
     }
 
 private:
+
     iconv_t descriptor;
 };
 
@@ -132,7 +134,7 @@ std::u16string Utf8ToUtf16(const char *utf8Str, size_t utf8Len)
 }
 
 // The largest number of UTF-8 bytes produced by one UTF-16 code unit.
-constexpr size_t kMaxUtf8BytesPerUtf16Unit = 3;
+constexpr size_t maxUtf8BytesPerUtf16Unit = 3;
 
 std::string Utf16ToUtf8(const char16_t *utf16Str, size_t utf16Len)
 {
@@ -149,10 +151,10 @@ std::string Utf16ToUtf8(const char16_t *utf16Str, size_t utf16Len)
         return {};
     }
 
-    // A UTF-16 code unit gives at most kMaxUtf8BytesPerUtf16Unit bytes of UTF-8.
+    // A UTF-16 code unit gives at most maxUtf8BytesPerUtf16Unit bytes of UTF-8.
     // A surrogate pair gives 4 bytes for 2 code units, which is within this limit.
     // The check rejects sizes that would make the size arithmetic below overflow.
-    if (utf16Len > (std::numeric_limits<size_t>::max)() / kMaxUtf8BytesPerUtf16Unit)
+    if (utf16Len > (std::numeric_limits<size_t>::max)() / maxUtf8BytesPerUtf16Unit)
     {
         return {};
     }
@@ -182,10 +184,10 @@ std::string Utf16ToUtf8(const char16_t *utf16Str, size_t utf16Len)
             return {};
         }
 
-        // Reserve the worst case for the remaining input, which is at most kMaxUtf8BytesPerUtf16Unit bytes per code unit.
+        // Reserve the worst case for the remaining input, which is at most maxUtf8BytesPerUtf16Unit bytes per code unit.
         // The bytes already written are kept, and the conversion resumes where it stopped.
         // Rounding up guarantees room for at least one code unit, so the loop always makes progress.
-        out.resize(outUsed + ((inBytesLeft + sizeof(char16_t) - 1) / sizeof(char16_t)) * kMaxUtf8BytesPerUtf16Unit);
+        out.resize(outUsed + ((inBytesLeft + sizeof(char16_t) - 1) / sizeof(char16_t)) * maxUtf8BytesPerUtf16Unit);
     }
 
     // Shrink in place: the buffer is not reallocated, no copy is made.

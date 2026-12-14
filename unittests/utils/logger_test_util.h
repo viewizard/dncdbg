@@ -26,7 +26,7 @@ namespace logger_test
 namespace fs = std::filesystem;
 
 // The logger keeps only the low 23 bits of the seconds in the timestamp, so the timestamp repeats after this period.
-constexpr std::uint64_t kTimestampPeriodMs = 0x800000ULL * 1000ULL;
+constexpr std::uint64_t timestampPeriodMs = 0x800000ULL * 1000ULL;
 
 // One line of the log file. See the layout described in Logger::LogPrint().
 struct LogRecord
@@ -122,12 +122,12 @@ inline std::uint64_t SteadyClockMs()
 }
 
 // Checks that the timestamp of a record was taken between two readings of the steady clock.
-// The comparison is done modulo kTimestampPeriodMs, so it is also correct when the stored seconds wrap around.
+// The comparison is done modulo timestampPeriodMs, so it is also correct when the stored seconds wrap around.
 inline void ExpectTimestampBetween(std::uint64_t timestampMs, std::uint64_t beforeMs, std::uint64_t afterMs)
 {
-    const std::uint64_t start = beforeMs % kTimestampPeriodMs;
-    const std::uint64_t windowLength = (afterMs + kTimestampPeriodMs - start) % kTimestampPeriodMs;
-    const std::uint64_t offset = (timestampMs + kTimestampPeriodMs - start) % kTimestampPeriodMs;
+    const std::uint64_t start = beforeMs % timestampPeriodMs;
+    const std::uint64_t windowLength = (afterMs + timestampPeriodMs - start) % timestampPeriodMs;
+    const std::uint64_t offset = (timestampMs + timestampPeriodMs - start) % timestampPeriodMs;
     EXPECT_LE(offset, windowLength) << "timestamp " << timestampMs << " ms is not between " << beforeMs << " ms and " << afterMs << " ms";
 }
 

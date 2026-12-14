@@ -27,25 +27,25 @@ using IpcHandle = int;    // file descriptor; -1 == invalid
 #endif
 
 #ifdef _WIN32
-constexpr IpcHandle kInvalidIpcHandle = nullptr;
+constexpr IpcHandle invalidIpcHandle = nullptr;
 #else
-constexpr IpcHandle kInvalidIpcHandle = -1;
+constexpr IpcHandle invalidIpcHandle = -1;
 #endif
 
 // Connect timeout and per-phase I/O timeout for reads / writes.
-constexpr unsigned kConnectTimeoutMs = 2000;
-constexpr unsigned kIoTimeoutMs = 2000;
+constexpr unsigned connectTimeoutMs = 2000;
+constexpr unsigned ioTimeoutMs = 2000;
 
 // Wire header size in bytes and magic size in bytes.
-constexpr size_t kHeaderSize = 20;
-constexpr size_t kMagicSize = 14;
+constexpr size_t headerSize = 20;
+constexpr size_t magicSize = 14;
 
 // Command sets and command / response identifiers on the wire.
-constexpr uint8_t kCommandSetServer = 0xFF;
-constexpr uint8_t kCommandSetProcess = 0x04;
-constexpr uint8_t kServerResponseIdOk = 0x00;
-constexpr uint8_t kServerResponseIdError = 0xFF;
-constexpr uint8_t kProcessCommandIdResumeRuntime = 0x01;
+constexpr uint8_t commandSetServer = 0xFF;
+constexpr uint8_t commandSetProcess = 0x04;
+constexpr uint8_t serverResponseIdOk = 0x00;
+constexpr uint8_t serverResponseIdError = 0xFF;
+constexpr uint8_t processCommandIdResumeRuntime = 0x01;
 
 // Server -> client error HRESULTs carried in the payload of an error response
 // (command set 0xFF, command id 0xFF, payload: little-endian int32_t HRESULT).
@@ -65,13 +65,13 @@ constexpr HRESULT DS_IPC_E_ENVVAR_NOT_FOUND = static_cast<HRESULT>(0x800000CB);
 // diagnostic_ipc.cpp); do NOT memcpy the struct (padding / endianness pitfalls).
 struct IpcHeader
 {
-    std::array<uint8_t, kMagicSize> magic; // ASCII "DOTNET_IPC_V1" + '\0'
+    std::array<uint8_t, magicSize> magic; // ASCII "DOTNET_IPC_V1" + '\0'
     uint16_t size;                         // total packet size = sizeof(header) + payload size
     uint8_t commandSet;
     uint8_t commandId;
     uint16_t reserved;                     // must be 0x0000 in V1
 };
-static_assert(sizeof(IpcHeader) == kHeaderSize, "IpcHeader must be 20 bytes");
+static_assert(sizeof(IpcHeader) == headerSize, "IpcHeader must be 20 bytes");
 
 // Platform layer. Implemented in diagnostic_ipc_win32.cpp / diagnostic_ipc_unix.cpp.
 
@@ -81,7 +81,7 @@ static_assert(sizeof(IpcHeader) == kHeaderSize, "IpcHeader must be 20 bytes");
 [[nodiscard]] HRESULT IpcEndpointResolve(uint32_t pid, std::string &outEndpoint);
 
 // Opens a duplex byte-stream connection to `endpoint`, honoring
-// kConnectTimeoutMs. The transport is a plain byte stream: there is no
+// connectTimeoutMs. The transport is a plain byte stream: there is no
 // length-prefix or datagram framing; the header `size` field is the only
 // framing on top of it.
 [[nodiscard]] HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle);
@@ -125,17 +125,17 @@ class IpcStreamGuard
 // Implemented in diagnostic_ipc.cpp.
 
 // Fills `outHeader` for a payload-less command request: wire magic, total size
-// = kHeaderSize, `commandSet` / `commandId`, reserved = 0.
+// = headerSize, `commandSet` / `commandId`, reserved = 0.
 void MakeRequestHeader(uint8_t commandSet, uint8_t commandId, IpcHeader &outHeader);
 
 // Serializes `header` into `out` using explicit little-endian encoding.
-void SerializeHeader(const IpcHeader &header, std::array<uint8_t, kHeaderSize> &out);
+void SerializeHeader(const IpcHeader &header, std::array<uint8_t, headerSize> &out);
 
 // Decodes a little-endian wire header from `bytes` and validates it (wire
-// magic match, size >= kHeaderSize). Returns S_OK or DS_IPC_E_BAD_ENCODING.
+// magic match, size >= headerSize). Returns S_OK or DS_IPC_E_BAD_ENCODING.
 // On success `outHeader` holds the decoded fields and `outPayloadSize` holds
-// the payload size (header.size - kHeaderSize).
-[[nodiscard]] HRESULT DecodeResponseHeader(const std::array<uint8_t, kHeaderSize> &bytes, IpcHeader &outHeader, size_t &outPayloadSize);
+// the payload size (header.size - headerSize).
+[[nodiscard]] HRESULT DecodeResponseHeader(const std::array<uint8_t, headerSize> &bytes, IpcHeader &outHeader, size_t &outPayloadSize);
 
 // Decodes a little-endian int32_t value (server HRESULT in an error response
 // payload). The .NET HRESULT is a 4-byte signed type, which this matches.

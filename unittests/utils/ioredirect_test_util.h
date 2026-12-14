@@ -35,9 +35,9 @@ namespace ioredirect_test
 
 using StreamType = dncdbg::IORedirect::StreamType;
 
-constexpr std::chrono::milliseconds kOutputTimeout{10000};
+constexpr std::chrono::milliseconds outputTimeout{10000};
 // Upper bound for Reset() when the worker threads are blocked: they must be interrupted, not waited for.
-constexpr std::chrono::milliseconds kResetTimeout{5000};
+constexpr std::chrono::milliseconds resetTimeout{5000};
 
 // Identifies the objects behind stdin, stdout and stderr. Equal values mean that the streams refer to the
 // same objects (POSIX: device and inode; Windows: the standard handle value).

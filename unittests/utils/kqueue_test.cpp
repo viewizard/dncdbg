@@ -25,11 +25,11 @@
 namespace
 {
 
-constexpr std::chrono::milliseconds kCallbackTimeout{10000};
+constexpr std::chrono::milliseconds callbackTimeout{10000};
 // Time to wait to make sure that a callback is not invoked at all.
-constexpr std::chrono::milliseconds kQuietPeriod{300};
+constexpr std::chrono::milliseconds quietPeriod{300};
 // The largest PID value cannot refer to a running process on macOS.
-constexpr pid_t kNonexistentPid = std::numeric_limits<pid_t>::max();
+constexpr pid_t nonexistentPid = std::numeric_limits<pid_t>::max();
 
 // Behavior of a child process created by the test fixture.
 enum class ChildMode
@@ -237,7 +237,7 @@ TEST_F(KqueueTest, CleanupWithoutSessionIsNoOp)
 
 TEST_F(KqueueTest, SetupTrackingPidFailsForNonexistentProcess)
 {
-    EXPECT_FALSE(dncdbg::MacKqueue::SetupTrackingPID(kNonexistentPid));
+    EXPECT_FALSE(dncdbg::MacKqueue::SetupTrackingPID(nonexistentPid));
 
     // A failed registration leaves no session behind, so the default exit code is reported.
     EXPECT_EQ(dncdbg::MacKqueue::GetExitCode(), 0);
@@ -258,9 +258,9 @@ TEST_F(KqueueTest, SetupTrackingHookWithNonexistentProcessNeverInvokesCallback)
 {
     const auto recorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::MacKqueue::SetupTrackingHook(kNonexistentPid, RecordTo(recorder));
+    dncdbg::MacKqueue::SetupTrackingHook(nonexistentPid, RecordTo(recorder));
 
-    EXPECT_FALSE(recorder->WaitForCount(1, kQuietPeriod));
+    EXPECT_FALSE(recorder->WaitForCount(1, quietPeriod));
     EXPECT_EQ(dncdbg::MacKqueue::GetExitCode(), 0);
 }
 
@@ -346,8 +346,8 @@ TEST_P(KqueueCallbackExitCodeTest, CallbackReceivesExitCodeOfExitedProcess)
     dncdbg::MacKqueue::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Release();
 
-    ASSERT_TRUE(recorder->WaitForCount(1, kCallbackTimeout));
-    EXPECT_FALSE(recorder->WaitForCount(2, kQuietPeriod));
+    ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
+    EXPECT_FALSE(recorder->WaitForCount(2, quietPeriod));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{exitCode});
     EXPECT_EQ(dncdbg::MacKqueue::GetExitCode(), exitCode);
 }
@@ -366,7 +366,7 @@ TEST_P(KqueueCallbackSignalTest, CallbackReceivesFailureForSignalTermination)
     dncdbg::MacKqueue::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Release();
 
-    ASSERT_TRUE(recorder->WaitForCount(1, kCallbackTimeout));
+    ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{EXIT_FAILURE});
     EXPECT_EQ(dncdbg::MacKqueue::GetExitCode(), EXIT_FAILURE);
 }
@@ -380,10 +380,10 @@ TEST_F(KqueueTest, NoCallbackWhileTrackedProcessIsRunning)
 
     dncdbg::MacKqueue::SetupTrackingHook(child.Pid(), RecordTo(recorder));
 
-    EXPECT_FALSE(recorder->WaitForCount(1, kQuietPeriod));
+    EXPECT_FALSE(recorder->WaitForCount(1, quietPeriod));
 
     child.Release();
-    ASSERT_TRUE(recorder->WaitForCount(1, kCallbackTimeout));
+    ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{6});
 }
 
@@ -398,8 +398,8 @@ TEST_F(KqueueTest, ExitIsReportedOnlyOnceWhenExitCodeIsConsumedByGetExitCode)
     // Whoever consumes the exit event (this call or the watcher), the exit is reported exactly once.
     EXPECT_EQ(dncdbg::MacKqueue::GetExitCode(), 6);
 
-    ASSERT_TRUE(recorder->WaitForCount(1, kCallbackTimeout));
-    EXPECT_FALSE(recorder->WaitForCount(2, kQuietPeriod));
+    ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
+    EXPECT_FALSE(recorder->WaitForCount(2, quietPeriod));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{6});
 }
 
@@ -425,7 +425,7 @@ TEST_F(KqueueTest, CallbackMayCallBackIntoModuleWithoutDeadlock)
     });
     child.Release();
 
-    ASSERT_TRUE(recorder->WaitForCount(1, kCallbackTimeout));
+    ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{12});
 }
 
@@ -441,7 +441,7 @@ TEST_F(KqueueTest, CleanupSuppressesExitCallback)
     child.Release();
     int status = 0;
     ASSERT_EQ(child.Wait(&status, 0), child.Pid());
-    EXPECT_FALSE(recorder->WaitForCount(1, kQuietPeriod));
+    EXPECT_FALSE(recorder->WaitForCount(1, quietPeriod));
     EXPECT_TRUE(recorder->ExitCodes().empty());
 }
 
@@ -453,7 +453,7 @@ TEST_F(KqueueTest, CleanupResetsExitCode)
     dncdbg::MacKqueue::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Release();
 
-    ASSERT_TRUE(recorder->WaitForCount(1, kCallbackTimeout));
+    ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     ASSERT_EQ(dncdbg::MacKqueue::GetExitCode(), 8);
 
     dncdbg::MacKqueue::Cleanup();
@@ -473,10 +473,10 @@ TEST_F(KqueueTest, NewSessionDoesNotReportPreviousProcess)
     dncdbg::MacKqueue::SetupTrackingHook(second.Pid(), RecordTo(secondRecorder));
 
     first.Release();
-    EXPECT_FALSE(firstRecorder->WaitForCount(1, kQuietPeriod));
+    EXPECT_FALSE(firstRecorder->WaitForCount(1, quietPeriod));
 
     second.Release();
-    ASSERT_TRUE(secondRecorder->WaitForCount(1, kCallbackTimeout));
+    ASSERT_TRUE(secondRecorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(secondRecorder->ExitCodes(), std::vector<int>{8});
     EXPECT_TRUE(firstRecorder->ExitCodes().empty());
 }
@@ -492,7 +492,7 @@ TEST_F(KqueueTest, TrackingCanBeRestartedAfterCleanup)
     dncdbg::MacKqueue::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Release();
 
-    ASSERT_TRUE(recorder->WaitForCount(1, kCallbackTimeout));
+    ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{12});
 }
 
@@ -508,7 +508,7 @@ TEST_F(KqueueTest, RepeatedSessionsReportEachExitCode)
         dncdbg::MacKqueue::SetupTrackingHook(child.Pid(), RecordTo(recorder));
         child.Release();
 
-        ASSERT_TRUE(recorder->WaitForCount(1, kCallbackTimeout));
+        ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
         EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{exitCode});
         EXPECT_EQ(dncdbg::MacKqueue::GetExitCode(), exitCode);
     }

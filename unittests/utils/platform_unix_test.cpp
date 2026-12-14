@@ -24,25 +24,25 @@ namespace
 
 // TerminateChildProcess() sleeps for this long after sending SIGTERM (see platform_unix.cpp),
 // so the elapsed time is never shorter than this when the process was signaled.
-constexpr std::chrono::milliseconds kTerminateGracePeriod{500};
+constexpr std::chrono::milliseconds terminateGracePeriod{500};
 
-constexpr int kChildExitCode = 3;
-constexpr int kGracefulExitCode = 42;
+constexpr int childExitCode = 3;
+constexpr int gracefulExitCode = 42;
 
 // Behavior of a child process created by the test fixture.
 enum class ChildMode
 {
     Sleep,         // Terminated by the default SIGTERM action.
     IgnoreSigterm, // Ignores SIGTERM, so only SIGKILL can stop it.
-    HandleSigterm, // Handles SIGTERM and exits by itself with kGracefulExitCode.
-    ExitNow,       // Exits right away with kChildExitCode.
+    HandleSigterm, // Handles SIGTERM and exits by itself with gracefulExitCode.
+    ExitNow,       // Exits right away with childExitCode.
 };
 
 // Runs only in the forked child. After fork() only async-signal-safe calls are allowed here:
 // no allocations, no GoogleTest, no stdio. The child never returns and never runs atexit() handlers.
 void OnSigterm(int) noexcept
 {
-    _exit(kGracefulExitCode);
+    _exit(gracefulExitCode);
 }
 
 void SignalReady(int readyFd) noexcept
@@ -56,7 +56,7 @@ void SignalReady(int readyFd) noexcept
     if (mode == ChildMode::ExitNow)
     {
         SignalReady(readyFd);
-        _exit(kChildExitCode);
+        _exit(childExitCode);
     }
 
     struct sigaction action{};
@@ -215,7 +215,7 @@ TEST(TerminateChildProcessTest, TerminatesProcessThatDoesNotHandleSigterm)
     dncdbg::TerminateChildProcess(child.Pid());
     const auto elapsed = std::chrono::steady_clock::now() - start;
 
-    EXPECT_GE(elapsed, kTerminateGracePeriod);
+    EXPECT_GE(elapsed, terminateGracePeriod);
 
     const int status = child.Reap();
     EXPECT_TRUE(WIFSIGNALED(status));
@@ -230,12 +230,12 @@ TEST(TerminateChildProcessTest, ProcessThatHandlesSigtermExitsOnItsOwn)
     dncdbg::TerminateChildProcess(child.Pid());
     const auto elapsed = std::chrono::steady_clock::now() - start;
 
-    EXPECT_GE(elapsed, kTerminateGracePeriod);
+    EXPECT_GE(elapsed, terminateGracePeriod);
 
     // The handler exited the process, so it was not killed by a signal.
     const int status = child.Reap();
     EXPECT_TRUE(WIFEXITED(status));
-    EXPECT_EQ(WEXITSTATUS(status), kGracefulExitCode);
+    EXPECT_EQ(WEXITSTATUS(status), gracefulExitCode);
 }
 
 TEST(TerminateChildProcessTest, EscalatesToSigkillWhenSigtermIsIgnored)
@@ -246,7 +246,7 @@ TEST(TerminateChildProcessTest, EscalatesToSigkillWhenSigtermIsIgnored)
     dncdbg::TerminateChildProcess(child.Pid());
     const auto elapsed = std::chrono::steady_clock::now() - start;
 
-    EXPECT_GE(elapsed, kTerminateGracePeriod);
+    EXPECT_GE(elapsed, terminateGracePeriod);
 
     const int status = child.Reap();
     EXPECT_TRUE(WIFSIGNALED(status));
@@ -264,7 +264,7 @@ TEST(TerminateChildProcessTest, DoesNotReapExitedProcessAndKeepsItsExitStatus)
 
     const int status = child.Reap();
     EXPECT_TRUE(WIFEXITED(status));
-    EXPECT_EQ(WEXITSTATUS(status), kChildExitCode);
+    EXPECT_EQ(WEXITSTATUS(status), childExitCode);
 }
 
 TEST(TerminateChildProcessTest, ReturnsImmediatelyForProcessThatDoesNotExist)
@@ -277,7 +277,7 @@ TEST(TerminateChildProcessTest, ReturnsImmediatelyForProcessThatDoesNotExist)
     dncdbg::TerminateChildProcess(child.Pid());
     const auto elapsed = std::chrono::steady_clock::now() - start;
 
-    EXPECT_LT(elapsed, kTerminateGracePeriod);
+    EXPECT_LT(elapsed, terminateGracePeriod);
 }
 
 } // unnamed namespace

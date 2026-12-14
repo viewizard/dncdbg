@@ -606,18 +606,18 @@ TEST_F(LoggerFileTest, CallbackIsInvokedOnceForEnabledMessage)
 
 TEST_F(LoggerFileTest, ConcurrentMessagesAreNotInterleaved)
 {
-    static constexpr int kThreadCount = 8;
-    static constexpr int kMessagesPerThread = 300;
+    static constexpr int threadCount = 8;
+    static constexpr int messagesPerThread = 300;
 
     OpenLog();
     std::vector<std::thread> threads;
-    threads.reserve(kThreadCount);
-    for (int t = 0; t < kThreadCount; ++t)
+    threads.reserve(threadCount);
+    for (int t = 0; t < threadCount; ++t)
     {
         threads.emplace_back(
             [t]()
             {
-                for (int m = 0; m < kMessagesPerThread; ++m)
+                for (int m = 0; m < messagesPerThread; ++m)
                 {
                     LOGI(log << "thread " << t << " message " << m << " end");
                 }
@@ -629,11 +629,11 @@ TEST_F(LoggerFileTest, ConcurrentMessagesAreNotInterleaved)
     }
 
     const std::vector<std::string> lines = ReadLog();
-    ASSERT_EQ(lines.size(), static_cast<size_t>(kThreadCount * kMessagesPerThread));
+    ASSERT_EQ(lines.size(), static_cast<size_t>(threadCount * messagesPerThread));
 
     // Every line must be a complete record, and each (thread, message) pair must appear exactly once.
-    std::vector<std::vector<bool>> seen(kThreadCount, std::vector<bool>(kMessagesPerThread, false));
-    std::vector<std::optional<std::uint64_t>> tidOfThread(kThreadCount);
+    std::vector<std::vector<bool>> seen(threadCount, std::vector<bool>(messagesPerThread, false));
+    std::vector<std::optional<std::uint64_t>> tidOfThread(threadCount);
     for (const std::string &line : lines)
     {
         const std::optional<LogRecord> record = ParseLogLine(line);
@@ -643,9 +643,9 @@ TEST_F(LoggerFileTest, ConcurrentMessagesAreNotInterleaved)
         int m = -1;
         ASSERT_EQ(std::sscanf(record->message.c_str(), "thread %d message %d end", &t, &m), 2) << line;
         ASSERT_GE(t, 0);
-        ASSERT_LT(t, kThreadCount);
+        ASSERT_LT(t, threadCount);
         ASSERT_GE(m, 0);
-        ASSERT_LT(m, kMessagesPerThread);
+        ASSERT_LT(m, messagesPerThread);
         EXPECT_FALSE(seen[t][m]) << "duplicate message: " << record->message;
         seen[t][m] = true;
 
@@ -658,9 +658,9 @@ TEST_F(LoggerFileTest, ConcurrentMessagesAreNotInterleaved)
         EXPECT_EQ(record->tid, *tid) << line;
     }
 
-    for (int t = 0; t < kThreadCount; ++t)
+    for (int t = 0; t < threadCount; ++t)
     {
-        for (int m = 0; m < kMessagesPerThread; ++m)
+        for (int m = 0; m < messagesPerThread; ++m)
         {
             EXPECT_TRUE(seen[t][m]) << "missing message thread " << t << " message " << m;
         }

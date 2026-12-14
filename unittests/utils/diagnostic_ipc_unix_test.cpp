@@ -39,20 +39,20 @@ namespace fs = std::filesystem;
 namespace ipc = dncdbg::DiagnosticIpc;
 
 using ipc::IpcHandle;
-using ipc::kInvalidIpcHandle;
+using ipc::invalidIpcHandle;
 
 // sockaddr_un::sun_path capacity, including the terminating NUL. Longer paths are rejected by the implementation.
-constexpr size_t kSunPathSize = sizeof(sockaddr_un::sun_path);
+constexpr size_t sunPathSize = sizeof(sockaddr_un::sun_path);
 
 // Listen backlog for the test servers.
-constexpr int kBacklog = 8;
+constexpr int backlog = 8;
 
 // Upper bound for every blocking step on the peer side, so that a broken implementation fails the test
 // instead of hanging the whole run.
-constexpr time_t kPeerTimeoutSec = 10;
+constexpr time_t peerTimeoutSec = 10;
 
 // Payload big enough to overflow the socket buffers of both Linux and macOS.
-constexpr size_t kLargePayloadSize = 8U * 1024U * 1024U;
+constexpr size_t largePayloadSize = 8U * 1024U * 1024U;
 
 // Creates a uniquely named directory under /tmp. The macOS temporary directory is too long for socket
 // paths (sun_path holds only 104 bytes there), so /tmp is used for every socket file.
@@ -161,7 +161,7 @@ FileDescriptor Listen(const std::string &path)
         return listener;
     }
 
-    if (::listen(listener.Get(), kBacklog) != 0)
+    if (::listen(listener.Get(), backlog) != 0)
     {
         ADD_FAILURE() << "listen() failed, errno=" << errno;
         listener.Reset();
@@ -181,7 +181,7 @@ FileDescriptor Accept(const FileDescriptor &listener)
     }
 
     timeval timeout{};
-    timeout.tv_sec = kPeerTimeoutSec;
+    timeout.tv_sec = peerTimeoutSec;
     static_cast<void>(::setsockopt(connection.Get(), SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)));
     return connection;
 }
@@ -488,15 +488,15 @@ TEST_F(DiagnosticIpcUnixTest, EndpointResolveUsesTmpWhenTempDirIsUnsetOrEmpty)
 TEST_F(DiagnosticIpcUnixTest, StreamOpenRejectsPathAtSunPathLimit)
 {
     IpcHandle handle = 42;
-    EXPECT_EQ(ipc::IpcStreamOpen(std::string(kSunPathSize, 'a'), handle), E_FAIL);
-    EXPECT_EQ(handle, kInvalidIpcHandle);
+    EXPECT_EQ(ipc::IpcStreamOpen(std::string(sunPathSize, 'a'), handle), E_FAIL);
+    EXPECT_EQ(handle, invalidIpcHandle);
 }
 
 TEST_F(DiagnosticIpcUnixTest, StreamOpenFailsWhenNoSocketExists)
 {
-    IpcHandle handle = kInvalidIpcHandle;
+    IpcHandle handle = invalidIpcHandle;
     EXPECT_EQ(ipc::IpcStreamOpen(SocketPath("missing.sock"), handle), E_FAIL);
-    EXPECT_EQ(handle, kInvalidIpcHandle);
+    EXPECT_EQ(handle, invalidIpcHandle);
 }
 
 TEST_F(DiagnosticIpcUnixTest, StreamOpenFailsWhenPathIsRegularFile)
@@ -504,9 +504,9 @@ TEST_F(DiagnosticIpcUnixTest, StreamOpenFailsWhenPathIsRegularFile)
     const std::string path = SocketPath("not_a_socket");
     CreateRegularFile(path);
 
-    IpcHandle handle = kInvalidIpcHandle;
+    IpcHandle handle = invalidIpcHandle;
     EXPECT_EQ(ipc::IpcStreamOpen(path, handle), E_FAIL);
-    EXPECT_EQ(handle, kInvalidIpcHandle);
+    EXPECT_EQ(handle, invalidIpcHandle);
 }
 
 TEST_F(DiagnosticIpcUnixTest, StreamOpenConnectsToListeningSocket)
@@ -515,10 +515,10 @@ TEST_F(DiagnosticIpcUnixTest, StreamOpenConnectsToListeningSocket)
     FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
-    IpcHandle handle = kInvalidIpcHandle;
+    IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
     const ipc::IpcStreamGuard guard(handle);
-    EXPECT_NE(handle, kInvalidIpcHandle);
+    EXPECT_NE(handle, invalidIpcHandle);
 
     FileDescriptor peer = Accept(listener);
     EXPECT_GE(peer.Get(), 0);
@@ -530,7 +530,7 @@ TEST_F(DiagnosticIpcUnixTest, StreamCloseReleasesDescriptor)
     FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
-    IpcHandle handle = kInvalidIpcHandle;
+    IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
     ipc::IpcStreamClose(handle);
 
@@ -545,7 +545,7 @@ TEST_F(DiagnosticIpcUnixTest, StreamGuardClosesDescriptorOnScopeExit)
     FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
-    IpcHandle handle = kInvalidIpcHandle;
+    IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
     {
         const ipc::IpcStreamGuard guard(handle);
@@ -559,7 +559,7 @@ TEST_F(DiagnosticIpcUnixTest, StreamGuardClosesDescriptorOnScopeExit)
 TEST_F(DiagnosticIpcUnixTest, StreamCloseAcceptsInvalidHandle)
 {
     // Must be a no-op, not a close(-1) call.
-    ipc::IpcStreamClose(kInvalidIpcHandle);
+    ipc::IpcStreamClose(invalidIpcHandle);
     SUCCEED();
 }
 
@@ -570,16 +570,16 @@ TEST_F(DiagnosticIpcUnixTest, StreamCloseAcceptsInvalidHandle)
 TEST_F(DiagnosticIpcUnixTest, ReadAllAndWriteAllZeroLengthSucceedWithoutTouchingHandle)
 {
     // The handle is invalid on purpose: a zero-length transfer must not reach the descriptor at all.
-    EXPECT_EQ(ipc::IpcStreamReadAll(kInvalidIpcHandle, nullptr, 0), S_OK);
-    EXPECT_EQ(ipc::IpcStreamWriteAll(kInvalidIpcHandle, nullptr, 0), S_OK);
+    EXPECT_EQ(ipc::IpcStreamReadAll(invalidIpcHandle, nullptr, 0), S_OK);
+    EXPECT_EQ(ipc::IpcStreamWriteAll(invalidIpcHandle, nullptr, 0), S_OK);
 }
 
 TEST_F(DiagnosticIpcUnixTest, ReadAllAndWriteAllFailOnInvalidHandle)
 {
     std::array<uint8_t, 4> buffer{};
     const std::array<uint8_t, 4> data{1, 2, 3, 4};
-    EXPECT_EQ(ipc::IpcStreamReadAll(kInvalidIpcHandle, buffer.data(), buffer.size()), E_FAIL);
-    EXPECT_EQ(ipc::IpcStreamWriteAll(kInvalidIpcHandle, data.data(), data.size()), E_FAIL);
+    EXPECT_EQ(ipc::IpcStreamReadAll(invalidIpcHandle, buffer.data(), buffer.size()), E_FAIL);
+    EXPECT_EQ(ipc::IpcStreamWriteAll(invalidIpcHandle, data.data(), data.size()), E_FAIL);
 }
 
 TEST_F(DiagnosticIpcUnixTest, RoundTripTransfersDataInBothDirections)
@@ -588,7 +588,7 @@ TEST_F(DiagnosticIpcUnixTest, RoundTripTransfersDataInBothDirections)
     FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
-    IpcHandle handle = kInvalidIpcHandle;
+    IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
     const ipc::IpcStreamGuard guard(handle);
     FileDescriptor peer = Accept(listener);
@@ -610,7 +610,7 @@ TEST_F(DiagnosticIpcUnixTest, ReadAllDoesNotReadBeyondRequestedLength)
     FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
-    IpcHandle handle = kInvalidIpcHandle;
+    IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
     const ipc::IpcStreamGuard guard(handle);
     FileDescriptor peer = Accept(listener);
@@ -632,7 +632,7 @@ TEST_F(DiagnosticIpcUnixTest, ReadAllAssemblesDataArrivingInPieces)
     FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
-    IpcHandle handle = kInvalidIpcHandle;
+    IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
     const ipc::IpcStreamGuard guard(handle);
     FileDescriptor peer = Accept(listener);
@@ -666,13 +666,13 @@ TEST_F(DiagnosticIpcUnixTest, WriteAllDeliversLargePayloadWhilePeerReads)
     FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
-    IpcHandle handle = kInvalidIpcHandle;
+    IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
     const ipc::IpcStreamGuard guard(handle);
     FileDescriptor peer = Accept(listener);
     ASSERT_GE(peer.Get(), 0);
 
-    const std::string payload = MakePayload(kLargePayloadSize);
+    const std::string payload = MakePayload(largePayloadSize);
     auto reader = std::async(std::launch::async, [fd = peer.Get(), size = payload.size()]
     {
         return ReadBytes(fd, size);
@@ -690,7 +690,7 @@ TEST_F(DiagnosticIpcUnixTest, ReadAllFailsWhenPeerClosesEarly)
     FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
-    IpcHandle handle = kInvalidIpcHandle;
+    IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
     const ipc::IpcStreamGuard guard(handle);
     FileDescriptor peer = Accept(listener);
@@ -710,7 +710,7 @@ TEST_F(DiagnosticIpcUnixTest, WriteAllFailsWithoutRaisingSigPipeWhenPeerIsGone)
     FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
-    IpcHandle handle = kInvalidIpcHandle;
+    IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
     const ipc::IpcStreamGuard guard(handle);
     FileDescriptor peer = Accept(listener);
@@ -721,7 +721,7 @@ TEST_F(DiagnosticIpcUnixTest, WriteAllFailsWithoutRaisingSigPipeWhenPeerIsGone)
     EXPECT_EQ(ipc::IpcStreamWriteAll(handle, data.data(), data.size()), E_FAIL);
 }
 
-// The two tests below wait for the full I/O timeout (kIoTimeoutMs, 2 seconds each).
+// The two tests below wait for the full I/O timeout (ioTimeoutMs, 2 seconds each).
 TEST_F(DiagnosticIpcUnixTest, ReadAllFailsOnIoTimeoutWhenPeerSendsNothing)
 {
     // The peer stays connected and silent: the read must give up after the I/O timeout.
@@ -729,7 +729,7 @@ TEST_F(DiagnosticIpcUnixTest, ReadAllFailsOnIoTimeoutWhenPeerSendsNothing)
     FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
-    IpcHandle handle = kInvalidIpcHandle;
+    IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
     const ipc::IpcStreamGuard guard(handle);
     FileDescriptor peer = Accept(listener);
@@ -747,13 +747,13 @@ TEST_F(DiagnosticIpcUnixTest, WriteAllFailsOnIoTimeoutWhenPeerNeverReads)
     FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
-    IpcHandle handle = kInvalidIpcHandle;
+    IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
     const ipc::IpcStreamGuard guard(handle);
     FileDescriptor peer = Accept(listener);
     ASSERT_GE(peer.Get(), 0);
 
-    const std::vector<uint8_t> payload(kLargePayloadSize, 0x5A);
+    const std::vector<uint8_t> payload(largePayloadSize, 0x5A);
     EXPECT_EQ(ipc::IpcStreamWriteAll(handle, payload.data(), payload.size()), E_FAIL);
 }
 

@@ -24,12 +24,12 @@ namespace
 // Largest payload prefix this client interprets: the little-endian HRESULT
 // carried by an error response. Any bytes past this prefix are not interpreted
 // and are drained and discarded.
-constexpr size_t kMaxInterpretedPayload = sizeof(int32_t);
+constexpr size_t maxInterpretedPayload = sizeof(int32_t);
 
 // Size of the fixed stack buffer used to drain the rest of the payload. The
 // size advertised in the header never drives an allocation, so a bogus `size`
 // value cannot grow the stack or heap usage of this call.
-constexpr size_t kPayloadDrainChunk = 64;
+constexpr size_t payloadDrainChunk = 64;
 
 } // unnamed namespace
 
@@ -52,16 +52,16 @@ HRESULT ResumeRuntime(uint32_t pid)
     IfFailRet(IpcEndpointResolve(pid, endpoint));
     LOGD(log << "DiagnosticIpc: resolved endpoint for PID " << pid << ": " << endpoint);
 
-    IpcHandle handle = kInvalidIpcHandle;
+    IpcHandle handle = invalidIpcHandle;
     IfFailRet(IpcStreamOpen(endpoint, handle));
     const IpcStreamGuard streamGuard(handle);
 
     // One buffer serves both directions. The request is fully written before
     // the response header is read into the same storage.
-    std::array<uint8_t, kHeaderSize> headerBytes{};
+    std::array<uint8_t, headerSize> headerBytes{};
     {
         IpcHeader request{};
-        MakeRequestHeader(kCommandSetProcess, kProcessCommandIdResumeRuntime, request);
+        MakeRequestHeader(commandSetProcess, processCommandIdResumeRuntime, request);
         SerializeHeader(request, headerBytes);
     }
 
@@ -90,7 +90,7 @@ HRESULT ResumeRuntime(uint32_t pid)
     // read into `payload`. Any remaining bytes are drained in fixed-size chunks.
     // The server closes the connection after the response, so the discarded bytes
     // do not matter, but they are still consumed to keep the exchange complete.
-    std::array<uint8_t, kMaxInterpretedPayload> payload{};
+    std::array<uint8_t, maxInterpretedPayload> payload{};
     const size_t inspectedPayloadSize = std::min(payloadSize, payload.size());
     if (inspectedPayloadSize > 0)
     {
@@ -106,7 +106,7 @@ HRESULT ResumeRuntime(uint32_t pid)
     size_t undrainedPayloadSize = payloadSize - inspectedPayloadSize;
     if (undrainedPayloadSize > 0)
     {
-        std::array<uint8_t, kPayloadDrainChunk> drainBuffer{};
+        std::array<uint8_t, payloadDrainChunk> drainBuffer{};
         while (undrainedPayloadSize > 0)
         {
             const size_t drainSize = std::min(undrainedPayloadSize, drainBuffer.size());
@@ -121,15 +121,15 @@ HRESULT ResumeRuntime(uint32_t pid)
         }
     }
 
-    if (response.commandSet == kCommandSetServer && response.commandId == kServerResponseIdOk)
+    if (response.commandSet == commandSetServer && response.commandId == serverResponseIdOk)
     {
         LOGD(log << "DiagnosticIpc: ResumeRuntime succeeded for PID " << pid);
         return S_OK;
     }
 
-    if (response.commandSet == kCommandSetServer && response.commandId == kServerResponseIdError)
+    if (response.commandSet == commandSetServer && response.commandId == serverResponseIdError)
     {
-        if (payloadSize < kMaxInterpretedPayload)
+        if (payloadSize < maxInterpretedPayload)
         {
             LOGE(log << "DiagnosticIpc: error response payload is too small: " << payloadSize);
             return DS_IPC_E_BAD_ENCODING;

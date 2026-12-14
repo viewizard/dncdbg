@@ -24,9 +24,9 @@ namespace fs = std::filesystem;
 namespace util = memorybuffer_test;
 
 // Spans several pages, so that the whole mapping is checked, not only its first page.
-constexpr size_t kLargeFileSize = 1024 * 1024 + 123;
+constexpr size_t largeFileSize = 1024 * 1024 + 123;
 // Number of distinct byte values, so that every value appears in the mapped content.
-constexpr int kByteValueCount = 256;
+constexpr int byteValueCount = 256;
 
 class MemoryBufferTest : public ::testing::Test
 {
@@ -114,7 +114,7 @@ TEST_F(MemoryBufferTest, OpenMapsWholeTextContent)
 TEST_F(MemoryBufferTest, OpenMapsBinaryContentWithAllByteValues)
 {
     std::string content;
-    for (int value = 0; value < kByteValueCount; ++value)
+    for (int value = 0; value < byteValueCount; ++value)
     {
         content.push_back(static_cast<char>(value));
     }
@@ -137,7 +137,7 @@ TEST_F(MemoryBufferTest, OpenMapsSingleByteFile)
 
 TEST_F(MemoryBufferTest, OpenMapsLargeFile)
 {
-    const std::string content = util::MakeBinaryContent(kLargeFileSize);
+    const std::string content = util::MakeBinaryContent(largeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "large.bin", content);
 
     MemoryBuffer buffer;
@@ -212,7 +212,7 @@ TEST_F(MemoryBufferTest, FlushOnClosedBufferDoesNothing)
 
 TEST_F(MemoryBufferTest, FlushKeepsContentAvailable)
 {
-    const std::string content = util::MakeBinaryContent(kLargeFileSize);
+    const std::string content = util::MakeBinaryContent(largeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "large.bin", content);
 
     MemoryBuffer buffer;
@@ -224,7 +224,7 @@ TEST_F(MemoryBufferTest, FlushKeepsContentAvailable)
 
 TEST_F(MemoryBufferTest, FlushDoesNotChangeSize)
 {
-    const std::string content = util::MakeBinaryContent(kLargeFileSize);
+    const std::string content = util::MakeBinaryContent(largeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "large.bin", content);
 
     MemoryBuffer buffer;
@@ -235,7 +235,7 @@ TEST_F(MemoryBufferTest, FlushDoesNotChangeSize)
 
 TEST_F(MemoryBufferTest, FlushCanBeCalledRepeatedly)
 {
-    const std::string content = util::MakeBinaryContent(kLargeFileSize);
+    const std::string content = util::MakeBinaryContent(largeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "large.bin", content);
 
     MemoryBuffer buffer;
@@ -340,7 +340,7 @@ TEST_F(MemoryBufferTest, MovedFromBufferCanBeOpenedAgain)
 
 TEST_F(MemoryBufferTest, MovedToBufferCanBeFlushed)
 {
-    const std::string content = util::MakeBinaryContent(kLargeFileSize);
+    const std::string content = util::MakeBinaryContent(largeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "large.bin", content);
 
     MemoryBuffer source;

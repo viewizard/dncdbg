@@ -44,22 +44,22 @@ namespace downloader_test
 
 #if defined(_WIN32)
 using SocketHandle = SOCKET;
-constexpr SocketHandle kInvalidSocket = INVALID_SOCKET;
+constexpr SocketHandle invalidSocket = INVALID_SOCKET;
 #else
 using SocketHandle = int;
-constexpr SocketHandle kInvalidSocket = -1;
+constexpr SocketHandle invalidSocket = -1;
 #endif
 
 // Upper bound for reading one request, so a misbehaving client cannot keep the server reading forever.
-constexpr size_t kMaxRequestSize = 64U * 1024U;
+constexpr size_t maxRequestSize = 64U * 1024U;
 // Upper bound for every read on an accepted connection.
-constexpr int kReceiveTimeoutSeconds = 5;
+constexpr int receiveTimeoutSeconds = 5;
 // Granularity used when the server waits for a registered delay.
-constexpr std::chrono::milliseconds kDelayPollInterval{10};
+constexpr std::chrono::milliseconds delayPollInterval{10};
 
 inline void CloseSocket(SocketHandle socket) noexcept
 {
-    if (socket == kInvalidSocket)
+    if (socket == invalidSocket)
     {
         return;
     }
@@ -99,12 +99,12 @@ inline bool SendAll(SocketHandle socket, std::string_view data)
 inline void SetReceiveTimeout(SocketHandle socket) noexcept
 {
 #if defined(_WIN32)
-    const DWORD timeoutMs = static_cast<DWORD>(kReceiveTimeoutSeconds) * 1000U;
+    const DWORD timeoutMs = static_cast<DWORD>(receiveTimeoutSeconds) * 1000U;
     static_cast<void>(::setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO,
         reinterpret_cast<const char *>(&timeoutMs), sizeof(timeoutMs)));
 #else
     timeval timeout{};
-    timeout.tv_sec = kReceiveTimeoutSeconds;
+    timeout.tv_sec = receiveTimeoutSeconds;
     static_cast<void>(::setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)));
 #endif
 }
@@ -182,7 +182,7 @@ class HttpTestServer
     [[noreturn]] void Fail(const char *what)
     {
         CloseSocket(m_listen);
-        m_listen = kInvalidSocket;
+        m_listen = invalidSocket;
 #if defined(_WIN32)
         static_cast<void>(::WSACleanup());
 #endif
@@ -199,7 +199,7 @@ class HttpTestServer
         }
 #endif
         m_listen = ::socket(AF_INET, SOCK_STREAM, 0);
-        if (m_listen == kInvalidSocket)
+        if (m_listen == invalidSocket)
         {
             Fail("socket()");
         }
@@ -249,7 +249,7 @@ class HttpTestServer
             }
 
             const SocketHandle client = ::accept(m_listen, nullptr, nullptr);
-            if (client == kInvalidSocket)
+            if (client == invalidSocket)
             {
                 continue;
             }
@@ -270,7 +270,7 @@ class HttpTestServer
         // Read until the end of the header block. Request bodies are not used by the downloader.
         std::string request;
         std::array<char, 1024> buffer{};
-        while (request.find("\r\n\r\n") == std::string::npos && request.size() < kMaxRequestSize)
+        while (request.find("\r\n\r\n") == std::string::npos && request.size() < maxRequestSize)
         {
 #if defined(_WIN32)
             const int received = ::recv(client, buffer.data(), static_cast<int>(buffer.size()), 0);
@@ -310,7 +310,7 @@ class HttpTestServer
         const auto deadline = std::chrono::steady_clock::now() + delay;
         while (!m_stop && std::chrono::steady_clock::now() < deadline)
         {
-            std::this_thread::sleep_for(kDelayPollInterval);
+            std::this_thread::sleep_for(delayPollInterval);
         }
         if (!m_stop)
         {
@@ -318,7 +318,7 @@ class HttpTestServer
         }
     }
 
-    SocketHandle m_listen = kInvalidSocket;
+    SocketHandle m_listen = invalidSocket;
     std::uint16_t m_port = 0;
     std::atomic<bool> m_stop{false};
     std::mutex m_mutex;
@@ -327,7 +327,7 @@ class HttpTestServer
 };
 
 // Default value of DNCDBG_HTTP_REQUEST_TIMEOUT (see Config::GetHttpRequestTimeoutMs()).
-constexpr std::uint32_t kDefaultHttpRequestTimeoutMs = 60000;
+constexpr std::uint32_t defaultHttpRequestTimeoutMs = 60000;
 
 // Sets the HTTP request timeout reported by Config::GetHttpRequestTimeoutMs() during the tests.
 // The implementation is in downloader_test.cpp.
@@ -340,14 +340,14 @@ class DownloaderTest : public ::testing::Test
 
     void SetUp() override
     {
-        SetHttpRequestTimeoutMs(kDefaultHttpRequestTimeoutMs);
+        SetHttpRequestTimeoutMs(defaultHttpRequestTimeoutMs);
         server = std::make_unique<HttpTestServer>();
     }
 
     void TearDown() override
     {
         server.reset();
-        SetHttpRequestTimeoutMs(kDefaultHttpRequestTimeoutMs);
+        SetHttpRequestTimeoutMs(defaultHttpRequestTimeoutMs);
     }
 
     std::unique_ptr<HttpTestServer> server;

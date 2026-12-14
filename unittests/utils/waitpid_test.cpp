@@ -26,9 +26,9 @@
 namespace
 {
 
-constexpr std::chrono::milliseconds kCallbackTimeout{10000};
+constexpr std::chrono::milliseconds callbackTimeout{10000};
 // Time to wait to make sure that a callback is not invoked at all.
-constexpr std::chrono::milliseconds kQuietPeriod{300};
+constexpr std::chrono::milliseconds quietPeriod{300};
 
 // Behavior of a child process created by the test fixture.
 enum class ChildMode
@@ -347,7 +347,7 @@ TEST_P(WaitpidExitCodeTest, ReportsExitCodeOfExitedProcess)
 
     dncdbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
 
-    ASSERT_TRUE(recorder->WaitForCount(1, kCallbackTimeout));
+    ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{exitCode});
     EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), exitCode);
 }
@@ -367,7 +367,7 @@ TEST_P(WaitpidSignalTest, SignalTerminationIsReportedAsFailure)
 
     dncdbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
 
-    ASSERT_TRUE(recorder->WaitForCount(1, kCallbackTimeout));
+    ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{EXIT_FAILURE});
     EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), EXIT_FAILURE);
 }
@@ -381,10 +381,10 @@ TEST_F(WaitpidTest, NoCallbackWhileTrackedProcessIsRunning)
 
     dncdbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
 
-    EXPECT_FALSE(recorder->WaitForCount(1, kQuietPeriod));
+    EXPECT_FALSE(recorder->WaitForCount(1, quietPeriod));
 
     child.Release();
-    ASSERT_TRUE(recorder->WaitForCount(1, kCallbackTimeout));
+    ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{6});
 }
 
@@ -413,8 +413,8 @@ TEST_F(WaitpidTest, ExitIsReportedOnlyOnceWhenCallerReapsTrackedChild)
     }
 
     // Whoever reaped the child, the exit is reported exactly once.
-    ASSERT_TRUE(recorder->WaitForCount(1, kCallbackTimeout));
-    EXPECT_FALSE(recorder->WaitForCount(2, kQuietPeriod));
+    ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
+    EXPECT_FALSE(recorder->WaitForCount(2, quietPeriod));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{6});
     EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), 6);
 }
@@ -426,7 +426,7 @@ TEST_F(WaitpidTest, EmptyCallbackIsAllowed)
     dncdbg::WaitpidHook::SetupTrackingHook(child.Pid(), {});
 
     // The exit code is still recorded when there is no callback to invoke.
-    ASSERT_TRUE(WaitForExitCode(2, kCallbackTimeout));
+    ASSERT_TRUE(WaitForExitCode(2, callbackTimeout));
 }
 
 TEST_F(WaitpidTest, CleanupSuppressesExitCallback)
@@ -441,7 +441,7 @@ TEST_F(WaitpidTest, CleanupSuppressesExitCallback)
     child.Release();
     int status = 0;
     ASSERT_EQ(child.Wait(&status, 0), child.Pid());
-    EXPECT_FALSE(recorder->WaitForCount(1, kQuietPeriod));
+    EXPECT_FALSE(recorder->WaitForCount(1, quietPeriod));
     EXPECT_TRUE(recorder->ExitCodes().empty());
 }
 
@@ -462,10 +462,10 @@ TEST_F(WaitpidTest, NewSessionDoesNotReportPreviousProcess)
     ASSERT_EQ(first.Wait(&status, 0), first.Pid());
     ASSERT_TRUE(WIFEXITED(status));
     EXPECT_EQ(WEXITSTATUS(status), 7);
-    EXPECT_FALSE(firstRecorder->WaitForCount(1, kQuietPeriod));
+    EXPECT_FALSE(firstRecorder->WaitForCount(1, quietPeriod));
 
     second.Release();
-    ASSERT_TRUE(secondRecorder->WaitForCount(1, kCallbackTimeout));
+    ASSERT_TRUE(secondRecorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(secondRecorder->ExitCodes(), std::vector<int>{8});
     EXPECT_TRUE(firstRecorder->ExitCodes().empty());
 }
@@ -481,7 +481,7 @@ TEST_F(WaitpidTest, TrackingCanBeRestartedAfterCleanup)
     dncdbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Release();
 
-    ASSERT_TRUE(recorder->WaitForCount(1, kCallbackTimeout));
+    ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{12});
 }
 

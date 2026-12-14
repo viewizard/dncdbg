@@ -82,12 +82,12 @@ struct Sample
 // Builds text that mixes 1-, 2-, 3- and 4-byte UTF-8 sequences (and surrogate pairs in UTF-16).
 Sample BuildMixedSample(size_t repeats)
 {
-    static constexpr char32_t kCodePoints[] = {U'a', 0x0431, 0x4E2D, 0x1F600, 0x10FFFF};
+    static constexpr char32_t codePoints[] = {U'a', 0x0431, 0x4E2D, 0x1F600, 0x10FFFF};
 
     Sample sample;
     for (size_t i = 0; i < repeats; ++i)
     {
-        for (const char32_t cp : kCodePoints)
+        for (const char32_t cp : codePoints)
         {
             AppendUtf8(sample.utf8, cp);
             AppendUtf16(sample.utf16, cp);
@@ -103,7 +103,7 @@ struct CodePointCase
 };
 
 // UTF-8 length boundaries and the edges of the surrogate range.
-constexpr CodePointCase kCodePointCases[] = {
+constexpr CodePointCase codePointCases[] = {
     {0x0001, "\x01"},
     {0x007F, "\x7F"},
     {0x0080, "\xC2\x80"},
@@ -148,7 +148,7 @@ TEST(ToUtf8Test, ConversionStopsAtFirstNull)
 
 TEST(ToUtf8Test, CodePointBoundariesAreEncoded)
 {
-    for (const CodePointCase &test : kCodePointCases)
+    for (const CodePointCase &test : codePointCases)
     {
         std::u16string units;
         AppendUtf16(units, test.codePoint);
@@ -196,7 +196,7 @@ TEST(ToUtf16Test, AsciiIsConverted)
 
 TEST(ToUtf16Test, CodePointBoundariesAreEncoded)
 {
-    for (const CodePointCase &test : kCodePointCases)
+    for (const CodePointCase &test : codePointCases)
     {
         std::u16string units;
         AppendUtf16(units, test.codePoint);
@@ -306,18 +306,18 @@ TEST(UtfRoundTripTest, ConcurrentConversionsAreThreadSafe)
 {
     // Each thread has its own conversion descriptor, so the threads must not interfere.
     // The constants are static constexpr, so the lambda below does not capture them (MSVC C3493, Clang -Wunused-lambda-capture).
-    static constexpr size_t kThreads = 8;
-    static constexpr size_t kIterations = 200;
+    static constexpr size_t countThreads = 8;
+    static constexpr size_t iterations = 200;
 
-    std::vector<int> results(kThreads, 0);
+    std::vector<int> results(countThreads, 0);
     std::vector<std::thread> threads;
-    threads.reserve(kThreads);
+    threads.reserve(countThreads);
 
-    for (size_t t = 0; t < kThreads; ++t)
+    for (size_t t = 0; t < countThreads; ++t)
     {
         threads.emplace_back([t, &results]() {
             bool ok = true;
-            for (size_t i = 0; i < kIterations && ok; ++i)
+            for (size_t i = 0; i < iterations && ok; ++i)
             {
                 const Sample sample = BuildMixedSample(t + 1);
                 const WSTRING utf16 = ToWSTRING(sample.utf16);
@@ -332,7 +332,7 @@ TEST(UtfRoundTripTest, ConcurrentConversionsAreThreadSafe)
         thread.join();
     }
 
-    for (size_t t = 0; t < kThreads; ++t)
+    for (size_t t = 0; t < countThreads; ++t)
     {
         EXPECT_EQ(results[t], 1) << "thread " << t;
     }

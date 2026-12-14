@@ -24,37 +24,37 @@ namespace
 {
 
 // The test executable re-launches itself to create child processes with a known behavior.
-// The child mode is handled before main() (see kChildModeInitialized), so GoogleTest never
+// The child mode is handled before main() (see childModeInitialized), so GoogleTest never
 // runs inside a child process.
-constexpr std::wstring_view kChildSwitch = L"--dncdbg-winexit-test-child=";
-constexpr std::wstring_view kExitMode = L"exit:";
-constexpr std::wstring_view kSleepMode = L"sleep";
+constexpr std::wstring_view childSwitch = L"--dncdbg-winexit-test-child=";
+constexpr std::wstring_view exitMode = L"exit:";
+constexpr std::wstring_view sleepMode = L"sleep";
 
-constexpr DWORD kProcessWaitTimeoutMs = 10000;
-constexpr std::chrono::milliseconds kCallbackTimeout{10000};
+constexpr DWORD processWaitTimeoutMs = 10000;
+constexpr std::chrono::milliseconds callbackTimeout{10000};
 // Time to wait to make sure that a callback is not invoked at all.
-constexpr std::chrono::milliseconds kQuietPeriod{300};
+constexpr std::chrono::milliseconds quietPeriod{300};
 
 // Child mode: "exit:<code>" exits with <code>, "sleep" runs until it is terminated.
 // Runs during static initialization, which is before main() and before GoogleTest starts.
 int RunChildModeIfRequested()
 {
     const std::wstring_view commandLine(GetCommandLineW());
-    const size_t switchPos = commandLine.find(kChildSwitch);
+    const size_t switchPos = commandLine.find(childSwitch);
     if (switchPos == std::wstring_view::npos)
     {
         return 0;
     }
 
     // The child mode is the last argument, so the command line is null-terminated right after it.
-    const std::wstring_view mode = commandLine.substr(switchPos + kChildSwitch.size());
-    if (mode.substr(0, kExitMode.size()) == kExitMode)
+    const std::wstring_view mode = commandLine.substr(switchPos + childSwitch.size());
+    if (mode.substr(0, exitMode.size()) == exitMode)
     {
-        const unsigned long exitCode = std::wcstoul(commandLine.data() + switchPos + kChildSwitch.size() + kExitMode.size(), nullptr, 10);
+        const unsigned long exitCode = std::wcstoul(commandLine.data() + switchPos + childSwitch.size() + exitMode.size(), nullptr, 10);
         ExitProcess(static_cast<UINT>(exitCode));
     }
 
-    if (mode.substr(0, kSleepMode.size()) == kSleepMode)
+    if (mode.substr(0, sleepMode.size()) == sleepMode)
     {
         Sleep(INFINITE);
     }
@@ -62,7 +62,7 @@ int RunChildModeIfRequested()
     return 0;
 }
 
-[[maybe_unused]] const int kChildModeInitialized = RunChildModeIfRequested();
+[[maybe_unused]] const int childModeInitialized = RunChildModeIfRequested();
 
 std::wstring GetCurrentExecutablePath()
 {
@@ -93,7 +93,7 @@ class ChildProcess
 
     explicit ChildProcess(const std::wstring &mode)
     {
-        std::wstring commandLine = L"\"" + GetCurrentExecutablePath() + L"\" " + std::wstring(kChildSwitch) + mode;
+        std::wstring commandLine = L"\"" + GetCurrentExecutablePath() + L"\" " + std::wstring(childSwitch) + mode;
 
         STARTUPINFOW startupInfo{};
         startupInfo.cb = sizeof(startupInfo);
@@ -115,7 +115,7 @@ class ChildProcess
         {
             // Does nothing if the process has already exited.
             TerminateProcess(processInfo_.hProcess, 0);
-            WaitForSingleObject(processInfo_.hProcess, kProcessWaitTimeoutMs);
+            WaitForSingleObject(processInfo_.hProcess, processWaitTimeoutMs);
             CloseHandle(processInfo_.hProcess);
         }
 
@@ -146,7 +146,7 @@ class ChildProcess
         }
     }
 
-    bool WaitForExit(DWORD timeoutMs = kProcessWaitTimeoutMs) const
+    bool WaitForExit(DWORD timeoutMs = processWaitTimeoutMs) const
     {
         return WaitForSingleObject(processInfo_.hProcess, timeoutMs) == WAIT_OBJECT_0;
     }
@@ -224,7 +224,7 @@ TEST_F(WinExitTest, InvalidPidIsNotTracked)
 
     dncdbg::WinExit::SetupTrackingHook(0, RecordTo(recorder));
 
-    EXPECT_FALSE(recorder->WaitForCount(1, kQuietPeriod));
+    EXPECT_FALSE(recorder->WaitForCount(1, quietPeriod));
     EXPECT_TRUE(recorder->ExitCodes().empty());
 }
 
@@ -238,7 +238,7 @@ TEST_F(WinExitTest, FailedTrackingLeavesTrackingUsable)
     dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Resume();
 
-    ASSERT_TRUE(recorder->WaitForCount(1, kCallbackTimeout));
+    ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{9});
 }
 
@@ -261,7 +261,7 @@ TEST_P(WinExitExitCodeTest, ReportsExitCodeOfExitedProcess)
     dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Resume();
 
-    ASSERT_TRUE(recorder->WaitForCount(1, kCallbackTimeout));
+    ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{param.expected});
 }
 
@@ -283,7 +283,7 @@ TEST_F(WinExitTest, NoCallbackWhileProcessIsRunning)
     dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Resume();
 
-    EXPECT_FALSE(recorder->WaitForCount(1, kQuietPeriod));
+    EXPECT_FALSE(recorder->WaitForCount(1, quietPeriod));
 }
 
 TEST_F(WinExitTest, ReportsExitCodeOfTerminatedProcess)
@@ -295,7 +295,7 @@ TEST_F(WinExitTest, ReportsExitCodeOfTerminatedProcess)
     child.Resume();
     child.Terminate(0xDEAD);
 
-    ASSERT_TRUE(recorder->WaitForCount(1, kCallbackTimeout));
+    ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{0xDEAD});
 }
 
@@ -307,10 +307,10 @@ TEST_F(WinExitTest, ExitIsReportedOnlyOnce)
     dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Resume();
 
-    ASSERT_TRUE(recorder->WaitForCount(1, kCallbackTimeout));
+    ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     ASSERT_TRUE(child.WaitForExit());
     // The process is already gone, so a second report would have arrived during this quiet period.
-    EXPECT_FALSE(recorder->WaitForCount(2, kQuietPeriod));
+    EXPECT_FALSE(recorder->WaitForCount(2, quietPeriod));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{4});
 }
 
@@ -325,7 +325,7 @@ TEST_F(WinExitTest, CleanupPreventsExitCallback)
     child.Terminate(7);
 
     ASSERT_TRUE(child.WaitForExit());
-    EXPECT_FALSE(recorder->WaitForCount(1, kQuietPeriod));
+    EXPECT_FALSE(recorder->WaitForCount(1, quietPeriod));
     EXPECT_TRUE(recorder->ExitCodes().empty());
 }
 
@@ -348,7 +348,7 @@ TEST_F(WinExitTest, CleanupIsIdempotentAfterSession)
     child.Terminate(7);
 
     ASSERT_TRUE(child.WaitForExit());
-    EXPECT_FALSE(recorder->WaitForCount(1, kQuietPeriod));
+    EXPECT_FALSE(recorder->WaitForCount(1, quietPeriod));
 }
 
 TEST_F(WinExitTest, TrackingCanBeRestartedAfterCleanup)
@@ -363,7 +363,7 @@ TEST_F(WinExitTest, TrackingCanBeRestartedAfterCleanup)
     dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Terminate(0x42);
 
-    ASSERT_TRUE(recorder->WaitForCount(1, kCallbackTimeout));
+    ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{0x42});
 }
 
@@ -383,10 +383,10 @@ TEST_F(WinExitTest, NewSessionReplacesPreviousSession)
 
     first.Terminate(7);
     ASSERT_TRUE(first.WaitForExit());
-    EXPECT_FALSE(firstRecorder->WaitForCount(1, kQuietPeriod));
+    EXPECT_FALSE(firstRecorder->WaitForCount(1, quietPeriod));
 
     second.Terminate(8);
-    ASSERT_TRUE(secondRecorder->WaitForCount(1, kCallbackTimeout));
+    ASSERT_TRUE(secondRecorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(secondRecorder->ExitCodes(), std::vector<int>{8});
     EXPECT_TRUE(firstRecorder->ExitCodes().empty());
 }

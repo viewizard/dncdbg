@@ -26,9 +26,9 @@ namespace fs = std::filesystem;
 namespace util = memorybuffer_test;
 
 // Spans several pages, so that the whole mapping is checked, not only its first page.
-constexpr size_t kLargeFileSize = 1024 * 1024 + 123;
+constexpr size_t largeFileSize = 1024 * 1024 + 123;
 // The largest size accepted by MemoryBuffer::Open() (see maxFileSize in memorybuffer_win32.cpp).
-constexpr std::uint64_t kMaxFileSize = std::numeric_limits<std::uint32_t>::max();
+constexpr std::uint64_t maxFileSize = std::numeric_limits<std::uint32_t>::max();
 
 // Returns the number of handles opened by this process. The count includes file, mapping
 // and event handles, so a leaked handle makes the value grow.
@@ -100,7 +100,7 @@ class MemoryBufferWin32Test : public ::testing::Test
 
 TEST_F(MemoryBufferWin32Test, OpenDoesNotKeepFileHandleOpen)
 {
-    const std::string content = util::MakeBinaryContent(kLargeFileSize);
+    const std::string content = util::MakeBinaryContent(largeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "file.bin", content);
 
     const DWORD before = CountProcessHandles();
@@ -167,7 +167,7 @@ TEST_F(MemoryBufferWin32Test, OpenSucceedsWhileFileIsOpenedByAnotherReader)
 
 TEST_F(MemoryBufferWin32Test, FlushKeepsContent)
 {
-    const std::string content = util::MakeBinaryContent(kLargeFileSize);
+    const std::string content = util::MakeBinaryContent(largeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "large.bin", content);
 
     MemoryBuffer buffer;
@@ -179,7 +179,7 @@ TEST_F(MemoryBufferWin32Test, FlushKeepsContent)
 
 TEST_F(MemoryBufferWin32Test, FlushDoesNotLeakHandles)
 {
-    const std::string content = util::MakeBinaryContent(kLargeFileSize);
+    const std::string content = util::MakeBinaryContent(largeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "large.bin", content);
 
     MemoryBuffer buffer;
@@ -195,13 +195,13 @@ TEST_F(MemoryBufferWin32Test, FlushDoesNotLeakHandles)
 
 TEST_F(MemoryBufferWin32Test, TooLargeFileIsRejected)
 {
-    if (std::numeric_limits<size_t>::max() < kMaxFileSize + 1)
+    if (std::numeric_limits<size_t>::max() < maxFileSize + 1)
     {
         GTEST_SKIP() << "A file larger than 4 GB cannot be mapped on a 32-bit platform";
     }
 
     const fs::path filePath = TestDir() / "too_large.bin";
-    if (!CreateSparseFile(filePath, kMaxFileSize + 1))
+    if (!CreateSparseFile(filePath, maxFileSize + 1))
     {
         GTEST_SKIP() << "The file system cannot create a sparse file of 4 GB";
     }
@@ -221,14 +221,14 @@ TEST_F(MemoryBufferWin32Test, MaxSizeFileIsAccepted)
     }
 
     const fs::path filePath = TestDir() / "max_size.bin";
-    if (!CreateSparseFile(filePath, kMaxFileSize))
+    if (!CreateSparseFile(filePath, maxFileSize))
     {
         GTEST_SKIP() << "The file system cannot create a sparse file of 4 GB";
     }
 
     MemoryBuffer buffer;
     ASSERT_TRUE(buffer.Open(filePath.u8string()));
-    EXPECT_EQ(buffer.Size(), kMaxFileSize);
+    EXPECT_EQ(buffer.Size(), maxFileSize);
     ASSERT_NE(buffer.Data(), nullptr);
     // The file is sparse, so the first and the last bytes are zero.
     const auto *const bytes = static_cast<const unsigned char *>(buffer.Data());

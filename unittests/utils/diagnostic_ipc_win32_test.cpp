@@ -24,19 +24,19 @@ namespace
 namespace ipc = dncdbg::DiagnosticIpc;
 
 using ipc::IpcHandle;
-using ipc::kInvalidIpcHandle;
+using ipc::invalidIpcHandle;
 
 // Time the test lets the other side run before checking that a blocked call is still blocked.
-constexpr std::chrono::milliseconds kQuietPeriod{300};
+constexpr std::chrono::milliseconds quietPeriod{300};
 
 // PIDs far above the usual range keep the test pipes apart from real debuggees.
-constexpr uint32_t kTestPidBase = 0x7F000000U;
+constexpr uint32_t testPidBase = 0x7F000000U;
 
 // Returns a PID that is unlikely to be used by a real process.
 uint32_t RandomTestPid()
 {
     std::random_device randomDevice;
-    return kTestPidBase + static_cast<uint32_t>(randomDevice() % 0xFFFFU);
+    return testPidBase + static_cast<uint32_t>(randomDevice() % 0xFFFFU);
 }
 
 // Server end of a byte-mode named pipe with one instance, created with the name the runtime uses.
@@ -154,9 +154,9 @@ TEST(DiagnosticIpcWin32Test, StreamOpenFailsWhenPipeDoesNotExist)
 {
     const std::string name = R"(\\.\pipe\dncdbg-ipc-missing-)" + std::to_string(RandomTestPid());
 
-    IpcHandle handle = kInvalidIpcHandle;
+    IpcHandle handle = invalidIpcHandle;
     EXPECT_EQ(ipc::IpcStreamOpen(name, handle), HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
-    EXPECT_EQ(handle, kInvalidIpcHandle);
+    EXPECT_EQ(handle, invalidIpcHandle);
 }
 
 TEST(DiagnosticIpcWin32Test, StreamRoundTripTransfersDataInBothDirections)
@@ -165,7 +165,7 @@ TEST(DiagnosticIpcWin32Test, StreamRoundTripTransfersDataInBothDirections)
     PipeServer server(name);
     ASSERT_TRUE(server.IsValid()) << "GetLastError=" << GetLastError();
 
-    IpcHandle handle = kInvalidIpcHandle;
+    IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(name, handle), S_OK);
     const ipc::IpcStreamGuard guard(handle);
     ASSERT_TRUE(server.WaitForClient());
@@ -186,7 +186,7 @@ TEST(DiagnosticIpcWin32Test, StreamReadAllFailsWhenServerCloses)
     PipeServer server(name);
     ASSERT_TRUE(server.IsValid()) << "GetLastError=" << GetLastError();
 
-    IpcHandle handle = kInvalidIpcHandle;
+    IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(name, handle), S_OK);
     const ipc::IpcStreamGuard guard(handle);
     ASSERT_TRUE(server.WaitForClient());
@@ -209,29 +209,29 @@ TEST(DiagnosticIpcWin32Test, StreamOpenWaitsForBusyPipeInstanceToBecomeFree)
     PipeServer server(name);
     ASSERT_TRUE(server.IsValid()) << "GetLastError=" << GetLastError();
 
-    IpcHandle first = kInvalidIpcHandle;
+    IpcHandle first = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(name, first), S_OK);
     ASSERT_TRUE(server.WaitForClient());
 
-    IpcHandle second = kInvalidIpcHandle;
+    IpcHandle second = invalidIpcHandle;
     auto pending = std::async(std::launch::async, [&name, &second]
     {
         return ipc::IpcStreamOpen(name, second);
     });
 
-    std::this_thread::sleep_for(kQuietPeriod);
+    std::this_thread::sleep_for(quietPeriod);
     ipc::IpcStreamClose(first);
     ASSERT_TRUE(server.Disconnect());
     ASSERT_TRUE(server.WaitForClient());
 
     ASSERT_EQ(pending.get(), S_OK);
     const ipc::IpcStreamGuard guard(second);
-    EXPECT_NE(second, kInvalidIpcHandle);
+    EXPECT_NE(second, invalidIpcHandle);
 }
 
 TEST(DiagnosticIpcWin32Test, StreamCloseAcceptsInvalidHandle)
 {
-    ipc::IpcStreamClose(kInvalidIpcHandle);
+    ipc::IpcStreamClose(invalidIpcHandle);
     SUCCEED();
 }
 
@@ -241,7 +241,7 @@ TEST(DiagnosticIpcWin32Test, StreamGuardClosesHandleOnScopeExit)
     PipeServer server(name);
     ASSERT_TRUE(server.IsValid()) << "GetLastError=" << GetLastError();
 
-    IpcHandle handle = kInvalidIpcHandle;
+    IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(name, handle), S_OK);
     ASSERT_TRUE(server.WaitForClient());
     {
@@ -259,16 +259,16 @@ TEST(DiagnosticIpcWin32Test, StreamGuardClosesHandleOnScopeExit)
 
 TEST(DiagnosticIpcWin32Test, ReadAllAndWriteAllZeroLengthSucceedWithoutTouchingHandle)
 {
-    EXPECT_EQ(ipc::IpcStreamReadAll(kInvalidIpcHandle, nullptr, 0), S_OK);
-    EXPECT_EQ(ipc::IpcStreamWriteAll(kInvalidIpcHandle, nullptr, 0), S_OK);
+    EXPECT_EQ(ipc::IpcStreamReadAll(invalidIpcHandle, nullptr, 0), S_OK);
+    EXPECT_EQ(ipc::IpcStreamWriteAll(invalidIpcHandle, nullptr, 0), S_OK);
 }
 
 TEST(DiagnosticIpcWin32Test, ReadAllAndWriteAllFailOnInvalidHandle)
 {
     std::array<uint8_t, 4> buffer{};
     const std::array<uint8_t, 4> data{1, 2, 3, 4};
-    EXPECT_EQ(ipc::IpcStreamReadAll(kInvalidIpcHandle, buffer.data(), buffer.size()), E_FAIL);
-    EXPECT_EQ(ipc::IpcStreamWriteAll(kInvalidIpcHandle, data.data(), data.size()), E_FAIL);
+    EXPECT_EQ(ipc::IpcStreamReadAll(invalidIpcHandle, buffer.data(), buffer.size()), E_FAIL);
+    EXPECT_EQ(ipc::IpcStreamWriteAll(invalidIpcHandle, data.data(), data.size()), E_FAIL);
 }
 
 } // unnamed namespace

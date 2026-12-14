@@ -24,29 +24,29 @@ namespace
 
 namespace ipc = dncdbg::DiagnosticIpc;
 
-using WireBytes = std::array<uint8_t, ipc::kHeaderSize>;
+using WireBytes = std::array<uint8_t, ipc::headerSize>;
 
 // Wire magic: "DOTNET_IPC_V1" followed by a NUL byte.
-constexpr std::array<uint8_t, ipc::kMagicSize> kExpectedMagic{
+constexpr std::array<uint8_t, ipc::magicSize> expectedMagic{
     'D', 'O', 'T', 'N', 'E', 'T', '_', 'I', 'P', 'C', '_', 'V', '1', 0x00};
 
 // Byte offsets of the header fields on the wire, written out independently of the implementation.
-constexpr size_t kSizeOffset = 14;
-constexpr size_t kCommandSetOffset = 16;
-constexpr size_t kCommandIdOffset = 17;
-constexpr size_t kReservedOffset = 18;
+constexpr size_t sizeOffset = 14;
+constexpr size_t commandSetOffset = 16;
+constexpr size_t commandIdOffset = 17;
+constexpr size_t reservedOffset = 18;
 
 // Builds a complete wire header from raw field values, as a server would send it.
 WireBytes MakeWireBytes(uint16_t size, uint8_t commandSet, uint8_t commandId, uint16_t reserved)
 {
     WireBytes bytes{};
-    std::copy(kExpectedMagic.begin(), kExpectedMagic.end(), bytes.begin());
-    bytes[kSizeOffset] = static_cast<uint8_t>(size & 0xFFU);
-    bytes[kSizeOffset + 1] = static_cast<uint8_t>((size >> 8U) & 0xFFU);
-    bytes[kCommandSetOffset] = commandSet;
-    bytes[kCommandIdOffset] = commandId;
-    bytes[kReservedOffset] = static_cast<uint8_t>(reserved & 0xFFU);
-    bytes[kReservedOffset + 1] = static_cast<uint8_t>((reserved >> 8U) & 0xFFU);
+    std::copy(expectedMagic.begin(), expectedMagic.end(), bytes.begin());
+    bytes[sizeOffset] = static_cast<uint8_t>(size & 0xFFU);
+    bytes[sizeOffset + 1] = static_cast<uint8_t>((size >> 8U) & 0xFFU);
+    bytes[commandSetOffset] = commandSet;
+    bytes[commandIdOffset] = commandId;
+    bytes[reservedOffset] = static_cast<uint8_t>(reserved & 0xFFU);
+    bytes[reservedOffset + 1] = static_cast<uint8_t>((reserved >> 8U) & 0xFFU);
     return bytes;
 }
 
@@ -66,24 +66,24 @@ std::array<uint8_t, 4> EncodeInt32LE(int32_t value)
 
 TEST(DiagnosticIpcConstantsTest, WireSizesMatchProtocol)
 {
-    EXPECT_EQ(ipc::kHeaderSize, 20U);
-    EXPECT_EQ(ipc::kMagicSize, 14U);
-    EXPECT_EQ(sizeof(ipc::IpcHeader), ipc::kHeaderSize);
+    EXPECT_EQ(ipc::headerSize, 20U);
+    EXPECT_EQ(ipc::magicSize, 14U);
+    EXPECT_EQ(sizeof(ipc::IpcHeader), ipc::headerSize);
 }
 
 TEST(DiagnosticIpcConstantsTest, CommandIdentifiersMatchProtocol)
 {
-    EXPECT_EQ(ipc::kCommandSetServer, 0xFF);
-    EXPECT_EQ(ipc::kCommandSetProcess, 0x04);
-    EXPECT_EQ(ipc::kServerResponseIdOk, 0x00);
-    EXPECT_EQ(ipc::kServerResponseIdError, 0xFF);
-    EXPECT_EQ(ipc::kProcessCommandIdResumeRuntime, 0x01);
+    EXPECT_EQ(ipc::commandSetServer, 0xFF);
+    EXPECT_EQ(ipc::commandSetProcess, 0x04);
+    EXPECT_EQ(ipc::serverResponseIdOk, 0x00);
+    EXPECT_EQ(ipc::serverResponseIdError, 0xFF);
+    EXPECT_EQ(ipc::processCommandIdResumeRuntime, 0x01);
 }
 
 TEST(DiagnosticIpcConstantsTest, TimeoutsMatchCSharpClient)
 {
-    EXPECT_EQ(ipc::kConnectTimeoutMs, 2000U);
-    EXPECT_EQ(ipc::kIoTimeoutMs, 2000U);
+    EXPECT_EQ(ipc::connectTimeoutMs, 2000U);
+    EXPECT_EQ(ipc::ioTimeoutMs, 2000U);
 }
 
 TEST(DiagnosticIpcConstantsTest, ServerErrorCodesHaveProtocolValues)
@@ -124,12 +124,12 @@ TEST(DiagnosticIpcConstantsTest, ServerErrorCodesAreDistinct)
 TEST(DiagnosticIpcHeaderTest, MakeRequestHeaderFillsAllFields)
 {
     ipc::IpcHeader header{};
-    ipc::MakeRequestHeader(ipc::kCommandSetProcess, ipc::kProcessCommandIdResumeRuntime, header);
+    ipc::MakeRequestHeader(ipc::commandSetProcess, ipc::processCommandIdResumeRuntime, header);
 
-    EXPECT_EQ(header.magic, kExpectedMagic);
-    EXPECT_EQ(header.size, ipc::kHeaderSize);
-    EXPECT_EQ(header.commandSet, ipc::kCommandSetProcess);
-    EXPECT_EQ(header.commandId, ipc::kProcessCommandIdResumeRuntime);
+    EXPECT_EQ(header.magic, expectedMagic);
+    EXPECT_EQ(header.size, ipc::headerSize);
+    EXPECT_EQ(header.commandSet, ipc::commandSetProcess);
+    EXPECT_EQ(header.commandId, ipc::processCommandIdResumeRuntime);
     EXPECT_EQ(header.reserved, 0U);
 }
 
@@ -142,21 +142,21 @@ TEST(DiagnosticIpcHeaderTest, MakeRequestHeaderOverwritesPreviousContent)
     header.commandId = 0x22;
     header.reserved = 0x3333;
 
-    ipc::MakeRequestHeader(ipc::kCommandSetServer, ipc::kServerResponseIdOk, header);
+    ipc::MakeRequestHeader(ipc::commandSetServer, ipc::serverResponseIdOk, header);
 
-    EXPECT_EQ(header.magic, kExpectedMagic);
-    EXPECT_EQ(header.size, ipc::kHeaderSize);
-    EXPECT_EQ(header.commandSet, ipc::kCommandSetServer);
-    EXPECT_EQ(header.commandId, ipc::kServerResponseIdOk);
+    EXPECT_EQ(header.magic, expectedMagic);
+    EXPECT_EQ(header.size, ipc::headerSize);
+    EXPECT_EQ(header.commandSet, ipc::commandSetServer);
+    EXPECT_EQ(header.commandId, ipc::serverResponseIdOk);
     EXPECT_EQ(header.reserved, 0U);
 }
 
 TEST(DiagnosticIpcHeaderTest, SerializeRequestHeaderMatchesResumeRuntimeWireBytes)
 {
     ipc::IpcHeader header{};
-    ipc::MakeRequestHeader(ipc::kCommandSetProcess, ipc::kProcessCommandIdResumeRuntime, header);
+    ipc::MakeRequestHeader(ipc::commandSetProcess, ipc::processCommandIdResumeRuntime, header);
 
-    std::array<uint8_t, ipc::kHeaderSize> bytes{};
+    std::array<uint8_t, ipc::headerSize> bytes{};
     ipc::SerializeHeader(header, bytes);
 
     // "DOTNET_IPC_V1\0", size 20 (0x0014) little-endian, command set 0x04, command id 0x01, reserved 0x0000.
@@ -169,37 +169,37 @@ TEST(DiagnosticIpcHeaderTest, SerializeRequestHeaderMatchesResumeRuntimeWireByte
 TEST(DiagnosticIpcHeaderTest, SerializeEncodesMultiByteFieldsLittleEndian)
 {
     ipc::IpcHeader header{};
-    header.magic = kExpectedMagic;
+    header.magic = expectedMagic;
     header.size = 0x1234;
     header.commandSet = 0xFF;
     header.commandId = 0x80;
     header.reserved = 0xABCD;
 
-    std::array<uint8_t, ipc::kHeaderSize> bytes{};
+    std::array<uint8_t, ipc::headerSize> bytes{};
     ipc::SerializeHeader(header, bytes);
 
-    EXPECT_EQ(bytes[kSizeOffset], 0x34);
-    EXPECT_EQ(bytes[kSizeOffset + 1], 0x12);
-    EXPECT_EQ(bytes[kCommandSetOffset], 0xFF);
-    EXPECT_EQ(bytes[kCommandIdOffset], 0x80);
-    EXPECT_EQ(bytes[kReservedOffset], 0xCD);
-    EXPECT_EQ(bytes[kReservedOffset + 1], 0xAB);
+    EXPECT_EQ(bytes[sizeOffset], 0x34);
+    EXPECT_EQ(bytes[sizeOffset + 1], 0x12);
+    EXPECT_EQ(bytes[commandSetOffset], 0xFF);
+    EXPECT_EQ(bytes[commandIdOffset], 0x80);
+    EXPECT_EQ(bytes[reservedOffset], 0xCD);
+    EXPECT_EQ(bytes[reservedOffset + 1], 0xAB);
 }
 
 TEST(DiagnosticIpcHeaderTest, SerializeHandlesExtremeSizeValues)
 {
     ipc::IpcHeader header{};
-    header.magic = kExpectedMagic;
+    header.magic = expectedMagic;
     header.size = std::numeric_limits<uint16_t>::max();
     header.reserved = std::numeric_limits<uint16_t>::max();
 
-    std::array<uint8_t, ipc::kHeaderSize> bytes{};
+    std::array<uint8_t, ipc::headerSize> bytes{};
     ipc::SerializeHeader(header, bytes);
 
-    EXPECT_EQ(bytes[kSizeOffset], 0xFF);
-    EXPECT_EQ(bytes[kSizeOffset + 1], 0xFF);
-    EXPECT_EQ(bytes[kReservedOffset], 0xFF);
-    EXPECT_EQ(bytes[kReservedOffset + 1], 0xFF);
+    EXPECT_EQ(bytes[sizeOffset], 0xFF);
+    EXPECT_EQ(bytes[sizeOffset + 1], 0xFF);
+    EXPECT_EQ(bytes[reservedOffset], 0xFF);
+    EXPECT_EQ(bytes[reservedOffset + 1], 0xFF);
 }
 
 TEST(DiagnosticIpcHeaderTest, SerializeCopiesMagicVerbatim)
@@ -210,7 +210,7 @@ TEST(DiagnosticIpcHeaderTest, SerializeCopiesMagicVerbatim)
         header.magic[i] = static_cast<uint8_t>(0x40 + i);
     }
 
-    std::array<uint8_t, ipc::kHeaderSize> bytes{};
+    std::array<uint8_t, ipc::headerSize> bytes{};
     ipc::SerializeHeader(header, bytes);
 
     for (size_t i = 0; i < header.magic.size(); ++i)
@@ -225,62 +225,62 @@ TEST(DiagnosticIpcHeaderTest, SerializeCopiesMagicVerbatim)
 
 TEST(DiagnosticIpcHeaderTest, DecodeAcceptsValidHeaderAndReturnsPayloadSize)
 {
-    const WireBytes bytes = MakeWireBytes(0x0100, ipc::kCommandSetServer, ipc::kServerResponseIdError, 0xBEEF);
+    const WireBytes bytes = MakeWireBytes(0x0100, ipc::commandSetServer, ipc::serverResponseIdError, 0xBEEF);
 
     ipc::IpcHeader header{};
     size_t payloadSize = 0;
     ASSERT_EQ(ipc::DecodeResponseHeader(bytes, header, payloadSize), S_OK);
 
-    EXPECT_EQ(header.magic, kExpectedMagic);
+    EXPECT_EQ(header.magic, expectedMagic);
     EXPECT_EQ(header.size, 0x0100);
-    EXPECT_EQ(header.commandSet, ipc::kCommandSetServer);
-    EXPECT_EQ(header.commandId, ipc::kServerResponseIdError);
+    EXPECT_EQ(header.commandSet, ipc::commandSetServer);
+    EXPECT_EQ(header.commandId, ipc::serverResponseIdError);
     EXPECT_EQ(header.reserved, 0xBEEF);
-    EXPECT_EQ(payloadSize, 0x0100U - ipc::kHeaderSize);
+    EXPECT_EQ(payloadSize, 0x0100U - ipc::headerSize);
 }
 
 TEST(DiagnosticIpcHeaderTest, DecodeAcceptsHeaderOnlyResponse)
 {
     // The smallest legal total size is the header itself: the response has no payload.
-    const WireBytes bytes = MakeWireBytes(static_cast<uint16_t>(ipc::kHeaderSize), ipc::kCommandSetServer,
-                                          ipc::kServerResponseIdOk, 0);
+    const WireBytes bytes = MakeWireBytes(static_cast<uint16_t>(ipc::headerSize), ipc::commandSetServer,
+                                          ipc::serverResponseIdOk, 0);
 
     ipc::IpcHeader header{};
     size_t payloadSize = 99;
     ASSERT_EQ(ipc::DecodeResponseHeader(bytes, header, payloadSize), S_OK);
     EXPECT_EQ(payloadSize, 0U);
-    EXPECT_EQ(header.size, ipc::kHeaderSize);
+    EXPECT_EQ(header.size, ipc::headerSize);
 }
 
 TEST(DiagnosticIpcHeaderTest, DecodeAcceptsMaximumTotalSize)
 {
-    const WireBytes bytes = MakeWireBytes(std::numeric_limits<uint16_t>::max(), ipc::kCommandSetServer,
-                                          ipc::kServerResponseIdOk, 0);
+    const WireBytes bytes = MakeWireBytes(std::numeric_limits<uint16_t>::max(), ipc::commandSetServer,
+                                          ipc::serverResponseIdOk, 0);
 
     ipc::IpcHeader header{};
     size_t payloadSize = 0;
     ASSERT_EQ(ipc::DecodeResponseHeader(bytes, header, payloadSize), S_OK);
-    EXPECT_EQ(payloadSize, 65535U - ipc::kHeaderSize);
+    EXPECT_EQ(payloadSize, 65535U - ipc::headerSize);
 }
 
 TEST(DiagnosticIpcHeaderTest, DecodeReadsSizeFromLittleEndianBytes)
 {
     // 0x0123 is stored as 0x23 0x01: the high byte must not be read as the low one.
-    const WireBytes bytes = MakeWireBytes(0x0123, ipc::kCommandSetServer, ipc::kServerResponseIdOk, 0);
+    const WireBytes bytes = MakeWireBytes(0x0123, ipc::commandSetServer, ipc::serverResponseIdOk, 0);
 
     ipc::IpcHeader header{};
     size_t payloadSize = 0;
     ASSERT_EQ(ipc::DecodeResponseHeader(bytes, header, payloadSize), S_OK);
     EXPECT_EQ(header.size, 0x0123);
-    EXPECT_EQ(payloadSize, 0x0123U - ipc::kHeaderSize);
+    EXPECT_EQ(payloadSize, 0x0123U - ipc::headerSize);
 }
 
 TEST(DiagnosticIpcHeaderTest, DecodeRoundTripsRequestHeader)
 {
     ipc::IpcHeader request{};
-    ipc::MakeRequestHeader(ipc::kCommandSetProcess, ipc::kProcessCommandIdResumeRuntime, request);
+    ipc::MakeRequestHeader(ipc::commandSetProcess, ipc::processCommandIdResumeRuntime, request);
 
-    std::array<uint8_t, ipc::kHeaderSize> bytes{};
+    std::array<uint8_t, ipc::headerSize> bytes{};
     ipc::SerializeHeader(request, bytes);
 
     ipc::IpcHeader decoded{};
@@ -296,10 +296,10 @@ TEST(DiagnosticIpcHeaderTest, DecodeRoundTripsRequestHeader)
 
 TEST(DiagnosticIpcHeaderTest, DecodeRejectsMagicMismatchAtEveryByte)
 {
-    for (size_t i = 0; i < ipc::kMagicSize; ++i)
+    for (size_t i = 0; i < ipc::magicSize; ++i)
     {
-        WireBytes bytes = MakeWireBytes(static_cast<uint16_t>(ipc::kHeaderSize), ipc::kCommandSetServer,
-                                        ipc::kServerResponseIdOk, 0);
+        WireBytes bytes = MakeWireBytes(static_cast<uint16_t>(ipc::headerSize), ipc::commandSetServer,
+                                        ipc::serverResponseIdOk, 0);
         bytes[i] = static_cast<uint8_t>(bytes[i] ^ 0xFFU);
 
         ipc::IpcHeader header{};
@@ -313,9 +313,9 @@ TEST(DiagnosticIpcHeaderTest, DecodeRejectsMagicMismatchAtEveryByte)
 TEST(DiagnosticIpcHeaderTest, DecodeRejectsMagicWithoutTrailingNul)
 {
     // "DOTNET_IPC_V1" with a missing terminator must not match the 14-byte magic.
-    WireBytes bytes = MakeWireBytes(static_cast<uint16_t>(ipc::kHeaderSize), ipc::kCommandSetServer,
-                                    ipc::kServerResponseIdOk, 0);
-    bytes[ipc::kMagicSize - 1] = 'x';
+    WireBytes bytes = MakeWireBytes(static_cast<uint16_t>(ipc::headerSize), ipc::commandSetServer,
+                                    ipc::serverResponseIdOk, 0);
+    bytes[ipc::magicSize - 1] = 'x';
 
     ipc::IpcHeader header{};
     size_t payloadSize = 0;
@@ -325,9 +325,9 @@ TEST(DiagnosticIpcHeaderTest, DecodeRejectsMagicWithoutTrailingNul)
 TEST(DiagnosticIpcHeaderTest, DecodeRejectsSizeSmallerThanHeader)
 {
     for (const uint16_t size : {static_cast<uint16_t>(0), static_cast<uint16_t>(1),
-                                static_cast<uint16_t>(ipc::kHeaderSize - 1)})
+                                static_cast<uint16_t>(ipc::headerSize - 1)})
     {
-        const WireBytes bytes = MakeWireBytes(size, ipc::kCommandSetServer, ipc::kServerResponseIdOk, 0);
+        const WireBytes bytes = MakeWireBytes(size, ipc::commandSetServer, ipc::serverResponseIdOk, 0);
 
         ipc::IpcHeader header{};
         size_t payloadSize = 99;
