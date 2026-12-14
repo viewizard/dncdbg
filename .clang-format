@@ -1,0 +1,101 @@
+---
+# DNCDbg C++ coding style.
+# The rationale and naming conventions are documented in docs/coding_style.md.
+# No "Language:" key on purpose: this config must also apply to Objective-C++
+# sources (src/utils/*_macos.mm). "Language: Cpp" makes clang-format tooling
+# report "Configuration file(s) do(es) not support Objective-C".
+BasedOnStyle: LLVM
+Standard: c++17
+
+# ---------------------------------------------------------------------------
+# Indentation
+# ---------------------------------------------------------------------------
+# Four spaces per level, never tabs.
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+# Namespace contents are not indented.
+NamespaceIndentation: None
+# switch/case labels are indented one level inside the switch.
+IndentCaseLabels: true
+ContinuationIndentWidth: 4
+
+# ---------------------------------------------------------------------------
+# Line length
+# ---------------------------------------------------------------------------
+ColumnLimit: 120
+
+# ---------------------------------------------------------------------------
+# Braces
+# ---------------------------------------------------------------------------
+# Allman style: every block brace starts its own line.
+BreakBeforeBraces: Allman
+
+# ---------------------------------------------------------------------------
+# Short constructs stay expanded
+# ---------------------------------------------------------------------------
+AllowShortFunctionsOnASingleLine: None
+AllowShortBlocksOnASingleLine: Never
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortCaseLabelsOnASingleLine: false
+
+# ---------------------------------------------------------------------------
+# Pointers and references bind to the name ("Type *name", "Type &name")
+# ---------------------------------------------------------------------------
+PointerAlignment: Right
+ReferenceAlignment: Right
+
+# ---------------------------------------------------------------------------
+# Always place template declaration on a new line
+# ---------------------------------------------------------------------------
+AlwaysBreakTemplateDeclarations: Yes
+
+# ---------------------------------------------------------------------------
+# Empty lines
+# ---------------------------------------------------------------------------
+# At most one consecutive empty line.
+MaxEmptyLinesToKeep: 1
+# Blank line after "public:", "private:" and "protected:".
+EmptyLineAfterAccessModifier: Always
+# Blank line before an access modifier, unless it directly follows the "{" of
+# the class/struct.
+EmptyLineBeforeAccessModifier: LogicalBlock
+
+# ---------------------------------------------------------------------------
+# Namespaces
+# ---------------------------------------------------------------------------
+# Adds/keeps the closing "// namespace X" comment.
+FixNamespaceComments: true
+
+# ---------------------------------------------------------------------------
+# Comments
+# ---------------------------------------------------------------------------
+AlignTrailingComments: true
+
+# ---------------------------------------------------------------------------
+# Place each constructor initializer on a new line
+# ---------------------------------------------------------------------------
+BreakConstructorInitializers: BeforeColon
+PackConstructorInitializers: Never
+
+# ---------------------------------------------------------------------------
+# Place each binary expression on a new line, respecting operator precedence
+# ---------------------------------------------------------------------------
+BreakBinaryOperations: RespectPrecedence
+BreakBeforeBinaryOperators: None
+AlignOperands: Align
+
+# ---------------------------------------------------------------------------
+# Includes
+# ---------------------------------------------------------------------------
+# Include blocks separated by a blank line are preserved, so mandatory platform
+# prologue headers (for example <cor.h>/<cordebug.h>) can stay before project headers.
+SortIncludes: CaseSensitive
+IncludeBlocks: Preserve
+IncludeCategories:
+  - Regex: '^"'
+    Priority: 1
+  - Regex: '^<'
+    Priority: 2
+...
