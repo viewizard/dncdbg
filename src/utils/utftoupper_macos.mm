@@ -93,7 +93,7 @@ std::string ToUppercase(std::string_view input)
         return std::string{input};
     }
 
-    std::string result(static_cast<std::size_t>(bytesNeeded), '\0');
+    std::string result(static_cast<size_t>(bytesNeeded), '\0');
     CFIndex bytesUsed = 0;
     const CFIndex bytesResult = CFStringGetBytes(cfMutableStr, range, kCFStringEncodingUTF8, 0, false,
                                                  reinterpret_cast<UInt8 *>(result.data()), bytesNeeded, &bytesUsed);

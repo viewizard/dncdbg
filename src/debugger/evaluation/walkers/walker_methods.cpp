@@ -42,7 +42,7 @@ HRESULT WalkMethods(ICorDebugType *pInputType, bool walkBaseType, ICorDebugType 
     SigElementType returnElementType;
     std::vector<SigElementType> argElementTypes;
     std::string funcName;
-    const auto assignFuncName = [&funcName](const WCHAR *name, std::size_t length)
+    const auto assignFuncName = [&funcName](const WCHAR *name, size_t length)
     {
         AssignUtf8Name(WSTRING_VIEW(name, length), funcName);
     };

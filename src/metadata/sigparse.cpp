@@ -370,7 +370,7 @@ HRESULT ParseGenTypeDisplayName(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSi
                     // Every generic argument occupies at least one byte of the signature, so a count that
                     // exceeds the remaining signature size is malformed. Checking it before reserve()
                     // prevents huge allocations driven by corrupted metadata.
-                    if (static_cast<std::size_t>(frame.argsLeft) > static_cast<std::size_t>(pSigEnd - pSig))
+                    if (static_cast<size_t>(frame.argsLeft) > static_cast<size_t>(pSigEnd - pSig))
                     {
                         return META_E_BAD_SIGNATURE;
                     }
@@ -750,7 +750,7 @@ HRESULT ParseMethodSig(IMetaDataImport *pMDImport, mdMethodDef methodDef, PCCOR_
     // Every parameter occupies at least one byte of the signature, so a param count larger than the
     // number of remaining bytes is malformed. Checking it before resize() prevents huge allocations
     // driven by corrupted metadata.
-    if (static_cast<std::size_t>(cParams) > static_cast<std::size_t>(pSigEnd - pSig))
+    if (static_cast<size_t>(cParams) > static_cast<size_t>(pSigEnd - pSig))
     {
         return META_E_BAD_SIGNATURE;
     }

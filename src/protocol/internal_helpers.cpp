@@ -44,11 +44,11 @@ uint64_t &GetSeqCounter()
 }
 
 // Number of decimal digits in the largest 64-bit unsigned value (18446744073709551615).
-constexpr std::size_t maxSizeDigits = 20;
+constexpr size_t maxSizeDigits = 20;
 
 // Largest buffer capacity kept between messages. A bigger buffer (for example after a very large
 // variables response) is released after use, so it does not stay allocated for the whole session.
-constexpr std::size_t maxRetainedOutputCapacity = 64 * 1024;
+constexpr size_t maxRetainedOutputCapacity = 64 * 1024;
 
 // Serialization buffer shared by all messages. It is only accessed under GetOutMutex(), and its
 // capacity is reused, so hot paths (stopped and output events, variables responses) don't

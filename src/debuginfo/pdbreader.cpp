@@ -322,8 +322,8 @@ HRESULT GetSourceFile(mdhandle_t pdbHandle, uint32_t sourceFileIndex, std::strin
                 for (uint32_t b = 0; b < hashBlobLen; ++b)
                 {
                     // NOLINTBEGIN(cppcoreguidelines-pro-bounds-constant-array-index, cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-                    checksum.push_back(hexChars[static_cast<std::size_t>(hashBlob[b] >> highNibbleShift)]);
-                    checksum.push_back(hexChars[static_cast<std::size_t>(hashBlob[b] & lowNibbleMask)]);
+                    checksum.push_back(hexChars[static_cast<size_t>(hashBlob[b] >> highNibbleShift)]);
+                    checksum.push_back(hexChars[static_cast<size_t>(hashBlob[b] & lowNibbleMask)]);
                     // NOLINTEND(cppcoreguidelines-pro-bounds-constant-array-index, cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
                 }
                 algorithm = std::move(hashAlgo);

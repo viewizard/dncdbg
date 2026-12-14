@@ -295,7 +295,7 @@ HRESULT GetModuleConstructors(ICorDebugModule *pModule, std::unordered_set<uint3
             return S_OK;
         }));
 
-    if (sizeof(std::size_t) > sizeof(uint32_t) && (constrTokens.size() > std::numeric_limits<uint32_t>::max()))
+    if (sizeof(size_t) > sizeof(uint32_t) && (constrTokens.size() > std::numeric_limits<uint32_t>::max()))
     {
         LOGE(log << "Too big token arrays.");
         return E_FAIL;

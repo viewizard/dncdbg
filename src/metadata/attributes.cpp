@@ -55,9 +55,9 @@ bool ForEachAttribute(IMetaDataImport *pMDImport, mdToken tok, const Callback &c
 }
 
 // Returns the number of bytes between the cursor and the end of the blob, or 0 if the cursor is already past the end.
-inline std::size_t RemainingBytes(const uint8_t *pCursor, const uint8_t *pEnd)
+inline size_t RemainingBytes(const uint8_t *pCursor, const uint8_t *pEnd)
 {
-    return (pCursor <= pEnd) ? static_cast<std::size_t>(pEnd - pCursor) : 0;
+    return (pCursor <= pEnd) ? static_cast<size_t>(pEnd - pCursor) : 0;
 }
 
 bool UncompressUint(const uint8_t *&pBlob, const uint8_t *pEnd, uint32_t &length)

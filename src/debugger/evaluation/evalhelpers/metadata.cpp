@@ -72,7 +72,7 @@ std::vector<std::string> GatherGenericFQDisplayParameters(const std::vector<std:
     std::vector<std::string> result;
     if (indexEnd > 0)
     {
-        result.reserve(static_cast<std::size_t>(indexEnd));
+        result.reserve(static_cast<size_t>(indexEnd));
     }
 
     // The "metadata" name is only needed as an output of the conversion, so its buffer is reused for every identifier.
@@ -185,7 +185,7 @@ HRESULT FindTypeInModule(ICorDebugModule *pModule, const std::vector<WSTRING> &m
 
     // The sum of the identifier lengths is an upper bound for any prefix of the name, so the buffer is
     // reserved once and rebuilt for every prefix without reallocations.
-    std::size_t maxNameLength = 0;
+    size_t maxNameLength = 0;
     for (const auto &metadataName : metadataIdentifiers)
     {
         maxNameLength += metadataName.size() + 1; // + 1 for the '.' separator
@@ -338,7 +338,7 @@ HRESULT ResolveTypeParameters(const std::vector<std::string> &params, ICorDebugT
         mdTypeDef typeToken{mdTypeDefNil};       // type token, mdTypeDefNil until resolved
         std::vector<std::string> nestedParams;   // "display" names of the generic arguments
         std::vector<int> ranks;                  // array ranks of the type itself
-        std::size_t nextParam{0};                // index of the next generic argument to process
+        size_t nextParam{0};                     // index of the next generic argument to process
         bool resolved{false};                    // whether the type itself is resolved
     };
     std::vector<Frame> frames;
@@ -356,7 +356,7 @@ HRESULT ResolveTypeParameters(const std::vector<std::string> &params, ICorDebugT
     while (!frames.empty())
     {
         // Note, the reference is not used after a frame is pushed, since the push may reallocate the storage.
-        const std::size_t frameIndex = frames.size() - 1;
+        const size_t frameIndex = frames.size() - 1;
         Frame &frame = frames.at(frameIndex);
 
         // Skip if already resolved (the same type name can be used as a generic argument

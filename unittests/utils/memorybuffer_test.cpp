@@ -24,7 +24,7 @@ namespace fs = std::filesystem;
 namespace util = memorybuffer_test;
 
 // Spans several pages, so that the whole mapping is checked, not only its first page.
-constexpr std::size_t kLargeFileSize = 1024 * 1024 + 123;
+constexpr size_t kLargeFileSize = 1024 * 1024 + 123;
 // Number of distinct byte values, so that every value appears in the mapped content.
 constexpr int kByteValueCount = 256;
 

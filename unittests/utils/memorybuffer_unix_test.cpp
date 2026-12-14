@@ -25,16 +25,16 @@ namespace fs = std::filesystem;
 namespace util = memorybuffer_test;
 
 // Spans several pages, so that the whole mapping is checked, not only its first page.
-constexpr std::size_t kLargeFileSize = 1024 * 1024 + 123;
+constexpr size_t kLargeFileSize = 1024 * 1024 + 123;
 // The largest size accepted by MemoryBuffer::Open() (see maxFileSize in memorybuffer_unix.cpp).
 constexpr std::uint64_t kMaxFileSize = std::numeric_limits<std::uint32_t>::max();
 
 // Returns the number of entries in /dev/fd, i.e. the number of open file descriptors of this process.
 // The directory iterator keeps one descriptor open while it runs, so the value is only compared
 // between two calls, which both include that descriptor.
-std::size_t CountOpenDescriptors()
+size_t CountOpenDescriptors()
 {
-    std::size_t count = 0;
+    size_t count = 0;
     std::error_code ec;
     for (fs::directory_iterator it("/dev/fd", ec), end; !ec && it != end; it.increment(ec))
     {
@@ -87,7 +87,7 @@ TEST_F(MemoryBufferUnixTest, OpenDoesNotKeepDescriptorOpen)
     const std::string content = util::MakeBinaryContent(kLargeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "file.bin", content);
 
-    const std::size_t before = CountOpenDescriptors();
+    const size_t before = CountOpenDescriptors();
     MemoryBuffer buffer;
     ASSERT_TRUE(buffer.Open(filePath.u8string()));
     EXPECT_EQ(CountOpenDescriptors(), before);
@@ -98,7 +98,7 @@ TEST_F(MemoryBufferUnixTest, DestructionKeepsDescriptorCountUnchanged)
 {
     const fs::path filePath = util::WriteTestFile(TestDir() / "file.bin", "content");
 
-    const std::size_t before = CountOpenDescriptors();
+    const size_t before = CountOpenDescriptors();
     {
         MemoryBuffer buffer;
         ASSERT_TRUE(buffer.Open(filePath.u8string()));
@@ -110,7 +110,7 @@ TEST_F(MemoryBufferUnixTest, FailedOpenDoesNotLeakDescriptor)
 {
     const fs::path emptyPath = util::WriteTestFile(TestDir() / "empty.bin", "");
 
-    const std::size_t before = CountOpenDescriptors();
+    const size_t before = CountOpenDescriptors();
     MemoryBuffer buffer;
     EXPECT_FALSE(buffer.Open((TestDir() / "missing.bin").u8string()));
     EXPECT_FALSE(buffer.Open(emptyPath.u8string()));
@@ -125,7 +125,7 @@ TEST_F(MemoryBufferUnixTest, ReopenDoesNotLeakDescriptor)
 
     MemoryBuffer buffer;
     ASSERT_TRUE(buffer.Open(firstPath.u8string()));
-    const std::size_t before = CountOpenDescriptors();
+    const size_t before = CountOpenDescriptors();
     ASSERT_TRUE(buffer.Open(secondPath.u8string()));
     EXPECT_EQ(CountOpenDescriptors(), before);
 }
@@ -180,7 +180,7 @@ TEST_F(MemoryBufferUnixTest, OpenFileWithoutReadPermissionFails)
 
 TEST_F(MemoryBufferUnixTest, TooLargeFileIsRejected)
 {
-    if (std::numeric_limits<std::size_t>::max() < kMaxFileSize + 1)
+    if (std::numeric_limits<size_t>::max() < kMaxFileSize + 1)
     {
         GTEST_SKIP() << "A file larger than 4 GB cannot be mapped on a 32-bit platform";
     }

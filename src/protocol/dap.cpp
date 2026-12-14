@@ -153,7 +153,7 @@ static_assert(IsSortedByName(debuggerSetupCommandSet, [](std::string_view name) 
 std::string ReadData(std::istream &stream)
 {
     // Parse the header (only the content length) until an empty line.
-    std::size_t contentLen = 0;
+    size_t contentLen = 0;
     bool contentLenFound = false;
     std::string line;
     while (true)
@@ -197,7 +197,7 @@ std::string ReadData(std::istream &stream)
 
             // Parse the length with std::from_chars: it is locale-independent, does not touch the global
             // state (errno), and reports an overflow as an error instead of silently wrapping around.
-            std::size_t parsedContentLen = 0;
+            size_t parsedContentLen = 0;
             const char *const parseBegin = line.data() + CONTENT_LENGTH.size();
             const char *const parseEnd = line.data() + line.size();
             const char *digitsBegin = parseBegin;
@@ -226,14 +226,14 @@ std::string ReadData(std::istream &stream)
     // The content is read in bounded chunks, so the buffer grows only as data actually arrives. A hostile
     // or malformed client may announce an absurd 'Content-Length' and then send less data (or close the
     // stream): no memory is allocated or zero-filled for the announced size, and the read fails cleanly.
-    static constexpr std::size_t readChunkSize = 64 * 1024;
+    static constexpr size_t readChunkSize = 64 * 1024;
     std::string result;
-    std::size_t receivedLen = 0;
+    size_t receivedLen = 0;
     try
     {
         while (receivedLen < contentLen)
         {
-            const std::size_t chunkLen = std::min(readChunkSize, contentLen - receivedLen);
+            const size_t chunkLen = std::min(readChunkSize, contentLen - receivedLen);
             result.resize(receivedLen + chunkLen);
             if (!stream.read(result.data() + receivedLen, static_cast<std::streamsize>(chunkLen)))
             {

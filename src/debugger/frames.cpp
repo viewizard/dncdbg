@@ -838,8 +838,8 @@ HRESULT GetStackFrames(ICorDebugThread *pThread, ThreadId threadId, FrameLevel s
     // so the storage can be reserved once.
     if (maxFrames != 0)
     {
-        const std::size_t framesToReserve =
-            std::min<std::size_t>(maxFrames, static_cast<std::size_t>(stackTraceLimit)) + 1;
+        const size_t framesToReserve =
+            std::min<size_t>(maxFrames, static_cast<size_t>(stackTraceLimit)) + 1;
         stackFrames.reserve(stackFrames.size() + framesToReserve);
     }
 

@@ -134,7 +134,7 @@ HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, 
             bool isValueField = false;
             bool isHasValueField = false;
             IfFailRet(MetadataName::ReadName(readFieldName,
-                [&](const WCHAR *name, std::size_t length)
+                [&](const WCHAR *name, size_t length)
                 {
                     const WSTRING_VIEW fieldName(name, length);
                     isValueField = (fieldName == nullableValueFieldName);

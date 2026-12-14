@@ -448,7 +448,7 @@ std::string CanonicalizeFilePath(const std::string &filePath)
     // The views point into filePath, so the path is split without copying the remaining part on each step.
     std::vector<std::string_view> pathDirs;
     std::string_view rest = filePath;
-    std::size_t i = 0;
+    size_t i = 0;
     while ((i = rest.find_first_of("/\\")) != std::string_view::npos)
     {
         const std::string_view pathElement = rest.substr(0, i);
@@ -499,7 +499,7 @@ bool IsPathSuffixMatch(const std::string &fixedFilePath, const std::string &sour
         return false;
     }
 
-    const std::size_t suffixPos = sourceFilePath.size() - fixedFilePath.size();
+    const size_t suffixPos = sourceFilePath.size() - fixedFilePath.size();
 
     // Prevent partial path matches; for example, the source "folder/source.cs" should not match the requested path "der/source.cs".
     if (suffixPos > 0 && !IsPathDelimiter(fixedFilePath.at(0)) && !IsPathDelimiter(sourceFilePath.at(suffixPos - 1)))

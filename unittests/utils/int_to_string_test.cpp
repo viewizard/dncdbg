@@ -219,10 +219,10 @@ TEST(IntegerToStringTest, CharTypesArePrintedAsNumbers)
 
 TEST(IntegerToStringTest, SizeTypeValues)
 {
-    EXPECT_EQ(IntegerToString(std::size_t{0}), "0");
-    EXPECT_EQ(IntegerToString(std::size_t{1024}), "1024");
-    EXPECT_EQ(IntegerToString(std::numeric_limits<std::size_t>::max()),
-              ReferenceToString(std::numeric_limits<std::size_t>::max()));
+    EXPECT_EQ(IntegerToString(size_t{0}), "0");
+    EXPECT_EQ(IntegerToString(size_t{1024}), "1024");
+    EXPECT_EQ(IntegerToString(std::numeric_limits<size_t>::max()),
+              ReferenceToString(std::numeric_limits<size_t>::max()));
 }
 
 TEST(IntegerToStringTest, ReturnsStdString)

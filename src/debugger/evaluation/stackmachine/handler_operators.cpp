@@ -39,7 +39,7 @@ constexpr std::string_view coalesceErrorPrefix = "error CS0019: Operator ?? cann
 // Assembles an error message from the parts, reserving the output buffer only once.
 void SetErrorOutput(std::string &output, std::initializer_list<std::string_view> parts)
 {
-    std::size_t size = 0;
+    size_t size = 0;
     for (const std::string_view part : parts)
     {
         size += part.size();

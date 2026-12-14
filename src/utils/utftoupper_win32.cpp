@@ -45,7 +45,7 @@ std::string ToUppercase(std::string_view input)
         return result;
     }
 
-    if (input.size() > static_cast<std::size_t>(INT_MAX))
+    if (input.size() > static_cast<size_t>(INT_MAX))
     {
         LOGE(log << "Input is too long for MultiByteToWideChar");
         return std::string{input};
@@ -67,7 +67,7 @@ std::string ToUppercase(std::string_view input)
             return std::string{input};
         }
 
-        std::wstring wideStr(static_cast<std::size_t>(wideSize), L'\0');
+        std::wstring wideStr(static_cast<size_t>(wideSize), L'\0');
         const int wideResult = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, input.data(), inputSize,
                                                    wideStr.data(), wideSize);
 
@@ -86,7 +86,7 @@ std::string ToUppercase(std::string_view input)
             return std::string{input};
         }
 
-        upperWideStr.resize(static_cast<std::size_t>(upperWideSize));
+        upperWideStr.resize(static_cast<size_t>(upperWideSize));
         upperResult = LCMapStringEx(LOCALE_NAME_USER_DEFAULT, LCMAP_UPPERCASE, wideStr.data(), wideResult,
                                     upperWideStr.data(), upperWideSize, nullptr, nullptr, 0);
 
@@ -107,7 +107,7 @@ std::string ToUppercase(std::string_view input)
         return std::string{input};
     }
 
-    std::string result(static_cast<std::size_t>(resultSize), '\0');
+    std::string result(static_cast<size_t>(resultSize), '\0');
     const int finalResult = WideCharToMultiByte(CP_UTF8, 0, upperWideStr.data(), upperResult,
                                                 result.data(), resultSize, nullptr, nullptr);
 
@@ -119,7 +119,7 @@ std::string ToUppercase(std::string_view input)
 
     if (finalResult < resultSize)
     {
-        result.resize(static_cast<std::size_t>(finalResult));
+        result.resize(static_cast<size_t>(finalResult));
     }
 
     return result;

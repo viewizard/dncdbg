@@ -45,9 +45,9 @@ using LineColumn = std::pair<int32_t, int32_t>;
 // Hash functor for the (line, column) key used in unordered containers.
 struct LineColumnHash
 {
-    std::size_t operator()(const LineColumn &key) const noexcept
+    size_t operator()(const LineColumn &key) const noexcept
     {
-        std::size_t hash = BreakpointHelpers::HashCombine(0, std::hash<int32_t>{}(key.first));
+        size_t hash = BreakpointHelpers::HashCombine(0, std::hash<int32_t>{}(key.first));
         hash = BreakpointHelpers::HashCombine(hash, std::hash<int32_t>{}(key.second));
         return hash;
     }
@@ -328,7 +328,7 @@ constexpr std::array specialTokens{
     filePosToken, functionToken, addressToken, tidToken, pidToken,
     threadNameToken, callerToken, callstackToken, tickToken, hitCountToken};
 
-static_assert(specialTokens.size() == static_cast<std::size_t>(SpecialToken::size),
+static_assert(specialTokens.size() == static_cast<size_t>(SpecialToken::size),
               "The special token table must cover all SpecialToken values.");
 
 // Returns the bit mask of the special tokens that occur in the expression parts (the text between
@@ -349,10 +349,10 @@ uint32_t GetSpecialTokensMask(const std::vector<std::pair<std::string, bool>> &l
         // Every special token starts with '$', so the text is scanned only at the '$' positions
         // instead of once per token.
         const std::string_view view = text;
-        for (std::size_t pos = view.find('$'); pos != std::string_view::npos && mask != allTokensMask;
+        for (size_t pos = view.find('$'); pos != std::string_view::npos && mask != allTokensMask;
              pos = view.find('$', pos + 1))
         {
-            for (std::size_t index = 0; index < specialTokens.size(); ++index)
+            for (size_t index = 0; index < specialTokens.size(); ++index)
             {
                 const uint32_t tokenMask = 1U << static_cast<uint32_t>(index);
                 if ((mask & tokenMask) != 0U)
@@ -382,15 +382,15 @@ constexpr std::string_view conditionEvaluationErrorMessage =
 
 // Maximum length of a decimal line or column number (the optional sign and the digits of int32_t),
 // see AppendInteger().
-constexpr std::size_t sourceLocationNumberMaxChars =
-    static_cast<std::size_t>(std::numeric_limits<int32_t>::digits10) + 2;
+constexpr size_t sourceLocationNumberMaxChars =
+    static_cast<size_t>(std::numeric_limits<int32_t>::digits10) + 2;
 
 // The ':' separator and the line number appended to the source file path in the $FILEPOS token.
-constexpr std::size_t filePosSuffixMaxChars = 1 + sourceLocationNumberMaxChars;
+constexpr size_t filePosSuffixMaxChars = 1 + sourceLocationNumberMaxChars;
 
 // Two ':' separators, the line and column numbers, and the trailing newline that are appended to the
 // condition evaluation error message.
-constexpr std::size_t conditionErrorLocationMaxChars = 2 + (2 * sourceLocationNumberMaxChars) + 1;
+constexpr size_t conditionErrorLocationMaxChars = 2 + (2 * sourceLocationNumberMaxChars) + 1;
 
 // Fixed parts of the condition evaluation error message, placed between the condition, the returned error
 // and the source location.
@@ -401,7 +401,7 @@ constexpr std::string_view conditionErrorLocationPrefix = "'. - ";
 // Embedded double quotes are doubled, as the literal syntax requires.
 std::string ToVerbatimStringLiteral(const std::string &text)
 {
-    const auto quotesCount = static_cast<std::size_t>(std::count(text.cbegin(), text.cend(), '"'));
+    const auto quotesCount = static_cast<size_t>(std::count(text.cbegin(), text.cend(), '"'));
 
     std::string result;
     result.reserve(text.size() + quotesCount + 3);
@@ -435,8 +435,8 @@ std::string ExpandSpecialTokens(const std::string &text,
     // Every special token starts with '$', so the text is scanned only at the '$' positions.
     // Copying is done by ranges: [copyFrom, pos) is copied as is, the matched token is replaced by its value.
     const std::string_view view = text;
-    std::size_t copyFrom = 0;
-    std::size_t pos = view.find('$');
+    size_t copyFrom = 0;
+    size_t pos = view.find('$');
     while (pos != std::string_view::npos)
     {
         const std::pair<std::string_view, std::string> *match = nullptr;
@@ -504,7 +504,7 @@ std::string GetCallStack(ICorDebugThread *pThread)
         return "[Unknown Stack]";
     }
 
-    std::size_t stackSize = stackFrames.size() - 1; // newline separators
+    size_t stackSize = stackFrames.size() - 1; // newline separators
     for (const auto &frame : stackFrames)
     {
         stackSize += frame.name.size();
@@ -545,7 +545,7 @@ void ExpandLogMessageTokens(const ManagedSourceBreakpoint &b, ICorDebugThread *p
     // $TNAME, $CALLER and $CALLSTACK tokens are relatively expensive to obtain.
     // $TID and $PID are replaced with pseudo-variables, which the evaluator resolves to the actual IDs.
     // The vector is sized for the tokens used by the message, so no memory is wasted.
-    std::size_t tokenCount = 0;
+    size_t tokenCount = 0;
     for (uint32_t mask = tokensMask; mask != 0U; mask &= mask - 1U)
     {
         ++tokenCount;

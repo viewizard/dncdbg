@@ -44,9 +44,9 @@ struct BreakpointLocation
 
 struct BreakpointLocationHash
 {
-    std::size_t operator()(const BreakpointLocation &key) const noexcept
+    size_t operator()(const BreakpointLocation &key) const noexcept
     {
-        std::size_t hash = HashCombine(0, std::hash<CORDB_ADDRESS>{}(key.modAddress));
+        size_t hash = HashCombine(0, std::hash<CORDB_ADDRESS>{}(key.modAddress));
         hash = HashCombine(hash, std::hash<uint32_t>{}(key.methodToken));
         hash = HashCombine(hash, std::hash<uint32_t>{}(key.ilOffset));
         return hash;

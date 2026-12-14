@@ -66,7 +66,7 @@ void ParseFormatSpecifier(std::string_view expressionWithFormat, std::string &ex
     // without building intermediate strings.
     std::string_view candidate = expressionWithFormat;
 
-    for (std::size_t commaPos = candidate.rfind(','); commaPos != std::string_view::npos;
+    for (size_t commaPos = candidate.rfind(','); commaPos != std::string_view::npos;
          commaPos = candidate.rfind(','))
     {
         // The text strictly after the last comma is the candidate format specifier name.

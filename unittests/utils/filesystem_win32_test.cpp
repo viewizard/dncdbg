@@ -55,7 +55,7 @@ TEST(FileSystemWin32Test, GetExeAbsPathMatchesModuleFileName)
     std::string expected(MAX_PATH, '\0');
     DWORD size = ::GetModuleFileNameA(nullptr, expected.data(), static_cast<DWORD>(expected.size()));
     ASSERT_GT(size, 0U);
-    ASSERT_LT(static_cast<std::size_t>(size), expected.size());
+    ASSERT_LT(static_cast<size_t>(size), expected.size());
     expected.resize(size);
 
     EXPECT_EQ(GetExeAbsPath(), expected);
@@ -82,7 +82,7 @@ TEST(FileSystemWin32Test, GetTempDirMatchesGetTempPath)
     std::string expected(MAX_PATH + 1, '\0');
     DWORD size = ::GetTempPathA(static_cast<DWORD>(expected.size()), expected.data());
     ASSERT_GT(size, 0U);
-    ASSERT_LT(static_cast<std::size_t>(size), expected.size());
+    ASSERT_LT(static_cast<size_t>(size), expected.size());
     expected.resize(size);
 
     EXPECT_EQ(GetTempDir(), expected);

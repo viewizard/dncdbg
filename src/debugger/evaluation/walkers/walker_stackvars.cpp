@@ -251,7 +251,7 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
     // At the same time, all code below ignores the 'this' argument/field check.
     std::unordered_set<WSTRING> usedNames;
     // Reserve space for the arguments and locals, so the set does not rehash while they are walked.
-    usedNames.reserve(static_cast<std::size_t>(cArguments) + static_cast<std::size_t>(cLocals));
+    usedNames.reserve(static_cast<size_t>(cArguments) + static_cast<size_t>(cLocals));
 
     // Reused for every variable, so the walk does not allocate name buffers per variable.
     WSTRING variableName;

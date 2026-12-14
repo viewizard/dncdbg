@@ -149,7 +149,7 @@ std::string ToString(const PrimitiveValue &primValue)
         }
         else
         {
-            static constexpr std::size_t maxSymbols = 48;
+            static constexpr size_t maxSymbols = 48;
             std::array<char, maxSymbols> buffer{};
 
             const auto [ptr, ec] = std::to_chars(buffer.data(), buffer.data() + buffer.size(), arg);

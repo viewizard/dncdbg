@@ -174,7 +174,7 @@ TEST_F(DownloaderTest, LargeBodyIsReceivedCompletely)
     // Larger than the 16 MiB limit on the preallocated size, so the tail of the body must be appended
     // after the buffer has been reserved.
     std::string body(17U * 1024U * 1024U, '\0');
-    for (std::size_t i = 0; i < body.size(); ++i)
+    for (size_t i = 0; i < body.size(); ++i)
     {
         body[i] = static_cast<char>(i % 251U);
     }
@@ -329,7 +329,7 @@ TEST_F(DownloaderTest, ConcurrentDownloadsReturnTheirOwnBodies)
             for (int j = 0; j < kRequestsPerThread; ++j)
             {
                 std::string output;
-                if (!dncdbg::DownloadSource(url, output) || output != bodies[static_cast<std::size_t>(i)])
+                if (!dncdbg::DownloadSource(url, output) || output != bodies[static_cast<size_t>(i)])
                 {
                     ++failures;
                 }

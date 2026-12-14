@@ -30,7 +30,7 @@ std::string MakeUnhandledElementTypeName(CorElementType elemType)
     static constexpr std::string_view prefix = "(Unhandled CorElementType: 0x";
     static constexpr int hexBase = 16;
     // A 32-bit value has at most 8 hexadecimal digits.
-    static constexpr std::size_t maxHexDigits = 2 * sizeof(uint32_t);
+    static constexpr size_t maxHexDigits = 2 * sizeof(uint32_t);
     std::array<char, maxHexDigits> digits{};
     const auto conv = std::to_chars(digits.data(), digits.data() + digits.size(),
                                     static_cast<uint32_t>(elemType), hexBase);
@@ -39,7 +39,7 @@ std::string MakeUnhandledElementTypeName(CorElementType elemType)
     std::string name;
     name.reserve(prefix.size() + maxHexDigits + 1);
     name.append(prefix.data(), prefix.size());
-    name.append(digits.data(), static_cast<std::size_t>(conv.ptr - digits.data()));
+    name.append(digits.data(), static_cast<size_t>(conv.ptr - digits.data()));
     name += ')';
     return name;
 }
@@ -70,7 +70,7 @@ void AppendConsumedGenericArgs(std::string &out, std::string_view name, gsl::spa
     // treated as arity. This also bounds the size of the placeholder output below.
     static constexpr unsigned long maxGenericArity = 0xFFFFU;
 
-    const std::size_t offset = name.find_last_not_of("0123456789");
+    const size_t offset = name.find_last_not_of("0123456789");
     if (offset == std::string_view::npos || offset == name.size() - 1 || name.at(offset) != '`')
     {
         out.append(name.data(), name.size());
@@ -92,7 +92,7 @@ void AppendConsumedGenericArgs(std::string &out, std::string_view name, gsl::spa
     if (pArgs == nullptr)
     {
         // Generic arguments are not available: emit empty placeholders, for example "Dictionary<,>".
-        out.append(static_cast<std::size_t>(numArgs - 1), ',');
+        out.append(static_cast<size_t>(numArgs - 1), ',');
     }
     else
     {
@@ -124,7 +124,7 @@ void AppendArrayRankSuffix(std::string &out, uint32_t rank)
 {
     // The CLR supports up to 32 array dimensions, so a corrupted rank cannot cause a huge allocation.
     static constexpr uint32_t maxArrayRank = 32;
-    const std::size_t commaCount = (rank > 1) ? static_cast<std::size_t>(std::min(rank - 1, maxArrayRank)) : 0;
+    const size_t commaCount = (rank > 1) ? static_cast<size_t>(std::min(rank - 1, maxArrayRank)) : 0;
     out += '[';
     out.append(commaCount, ',');
     out += ']';
@@ -224,7 +224,7 @@ HRESULT ResolveSingleType(ICorDebugType *pType, std::string &elementTypeName, st
                     // Each placeholder "\x01{N}" is replaced with the resolved type string by the caller.
                     std::vector<std::string> placeholderArgs;
                     placeholderArgs.reserve(outTypeParams.size());
-                    for (std::size_t i = 0; i < outTypeParams.size(); ++i)
+                    for (size_t i = 0; i < outTypeParams.size(); ++i)
                     {
                         placeholderArgs.emplace_back("\x01{");
                         AppendInteger(placeholderArgs.back(), i);
@@ -236,7 +236,7 @@ HRESULT ResolveSingleType(ICorDebugType *pType, std::string &elementTypeName, st
                     if (SUCCEEDED(GetFQDisplayNameForToken(typeDef, trMDImport, displayTypeName, &placeholderView)))
                     {
                         static constexpr std::string_view nullablePattern = "System.Nullable<";
-                        const std::size_t closePos = displayTypeName.rfind('>');
+                        const size_t closePos = displayTypeName.rfind('>');
                         if (displayTypeName.rfind(nullablePattern, 0) == 0 && closePos != std::string::npos)
                         {
                             elementTypeName.assign(displayTypeName, nullablePattern.size(), closePos - nullablePattern.size());
@@ -427,7 +427,7 @@ void ReplacePlaceholders(std::string &str, const std::vector<std::string> &resol
 {
     static constexpr std::string_view placeholderPrefix("\x01{", 2);
 
-    std::size_t pos = str.find(placeholderPrefix);
+    size_t pos = str.find(placeholderPrefix);
     if (pos == std::string::npos || resolvedParams.empty())
     {
         return;
@@ -435,17 +435,17 @@ void ReplacePlaceholders(std::string &str, const std::vector<std::string> &resol
 
     std::string result;
     result.reserve(str.size());
-    std::size_t copyFrom = 0; // Start of the part of `str` that is not copied to `result` yet.
+    size_t copyFrom = 0; // Start of the part of `str` that is not copied to `result` yet.
     while (pos != std::string::npos)
     {
-        const std::size_t indexBegin = pos + placeholderPrefix.size();
-        const std::size_t closePos = str.find('}', indexBegin);
+        const size_t indexBegin = pos + placeholderPrefix.size();
+        const size_t closePos = str.find('}', indexBegin);
         if (closePos == std::string::npos)
         {
             break;
         }
 
-        std::size_t index = 0;
+        size_t index = 0;
         const char *indexEnd = str.data() + closePos;
         const auto parsed = std::from_chars(str.data() + indexBegin, indexEnd, index);
         if (parsed.ec == std::errc{} && parsed.ptr == indexEnd && index < resolvedParams.size())
@@ -487,7 +487,7 @@ HRESULT ResolveTypeToString(ICorDebugType *pType, std::string &output)
         std::string baseString;                           // elementType + arrayType with placeholders
         std::vector<ToRelease<ICorDebugType>> typeParams; // generic type params to resolve
         std::vector<std::string> resolvedParams;          // resolved strings for each param
-        std::size_t nextParamIdx = 0;                     // next param index to resolve
+        size_t nextParamIdx = 0;                     // next param index to resolve
         std::string *pResultSlot = nullptr;                // where to write the final result
     };
 
@@ -516,7 +516,7 @@ HRESULT ResolveTypeToString(ICorDebugType *pType, std::string &output)
         {
             // There are still unresolved generic type parameters.
             // Resolve the next one by pushing a new frame.
-            const std::size_t paramIdx = current.nextParamIdx;
+            const size_t paramIdx = current.nextParamIdx;
             current.nextParamIdx++;
 
             ICorDebugType *paramType = current.typeParams.at(paramIdx).GetPtr();
@@ -695,7 +695,7 @@ HRESULT GetFQMDTypeNameByTypeDef(mdTypeDef tkTypeDef, IMetaDataImport *pMDImport
 
     // Phase 2: Build the fully-qualified name from outside-in
     // nameStack contains: [innermost, ..., outermost]
-    std::size_t totalNameSize = 0;
+    size_t totalNameSize = 0;
     for (const std::string &entry : nameStack)
     {
         totalNameSize += entry.size() + 1; // + '+' delimiter
@@ -870,7 +870,7 @@ HRESULT GetFQDisplayNameForTypeDef(mdTypeDef tkTypeDef, IMetaDataImport *pMDImpo
     // Phase 2: Build the fully-qualified name from outside-in
     // nameStack contains: [innermost, ..., outermost]
     // Process generic args from outermost to innermost
-    std::size_t totalNameSize = 0;
+    size_t totalNameSize = 0;
     for (const std::string &entry : nameStack)
     {
         totalNameSize += entry.size() + 1; // + delimiter; a lower bound, generic args may expand it
@@ -1181,7 +1181,7 @@ HRESULT GetFQDisplayTypeName(ICorDebugType *pType, std::string &displayElemType,
         // Resolve each generic type parameter using the iterative resolver
         // and replace placeholders in the combined output string.
         std::vector<std::string> resolvedParams(typeParams.size());
-        for (std::size_t i = 0; i < typeParams.size(); ++i)
+        for (size_t i = 0; i < typeParams.size(); ++i)
         {
             IfFailRet(ResolveTypeToString(typeParams.at(i), resolvedParams.at(i)));
         }
@@ -1223,7 +1223,7 @@ std::vector<std::string> ConvertDisplayToMetadataName(std::string_view displayNa
 {
     std::vector<std::string> genericTypes;
 
-    const std::size_t start = displayName.find('<');
+    const size_t start = displayName.find('<');
     if (start == std::string_view::npos)
     {
         metadataName.assign(displayName.data(), displayName.size());
@@ -1234,7 +1234,7 @@ std::vector<std::string> ConvertDisplayToMetadataName(std::string_view displayNa
     // name: array suffixes ("[]", "[,]", ...) never contain '>'.
     // Everything after it is the suffix, preserved verbatim so it is not
     // swallowed into the last generic argument (and lost from the metadata name).
-    std::size_t end = displayName.rfind('>');
+    size_t end = displayName.rfind('>');
     std::string_view suffix;
     if (end == std::string_view::npos)
     {
@@ -1251,7 +1251,7 @@ std::vector<std::string> ConvertDisplayToMetadataName(std::string_view displayNa
 
     genericTypes.emplace_back();
 
-    for (std::size_t i = start; i <= end; i++)
+    for (size_t i = start; i <= end; i++)
     {
         const char c = displayName.at(i);
         switch (c)
@@ -1323,7 +1323,7 @@ std::string ConvertMetadataToDisplayName(std::string_view metadataName, gsl::spa
     // The name is only read here, so string views are used to avoid copying its parts.
     std::string_view processName(metadataName);
     std::string_view suffix;
-    const std::size_t startSuffix = processName.find('[');
+    const size_t startSuffix = processName.find('[');
     if (startSuffix != std::string_view::npos)
     {
         suffix = processName.substr(startSuffix);
@@ -1616,18 +1616,18 @@ HRESULT GetNativeAddress(ICorDebugFunction *pFunction, uint32_t ilOffset, CORDB_
 
 std::string AddrToString(CORDB_ADDRESS corAddr)
 {
-    static constexpr std::size_t addrDigits = 16; // CORDB_ADDRESS is ULONG64 for all arches.
-    static constexpr std::size_t prefixLength = 2; // "0x"
-    static constexpr std::size_t bitsPerDigit = 4;
+    static constexpr size_t addrDigits = 16; // CORDB_ADDRESS is ULONG64 for all arches.
+    static constexpr size_t prefixLength = 2; // "0x"
+    static constexpr size_t bitsPerDigit = 4;
     static constexpr CORDB_ADDRESS digitMask = 0xF;
     static constexpr std::string_view hexDigits = "0123456789abcdef";
 
     std::string strAddr = "0x";
     strAddr.resize(prefixLength + addrDigits, '0');
     // Fill in the digits starting from the least significant one, so the value is zero-padded to 16 digits.
-    for (std::size_t pos = strAddr.size(); pos-- > prefixLength;)
+    for (size_t pos = strAddr.size(); pos-- > prefixLength;)
     {
-        strAddr.at(pos) = hexDigits.at(static_cast<std::size_t>(corAddr & digitMask));
+        strAddr.at(pos) = hexDigits.at(static_cast<size_t>(corAddr & digitMask));
         corAddr >>= bitsPerDigit;
     }
 
@@ -1716,7 +1716,7 @@ HRESULT TryParseSlotIndex(const WSTRING &mdName, int32_t &index)
         return E_FAIL;
     }
 
-    static constexpr std::size_t intMaxSizeInChars = 10;
+    static constexpr size_t intMaxSizeInChars = 10;
     const WSTRING::size_type digitsOffset = suffixSeparatorOffset + suffixSeparatorLength;
     const WSTRING::size_type digitsCount = mdName.size() - digitsOffset;
     // The slot index is a positive 4-byte int, which means the max is 10 characters (2147483647).
@@ -1873,7 +1873,7 @@ uint32_t ParseTotalGenericArity(std::string_view metadataTypeName)
     // itself, e.g. "System.Collections.Generic.List`1[]" -> "System.Collections.Generic.List`1".
     while (!metadataTypeName.empty() && metadataTypeName.back() == ']')
     {
-        const std::size_t openPos = metadataTypeName.rfind('[');
+        const size_t openPos = metadataTypeName.rfind('[');
         if (openPos == std::string_view::npos)
         {
             break; // Unbalanced brackets, keep the name as is.
@@ -1883,11 +1883,11 @@ uint32_t ParseTotalGenericArity(std::string_view metadataTypeName)
 
     // Nested types are joined with '+' and each part may carry its own arity after '`'.
     uint64_t total = 0;
-    std::size_t offset = 0;
+    size_t offset = 0;
     while (offset < metadataTypeName.size())
     {
-        const std::size_t separatorPos = metadataTypeName.find('+', offset);
-        const std::size_t partEnd = (separatorPos == std::string_view::npos) ? metadataTypeName.size() : separatorPos;
+        const size_t separatorPos = metadataTypeName.find('+', offset);
+        const size_t partEnd = (separatorPos == std::string_view::npos) ? metadataTypeName.size() : separatorPos;
         const std::string_view part = metadataTypeName.substr(offset, partEnd - offset);
         offset = partEnd + 1;
 

@@ -49,7 +49,7 @@ static_assert(dncdbg::PathLen("/") == 1);
 TEST(PathLenTest, ReturnsPositionAfterLastSeparator)
 {
     const std::string path = "/home/user/project/src/utils/logger.cpp";
-    const std::size_t len = dncdbg::PathLen(path);
+    const size_t len = dncdbg::PathLen(path);
     EXPECT_EQ(std::string_view(path).substr(len), "logger.cpp");
 }
 
@@ -629,7 +629,7 @@ TEST_F(LoggerFileTest, ConcurrentMessagesAreNotInterleaved)
     }
 
     const std::vector<std::string> lines = ReadLog();
-    ASSERT_EQ(lines.size(), static_cast<std::size_t>(kThreadCount * kMessagesPerThread));
+    ASSERT_EQ(lines.size(), static_cast<size_t>(kThreadCount * kMessagesPerThread));
 
     // Every line must be a complete record, and each (thread, message) pair must appear exactly once.
     std::vector<std::vector<bool>> seen(kThreadCount, std::vector<bool>(kMessagesPerThread, false));

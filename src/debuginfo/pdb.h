@@ -139,10 +139,10 @@ struct GlobalFileIndex
 
 struct GlobalFileIndexHash
 {
-    std::size_t operator()(const GlobalFileIndex &key) const
+    size_t operator()(const GlobalFileIndex &key) const
     {
-        const std::size_t h1 = std::hash<CORDB_ADDRESS>{}(key.modAddress);
-        const std::size_t h2 = std::hash<uint32_t>{}(key.sourceFileIndex);
+        const size_t h1 = std::hash<CORDB_ADDRESS>{}(key.modAddress);
+        const size_t h2 = std::hash<uint32_t>{}(key.sourceFileIndex);
         // Combine hashes using XOR and bit shifting (similar to boost::hash_combine)
         return h1 ^ (h2 << 1U);
     }

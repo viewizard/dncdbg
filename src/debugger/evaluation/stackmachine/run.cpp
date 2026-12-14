@@ -94,11 +94,11 @@ using CommandHandler = HRESULT (*)(const Parser::Opcode &opcode, std::list<EvalS
 // The commands are indexed by the `Parser::SyntaxKind` value, which is contiguous and starts from zero. Keeping the
 // table compile-time constant turns the dispatch into a single load, without hashing, heap allocations or the
 // dynamic initialization of a lookup container.
-constexpr std::size_t commandImplementationCount = static_cast<std::size_t>(Parser::SyntaxKind::size);
+constexpr size_t commandImplementationCount = static_cast<size_t>(Parser::SyntaxKind::size);
 
-constexpr std::size_t GetCommandIndex(Parser::SyntaxKind kind) noexcept
+constexpr size_t GetCommandIndex(Parser::SyntaxKind kind) noexcept
 {
-    return static_cast<std::size_t>(kind);
+    return static_cast<size_t>(kind);
 }
 
 struct CommandEntry
@@ -169,7 +169,7 @@ constexpr std::array<CommandHandler, commandImplementationCount> commandImplemen
 // Returns the command for the syntax kind, or null if the syntax kind isn't supported.
 constexpr CommandHandler GetCommandImplementation(Parser::SyntaxKind kind)
 {
-    const std::size_t index = GetCommandIndex(kind);
+    const size_t index = GetCommandIndex(kind);
     return index < commandImplementations.size() ? commandImplementations.at(index) : nullptr;
 }
 

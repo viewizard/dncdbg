@@ -43,7 +43,7 @@ inline constexpr std::array exceptionFilters{
 };
 
 // Binary search in a name-sorted array of `std::string_view` entries (ASCII order).
-template <std::size_t Size>
+template <size_t Size>
 [[nodiscard]] bool ContainsSortedName(const std::array<std::string_view, Size> &sortedNames,
                                       std::string_view name)
 {
@@ -54,7 +54,7 @@ template <std::size_t Size>
 // Checks that the entries are strictly ascending by name (ASCII order), as the binary search lookups require.
 // `getName` returns the name of an entry as `std::string_view`. Starting from an empty `previous`
 // also rejects an empty name.
-template <typename T, std::size_t Size, typename NameGetter>
+template <typename T, size_t Size, typename NameGetter>
 constexpr bool IsSortedByName(const std::array<T, Size> &entries, NameGetter getName)
 {
     std::string_view previous;

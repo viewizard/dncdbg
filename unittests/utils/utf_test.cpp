@@ -80,12 +80,12 @@ struct Sample
 };
 
 // Builds text that mixes 1-, 2-, 3- and 4-byte UTF-8 sequences (and surrogate pairs in UTF-16).
-Sample BuildMixedSample(std::size_t repeats)
+Sample BuildMixedSample(size_t repeats)
 {
     static constexpr char32_t kCodePoints[] = {U'a', 0x0431, 0x4E2D, 0x1F600, 0x10FFFF};
 
     Sample sample;
-    for (std::size_t i = 0; i < repeats; ++i)
+    for (size_t i = 0; i < repeats; ++i)
     {
         for (const char32_t cp : kCodePoints)
         {
@@ -291,7 +291,7 @@ TEST(UtfRoundTripTest, LargeCyrillicInputIsConverted)
     // Each code unit gives 2 bytes of UTF-8, so the first output buffer (one byte per unit) is too small.
     std::u16string units;
     std::string expected;
-    for (std::size_t i = 0; i < 100000; ++i)
+    for (size_t i = 0; i < 100000; ++i)
     {
         AppendUtf16(units, 0x0416); // Ж
         AppendUtf8(expected, 0x0416);
@@ -306,18 +306,18 @@ TEST(UtfRoundTripTest, ConcurrentConversionsAreThreadSafe)
 {
     // Each thread has its own conversion descriptor, so the threads must not interfere.
     // The constants are static constexpr, so the lambda below does not capture them (MSVC C3493, Clang -Wunused-lambda-capture).
-    static constexpr std::size_t kThreads = 8;
-    static constexpr std::size_t kIterations = 200;
+    static constexpr size_t kThreads = 8;
+    static constexpr size_t kIterations = 200;
 
     std::vector<int> results(kThreads, 0);
     std::vector<std::thread> threads;
     threads.reserve(kThreads);
 
-    for (std::size_t t = 0; t < kThreads; ++t)
+    for (size_t t = 0; t < kThreads; ++t)
     {
         threads.emplace_back([t, &results]() {
             bool ok = true;
-            for (std::size_t i = 0; i < kIterations && ok; ++i)
+            for (size_t i = 0; i < kIterations && ok; ++i)
             {
                 const Sample sample = BuildMixedSample(t + 1);
                 const WSTRING utf16 = ToWSTRING(sample.utf16);
@@ -332,7 +332,7 @@ TEST(UtfRoundTripTest, ConcurrentConversionsAreThreadSafe)
         thread.join();
     }
 
-    for (std::size_t t = 0; t < kThreads; ++t)
+    for (size_t t = 0; t < kThreads; ++t)
     {
         EXPECT_EQ(results[t], 1) << "thread " << t;
     }
@@ -360,7 +360,7 @@ TEST(UtfInvalidInputTest, MalformedUtf8ReturnsEmptyString)
         "abc\xFF" "def",    // invalid byte in the middle of valid ASCII
     };
 
-    for (std::size_t i = 0; i < std::size(invalid); ++i)
+    for (size_t i = 0; i < std::size(invalid); ++i)
     {
         EXPECT_TRUE(dncdbg::ToUtf16(invalid[i]).empty()) << "case " << i;
     }
@@ -376,7 +376,7 @@ TEST(UtfInvalidInputTest, UnpairedSurrogatesReturnEmptyString)
         ToWSTRING(u"\xD800\xD800"), // two high surrogates
     };
 
-    for (std::size_t i = 0; i < std::size(invalid); ++i)
+    for (size_t i = 0; i < std::size(invalid); ++i)
     {
         EXPECT_TRUE(dncdbg::ToUtf8(invalid[i].c_str()).empty()) << "case " << i;
     }

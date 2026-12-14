@@ -40,7 +40,7 @@ constexpr std::chrono::milliseconds kQuietPeriod{300};
 int RunChildModeIfRequested()
 {
     const std::wstring_view commandLine(GetCommandLineW());
-    const std::size_t switchPos = commandLine.find(kChildSwitch);
+    const size_t switchPos = commandLine.find(kChildSwitch);
     if (switchPos == std::wstring_view::npos)
     {
         return 0;
@@ -171,7 +171,7 @@ class ExitRecorder
         condition_.notify_all();
     }
 
-    bool WaitForCount(std::size_t count, std::chrono::milliseconds timeout)
+    bool WaitForCount(size_t count, std::chrono::milliseconds timeout)
     {
         std::unique_lock lock(mutex_);
         return condition_.wait_for(lock, timeout, [&] { return exitCodes_.size() >= count; });

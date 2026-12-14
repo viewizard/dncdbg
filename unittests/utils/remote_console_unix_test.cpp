@@ -46,7 +46,7 @@ constexpr std::chrono::milliseconds kQuietPeriod{200};
 // Polling step used by WaitUntil().
 constexpr std::chrono::milliseconds kPollInterval{5};
 // Mirrors RemoteConsoleServer::readBufferSize (private), i.e. the largest chunk the callback can get.
-constexpr std::size_t kReadBufferSize = 4096;
+constexpr size_t kReadBufferSize = 4096;
 
 [[noreturn]] void ThrowSystemError(const char *what)
 {
@@ -173,7 +173,7 @@ class TestClient
     // that has gone away is reported as an error here instead of terminating the test.
     void Send(std::string_view data) const
     {
-        std::size_t sent = 0;
+        size_t sent = 0;
         while (sent < data.size())
         {
             const ssize_t n = ::send(m_socket.Get(), data.data() + sent, data.size() - sent, 0);
@@ -185,16 +185,16 @@ class TestClient
             {
                 ThrowSystemError("send() failed");
             }
-            sent += static_cast<std::size_t>(n);
+            sent += static_cast<size_t>(n);
         }
     }
 
     // Receives up to 'size' bytes. Stops early on EOF or timeout, so the caller compares the
     // result with the expected data instead of blocking forever.
-    std::string Receive(std::size_t size) const
+    std::string Receive(size_t size) const
     {
         std::string data(size, '\0');
-        std::size_t received = 0;
+        size_t received = 0;
         while (received < size)
         {
             const ssize_t n = ::recv(m_socket.Get(), data.data() + received, size - received, 0);
@@ -206,7 +206,7 @@ class TestClient
             {
                 break;
             }
-            received += static_cast<std::size_t>(n);
+            received += static_cast<size_t>(n);
         }
         data.resize(received);
         return data;
@@ -288,19 +288,19 @@ class Recorder
         return m_data;
     }
 
-    std::size_t Size() const
+    size_t Size() const
     {
         const std::scoped_lock guard(m_mutex);
         return m_data.size();
     }
 
-    std::size_t Calls() const
+    size_t Calls() const
     {
         const std::scoped_lock guard(m_mutex);
         return m_calls;
     }
 
-    std::size_t MaxChunk() const
+    size_t MaxChunk() const
     {
         const std::scoped_lock guard(m_mutex);
         return m_maxChunk;
@@ -310,8 +310,8 @@ class Recorder
 
     mutable std::mutex m_mutex;
     std::string m_data;
-    std::size_t m_calls = 0;
-    std::size_t m_maxChunk = 0;
+    size_t m_calls = 0;
+    size_t m_maxChunk = 0;
 };
 
 // The callback shares ownership of the recorder, so the recorder outlives the server's use of it.
@@ -324,10 +324,10 @@ RemoteConsoleServer::DataCallback RecordTo(const std::shared_ptr<Recorder> &reco
 }
 
 // Deterministic payload that contains no NUL characters.
-std::string MakePayload(std::size_t size)
+std::string MakePayload(size_t size)
 {
     std::string data(size, '\0');
-    for (std::size_t i = 0; i < size; ++i)
+    for (size_t i = 0; i < size; ++i)
     {
         data[i] = static_cast<char>('a' + (i % 26));
     }
@@ -335,9 +335,9 @@ std::string MakePayload(std::size_t size)
 }
 
 // Fixed-size record that identifies its writer and sequence number.
-constexpr std::size_t kRecordSize = 32;
+constexpr size_t kRecordSize = 32;
 
-std::string MakeRecord(std::size_t writer, std::size_t seq)
+std::string MakeRecord(size_t writer, size_t seq)
 {
     std::string record = "w" + std::to_string(writer) + ":" + std::to_string(seq) + ";";
     record.resize(kRecordSize, '.');
@@ -361,7 +361,7 @@ class RemoteConsoleTest : public ::testing::Test
 };
 
 // Waits until the recorder has received at least 'size' bytes.
-bool WaitForBytes(const Recorder &recorder, std::size_t size)
+bool WaitForBytes(const Recorder &recorder, size_t size)
 {
     return WaitUntil([&recorder, size] { return recorder.Size() >= size; });
 }
@@ -594,7 +594,7 @@ TEST_F(RemoteConsoleTest, CallbackReceivesDataInSeparateWritesInOrder)
 
     TestClient client(port);
     std::string expected;
-    for (std::size_t i = 0; i < 5; ++i)
+    for (size_t i = 0; i < 5; ++i)
     {
         const std::string piece = "piece" + std::to_string(i) + "\n";
         expected += piece;
@@ -906,9 +906,9 @@ TEST_F(RemoteConsoleTest, SendDataFromMultipleThreadsDoesNotInterleaveWithinCall
     TestClient client(port);
     ASSERT_TRUE(WaitForConnection(server));
 
-    static constexpr std::size_t kWriters = 4;
-    static constexpr std::size_t kRecordsPerWriter = 50;
-    const std::size_t total = kWriters * kRecordsPerWriter * kRecordSize;
+    static constexpr size_t kWriters = 4;
+    static constexpr size_t kRecordsPerWriter = 50;
+    const size_t total = kWriters * kRecordsPerWriter * kRecordSize;
 
     std::future<std::string> received = std::async(std::launch::async, [&client]
     {
@@ -916,11 +916,11 @@ TEST_F(RemoteConsoleTest, SendDataFromMultipleThreadsDoesNotInterleaveWithinCall
     });
 
     std::vector<std::future<void>> writers;
-    for (std::size_t w = 0; w < kWriters; ++w)
+    for (size_t w = 0; w < kWriters; ++w)
     {
         writers.push_back(std::async(std::launch::async, [this, w]
         {
-            for (std::size_t seq = 0; seq < kRecordsPerWriter; ++seq)
+            for (size_t seq = 0; seq < kRecordsPerWriter; ++seq)
             {
                 EXPECT_TRUE(server.SendData(AsSpan(MakeRecord(w, seq))));
             }
@@ -938,17 +938,17 @@ TEST_F(RemoteConsoleTest, SendDataFromMultipleThreadsDoesNotInterleaveWithinCall
 
     // Every record must arrive whole (no interleaving inside one SendData call), and each
     // writer's records must keep their own order.
-    std::vector<std::size_t> nextSeq(kWriters, 0);
-    for (std::size_t offset = 0; offset < data.size(); offset += kRecordSize)
+    std::vector<size_t> nextSeq(kWriters, 0);
+    for (size_t offset = 0; offset < data.size(); offset += kRecordSize)
     {
         const std::string record = data.substr(offset, kRecordSize);
         ASSERT_EQ(record[0], 'w');
-        const std::size_t colon = record.find(':');
-        const std::size_t semi = record.find(';');
+        const size_t colon = record.find(':');
+        const size_t semi = record.find(';');
         ASSERT_NE(colon, std::string::npos);
         ASSERT_NE(semi, std::string::npos);
-        const std::size_t writer = std::stoul(record.substr(1, colon - 1));
-        const std::size_t seq = std::stoul(record.substr(colon + 1, semi - colon - 1));
+        const size_t writer = std::stoul(record.substr(1, colon - 1));
+        const size_t seq = std::stoul(record.substr(colon + 1, semi - colon - 1));
         ASSERT_LT(writer, kWriters);
         EXPECT_EQ(seq, nextSeq[writer]) << "writer " << writer;
         EXPECT_EQ(record, MakeRecord(writer, seq));

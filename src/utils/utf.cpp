@@ -59,21 +59,21 @@ public:
     [[nodiscard]] bool IsOpen() const
     {
         // iconv_open() returns (iconv_t)-1 on error; the check compares the integer value.
-        return reinterpret_cast<std::intptr_t>(descriptor) != -1;
+        return reinterpret_cast<intptr_t>(descriptor) != -1;
     }
 
     // Converts input from `inBuf` (`inBytesLeft` bytes) into `outBuf` (`outBytesLeft` bytes).
     // On return, the pointers and counters point to the first unconsumed input and the first
     // free output byte, so the conversion can be resumed after ConvResult::NoSpace.
-    [[nodiscard]] ConvResult Convert(const char *&inBuf, std::size_t &inBytesLeft, char *&outBuf,
-        std::size_t &outBytesLeft)
+    [[nodiscard]] ConvResult Convert(const char *&inBuf, size_t &inBytesLeft, char *&outBuf,
+        size_t &outBytesLeft)
     {
         char *inPtr = const_cast<char *>(inBuf); // NOLINT(cppcoreguidelines-pro-type-const-cast)
 
-        const std::size_t rc = iconv(descriptor, &inPtr, &inBytesLeft, &outBuf, &outBytesLeft);
+        const size_t rc = iconv(descriptor, &inPtr, &inBytesLeft, &outBuf, &outBytesLeft);
         inBuf = inPtr;
 
-        if (rc != static_cast<std::size_t>(-1))
+        if (rc != static_cast<size_t>(-1))
         {
             return ConvResult::Ok;
         }
@@ -91,7 +91,7 @@ private:
     iconv_t descriptor;
 };
 
-std::u16string Utf8ToUtf16(const char *utf8Str, std::size_t utf8Len)
+std::u16string Utf8ToUtf16(const char *utf8Str, size_t utf8Len)
 {
 #if BIGENDIAN
     static constexpr const char *toCode = "UTF-16BE";
@@ -107,7 +107,7 @@ std::u16string Utf8ToUtf16(const char *utf8Str, std::size_t utf8Len)
     }
 
     // The check rejects sizes that would make the size arithmetic below overflow.
-    if (utf8Len > (std::numeric_limits<std::size_t>::max)() / sizeof(char16_t))
+    if (utf8Len > (std::numeric_limits<size_t>::max)() / sizeof(char16_t))
     {
         return {};
     }
@@ -117,9 +117,9 @@ std::u16string Utf8ToUtf16(const char *utf8Str, std::size_t utf8Len)
     // once, and the conversion never needs more space than that.
     std::u16string out(utf8Len, u'\0');
     char *outBuf = reinterpret_cast<char *>(out.data());
-    std::size_t outBytesLeft = utf8Len * sizeof(char16_t);
+    size_t outBytesLeft = utf8Len * sizeof(char16_t);
     const char *inBuf = utf8Str;
-    std::size_t inBytesLeft = utf8Len;
+    size_t inBytesLeft = utf8Len;
 
     if (conv.Convert(inBuf, inBytesLeft, outBuf, outBytesLeft) != ConvResult::Ok)
     {
@@ -132,9 +132,9 @@ std::u16string Utf8ToUtf16(const char *utf8Str, std::size_t utf8Len)
 }
 
 // The largest number of UTF-8 bytes produced by one UTF-16 code unit.
-constexpr std::size_t kMaxUtf8BytesPerUtf16Unit = 3;
+constexpr size_t kMaxUtf8BytesPerUtf16Unit = 3;
 
-std::string Utf16ToUtf8(const char16_t *utf16Str, std::size_t utf16Len)
+std::string Utf16ToUtf8(const char16_t *utf16Str, size_t utf16Len)
 {
 #if BIGENDIAN
     static constexpr const char *fromCode = "UTF-16BE";
@@ -152,7 +152,7 @@ std::string Utf16ToUtf8(const char16_t *utf16Str, std::size_t utf16Len)
     // A UTF-16 code unit gives at most kMaxUtf8BytesPerUtf16Unit bytes of UTF-8.
     // A surrogate pair gives 4 bytes for 2 code units, which is within this limit.
     // The check rejects sizes that would make the size arithmetic below overflow.
-    if (utf16Len > (std::numeric_limits<std::size_t>::max)() / kMaxUtf8BytesPerUtf16Unit)
+    if (utf16Len > (std::numeric_limits<size_t>::max)() / kMaxUtf8BytesPerUtf16Unit)
     {
         return {};
     }
@@ -162,16 +162,16 @@ std::string Utf16ToUtf8(const char16_t *utf16Str, std::size_t utf16Len)
     // does not reserve memory for the worst case.
     std::string out(utf16Len, '\0');
     const char *inBuf = reinterpret_cast<const char *>(utf16Str);
-    std::size_t inBytesLeft = utf16Len * sizeof(char16_t);
-    std::size_t outUsed = 0;
+    size_t inBytesLeft = utf16Len * sizeof(char16_t);
+    size_t outUsed = 0;
 
     for (;;)
     {
         char *outBuf = out.data() + outUsed;
-        std::size_t outBytesLeft = out.size() - outUsed;
+        size_t outBytesLeft = out.size() - outUsed;
 
         const ConvResult result = conv.Convert(inBuf, inBytesLeft, outBuf, outBytesLeft);
-        outUsed = static_cast<std::size_t>(outBuf - out.data());
+        outUsed = static_cast<size_t>(outBuf - out.data());
 
         if (result == ConvResult::Ok)
         {
@@ -204,7 +204,7 @@ std::string Utf16ToUtf8(WSTRING_VIEW wstr)
     }
 
 #ifdef _WIN32
-    if (wstr.size() > static_cast<std::size_t>(INT_MAX))
+    if (wstr.size() > static_cast<size_t>(INT_MAX))
     {
         return {};
     }
@@ -217,7 +217,7 @@ std::string Utf16ToUtf8(WSTRING_VIEW wstr)
         return {};
     }
 
-    std::string str(static_cast<std::size_t>(count), '\0');
+    std::string str(static_cast<size_t>(count), '\0');
     // The length is passed explicitly instead of -1, so the terminating null character is
     // not included in the result.
     if (WideCharToMultiByte(CP_UTF8, 0, wstr.data(), wstrUnits, str.data(), count, nullptr, nullptr) != count)
@@ -248,7 +248,7 @@ void AssignUtf8Name(WSTRING_VIEW wstr, std::string &nameUtf8)
     constexpr WCHAR maxAsciiChar = 0x7F;
 
     nameUtf8.resize(wstr.size());
-    for (std::size_t i = 0; i < wstr.size(); ++i)
+    for (size_t i = 0; i < wstr.size(); ++i)
     {
         if (wstr.at(i) > maxAsciiChar)
         {
@@ -262,7 +262,7 @@ void AssignUtf8Name(WSTRING_VIEW wstr, std::string &nameUtf8)
 WSTRING ToUtf16(std::string_view utf8)
 {
 #ifdef _WIN32
-    if (utf8.empty() || utf8.size() > static_cast<std::size_t>(INT_MAX))
+    if (utf8.empty() || utf8.size() > static_cast<size_t>(INT_MAX))
     {
         return {};
     }
@@ -275,7 +275,7 @@ WSTRING ToUtf16(std::string_view utf8)
         return {};
     }
 
-    WSTRING wstr(static_cast<std::size_t>(count), L'\0');
+    WSTRING wstr(static_cast<size_t>(count), L'\0');
     if (MultiByteToWideChar(CP_UTF8, 0, utf8.data(), utf8Bytes, wstr.data(), count) != count)
     {
         return {};

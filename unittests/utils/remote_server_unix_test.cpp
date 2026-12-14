@@ -165,7 +165,7 @@ class TestClient
     // that has gone away is reported as an error here instead of terminating the test.
     void Send(std::string_view data) const
     {
-        std::size_t sent = 0;
+        size_t sent = 0;
         while (sent < data.size())
         {
             const ssize_t n = ::send(m_socket.Get(), data.data() + sent, data.size() - sent, 0);
@@ -177,16 +177,16 @@ class TestClient
             {
                 ThrowSystemError("send() failed");
             }
-            sent += static_cast<std::size_t>(n);
+            sent += static_cast<size_t>(n);
         }
     }
 
     // Receives up to 'size' bytes. Stops early on EOF or timeout, so the caller compares the
     // result with the expected data instead of blocking forever.
-    std::string Receive(std::size_t size) const
+    std::string Receive(size_t size) const
     {
         std::string data(size, '\0');
-        std::size_t received = 0;
+        size_t received = 0;
         while (received < size)
         {
             const ssize_t n = ::recv(m_socket.Get(), data.data() + received, size - received, 0);
@@ -198,7 +198,7 @@ class TestClient
             {
                 break;
             }
-            received += static_cast<std::size_t>(n);
+            received += static_cast<size_t>(n);
         }
         data.resize(received);
         return data;
@@ -223,19 +223,19 @@ class TestClient
 };
 
 // Reads exactly 'size' bytes, or fewer if the stream reaches EOF first.
-std::string ReadExactly(std::istream &in, std::size_t size)
+std::string ReadExactly(std::istream &in, size_t size)
 {
     std::string data(size, '\0');
     static_cast<void>(in.read(data.data(), static_cast<std::streamsize>(size)));
-    data.resize(static_cast<std::size_t>(in.gcount()));
+    data.resize(static_cast<size_t>(in.gcount()));
     return data;
 }
 
 // Deterministic payload without NUL characters.
-std::string MakePayload(std::size_t size)
+std::string MakePayload(size_t size)
 {
     std::string data(size, '\0');
-    for (std::size_t i = 0; i < size; ++i)
+    for (size_t i = 0; i < size; ++i)
     {
         data[i] = static_cast<char>('a' + (i % 26));
     }
@@ -457,17 +457,17 @@ TEST_F(RemoteServerTest, InputReadsMixedChunkSizesInOrder)
     const uint16_t port = StartServer();
 
     // Spans several buffer refills.
-    constexpr std::size_t kPayloadSize = 4 * 4096 + 123;
+    constexpr size_t kPayloadSize = 4 * 4096 + 123;
     const std::string payload = MakePayload(kPayloadSize);
     TestClient client(port);
     client.Send(payload);
 
     // Covers: a single byte, a read smaller than the buffer, a read just below and just at the
     // buffer size, and a read that bypasses the buffer. The remainder is read last.
-    constexpr std::size_t kChunks[] = {1, 100, 4095, 4096, 5000};
+    constexpr size_t kChunks[] = {1, 100, 4095, 4096, 5000};
     std::istream &in = server.GetInputStream();
     std::string received;
-    for (const std::size_t chunk : kChunks)
+    for (const size_t chunk : kChunks)
     {
         received += ReadExactly(in, chunk);
     }
@@ -619,7 +619,7 @@ TEST_F(RemoteServerTest, OutputCharacterWritesOverflowBufferInOrder)
     EXPECT_EQ(ReadExactly(server.GetInputStream(), 4), "ping");
 
     // More than the 4096-byte internal buffer, written one character at a time (overflow() path).
-    constexpr std::size_t kCount = 10000;
+    constexpr size_t kCount = 10000;
     const std::string expected = MakePayload(kCount);
     std::ostream &out = server.GetOutputStream();
     for (const char c : expected)

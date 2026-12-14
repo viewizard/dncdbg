@@ -20,7 +20,7 @@ namespace
 {
 
 // Upper bound for the initial bucket count of the per-class cache, so a big token set does not preallocate a large table.
-constexpr std::size_t maxTypeCacheHint = 256;
+constexpr size_t maxTypeCacheHint = 256;
 
 const std::vector<WSTRING> &GetTypeAttrNames()
 {
@@ -134,7 +134,7 @@ HRESULT DisableJMCByAttributes(ICorDebugModule *pModule, const std::unordered_se
     // Cache of the class-level attribute check: methods usually share a declaring class,
     // so the class attributes are looked up only once per class.
     std::unordered_map<mdToken, bool> typeIsNonUserCode;
-    typeIsNonUserCode.reserve(std::min<std::size_t>(methodTokens.size(), maxTypeCacheHint));
+    typeIsNonUserCode.reserve(std::min<size_t>(methodTokens.size(), maxTypeCacheHint));
 
     ToRelease<IMetaDataImport> trMDImport;
     IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));

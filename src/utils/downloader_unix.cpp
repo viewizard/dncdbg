@@ -31,7 +31,7 @@ constexpr long httpStatusMultipleChoices = 300;
 // used as an allocation hint and is never allowed to exceed this limit. This
 // keeps a broken or malicious server from forcing a huge allocation before any
 // data arrives, while still covering the size of typical source files.
-constexpr std::size_t maxPreallocatedResponseSize = 16U * 1024U * 1024U;
+constexpr size_t maxPreallocatedResponseSize = 16U * 1024U * 1024U;
 
 // Name of the response header that carries the body size, including the colon.
 constexpr std::string_view contentLengthHeader = "content-length:";
@@ -87,7 +87,7 @@ struct CurlRuntime
 struct ResponseBuffer
 {
     std::string data;
-    std::size_t sizeHint = 0;
+    size_t sizeHint = 0;
 };
 
 // Case-insensitive comparison only covers ASCII letters, which is enough for
@@ -104,7 +104,7 @@ constexpr bool EqualsAsciiCaseInsensitive(std::string_view lhs, std::string_view
         return false;
     }
 
-    for (std::size_t i = 0; i < lhs.size(); ++i)
+    for (size_t i = 0; i < lhs.size(); ++i)
     {
         if (ToLowerAscii(lhs.at(i)) != ToLowerAscii(rhs.at(i)))
         {
@@ -156,7 +156,7 @@ size_t HeaderCallback(char *buffer, size_t size, size_t itemCount, void *userDat
     {
         // The value comes from the remote server, so it is capped.
         response.sizeHint = declaredSize < maxPreallocatedResponseSize
-            ? static_cast<std::size_t>(declaredSize)
+            ? static_cast<size_t>(declaredSize)
             : maxPreallocatedResponseSize;
     }
     return byteCount;
@@ -221,7 +221,7 @@ bool LoadCurlApi(void *handle, CurlApi &api)
 // nothing to connect to, so the URL is rejected here, as the WinHTTP and NSURL implementations do.
 bool IsAbsoluteHttpUrl(std::string_view url)
 {
-    const std::size_t schemeEnd = url.find("://");
+    const size_t schemeEnd = url.find("://");
     if (schemeEnd == std::string_view::npos)
     {
         return false;
@@ -234,8 +234,8 @@ bool IsAbsoluteHttpUrl(std::string_view url)
     }
 
     const std::string_view afterScheme = url.substr(schemeEnd + 3);
-    const std::size_t authorityEnd = afterScheme.find_first_of("/?#");
-    const std::size_t authorityLength =
+    const size_t authorityEnd = afterScheme.find_first_of("/?#");
+    const size_t authorityLength =
         authorityEnd == std::string_view::npos ? afterScheme.size() : authorityEnd;
     return authorityLength != 0;
 }

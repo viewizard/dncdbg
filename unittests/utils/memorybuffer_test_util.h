@@ -55,10 +55,10 @@ inline std::filesystem::path WriteTestFile(const std::filesystem::path &filePath
 }
 
 // Returns binary content of the given size. The content contains every byte value, including zero.
-inline std::string MakeBinaryContent(std::size_t size)
+inline std::string MakeBinaryContent(size_t size)
 {
     std::string content(size, '\0');
-    for (std::size_t i = 0; i < size; ++i)
+    for (size_t i = 0; i < size; ++i)
     {
         content[i] = static_cast<char>(i % 256);
     }

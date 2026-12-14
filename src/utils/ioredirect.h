@@ -120,7 +120,7 @@ class IORedirect
     // INVALID_HANDLE_VALUE is (void*)-1
     static PipeHandle invalidPipe() noexcept
     {
-        return reinterpret_cast<PipeHandle>(static_cast<std::intptr_t>(-1));
+        return reinterpret_cast<PipeHandle>(static_cast<intptr_t>(-1));
     }
 #endif // _WIN32
 

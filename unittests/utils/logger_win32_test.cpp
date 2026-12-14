@@ -102,9 +102,9 @@ TEST_F(LoggerWin32Test, LinesEndWithCarriageReturnLineFeed)
     EXPECT_EQ(bytes.substr(bytes.size() - 2), "\r\n");
 
     // Every line feed is preceded by a carriage return, so there is no bare LF.
-    std::size_t lfCount = 0;
-    std::size_t crlfCount = 0;
-    for (std::size_t i = 0; i < bytes.size(); ++i)
+    size_t lfCount = 0;
+    size_t crlfCount = 0;
+    for (size_t i = 0; i < bytes.size(); ++i)
     {
         if (bytes[i] == '\n')
         {

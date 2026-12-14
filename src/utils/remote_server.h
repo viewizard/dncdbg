@@ -422,7 +422,7 @@ class RemoteServer
     // descriptor is never released while recv() may still use it.
     std::mutex m_recvMutex;
     std::condition_variable m_recvCv;
-    std::size_t m_recvInFlight = 0;
+    size_t m_recvInFlight = 0;
 
     std::ostream m_output{&m_outputBuf};
     std::istream m_input{&m_inputBuf};

@@ -19,7 +19,7 @@ std::string GetExeAbsPath()
     // GetModuleFileNameA() truncates the path and returns nSize when the buffer is too small, without
     // reporting an error, so the buffer grows until the whole path fits.
     // 32767 is the maximum length of an extended-length path on Windows.
-    static constexpr std::size_t maxLongPath = 32767;
+    static constexpr size_t maxLongPath = 32767;
     static const std::string result = []
         {
             std::string path(MAX_PATH, '\0');
@@ -31,9 +31,9 @@ std::string GetExeAbsPath()
                     return std::string{};
                 }
 
-                if (static_cast<std::size_t>(size) < path.size())
+                if (static_cast<size_t>(size) < path.size())
                 {
-                    path.resize(static_cast<std::size_t>(size));
+                    path.resize(static_cast<size_t>(size));
                     return path;
                 }
 
@@ -58,18 +58,18 @@ std::string_view GetTempDir()
         {
             std::string path(MAX_PATH, '\0');
             DWORD size = GetTempPathA(static_cast<DWORD>(path.size()), path.data());
-            if (static_cast<std::size_t>(size) >= path.size())
+            if (static_cast<size_t>(size) >= path.size())
             {
-                path.resize(static_cast<std::size_t>(size));
+                path.resize(static_cast<size_t>(size));
                 size = GetTempPathA(static_cast<DWORD>(path.size()), path.data());
             }
 
-            if (size == 0 || static_cast<std::size_t>(size) >= path.size())
+            if (size == 0 || static_cast<size_t>(size) >= path.size())
             {
                 return std::string{};
             }
 
-            path.resize(static_cast<std::size_t>(size));
+            path.resize(static_cast<size_t>(size));
             return path;
         }();
     return result;

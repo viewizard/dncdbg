@@ -51,7 +51,7 @@ constexpr SocketHandle kInvalidSocket = -1;
 #endif
 
 // Upper bound for reading one request, so a misbehaving client cannot keep the server reading forever.
-constexpr std::size_t kMaxRequestSize = 64U * 1024U;
+constexpr size_t kMaxRequestSize = 64U * 1024U;
 // Upper bound for every read on an accepted connection.
 constexpr int kReceiveTimeoutSeconds = 5;
 // Granularity used when the server waits for a registered delay.
@@ -73,14 +73,14 @@ inline void CloseSocket(SocketHandle socket) noexcept
 // Sends the whole buffer. Returns false if the peer closed the connection or an error occurred.
 inline bool SendAll(SocketHandle socket, std::string_view data)
 {
-    std::size_t offset = 0;
+    size_t offset = 0;
     while (offset < data.size())
     {
         const char *const chunk = data.data() + offset;
-        const std::size_t size = data.size() - offset;
+        const size_t size = data.size() - offset;
 #if defined(_WIN32)
         const int sent = ::send(socket, chunk,
-            static_cast<int>(std::min(size, static_cast<std::size_t>(std::numeric_limits<int>::max()))), 0);
+            static_cast<int>(std::min(size, static_cast<size_t>(std::numeric_limits<int>::max()))), 0);
 #elif defined(__linux__)
         // MSG_NOSIGNAL prevents SIGPIPE when the client has already gone away.
         const ssize_t sent = ::send(socket, chunk, size, MSG_NOSIGNAL);
@@ -91,7 +91,7 @@ inline bool SendAll(SocketHandle socket, std::string_view data)
         {
             return false;
         }
-        offset += static_cast<std::size_t>(sent);
+        offset += static_cast<size_t>(sent);
     }
     return true;
 }
@@ -281,16 +281,16 @@ class HttpTestServer
             {
                 break;
             }
-            request.append(buffer.data(), static_cast<std::size_t>(received));
+            request.append(buffer.data(), static_cast<size_t>(received));
         }
 
         // Request line: "<method> <request-target> <version>".
         std::string target;
         const std::string requestLine = request.substr(0, request.find("\r\n"));
-        const std::size_t targetStart = requestLine.find(' ');
+        const size_t targetStart = requestLine.find(' ');
         if (targetStart != std::string::npos)
         {
-            const std::size_t targetEnd = requestLine.find(' ', targetStart + 1);
+            const size_t targetEnd = requestLine.find(' ', targetStart + 1);
             target = requestLine.substr(targetStart + 1,
                 targetEnd == std::string::npos ? std::string::npos : targetEnd - targetStart - 1);
         }

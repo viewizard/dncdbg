@@ -43,7 +43,7 @@ constexpr std::array internalNamesMap{
 void BuildIdentifiersMessage(std::string &output, std::string_view prefix, const std::vector<std::string> &identifiers,
                              std::string_view suffix)
 {
-    std::size_t messageSize = prefix.size() + suffix.size();
+    size_t messageSize = prefix.size() + suffix.size();
     for (const std::string &identifier : identifiers)
     {
         messageSize += identifier.size() + 1;
@@ -67,7 +67,7 @@ void BuildIdentifiersMessage(std::string &output, std::string_view prefix, const
 
 void ReplaceAllSubstring(std::string &str, std::string_view from, std::string_view to)
 {
-    std::size_t start = 0;
+    size_t start = 0;
     while (true)
     {
         start = str.find(from, start);

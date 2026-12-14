@@ -304,7 +304,7 @@ std::vector<std::string> SplitCommandLineArgs(std::string_view commandLineArgs)
         }
     };
 
-    for (std::size_t i = 0; i < commandLineArgs.size(); ++i)
+    for (size_t i = 0; i < commandLineArgs.size(); ++i)
     {
         const char ch = commandLineArgs.at(i);
         if (ch == '\\' && i + 1 < commandLineArgs.size() && commandLineArgs.at(i + 1) == '"')
@@ -366,9 +366,9 @@ bool ReadLaunchSettings(const std::string &filePath, nlohmann::ordered_json &set
     {
         return false;
     }
-    content.resize(static_cast<std::size_t>(fileSize));
+    content.resize(static_cast<size_t>(fileSize));
     file.read(content.data(), static_cast<std::streamsize>(content.size()));
-    content.resize(static_cast<std::size_t>(file.gcount()));
+    content.resize(static_cast<size_t>(file.gcount()));
 
     try
     {
@@ -841,7 +841,7 @@ bool ParseHitCondition(std::string_view requestHitCondition, HitCondition &hitCo
     // Detect the operator, see HitConditionOp.
     // Note, an absent operator means `N or >=N`, see HitConditionOp::GreaterOrEqual.
     HitConditionOp op{HitConditionOp::GreaterOrEqual};
-    std::size_t pos{0};
+    size_t pos{0};
     if (conditionView.compare(pos, 2, "<=") == 0)
     {
         op = HitConditionOp::LessOrEqual;
@@ -1228,7 +1228,7 @@ constexpr std::array commands{
         }},
     CommandEntry{"modules", [](const json &arguments, json &responseBody)
         {
-            std::size_t totalModules = 0;
+            size_t totalModules = 0;
             std::vector<Module> modules;
             ManagedDebugger::GetModules(arguments.value("startModule", 0), arguments.value("moduleCount", 0),
                                         modules, totalModules);
@@ -1444,7 +1444,7 @@ constexpr std::array commands{
                 {
                     return ch == ',' || IsBlank(ch);
                 };
-                std::size_t pos = 0;
+                size_t pos = 0;
                 while (true)
                 {
                     while (pos < conditionText.size() && isSeparator(conditionText.at(pos)))
@@ -1457,7 +1457,7 @@ constexpr std::array commands{
                         break; // reached the end of the condition
                     }
 
-                    const std::size_t tokenBegin = pos;
+                    const size_t tokenBegin = pos;
                     while (pos < conditionText.size() && !isSeparator(conditionText.at(pos)))
                     {
                         ++pos;
@@ -1537,14 +1537,14 @@ constexpr std::array commands{
                 // "Foo(Bar)" -> name "Foo" and params "(Bar)". The parameter list must
                 // end the name: a malformed name like "Foo(Bar" or "Foo(Bar)Baz" fails
                 // the request.
-                const std::size_t openParen = fullName.find('(');
+                const size_t openParen = fullName.find('(');
                 if (openParen == std::string::npos)
                 {
                     name = fullName;
                 }
                 else
                 {
-                    const std::size_t closeParen = fullName.find(')', openParen);
+                    const size_t closeParen = fullName.find(')', openParen);
                     if (openParen == 0 || closeParen == std::string::npos ||
                         closeParen + 1 != fullName.size())
                     {

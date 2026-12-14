@@ -39,7 +39,7 @@ using ioredirect_test::WriteStdoutBytes;
 
 constexpr std::chrono::milliseconds kChildExitTimeout{10000};
 // Must match the size of the worker read buffer in IORedirect (readBufferSize).
-constexpr std::size_t kMaxReadChunkSize = 16384;
+constexpr size_t kMaxReadChunkSize = 16384;
 
 // Returns the elapsed time of the call, so that tests can check that a call does not block.
 template <typename Callable>
@@ -289,7 +289,7 @@ TEST_F(IORedirectUnixTest, LargeStdinIsEchoedWithoutDeadlock)
     // 256 KiB is larger than the pipe buffer, so WriteStdin() blocks until cat reads the data. The echoed
     // output must be drained concurrently, otherwise both sides would wait forever.
     std::string input(256 * 1024, '\0');
-    for (std::size_t i = 0; i < input.size(); ++i)
+    for (size_t i = 0; i < input.size(); ++i)
     {
         input[i] = static_cast<char>('a' + (i % 26));
     }
@@ -309,7 +309,7 @@ TEST_F(IORedirectUnixTest, LargeStdinIsEchoedWithoutDeadlock)
 
 TEST_F(IORedirectUnixTest, LargeOutputIsDeliveredInChunksWithoutLoss)
 {
-    constexpr std::size_t kSize = 300000;
+    constexpr size_t kSize = 300000;
     IORedirect redirect(RecordOutput(recorder_));
     ShellChild child = ExecShell(redirect, "head -c 300000 /dev/zero | tr '\\0' x");
 

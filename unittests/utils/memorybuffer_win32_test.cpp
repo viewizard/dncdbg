@@ -26,7 +26,7 @@ namespace fs = std::filesystem;
 namespace util = memorybuffer_test;
 
 // Spans several pages, so that the whole mapping is checked, not only its first page.
-constexpr std::size_t kLargeFileSize = 1024 * 1024 + 123;
+constexpr size_t kLargeFileSize = 1024 * 1024 + 123;
 // The largest size accepted by MemoryBuffer::Open() (see maxFileSize in memorybuffer_win32.cpp).
 constexpr std::uint64_t kMaxFileSize = std::numeric_limits<std::uint32_t>::max();
 
@@ -195,7 +195,7 @@ TEST_F(MemoryBufferWin32Test, FlushDoesNotLeakHandles)
 
 TEST_F(MemoryBufferWin32Test, TooLargeFileIsRejected)
 {
-    if (std::numeric_limits<std::size_t>::max() < kMaxFileSize + 1)
+    if (std::numeric_limits<size_t>::max() < kMaxFileSize + 1)
     {
         GTEST_SKIP() << "A file larger than 4 GB cannot be mapped on a 32-bit platform";
     }

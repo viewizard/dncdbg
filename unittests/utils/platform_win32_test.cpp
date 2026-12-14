@@ -36,7 +36,7 @@ constexpr std::chrono::milliseconds kTerminateWaitLimit{500};
 int RunChildModeIfRequested()
 {
     const std::wstring_view commandLine(GetCommandLineW());
-    const std::size_t switchPos = commandLine.find(kChildSwitch);
+    const size_t switchPos = commandLine.find(kChildSwitch);
     if (switchPos == std::wstring_view::npos)
     {
         return 0;

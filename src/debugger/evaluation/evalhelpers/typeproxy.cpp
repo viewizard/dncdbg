@@ -399,7 +399,7 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
 
     // Type parameters of the enclosing classes are passed before the proxy class ones.
     uint32_t enclosingTypesParamCount = 0;
-    for (std::size_t i = 0; i + 1 < proxyTypeNameParts.size(); i++)
+    for (size_t i = 0; i + 1 < proxyTypeNameParts.size(); i++)
     {
         enclosingTypesParamCount += MetadataHelpers::ParseTotalGenericArity(proxyTypeNameParts.at(i));
     }

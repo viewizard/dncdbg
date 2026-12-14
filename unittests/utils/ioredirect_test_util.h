@@ -49,9 +49,9 @@ inline StdStreamIdentity GetStdStreamIdentity()
 {
     const std::array<DWORD, 3> ids{STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE};
     StdStreamIdentity identity{};
-    for (std::size_t i = 0; i < ids.size(); ++i)
+    for (size_t i = 0; i < ids.size(); ++i)
     {
-        const auto handle = reinterpret_cast<std::uintptr_t>(GetStdHandle(ids.at(i)));
+        const auto handle = reinterpret_cast<uintptr_t>(GetStdHandle(ids.at(i)));
         identity.at(i) = {static_cast<std::uint64_t>(handle), 0};
     }
     return identity;
@@ -62,7 +62,7 @@ inline void WriteToStdHandle(DWORD id, std::string_view data)
     DWORD written = 0;
     const BOOL ok = WriteFile(GetStdHandle(id), data.data(), static_cast<DWORD>(data.size()), &written, nullptr);
     EXPECT_NE(ok, FALSE) << "WriteFile failed, error=" << GetLastError();
-    EXPECT_EQ(static_cast<std::size_t>(written), data.size());
+    EXPECT_EQ(static_cast<size_t>(written), data.size());
 }
 
 #else
@@ -71,7 +71,7 @@ inline StdStreamIdentity GetStdStreamIdentity()
 {
     const std::array<int, 3> fds{STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO};
     StdStreamIdentity identity{};
-    for (std::size_t i = 0; i < fds.size(); ++i)
+    for (size_t i = 0; i < fds.size(); ++i)
     {
         struct stat info{};
         if (::fstat(fds.at(i), &info) == 0)
@@ -141,7 +141,7 @@ class OutputRecorder
     {
         {
             const std::scoped_lock guard(mutex_);
-            const auto size = static_cast<std::size_t>(data.size());
+            const auto size = static_cast<size_t>(data.size());
             std::string &target = (type == StreamType::Stdout) ? stdout_ : stderr_;
             target.append(data.data(), size);
             maxChunkSize_ = std::max(maxChunkSize_, size);
@@ -162,20 +162,20 @@ class OutputRecorder
         return stderr_;
     }
 
-    std::size_t CallbackCount() const
+    size_t CallbackCount() const
     {
         const std::scoped_lock guard(mutex_);
         return callbackCount_;
     }
 
-    std::size_t MaxChunkSize() const
+    size_t MaxChunkSize() const
     {
         const std::scoped_lock guard(mutex_);
         return maxChunkSize_;
     }
 
     // Waits until at least `size` bytes have been received on the stream.
-    bool WaitForSize(StreamType type, std::size_t size, std::chrono::milliseconds timeout)
+    bool WaitForSize(StreamType type, size_t size, std::chrono::milliseconds timeout)
     {
         std::unique_lock guard(mutex_);
         return condition_.wait_for(guard, timeout, [this, type, size] { return Buffer(type).size() >= size; });
@@ -193,8 +193,8 @@ class OutputRecorder
     std::condition_variable condition_;
     std::string stdout_;
     std::string stderr_;
-    std::size_t maxChunkSize_ = 0;
-    std::size_t callbackCount_ = 0;
+    size_t maxChunkSize_ = 0;
+    size_t callbackCount_ = 0;
 };
 
 inline dncdbg::IORedirect::OutputCallback RecordOutput(const std::shared_ptr<OutputRecorder> &recorder)

@@ -34,7 +34,7 @@ std::string SystemLibraryFullPath()
     std::string systemDir(MAX_PATH, '\0');
     const UINT size = ::GetSystemDirectoryA(systemDir.data(), static_cast<UINT>(systemDir.size()));
     EXPECT_GT(size, 0U);
-    EXPECT_LT(static_cast<std::size_t>(size), systemDir.size());
+    EXPECT_LT(static_cast<size_t>(size), systemDir.size());
     systemDir.resize(size);
     return (fs::path(systemDir) / kSystemLibrary).string();
 }

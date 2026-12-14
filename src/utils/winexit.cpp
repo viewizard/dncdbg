@@ -45,9 +45,9 @@ std::mutex &GetInterlock()
 // wait that could not be unregistered in Cleanup() and is still pending) is ignored, so it cannot
 // report the exit of the process tracked by the current session. The token is passed as a plain
 // integer, so no memory needs to be allocated for it.
-std::uintptr_t &GetSessionToken()
+uintptr_t &GetSessionToken()
 {
-    static std::uintptr_t sessionToken = 0;
+    static uintptr_t sessionToken = 0;
     return sessionToken;
 }
 
@@ -75,7 +75,7 @@ void CALLBACK ProcessExitCallback(PVOID lpParameter, BOOLEAN timerOrWaitFired)
 
         // The wait of a previous session (for example, the wait that could not be unregistered in
         // Cleanup()) must not report the exit for the current session.
-        if (reinterpret_cast<std::uintptr_t>(lpParameter) != GetSessionToken())
+        if (reinterpret_cast<uintptr_t>(lpParameter) != GetSessionToken())
         {
             return;
         }
@@ -164,7 +164,7 @@ void SetupTrackingHook(DWORD pid, std::function<void(int)> exitProcess)
     // token of a previous session (see ProcessExitCallback()). The callback may be queued as soon as
     // the wait is registered, or even before RegisterWaitForSingleObject() returns if the process has
     // already exited. It blocks on the interlock until the session state is published.
-    const std::uintptr_t sessionToken = ++GetSessionToken();
+    const uintptr_t sessionToken = ++GetSessionToken();
 
     HANDLE wait = nullptr;
     if (RegisterWaitForSingleObject(&wait, process, ProcessExitCallback, reinterpret_cast<PVOID>(sessionToken), INFINITE, WT_EXECUTEONLYONCE) == FALSE)

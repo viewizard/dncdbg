@@ -63,7 +63,7 @@ std::vector<std::string> FindEnvironmentEntries(std::string_view name)
     for (char **entry = dncdbg::GetSystemEnvironment(); *entry != nullptr; ++entry)
     {
         const std::string_view text(*entry);
-        const std::size_t separator = text.find('=');
+        const size_t separator = text.find('=');
         if (separator != std::string_view::npos && text.substr(0, separator) == name)
         {
             found.emplace_back(text);
@@ -114,7 +114,7 @@ TEST(PlatformEnvironmentTest, ReturnsNonEmptyNullTerminatedList)
     char **environment = dncdbg::GetSystemEnvironment();
     ASSERT_NE(environment, nullptr);
 
-    std::size_t count = 0;
+    size_t count = 0;
     for (char **entry = environment; *entry != nullptr; ++entry)
     {
         ++count;

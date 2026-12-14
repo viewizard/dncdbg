@@ -48,16 +48,16 @@ constexpr std::wstring_view kLargeMode = L"large:";
 constexpr DWORD kProcessWaitTimeoutMs = 10000;
 constexpr std::chrono::milliseconds kChildExitTimeout{10000};
 // Must match the size of the worker read buffer in IORedirect (readBufferSize).
-constexpr std::size_t kMaxReadChunkSize = 16384;
+constexpr size_t kMaxReadChunkSize = 16384;
 
 // Writes the whole buffer to a handle. Used only in the child process.
-void WriteAll(HANDLE handle, const char *data, std::size_t size)
+void WriteAll(HANDLE handle, const char *data, size_t size)
 {
-    std::size_t total = 0;
+    size_t total = 0;
     while (total < size)
     {
         DWORD written = 0;
-        const DWORD chunk = static_cast<DWORD>(std::min<std::size_t>(size - total, 4096));
+        const DWORD chunk = static_cast<DWORD>(std::min<size_t>(size - total, 4096));
         if (WriteFile(handle, data + total, chunk, &written, nullptr) == FALSE || written == 0)
         {
             ExitProcess(1);
@@ -98,7 +98,7 @@ void CopyStdinToStdout()
 int RunChildModeIfRequested()
 {
     const std::wstring_view commandLine(GetCommandLineW());
-    const std::size_t switchPos = commandLine.find(kChildSwitch);
+    const size_t switchPos = commandLine.find(kChildSwitch);
     if (switchPos == std::wstring_view::npos)
     {
         return 0;
@@ -134,7 +134,7 @@ int RunChildModeIfRequested()
     }
     if (mode.substr(0, kLargeMode.size()) == kLargeMode)
     {
-        const std::size_t count = static_cast<std::size_t>(std::wcstoull(modeArgument + kLargeMode.size(), nullptr, 10));
+        const size_t count = static_cast<size_t>(std::wcstoull(modeArgument + kLargeMode.size(), nullptr, 10));
         const std::vector<char> data(count, 'x');
         WriteAll(GetStdHandle(STD_OUTPUT_HANDLE), data.data(), data.size());
         ExitProcess(0);
@@ -288,7 +288,7 @@ TEST_F(IORedirectWin32Test, ChildExitCodeIsReturned)
 
 TEST_F(IORedirectWin32Test, LargeOutputIsDeliveredInChunksWithoutLoss)
 {
-    constexpr std::size_t kSize = 300000;
+    constexpr size_t kSize = 300000;
     IORedirect redirect(RecordOutput(recorder_));
     const auto child = ExecChild(redirect, L"large:" + std::to_wstring(kSize));
 
@@ -333,7 +333,7 @@ TEST_F(IORedirectWin32Test, LargeStdinIsEchoedWithoutDeadlock)
     // 256 KiB is larger than the pipe buffer, so WriteStdin() blocks until the child reads the data. The
     // echoed output must be drained concurrently, otherwise both sides would wait forever.
     std::string input(256 * 1024, '\0');
-    for (std::size_t i = 0; i < input.size(); ++i)
+    for (size_t i = 0; i < input.size(); ++i)
     {
         input[i] = static_cast<char>('a' + (i % 26));
     }

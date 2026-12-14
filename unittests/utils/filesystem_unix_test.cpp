@@ -54,7 +54,7 @@ void RunInChild(Func func, std::string &result)
         try
         {
             const std::string value = func();
-            std::size_t total = 0;
+            size_t total = 0;
             while (total < value.size())
             {
                 const ssize_t written = ::write(pipeFds[1], value.data() + total, value.size() - total);
@@ -63,7 +63,7 @@ void RunInChild(Func func, std::string &result)
                     exitCode = 2;
                     break;
                 }
-                total += static_cast<std::size_t>(written);
+                total += static_cast<size_t>(written);
             }
         }
         catch (...)
@@ -90,7 +90,7 @@ void RunInChild(Func func, std::string &result)
         {
             break;
         }
-        result.append(buffer.data(), static_cast<std::size_t>(count));
+        result.append(buffer.data(), static_cast<size_t>(count));
     }
     ::close(pipeFds[0]);
 

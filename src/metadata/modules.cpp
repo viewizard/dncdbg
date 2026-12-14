@@ -106,7 +106,7 @@ std::string GetModuleFilePath(ICorDebugModule *pModule)
     }
 
     // A 32-bit value has at most 10 decimal digits.
-    static constexpr std::size_t maxPidDigits = 10;
+    static constexpr size_t maxPidDigits = 10;
 
     // Reserve the worst-case size upfront so the path is built with a single allocation.
     std::string path;
@@ -191,7 +191,7 @@ void LoadModuleMetadata(ICorDebugModule *pModule, Module &module)
     {
         // "0x" + CORDB_ADDRESS (16 hex digits) + "-" + "0x" + CORDB_ADDRESS (16 hex digits).
         // AddrToString already includes the "0x" prefix, so the total length is 37 characters.
-        static constexpr std::size_t addressRangeLength = 37;
+        static constexpr size_t addressRangeLength = 37;
         module.addressRange.clear();
         module.addressRange.reserve(addressRangeLength);
         module.addressRange += MetadataHelpers::AddrToString(moduleBaseAddress);
@@ -241,7 +241,7 @@ void GetModules(int startModule, int moduleCount, std::vector<Module> &modules, 
     const auto &moduleList = GetModuleList();
     totalModules = moduleList.size();
 
-    assert(moduleList.size() <= static_cast<std::size_t>(std::numeric_limits<int>::max()));
+    assert(moduleList.size() <= static_cast<size_t>(std::numeric_limits<int>::max()));
     if (startModule < 0 || startModule >= static_cast<int>(moduleList.size()))
     {
         return;
@@ -249,8 +249,8 @@ void GetModules(int startModule, int moduleCount, std::vector<Module> &modules, 
 
     // moduleCount <= 0 means "all modules starting from startModule".
     // The range is computed in size_t arithmetic, so that a large moduleCount cannot overflow int.
-    const std::size_t remaining = moduleList.size() - static_cast<std::size_t>(startModule);
-    const std::size_t count = (moduleCount > 0) ? std::min(remaining, static_cast<std::size_t>(moduleCount)) : remaining;
+    const size_t remaining = moduleList.size() - static_cast<size_t>(startModule);
+    const size_t count = (moduleCount > 0) ? std::min(remaining, static_cast<size_t>(moduleCount)) : remaining;
 
     const auto startIt = std::next(moduleList.cbegin(), startModule);
     const auto endIt = std::next(startIt, static_cast<std::ptrdiff_t>(count));
@@ -314,7 +314,7 @@ HRESULT GetModuleWithName(ICorDebugThread *pThread, const std::string &moduleFil
         [&](ICorDebugModule *pModule) -> HRESULT
         {
             const std::string path = GetModuleFilePath(pModule);
-            const std::size_t separatorPos = path.find_last_of("/\\");
+            const size_t separatorPos = path.find_last_of("/\\");
             const std::string_view fileName = (separatorPos == std::string::npos) ?
                 std::string_view(path) : std::string_view(path).substr(separatorPos + 1);
 

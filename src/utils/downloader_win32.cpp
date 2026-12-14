@@ -105,7 +105,7 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
 
     // ToUtf16() accepts malformed UTF-8 and silently replaces invalid sequences, so the URL is
     // converted here with MB_ERR_INVALID_CHARS to make sure that a malformed URL is reported.
-    if (urlStr.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+    if (urlStr.size() > static_cast<size_t>(std::numeric_limits<int>::max()))
     {
         output = "URL is not valid UTF-8";
         return false;
@@ -117,7 +117,7 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
         output = "URL is not valid UTF-8";
         return false;
     }
-    WSTRING urlWStr(static_cast<std::size_t>(wideSize), L'\0');
+    WSTRING urlWStr(static_cast<size_t>(wideSize), L'\0');
     if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, urlStr.data(), utf8Size,
             urlWStr.data(), wideSize) != wideSize)
     {

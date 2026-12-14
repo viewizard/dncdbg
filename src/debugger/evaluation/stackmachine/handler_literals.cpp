@@ -28,7 +28,7 @@ constexpr std::string_view internalNamePrefix = "__INTERNAL_DNCDBG_";
 // A code point up to U+FFFF takes 1 to 3 bytes of UTF-8 and is encoded as a single UTF-16 code unit.
 // A code point beyond U+FFFF takes 4 bytes of UTF-8 and is encoded as a surrogate pair (two code units).
 // So a character literal longer than 3 bytes can never be a single UTF-16 code unit.
-constexpr std::size_t maxCharacterLiteralUtf8Size = 3;
+constexpr size_t maxCharacterLiteralUtf8Size = 3;
 
 } // unnamed namespace
 

@@ -19,7 +19,7 @@
 namespace dncdbg::MetadataName
 {
 
-// Reads a metadata name and passes it to `consume(const WCHAR *name, std::size_t length)`, where `length` does not
+// Reads a metadata name and passes it to `consume(const WCHAR *name, size_t length)`, where `length` does not
 // include the null terminator. `readFn(WCHAR *buf, ULONG size, ULONG *pNeeded)` must call the metadata API with the
 // given buffer and size, and report the required length (including the null terminator) through `pNeeded`.
 // Most names fit into the stack buffer, so the common case needs a single metadata call and no heap allocation.
@@ -53,14 +53,14 @@ HRESULT ReadName(const ReadFn &readFn, const ConsumeFn &consume)
 template <typename ReadFn>
 HRESULT ReadUtf8(const ReadFn &readFn, std::string &nameUtf8)
 {
-    return ReadName(readFn, [&nameUtf8](const WCHAR *name, std::size_t /*length*/) { nameUtf8 = ToUtf8(name); });
+    return ReadName(readFn, [&nameUtf8](const WCHAR *name, size_t /*length*/) { nameUtf8 = ToUtf8(name); });
 }
 
 // Reads a metadata name into `name`, keeping the native UTF-16 representation. See ReadName() for the `readFn` requirements.
 template <typename ReadFn>
 HRESULT ReadWString(const ReadFn &readFn, WSTRING &name)
 {
-    return ReadName(readFn, [&name](const WCHAR *nameChars, std::size_t length) { name.assign(nameChars, length); });
+    return ReadName(readFn, [&name](const WCHAR *nameChars, size_t length) { name.assign(nameChars, length); });
 }
 
 } // namespace dncdbg::MetadataName

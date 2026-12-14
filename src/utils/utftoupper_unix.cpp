@@ -32,7 +32,7 @@ std::string ToUppercase(std::string_view input)
         {
             return static_cast<unsigned char>(ch) >= asciiLimit;
         });
-    const auto asciiLength = static_cast<std::size_t>(firstNonAscii - input.cbegin());
+    const auto asciiLength = static_cast<size_t>(firstNonAscii - input.cbegin());
 
     std::string output;
     output.reserve(input.size());
@@ -47,8 +47,8 @@ std::string ToUppercase(std::string_view input)
         return output;
     }
 
-    static constexpr auto retError = static_cast<std::size_t>(-1);
-    static constexpr auto retIncomplete = static_cast<std::size_t>(-2);
+    static constexpr auto retError = static_cast<size_t>(-1);
+    static constexpr auto retIncomplete = static_cast<size_t>(-2);
 
     // Convert one multibyte character at a time, so no intermediate
     // wide-character buffer is needed. Using explicit std::mbstate_t objects
@@ -77,7 +77,7 @@ std::string ToUppercase(std::string_view input)
             continue;
         }
 
-        const std::size_t len = std::mbrtowc(&wc, src, static_cast<std::size_t>(srcEnd - src), &inState);
+        const size_t len = std::mbrtowc(&wc, src, static_cast<size_t>(srcEnd - src), &inState);
 
         if (len == retError || len == retIncomplete)
         {
@@ -91,7 +91,7 @@ std::string ToUppercase(std::string_view input)
 
         wc = static_cast<wchar_t>(std::towupper(static_cast<std::wint_t>(wc)));
 
-        const std::size_t outLen = std::wcrtomb(mb.data(), wc, &outState);
+        const size_t outLen = std::wcrtomb(mb.data(), wc, &outState);
 
         if (outLen == retError)
         {
