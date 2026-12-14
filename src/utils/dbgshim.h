@@ -130,11 +130,11 @@ class DbgShim
         }
 
 #if (defined(__APPLE__) && defined(__MACH__))
-        constexpr std::string_view libFileName("libdbgshim.dylib");
+        static constexpr std::string_view libFileName("libdbgshim.dylib");
 #elif defined(__linux__)
-        constexpr std::string_view libFileName("libdbgshim.so");
+        static constexpr std::string_view libFileName("libdbgshim.so");
 #elif defined(_WIN32)
-        constexpr std::string_view libFileName("dbgshim.dll");
+        static constexpr std::string_view libFileName("dbgshim.dll");
 #else
 #error "Unsupported platform"
 #endif

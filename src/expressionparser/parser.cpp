@@ -898,8 +898,8 @@ HRESULT GenerateProgram(std::string_view expression, std::list<Opcode> &program,
         return E_FAIL;
     }
 
-    constexpr std::string_view prefix = "class W{void M(){_ = ";
-    constexpr std::string_view suffix = ";}}";
+    static constexpr std::string_view prefix = "class W{void M(){_ = ";
+    static constexpr std::string_view suffix = ";}}";
 
     // Build the full compilation unit with a single allocation.
     std::string fullSource;
