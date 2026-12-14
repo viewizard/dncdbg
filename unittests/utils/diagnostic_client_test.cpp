@@ -8,8 +8,8 @@
 // Built on all platforms.
 
 #include "utils/diagnostic_client.h"
-#include <gtest/gtest.h>
 #include <cstdint>
+#include <gtest/gtest.h>
 #include <limits>
 
 #ifndef _WIN32

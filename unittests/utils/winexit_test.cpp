@@ -5,13 +5,12 @@
 #ifdef _WIN32
 
 #include "utils/winexit.h"
-#include <gtest/gtest.h>
-#include <windows.h>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <cwchar>
 #include <functional>
+#include <gtest/gtest.h>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -19,6 +18,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <windows.h>
 
 namespace
 {
@@ -50,7 +50,8 @@ int RunChildModeIfRequested()
     const std::wstring_view mode = commandLine.substr(switchPos + childSwitch.size());
     if (mode.substr(0, exitMode.size()) == exitMode)
     {
-        const unsigned long exitCode = std::wcstoul(commandLine.data() + switchPos + childSwitch.size() + exitMode.size(), nullptr, 10);
+        const unsigned long exitCode =
+            std::wcstoul(commandLine.data() + switchPos + childSwitch.size() + exitMode.size(), nullptr, 10);
         ExitProcess(static_cast<UINT>(exitCode));
     }
 
@@ -98,7 +99,8 @@ class ChildProcess
         STARTUPINFOW startupInfo{};
         startupInfo.cb = sizeof(startupInfo);
 
-        if (CreateProcessW(nullptr, commandLine.data(), nullptr, nullptr, FALSE, CREATE_SUSPENDED | CREATE_NO_WINDOW, nullptr, nullptr, &startupInfo, &processInfo_) == FALSE)
+        if (CreateProcessW(nullptr, commandLine.data(), nullptr, nullptr, FALSE, CREATE_SUSPENDED | CREATE_NO_WINDOW,
+                           nullptr, nullptr, &startupInfo, &processInfo_) == FALSE)
         {
             throw std::runtime_error("CreateProcessW failed, error=" + std::to_string(GetLastError()));
         }
@@ -174,7 +176,11 @@ class ExitRecorder
     bool WaitForCount(size_t count, std::chrono::milliseconds timeout)
     {
         std::unique_lock lock(mutex_);
-        return condition_.wait_for(lock, timeout, [&] { return exitCodes_.size() >= count; });
+        return condition_.wait_for(lock, timeout,
+                                   [&]
+                                   {
+                                       return exitCodes_.size() >= count;
+                                   });
     }
 
     std::vector<int> ExitCodes() const
@@ -192,7 +198,10 @@ class ExitRecorder
 
 std::function<void(int)> RecordTo(const std::shared_ptr<ExitRecorder> &recorder)
 {
-    return [recorder](int exitCode) { recorder->Record(exitCode); };
+    return [recorder](int exitCode)
+    {
+        recorder->Record(exitCode);
+    };
 }
 
 class WinExitTest : public ::testing::Test
@@ -267,13 +276,11 @@ TEST_P(WinExitExitCodeTest, ReportsExitCodeOfExitedProcess)
 
 // Windows exit codes are unsigned 32-bit values; they are passed through as a signed int.
 INSTANTIATE_TEST_SUITE_P(ExitCodes, WinExitExitCodeTest,
-    ::testing::Values(
-        ExitCodeCase{0, 0},
-        ExitCodeCase{1, 1},
-        ExitCodeCase{0x7FFFFFFF, std::numeric_limits<int>::max()},
-        ExitCodeCase{0x80000000, std::numeric_limits<int>::min()},
-        ExitCodeCase{0xC0000005, static_cast<int>(0xC0000005)},
-        ExitCodeCase{0xFFFFFFFF, -1}));
+                         ::testing::Values(ExitCodeCase{0, 0}, ExitCodeCase{1, 1},
+                                           ExitCodeCase{0x7FFFFFFF, std::numeric_limits<int>::max()},
+                                           ExitCodeCase{0x80000000, std::numeric_limits<int>::min()},
+                                           ExitCodeCase{0xC0000005, static_cast<int>(0xC0000005)},
+                                           ExitCodeCase{0xFFFFFFFF, -1}));
 
 TEST_F(WinExitTest, NoCallbackWhileProcessIsRunning)
 {

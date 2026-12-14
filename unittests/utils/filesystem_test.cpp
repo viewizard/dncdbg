@@ -8,8 +8,8 @@
 // (macOS, Linux) and filesystem_win32_test.cpp (Windows).
 
 #include "utils/filesystem.h"
-#include <gtest/gtest.h>
 #include <filesystem>
+#include <gtest/gtest.h>
 #include <string>
 
 namespace

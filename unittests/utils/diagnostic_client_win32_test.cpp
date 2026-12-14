@@ -10,16 +10,16 @@
 
 #include "utils/diagnostic_client.h"
 #include "utils/diagnostic_ipc.h"
-#include <gtest/gtest.h>
-#include <windows.h>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <future>
+#include <gtest/gtest.h>
 #include <limits>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <windows.h>
 
 namespace
 {
@@ -36,11 +36,16 @@ constexpr auto errorFrameSize = static_cast<uint16_t>(ipc::headerSize + sizeof(i
 constexpr size_t drainPayloadSize = 300;
 
 // Server-side HRESULTs from the .NET Diagnostic IPC protocol, as they are carried in an error response.
-constexpr std::array<HRESULT, 10> serverErrorCodes{
-    ipc::DS_IPC_E_BAD_ENCODING, ipc::DS_IPC_E_UNKNOWN_COMMAND, ipc::DS_IPC_E_UNKNOWN_MAGIC,
-    ipc::DS_IPC_E_NOTSUPPORTED, ipc::DS_IPC_E_FAIL, ipc::DS_IPC_E_NOT_YET_AVAILABLE,
-    ipc::DS_IPC_E_RUNTIME_UNINITIALIZED, ipc::DS_IPC_E_INVALIDARG, ipc::DS_IPC_E_INSUFFICIENT_BUFFER,
-    ipc::DS_IPC_E_ENVVAR_NOT_FOUND};
+constexpr std::array<HRESULT, 10> serverErrorCodes{ipc::DS_IPC_E_BAD_ENCODING,
+                                                   ipc::DS_IPC_E_UNKNOWN_COMMAND,
+                                                   ipc::DS_IPC_E_UNKNOWN_MAGIC,
+                                                   ipc::DS_IPC_E_NOTSUPPORTED,
+                                                   ipc::DS_IPC_E_FAIL,
+                                                   ipc::DS_IPC_E_NOT_YET_AVAILABLE,
+                                                   ipc::DS_IPC_E_RUNTIME_UNINITIALIZED,
+                                                   ipc::DS_IPC_E_INVALIDARG,
+                                                   ipc::DS_IPC_E_INSUFFICIENT_BUFFER,
+                                                   ipc::DS_IPC_E_ENVVAR_NOT_FOUND};
 
 // Named pipe the runtime creates for testPid.
 std::string PipeName(uint32_t pid)
@@ -101,8 +106,8 @@ class PipeServer
   public:
 
     explicit PipeServer(const std::string &name)
-        : m_pipe(CreateNamedPipeA(name.c_str(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
-                                  1, 4096, 4096, 0, nullptr))
+        : m_pipe(CreateNamedPipeA(name.c_str(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1,
+                                  4096, 4096, 0, nullptr))
     {
     }
 
@@ -222,10 +227,11 @@ HRESULT Resume(const ServerScript &script, std::string *receivedRequest = nullpt
         return E_FAIL;
     }
 
-    auto pending = std::async(std::launch::async, [&server, &script]
-    {
-        return RunServer(server, script);
-    });
+    auto pending = std::async(std::launch::async,
+                              [&server, &script]
+                              {
+                                  return RunServer(server, script);
+                              });
 
     const HRESULT hr = client::ResumeRuntime(testPid);
     std::string request = pending.get();
@@ -288,8 +294,7 @@ TEST(DiagnosticClientWin32Test, ResumeRuntimeDrainsOversizedErrorPayloadAndRetur
 {
     // The HRESULT is followed by more payload than the client interprets; the remainder must be drained.
     ServerScript script;
-    script.response = MakeFrame(static_cast<uint16_t>(ipc::headerSize + sizeof(int32_t) + drainPayloadSize),
-                                0xFF, 0xFF,
+    script.response = MakeFrame(static_cast<uint16_t>(ipc::headerSize + sizeof(int32_t) + drainPayloadSize), 0xFF, 0xFF,
                                 Int32Bytes(ipc::DS_IPC_E_INVALIDARG) + std::string(drainPayloadSize, 'x'));
     EXPECT_EQ(Resume(script), ipc::DS_IPC_E_INVALIDARG);
 }

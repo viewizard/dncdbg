@@ -5,7 +5,6 @@
 #ifdef __linux__
 
 #include "utils/waitpid.h"
-#include <gtest/gtest.h>
 #include <array>
 #include <cerrno>
 #include <chrono>
@@ -13,6 +12,7 @@
 #include <csignal>
 #include <cstdlib>
 #include <functional>
+#include <gtest/gtest.h>
 #include <memory>
 #include <mutex>
 #include <sys/time.h>
@@ -177,7 +177,11 @@ class ExitRecorder
     bool WaitForCount(size_t count, std::chrono::milliseconds timeout)
     {
         std::unique_lock lock(mutex_);
-        return condition_.wait_for(lock, timeout, [&] { return exitCodes_.size() >= count; });
+        return condition_.wait_for(lock, timeout,
+                                   [&]
+                                   {
+                                       return exitCodes_.size() >= count;
+                                   });
     }
 
     std::vector<int> ExitCodes() const
@@ -195,7 +199,10 @@ class ExitRecorder
 
 std::function<void(int)> RecordTo(const std::shared_ptr<ExitRecorder> &recorder)
 {
-    return [recorder](int exitCode) { recorder->Record(exitCode); };
+    return [recorder](int exitCode)
+    {
+        recorder->Record(exitCode);
+    };
 }
 
 // Waits until the watcher has stored the exit code. Used when no callback is provided.

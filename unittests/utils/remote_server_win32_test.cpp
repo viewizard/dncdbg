@@ -6,14 +6,12 @@
 #ifdef _WIN32
 
 #include "utils/remote_server.h"
-#include <gtest/gtest.h>
-#include <winsock2.h>
-#include <ws2tcpip.h>
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <future>
+#include <gtest/gtest.h>
 #include <istream>
 #include <limits>
 #include <memory>
@@ -22,6 +20,8 @@
 #include <string_view>
 #include <system_error>
 #include <thread>
+#include <winsock2.h>
+#include <ws2tcpip.h>
 
 namespace
 {
@@ -149,8 +149,8 @@ class PortOccupier
         // in use. SO_EXCLUSIVEADDRUSE keeps other sockets off the port, so the port is busy for
         // RemoteServer just as it is on POSIX.
         const BOOL exclusive = TRUE;
-        if (::setsockopt(m_socket.Get(), SOL_SOCKET, SO_EXCLUSIVEADDRUSE,
-                         reinterpret_cast<const char *>(&exclusive), sizeof(exclusive)) == SOCKET_ERROR)
+        if (::setsockopt(m_socket.Get(), SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char *>(&exclusive),
+                         sizeof(exclusive)) == SOCKET_ERROR)
         {
             ThrowSocketError("setsockopt(SO_EXCLUSIVEADDRUSE) failed");
         }
@@ -187,8 +187,8 @@ class TestClient
         // A reply that never arrives must fail the test instead of hanging it. Unlike POSIX,
         // SO_RCVTIMEO takes the timeout in milliseconds as a DWORD.
         const DWORD timeoutMs = static_cast<DWORD>(ioTimeout.count());
-        if (::setsockopt(m_socket.Get(), SOL_SOCKET, SO_RCVTIMEO,
-                         reinterpret_cast<const char *>(&timeoutMs), sizeof(timeoutMs)) == SOCKET_ERROR)
+        if (::setsockopt(m_socket.Get(), SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char *>(&timeoutMs),
+                         sizeof(timeoutMs)) == SOCKET_ERROR)
         {
             ThrowSocketError("setsockopt(SO_RCVTIMEO) failed");
         }
@@ -437,10 +437,11 @@ TEST_F(RemoteServerTest, InputBlocksUntilClientConnects)
 {
     const uint16_t port = StartServer();
 
-    std::future<std::string> pending = std::async(std::launch::async, [this]
-    {
-        return ReadExactly(server.GetInputStream(), 5);
-    });
+    std::future<std::string> pending = std::async(std::launch::async,
+                                                  [this]
+                                                  {
+                                                      return ReadExactly(server.GetInputStream(), 5);
+                                                  });
 
     std::this_thread::sleep_for(quietPeriod);
     EXPECT_EQ(pending.wait_for(std::chrono::milliseconds{0}), std::future_status::timeout);
@@ -549,10 +550,11 @@ TEST_F(RemoteServerTest, PendingReadReturnsEofWhenServerClosesBeforeClientConnec
 {
     StartServer();
 
-    std::future<int> pending = std::async(std::launch::async, [this]
-    {
-        return server.GetInputStream().get();
-    });
+    std::future<int> pending = std::async(std::launch::async,
+                                          [this]
+                                          {
+                                              return server.GetInputStream().get();
+                                          });
 
     std::this_thread::sleep_for(quietPeriod);
     EXPECT_TRUE(server.Close());
@@ -569,10 +571,11 @@ TEST_F(RemoteServerTest, PendingReadReturnsEofWhenServerClosesWhileClientIsConne
     client.Send("ping");
     EXPECT_EQ(ReadExactly(server.GetInputStream(), 4), "ping");
 
-    std::future<int> pending = std::async(std::launch::async, [this]
-    {
-        return server.GetInputStream().get();
-    });
+    std::future<int> pending = std::async(std::launch::async,
+                                          [this]
+                                          {
+                                              return server.GetInputStream().get();
+                                          });
 
     std::this_thread::sleep_for(quietPeriod);
     EXPECT_TRUE(server.Close());

@@ -6,14 +6,14 @@
 #ifdef _WIN32
 
 #include "utils/platform.h"
-#include <gtest/gtest.h>
-#include <windows.h>
 #include <chrono>
 #include <cstddef>
 #include <cstdlib>
+#include <gtest/gtest.h>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <windows.h>
 
 namespace
 {
@@ -87,12 +87,14 @@ class ChildProcess
 
     explicit ChildProcess(std::wstring_view mode)
     {
-        const std::wstring commandLine = L"\"" + GetCurrentExecutablePath() + L"\" " + std::wstring(childSwitch) + std::wstring(mode);
+        const std::wstring commandLine =
+            L"\"" + GetCurrentExecutablePath() + L"\" " + std::wstring(childSwitch) + std::wstring(mode);
 
         STARTUPINFOW startupInfo{};
         startupInfo.cb = sizeof(startupInfo);
 
-        if (CreateProcessW(nullptr, const_cast<LPWSTR>(commandLine.c_str()), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startupInfo, &processInfo_) == FALSE)
+        if (CreateProcessW(nullptr, const_cast<LPWSTR>(commandLine.c_str()), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
+                           nullptr, nullptr, &startupInfo, &processInfo_) == FALSE)
         {
             throw std::runtime_error("CreateProcessW failed, error=" + std::to_string(GetLastError()));
         }

@@ -7,11 +7,11 @@
 // Built on all platforms.
 
 #include "utils/diagnostic_ipc.h"
-#include <gtest/gtest.h>
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <gtest/gtest.h>
 #include <limits>
 #include <string>
 
@@ -27,8 +27,8 @@ namespace ipc = dncdbg::DiagnosticIpc;
 using WireBytes = std::array<uint8_t, ipc::headerSize>;
 
 // Wire magic: "DOTNET_IPC_V1" followed by a NUL byte.
-constexpr std::array<uint8_t, ipc::magicSize> expectedMagic{
-    'D', 'O', 'T', 'N', 'E', 'T', '_', 'I', 'P', 'C', '_', 'V', '1', 0x00};
+constexpr std::array<uint8_t, ipc::magicSize> expectedMagic{'D', 'O', 'T', 'N', 'E', 'T', '_',
+                                                            'I', 'P', 'C', '_', 'V', '1', 0x00};
 
 // Byte offsets of the header fields on the wire, written out independently of the implementation.
 constexpr size_t sizeOffset = 14;
@@ -54,10 +54,8 @@ WireBytes MakeWireBytes(uint16_t size, uint8_t commandSet, uint8_t commandId, ui
 std::array<uint8_t, 4> EncodeInt32LE(int32_t value)
 {
     const auto unsignedValue = static_cast<uint32_t>(value);
-    return {static_cast<uint8_t>(unsignedValue & 0xFFU),
-            static_cast<uint8_t>((unsignedValue >> 8U) & 0xFFU),
-            static_cast<uint8_t>((unsignedValue >> 16U) & 0xFFU),
-            static_cast<uint8_t>((unsignedValue >> 24U) & 0xFFU)};
+    return {static_cast<uint8_t>(unsignedValue & 0xFFU), static_cast<uint8_t>((unsignedValue >> 8U) & 0xFFU),
+            static_cast<uint8_t>((unsignedValue >> 16U) & 0xFFU), static_cast<uint8_t>((unsignedValue >> 24U) & 0xFFU)};
 }
 
 // ---------------------------------------------------------------------------
@@ -102,11 +100,16 @@ TEST(DiagnosticIpcConstantsTest, ServerErrorCodesHaveProtocolValues)
 
 TEST(DiagnosticIpcConstantsTest, ServerErrorCodesAreDistinct)
 {
-    const std::array<HRESULT, 10> codes{
-        ipc::DS_IPC_E_BAD_ENCODING, ipc::DS_IPC_E_UNKNOWN_COMMAND, ipc::DS_IPC_E_UNKNOWN_MAGIC,
-        ipc::DS_IPC_E_NOTSUPPORTED, ipc::DS_IPC_E_FAIL, ipc::DS_IPC_E_NOT_YET_AVAILABLE,
-        ipc::DS_IPC_E_RUNTIME_UNINITIALIZED, ipc::DS_IPC_E_INVALIDARG, ipc::DS_IPC_E_INSUFFICIENT_BUFFER,
-        ipc::DS_IPC_E_ENVVAR_NOT_FOUND};
+    const std::array<HRESULT, 10> codes{ipc::DS_IPC_E_BAD_ENCODING,
+                                        ipc::DS_IPC_E_UNKNOWN_COMMAND,
+                                        ipc::DS_IPC_E_UNKNOWN_MAGIC,
+                                        ipc::DS_IPC_E_NOTSUPPORTED,
+                                        ipc::DS_IPC_E_FAIL,
+                                        ipc::DS_IPC_E_NOT_YET_AVAILABLE,
+                                        ipc::DS_IPC_E_RUNTIME_UNINITIALIZED,
+                                        ipc::DS_IPC_E_INVALIDARG,
+                                        ipc::DS_IPC_E_INSUFFICIENT_BUFFER,
+                                        ipc::DS_IPC_E_ENVVAR_NOT_FOUND};
 
     for (size_t i = 0; i < codes.size(); ++i)
     {
@@ -160,9 +163,8 @@ TEST(DiagnosticIpcHeaderTest, SerializeRequestHeaderMatchesResumeRuntimeWireByte
     ipc::SerializeHeader(header, bytes);
 
     // "DOTNET_IPC_V1\0", size 20 (0x0014) little-endian, command set 0x04, command id 0x01, reserved 0x0000.
-    const WireBytes expected{
-        'D', 'O', 'T', 'N', 'E', 'T', '_', 'I', 'P', 'C', '_', 'V', '1', 0x00,
-        0x14, 0x00, 0x04, 0x01, 0x00, 0x00};
+    const WireBytes expected{'D', 'O', 'T', 'N',  'E',  'T',  '_',  'I',  'P',  'C',
+                             '_', 'V', '1', 0x00, 0x14, 0x00, 0x04, 0x01, 0x00, 0x00};
     EXPECT_EQ(bytes, expected);
 }
 
@@ -242,8 +244,8 @@ TEST(DiagnosticIpcHeaderTest, DecodeAcceptsValidHeaderAndReturnsPayloadSize)
 TEST(DiagnosticIpcHeaderTest, DecodeAcceptsHeaderOnlyResponse)
 {
     // The smallest legal total size is the header itself: the response has no payload.
-    const WireBytes bytes = MakeWireBytes(static_cast<uint16_t>(ipc::headerSize), ipc::commandSetServer,
-                                          ipc::serverResponseIdOk, 0);
+    const WireBytes bytes =
+        MakeWireBytes(static_cast<uint16_t>(ipc::headerSize), ipc::commandSetServer, ipc::serverResponseIdOk, 0);
 
     ipc::IpcHeader header{};
     size_t payloadSize = 99;
@@ -254,8 +256,8 @@ TEST(DiagnosticIpcHeaderTest, DecodeAcceptsHeaderOnlyResponse)
 
 TEST(DiagnosticIpcHeaderTest, DecodeAcceptsMaximumTotalSize)
 {
-    const WireBytes bytes = MakeWireBytes(std::numeric_limits<uint16_t>::max(), ipc::commandSetServer,
-                                          ipc::serverResponseIdOk, 0);
+    const WireBytes bytes =
+        MakeWireBytes(std::numeric_limits<uint16_t>::max(), ipc::commandSetServer, ipc::serverResponseIdOk, 0);
 
     ipc::IpcHeader header{};
     size_t payloadSize = 0;
@@ -298,8 +300,8 @@ TEST(DiagnosticIpcHeaderTest, DecodeRejectsMagicMismatchAtEveryByte)
 {
     for (size_t i = 0; i < ipc::magicSize; ++i)
     {
-        WireBytes bytes = MakeWireBytes(static_cast<uint16_t>(ipc::headerSize), ipc::commandSetServer,
-                                        ipc::serverResponseIdOk, 0);
+        WireBytes bytes =
+            MakeWireBytes(static_cast<uint16_t>(ipc::headerSize), ipc::commandSetServer, ipc::serverResponseIdOk, 0);
         bytes[i] = static_cast<uint8_t>(bytes[i] ^ 0xFFU);
 
         ipc::IpcHeader header{};
@@ -313,8 +315,8 @@ TEST(DiagnosticIpcHeaderTest, DecodeRejectsMagicMismatchAtEveryByte)
 TEST(DiagnosticIpcHeaderTest, DecodeRejectsMagicWithoutTrailingNul)
 {
     // "DOTNET_IPC_V1" with a missing terminator must not match the 14-byte magic.
-    WireBytes bytes = MakeWireBytes(static_cast<uint16_t>(ipc::headerSize), ipc::commandSetServer,
-                                    ipc::serverResponseIdOk, 0);
+    WireBytes bytes =
+        MakeWireBytes(static_cast<uint16_t>(ipc::headerSize), ipc::commandSetServer, ipc::serverResponseIdOk, 0);
     bytes[ipc::magicSize - 1] = 'x';
 
     ipc::IpcHeader header{};
@@ -324,15 +326,14 @@ TEST(DiagnosticIpcHeaderTest, DecodeRejectsMagicWithoutTrailingNul)
 
 TEST(DiagnosticIpcHeaderTest, DecodeRejectsSizeSmallerThanHeader)
 {
-    for (const uint16_t size : {static_cast<uint16_t>(0), static_cast<uint16_t>(1),
-                                static_cast<uint16_t>(ipc::headerSize - 1)})
+    for (const uint16_t size :
+         {static_cast<uint16_t>(0), static_cast<uint16_t>(1), static_cast<uint16_t>(ipc::headerSize - 1)})
     {
         const WireBytes bytes = MakeWireBytes(size, ipc::commandSetServer, ipc::serverResponseIdOk, 0);
 
         ipc::IpcHeader header{};
         size_t payloadSize = 99;
-        EXPECT_EQ(ipc::DecodeResponseHeader(bytes, header, payloadSize), ipc::DS_IPC_E_BAD_ENCODING)
-            << "size " << size;
+        EXPECT_EQ(ipc::DecodeResponseHeader(bytes, header, payloadSize), ipc::DS_IPC_E_BAD_ENCODING) << "size " << size;
         EXPECT_EQ(payloadSize, 0U) << "size " << size;
     }
 }
@@ -398,11 +399,16 @@ TEST(DiagnosticIpcDecodeInt32Test, DecodesBoundaryValues)
 
 TEST(DiagnosticIpcDecodeInt32Test, RoundTripsEveryServerErrorCode)
 {
-    const std::array<HRESULT, 10> codes{
-        ipc::DS_IPC_E_BAD_ENCODING, ipc::DS_IPC_E_UNKNOWN_COMMAND, ipc::DS_IPC_E_UNKNOWN_MAGIC,
-        ipc::DS_IPC_E_NOTSUPPORTED, ipc::DS_IPC_E_FAIL, ipc::DS_IPC_E_NOT_YET_AVAILABLE,
-        ipc::DS_IPC_E_RUNTIME_UNINITIALIZED, ipc::DS_IPC_E_INVALIDARG, ipc::DS_IPC_E_INSUFFICIENT_BUFFER,
-        ipc::DS_IPC_E_ENVVAR_NOT_FOUND};
+    const std::array<HRESULT, 10> codes{ipc::DS_IPC_E_BAD_ENCODING,
+                                        ipc::DS_IPC_E_UNKNOWN_COMMAND,
+                                        ipc::DS_IPC_E_UNKNOWN_MAGIC,
+                                        ipc::DS_IPC_E_NOTSUPPORTED,
+                                        ipc::DS_IPC_E_FAIL,
+                                        ipc::DS_IPC_E_NOT_YET_AVAILABLE,
+                                        ipc::DS_IPC_E_RUNTIME_UNINITIALIZED,
+                                        ipc::DS_IPC_E_INVALIDARG,
+                                        ipc::DS_IPC_E_INSUFFICIENT_BUFFER,
+                                        ipc::DS_IPC_E_ENVVAR_NOT_FOUND};
 
     for (const HRESULT code : codes)
     {

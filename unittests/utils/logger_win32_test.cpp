@@ -6,25 +6,25 @@
 // and GetCurrentThreadId(), and the log file is opened in text mode, so each line break is written as CRLF.
 #ifdef _WIN32
 
-#include "utils/logger.h"
 #include "logger_test_util.h"
-#include <gtest/gtest.h>
-#include <windows.h>
+#include "utils/logger.h"
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <gtest/gtest.h>
 #include <iterator>
 #include <optional>
 #include <string>
 #include <thread>
 #include <vector>
+#include <windows.h>
 
 namespace
 {
 
-using logger_test::LogRecord;
 using logger_test::LoggerFileTest;
+using logger_test::LogRecord;
 using logger_test::ParseLogLine;
 
 // Returns the thread identifier of the calling thread, in the same form as the logger writes it.
@@ -75,11 +75,12 @@ TEST_F(LoggerWin32Test, OtherThreadWritesItsOwnThreadId)
 
     // The worker records its own identifier while it is alive, so the value can be compared with the log line.
     std::uint64_t workerTid = 0;
-    std::thread([&workerTid]()
-                {
-                    workerTid = CurrentThreadId();
-                    LOGI(log << "from worker");
-                })
+    std::thread(
+        [&workerTid]()
+        {
+            workerTid = CurrentThreadId();
+            LOGI(log << "from worker");
+        })
         .join();
 
     const std::vector<std::string> lines = ReadLog();

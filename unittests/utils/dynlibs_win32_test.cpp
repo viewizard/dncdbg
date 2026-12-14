@@ -6,11 +6,11 @@
 #ifdef _WIN32
 
 #include "utils/dynlibs.h"
-#include <gtest/gtest.h>
-#include <windows.h>
 #include <cstddef>
 #include <filesystem>
+#include <gtest/gtest.h>
 #include <string>
+#include <windows.h>
 
 namespace
 {

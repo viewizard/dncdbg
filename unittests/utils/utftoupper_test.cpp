@@ -119,7 +119,8 @@ TEST_F(ToUppercaseTest, NonAsciiAfterAsciiPrefixIsUppercased)
 TEST_F(ToUppercaseTest, InvalidUtf8IsReturnedUnchanged)
 {
     // 0xFF can never appear in well-formed UTF-8.
-    const std::string input = "abc\xFF" "def";
+    const std::string input = "abc\xFF"
+                              "def";
     EXPECT_EQ(dncdbg::ToUppercase(input), input);
 }
 

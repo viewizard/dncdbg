@@ -6,25 +6,25 @@
 #ifdef _WIN32
 
 #include "utils/diagnostic_ipc.h"
-#include <gtest/gtest.h>
-#include <windows.h>
 #include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <future>
+#include <gtest/gtest.h>
 #include <limits>
 #include <random>
 #include <string>
 #include <thread>
+#include <windows.h>
 
 namespace
 {
 
 namespace ipc = dncdbg::DiagnosticIpc;
 
-using ipc::IpcHandle;
 using ipc::invalidIpcHandle;
+using ipc::IpcHandle;
 
 // Time the test lets the other side run before checking that a blocked call is still blocked.
 constexpr std::chrono::milliseconds quietPeriod{300};
@@ -45,8 +45,8 @@ class PipeServer
   public:
 
     explicit PipeServer(const std::string &name)
-        : m_pipe(CreateNamedPipeA(name.c_str(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
-                                  1, 4096, 4096, 0, nullptr))
+        : m_pipe(CreateNamedPipeA(name.c_str(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1,
+                                  4096, 4096, 0, nullptr))
     {
     }
 
@@ -214,10 +214,11 @@ TEST(DiagnosticIpcWin32Test, StreamOpenWaitsForBusyPipeInstanceToBecomeFree)
     ASSERT_TRUE(server.WaitForClient());
 
     IpcHandle second = invalidIpcHandle;
-    auto pending = std::async(std::launch::async, [&name, &second]
-    {
-        return ipc::IpcStreamOpen(name, second);
-    });
+    auto pending = std::async(std::launch::async,
+                              [&name, &second]
+                              {
+                                  return ipc::IpcStreamOpen(name, second);
+                              });
 
     std::this_thread::sleep_for(quietPeriod);
     ipc::IpcStreamClose(first);

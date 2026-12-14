@@ -7,17 +7,17 @@
 // The file is built and run on macOS and Linux only.
 #if defined(__APPLE__) || defined(__linux__)
 
-#include "utils/logger.h"
 #include "logger_test_util.h"
-#include <gtest/gtest.h>
-#include <unistd.h>
+#include "utils/logger.h"
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <gtest/gtest.h>
 #include <iterator>
 #include <optional>
 #include <string>
 #include <thread>
+#include <unistd.h>
 #include <vector>
 
 #if defined(__APPLE__)
@@ -27,8 +27,8 @@
 namespace
 {
 
-using logger_test::LogRecord;
 using logger_test::LoggerFileTest;
+using logger_test::LogRecord;
 using logger_test::ParseLogLine;
 
 // Returns the thread identifier of the calling thread, in the same form as the logger writes it.
@@ -85,11 +85,12 @@ TEST_F(LoggerUnixTest, OtherThreadWritesItsOwnThreadId)
 
     // The worker records its own identifier while it is alive, so the value can be compared with the log line.
     std::uint64_t workerTid = 0;
-    std::thread([&workerTid]()
-                {
-                    workerTid = CurrentThreadId();
-                    LOGI(log << "from worker");
-                })
+    std::thread(
+        [&workerTid]()
+        {
+            workerTid = CurrentThreadId();
+            LOGI(log << "from worker");
+        })
         .join();
 
     const std::vector<std::string> lines = ReadLog();

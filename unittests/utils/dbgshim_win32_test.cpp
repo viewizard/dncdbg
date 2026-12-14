@@ -7,11 +7,11 @@
 #ifdef _WIN32
 
 #include "utils/dbgshim.h"
-#include <gtest/gtest.h>
-#include <windows.h>
 #include <filesystem>
+#include <gtest/gtest.h>
 #include <stdexcept>
 #include <string>
+#include <windows.h>
 
 namespace
 {

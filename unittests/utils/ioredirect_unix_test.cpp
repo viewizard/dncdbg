@@ -6,33 +6,33 @@
 // (/bin/sh) inside Exec(), so the pipes are checked the way the debugger uses them.
 #if defined(__APPLE__) || defined(__linux__)
 
-#include "utils/ioredirect.h"
 #include "ioredirect_test_util.h"
-#include <gtest/gtest.h>
-#include <sys/resource.h>
-#include <sys/wait.h>
-#include <unistd.h>
+#include "utils/ioredirect.h"
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cerrno>
 #include <chrono>
-#include <atomic>
 #include <csignal>
 #include <cstddef>
+#include <gtest/gtest.h>
 #include <memory>
 #include <string>
+#include <sys/resource.h>
+#include <sys/wait.h>
 #include <system_error>
 #include <thread>
+#include <unistd.h>
 
 namespace
 {
 
 using dncdbg::IORedirect;
 using ioredirect_test::AsBytes;
-using ioredirect_test::outputTimeout;
-using ioredirect_test::resetTimeout;
 using ioredirect_test::OutputRecorder;
+using ioredirect_test::outputTimeout;
 using ioredirect_test::RecordOutput;
+using ioredirect_test::resetTimeout;
 using ioredirect_test::StreamType;
 using ioredirect_test::WaitUntil;
 using ioredirect_test::WriteStdoutBytes;
@@ -114,7 +114,8 @@ class ShellChild
     {
         pid_t result = 0;
         const bool exited = WaitUntil(
-            [this, &status, &result] {
+            [this, &status, &result]
+            {
                 do
                 {
                     result = ::waitpid(pid_, &status, WNOHANG);
@@ -140,7 +141,11 @@ class ShellChild
 ShellChild ExecShell(IORedirect &redirect, const char *script)
 {
     pid_t pid = -1;
-    redirect.Exec([&pid, script] { pid = StartShell(script); });
+    redirect.Exec(
+        [&pid, script]
+        {
+            pid = StartShell(script);
+        });
     return ShellChild(pid);
 }
 
@@ -319,7 +324,11 @@ TEST_F(IORedirectUnixTest, LargeOutputIsDeliveredInChunksWithoutLoss)
 
     const std::string output = recorder_->Stdout();
     EXPECT_EQ(output.size(), size);
-    EXPECT_TRUE(std::all_of(output.begin(), output.end(), [](char c) { return c == 'x'; }));
+    EXPECT_TRUE(std::all_of(output.begin(), output.end(),
+                            [](char c)
+                            {
+                                return c == 'x';
+                            }));
     // The data does not fit into one read, so it must arrive in several chunks, none larger than the buffer.
     EXPECT_GT(recorder_->CallbackCount(), 1U);
     EXPECT_LE(recorder_->MaxChunkSize(), maxReadChunkSize);
@@ -336,7 +345,11 @@ TEST_F(IORedirectUnixTest, ChildExitStatusIsReturnedAndResetIsPrompt)
     EXPECT_EQ(WEXITSTATUS(status), 42);
 
     // The child has exited, so its pipe ends are closed and the workers finish at EOF.
-    const auto elapsed = ElapsedTime([&redirect] { redirect.Reset(); });
+    const auto elapsed = ElapsedTime(
+        [&redirect]
+        {
+            redirect.Reset();
+        });
     EXPECT_LT(elapsed, resetTimeout);
 }
 
@@ -347,7 +360,11 @@ TEST_F(IORedirectUnixTest, ResetDoesNotWaitForChildHoldingPipesOpen)
     // without the wakeup. Reset() must still return promptly.
     ShellChild child = ExecShell(redirect, "exec sleep 600");
 
-    const auto elapsed = ElapsedTime([&redirect] { redirect.Reset(); });
+    const auto elapsed = ElapsedTime(
+        [&redirect]
+        {
+            redirect.Reset();
+        });
 
     EXPECT_LT(elapsed, resetTimeout);
 }
@@ -358,7 +375,15 @@ TEST_F(IORedirectUnixTest, ExecReplacesSessionWhoseChildHoldsPipesOpen)
     ShellChild blocked = ExecShell(redirect, "exec sleep 600");
 
     // The second Exec() must finish the first session without waiting for the blocked child.
-    const auto elapsed = ElapsedTime([&redirect] { redirect.Exec([] { WriteStdoutBytes("next"); }); });
+    const auto elapsed = ElapsedTime(
+        [&redirect]
+        {
+            redirect.Exec(
+                []
+                {
+                    WriteStdoutBytes("next");
+                });
+        });
     EXPECT_LT(elapsed, resetTimeout);
 
     ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 4, outputTimeout));
@@ -372,7 +397,11 @@ TEST_F(IORedirectUnixTest, DestructorDoesNotWaitForChildHoldingPipesOpen)
     pid_t pid = -1;
     {
         IORedirect redirect(RecordOutput(recorder_));
-        redirect.Exec([&pid] { pid = StartShell("exec sleep 600"); });
+        redirect.Exec(
+            [&pid]
+            {
+                pid = StartShell("exec sleep 600");
+            });
     }
     ShellChild child(pid);
 
@@ -394,7 +423,11 @@ TEST_F(IORedirectUnixTest, ExecDoesNotCallFunctionWhenPipesCannotBeCreated)
 
     {
         const ScopedFdLimit limit(3);
-        redirect.Exec([&called] { called = true; });
+        redirect.Exec(
+            [&called]
+            {
+                called = true;
+            });
     }
 
     EXPECT_FALSE(called);
@@ -413,16 +446,27 @@ TEST_F(IORedirectUnixTest, ResetDoesNotWaitForStdinWriteBlockedByChild)
     ShellChild child = ExecShell(redirect, "exec sleep 600");
 
     const std::string input(1024 * 1024, 'x');
-    std::thread writer([&redirect, &input] { static_cast<void>(redirect.WriteStdin(AsBytes(input))); });
+    std::thread writer(
+        [&redirect, &input]
+        {
+            static_cast<void>(redirect.WriteStdin(AsBytes(input)));
+        });
     // The write cannot be observed while it is blocked, so a short pause lets the writer fill the pipe.
     std::this_thread::sleep_for(std::chrono::milliseconds{200});
 
     std::atomic<bool> resetDone{false};
-    std::thread resetter([&redirect, &resetDone] {
-        redirect.Reset();
-        resetDone = true;
-    });
-    const bool finished = WaitUntil([&resetDone] { return resetDone.load(); }, resetTimeout);
+    std::thread resetter(
+        [&redirect, &resetDone]
+        {
+            redirect.Reset();
+            resetDone = true;
+        });
+    const bool finished = WaitUntil(
+        [&resetDone]
+        {
+            return resetDone.load();
+        },
+        resetTimeout);
     EXPECT_TRUE(finished) << "Reset() is blocked by a stdin write that waits for the child";
 
     // Killing the child closes its stdin read end, so the blocked write fails and the threads can finish.

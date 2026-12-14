@@ -8,13 +8,13 @@
 // Behavior that depends on the OS loader is tested in dbgshim_unix_test.cpp (macOS, Linux) and
 // dbgshim_win32_test.cpp (Windows).
 
-#include "utils/dbgshim.h"
 #include "filesystem_test_util.h"
-#include <gtest/gtest.h>
+#include "utils/dbgshim.h"
 #include <array>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <gtest/gtest.h>
 #include <memory>
 #include <set>
 #include <stdexcept>

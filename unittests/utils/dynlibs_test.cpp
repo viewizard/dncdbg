@@ -6,11 +6,11 @@
 // Loading a real library and resolving its symbols depend on the OS API and are tested in dynlibs_unix_test.cpp
 // (macOS, Linux) and dynlibs_win32_test.cpp (Windows).
 
-#include "utils/dynlibs.h"
 #include "filesystem_test_util.h"
-#include <gtest/gtest.h>
+#include "utils/dynlibs.h"
 #include <filesystem>
 #include <fstream>
+#include <gtest/gtest.h>
 #include <string>
 
 namespace
@@ -23,6 +23,7 @@ using dncdbg::DLOpen;
 class DynLibsTest : public ::testing::Test
 {
   protected:
+
     void SetUp() override
     {
         m_dir = util::CreateTestDirectory();
@@ -39,6 +40,7 @@ class DynLibsTest : public ::testing::Test
     }
 
   private:
+
     fs::path m_dir;
 };
 

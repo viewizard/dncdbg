@@ -7,9 +7,9 @@
 #if defined(__APPLE__) || defined(__linux__)
 
 #include "utils/dbgshim.h"
-#include <gtest/gtest.h>
 #include <cstddef>
 #include <filesystem>
+#include <gtest/gtest.h>
 #include <stdexcept>
 #include <string>
 

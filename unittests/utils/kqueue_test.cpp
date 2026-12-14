@@ -5,14 +5,14 @@
 #if (defined(__APPLE__) && defined(__MACH__))
 
 #include "utils/kqueue.h"
-#include <gtest/gtest.h>
 #include <array>
-#include <chrono>
 #include <cerrno>
+#include <chrono>
 #include <condition_variable>
 #include <csignal>
 #include <cstdlib>
 #include <functional>
+#include <gtest/gtest.h>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -35,7 +35,8 @@ constexpr pid_t nonexistentPid = std::numeric_limits<pid_t>::max();
 enum class ChildMode
 {
     ExitAfterRelease,       // Blocks until the parent releases it, then exits with the given value as the exit code.
-    RaiseSignalAfterRelease // Blocks until the parent releases it, then terminates itself with the signal given as the value.
+    RaiseSignalAfterRelease // Blocks until the parent releases it, then terminates itself with the signal given as the
+                            // value.
 };
 
 // Runs only in the forked child. After fork() only async-signal-safe calls are allowed here:
@@ -174,7 +175,11 @@ class ExitRecorder
     bool WaitForCount(size_t count, std::chrono::milliseconds timeout)
     {
         std::unique_lock lock(mutex_);
-        return condition_.wait_for(lock, timeout, [&] { return exitCodes_.size() >= count; });
+        return condition_.wait_for(lock, timeout,
+                                   [&]
+                                   {
+                                       return exitCodes_.size() >= count;
+                                   });
     }
 
     std::vector<int> ExitCodes() const
@@ -192,7 +197,10 @@ class ExitRecorder
 
 std::function<void(int)> RecordTo(const std::shared_ptr<ExitRecorder> &recorder)
 {
-    return [recorder](int exitCode) { recorder->Record(exitCode); };
+    return [recorder](int exitCode)
+    {
+        recorder->Record(exitCode);
+    };
 }
 
 class KqueueTest : public ::testing::Test
@@ -420,9 +428,11 @@ TEST_F(KqueueTest, CallbackMayCallBackIntoModuleWithoutDeadlock)
     const auto recorder = std::make_shared<ExitRecorder>();
 
     // The callback runs without the interlock held, so it can query the module.
-    dncdbg::MacKqueue::SetupTrackingHook(child.Pid(), [recorder](int) {
-        recorder->Record(dncdbg::MacKqueue::GetExitCode());
-    });
+    dncdbg::MacKqueue::SetupTrackingHook(child.Pid(),
+                                         [recorder](int)
+                                         {
+                                             recorder->Record(dncdbg::MacKqueue::GetExitCode());
+                                         });
     child.Release();
 
     ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));

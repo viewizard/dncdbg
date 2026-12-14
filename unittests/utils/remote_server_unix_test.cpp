@@ -6,27 +6,27 @@
 #if defined(__APPLE__) || defined(__linux__)
 
 #include "utils/remote_server.h"
-#include <gtest/gtest.h>
 #include <arpa/inet.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <sys/time.h>
-#include <sys/types.h>
-#include <unistd.h>
 #include <cerrno>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <ctime>
 #include <future>
+#include <gtest/gtest.h>
 #include <istream>
 #include <limits>
 #include <memory>
+#include <netinet/in.h>
 #include <ostream>
 #include <string>
 #include <string_view>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <sys/types.h>
 #include <system_error>
 #include <thread>
+#include <unistd.h>
 
 namespace
 {
@@ -137,7 +137,6 @@ class PortOccupier
 
     Socket m_socket;
 };
-
 
 // Blocking loopback TCP client that plays the role of the remote debugger.
 class TestClient
@@ -409,10 +408,11 @@ TEST_F(RemoteServerTest, InputBlocksUntilClientConnects)
 {
     const uint16_t port = StartServer();
 
-    std::future<std::string> pending = std::async(std::launch::async, [this]
-    {
-        return ReadExactly(server.GetInputStream(), 5);
-    });
+    std::future<std::string> pending = std::async(std::launch::async,
+                                                  [this]
+                                                  {
+                                                      return ReadExactly(server.GetInputStream(), 5);
+                                                  });
 
     std::this_thread::sleep_for(quietPeriod);
     EXPECT_EQ(pending.wait_for(std::chrono::milliseconds{0}), std::future_status::timeout);
@@ -521,10 +521,11 @@ TEST_F(RemoteServerTest, PendingReadReturnsEofWhenServerClosesBeforeClientConnec
 {
     StartServer();
 
-    std::future<int> pending = std::async(std::launch::async, [this]
-    {
-        return server.GetInputStream().get();
-    });
+    std::future<int> pending = std::async(std::launch::async,
+                                          [this]
+                                          {
+                                              return server.GetInputStream().get();
+                                          });
 
     std::this_thread::sleep_for(quietPeriod);
     EXPECT_TRUE(server.Close());
@@ -541,10 +542,11 @@ TEST_F(RemoteServerTest, PendingReadReturnsEofWhenServerClosesWhileClientIsConne
     client.Send("ping");
     EXPECT_EQ(ReadExactly(server.GetInputStream(), 4), "ping");
 
-    std::future<int> pending = std::async(std::launch::async, [this]
-    {
-        return server.GetInputStream().get();
-    });
+    std::future<int> pending = std::async(std::launch::async,
+                                          [this]
+                                          {
+                                              return server.GetInputStream().get();
+                                          });
 
     std::this_thread::sleep_for(quietPeriod);
     EXPECT_TRUE(server.Close());

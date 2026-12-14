@@ -6,21 +6,21 @@
 // child inherits the redirected standard handles the way the debugger uses them.
 #ifdef _WIN32
 
-#include "utils/ioredirect.h"
 #include "ioredirect_test_util.h"
-#include <gtest/gtest.h>
-#include <windows.h>
+#include "utils/ioredirect.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdlib>
 #include <cwchar>
+#include <gtest/gtest.h>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
+#include <windows.h>
 
 namespace
 {
@@ -28,10 +28,10 @@ namespace
 using dncdbg::IORedirect;
 using ioredirect_test::AsBytes;
 using ioredirect_test::GetStdStreamIdentity;
-using ioredirect_test::outputTimeout;
-using ioredirect_test::resetTimeout;
 using ioredirect_test::OutputRecorder;
+using ioredirect_test::outputTimeout;
 using ioredirect_test::RecordOutput;
+using ioredirect_test::resetTimeout;
 using ioredirect_test::StdStreamIdentity;
 using ioredirect_test::StreamType;
 
@@ -231,7 +231,11 @@ class ChildProcess
 std::unique_ptr<ChildProcess> ExecChild(IORedirect &redirect, const std::wstring &mode)
 {
     std::unique_ptr<ChildProcess> child;
-    redirect.Exec([&child, &mode] { child = std::make_unique<ChildProcess>(mode); });
+    redirect.Exec(
+        [&child, &mode]
+        {
+            child = std::make_unique<ChildProcess>(mode);
+        });
     return child;
 }
 
@@ -298,7 +302,11 @@ TEST_F(IORedirectWin32Test, LargeOutputIsDeliveredInChunksWithoutLoss)
 
     const std::string output = recorder_->Stdout();
     EXPECT_EQ(output.size(), size);
-    EXPECT_TRUE(std::all_of(output.begin(), output.end(), [](char c) { return c == 'x'; }));
+    EXPECT_TRUE(std::all_of(output.begin(), output.end(),
+                            [](char c)
+                            {
+                                return c == 'x';
+                            }));
     // The data does not fit into one read, so it must arrive in several chunks, none larger than the buffer.
     EXPECT_GT(recorder_->CallbackCount(), 1U);
     EXPECT_LE(recorder_->MaxChunkSize(), maxReadChunkSize);
@@ -373,7 +381,8 @@ TEST_F(IORedirectWin32Test, ResetDoesNotWaitForChildHoldingPipesOpen)
 
     const auto start = std::chrono::steady_clock::now();
     redirect.Reset();
-    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
+    const auto elapsed =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
 
     EXPECT_LT(elapsed, resetTimeout);
 }

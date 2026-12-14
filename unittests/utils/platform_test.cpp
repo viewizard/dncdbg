@@ -8,10 +8,10 @@
 // (macOS, Linux) and platform_win32_test.cpp (Windows).
 
 #include "utils/platform.h"
-#include <gtest/gtest.h>
 #include <chrono>
 #include <cstddef>
 #include <cstdlib>
+#include <gtest/gtest.h>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -94,16 +94,17 @@ TEST_P(PlatformUSleepDurationTest, SleepsAtLeastRequestedDuration)
 
     const auto start = std::chrono::steady_clock::now();
     dncdbg::USleep(GetParam());
-    const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start);
+    const auto elapsed =
+        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start);
 
     EXPECT_GE(elapsed + sleepToleranceUsec, requested);
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    Durations,
-    PlatformUSleepDurationTest,
-    ::testing::Values(1UL, 1000UL, 20000UL),
-    [](const ::testing::TestParamInfo<unsigned long> &info) { return "Usec" + std::to_string(info.param); });
+INSTANTIATE_TEST_SUITE_P(Durations, PlatformUSleepDurationTest, ::testing::Values(1UL, 1000UL, 20000UL),
+                         [](const ::testing::TestParamInfo<unsigned long> &info)
+                         {
+                             return "Usec" + std::to_string(info.param);
+                         });
 
 // ---------------------------------------------------------------------------
 // GetSystemEnvironment

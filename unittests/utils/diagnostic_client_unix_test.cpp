@@ -10,14 +10,6 @@
 
 #include "utils/diagnostic_client.h"
 #include "utils/diagnostic_ipc.h"
-#include <gtest/gtest.h>
-#include <palrt.h> // S_OK, E_FAIL, FAILED, HRESULT_FROM_WIN32 (via pal.h chain)
-#include <poll.h>
-#include <sys/socket.h>
-#include <sys/time.h>
-#include <sys/types.h>
-#include <sys/un.h>
-#include <unistd.h>
 #include <array>
 #include <cerrno>
 #include <chrono>
@@ -28,12 +20,20 @@
 #include <filesystem>
 #include <fstream>
 #include <future>
+#include <gtest/gtest.h>
 #include <limits>
+#include <palrt.h> // S_OK, E_FAIL, FAILED, HRESULT_FROM_WIN32 (via pal.h chain)
+#include <poll.h>
 #include <random>
 #include <string>
 #include <string_view>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <sys/types.h>
+#include <sys/un.h>
 #include <system_error>
 #include <thread>
+#include <unistd.h>
 #include <utility>
 
 namespace
@@ -61,11 +61,16 @@ constexpr auto errorFrameSize = static_cast<uint16_t>(ipc::headerSize + sizeof(i
 constexpr size_t drainPayloadSize = 300;
 
 // Server-side HRESULTs from the .NET Diagnostic IPC protocol, as they are carried in an error response.
-constexpr std::array<HRESULT, 10> serverErrorCodes{
-    ipc::DS_IPC_E_BAD_ENCODING, ipc::DS_IPC_E_UNKNOWN_COMMAND, ipc::DS_IPC_E_UNKNOWN_MAGIC,
-    ipc::DS_IPC_E_NOTSUPPORTED, ipc::DS_IPC_E_FAIL, ipc::DS_IPC_E_NOT_YET_AVAILABLE,
-    ipc::DS_IPC_E_RUNTIME_UNINITIALIZED, ipc::DS_IPC_E_INVALIDARG, ipc::DS_IPC_E_INSUFFICIENT_BUFFER,
-    ipc::DS_IPC_E_ENVVAR_NOT_FOUND};
+constexpr std::array<HRESULT, 10> serverErrorCodes{ipc::DS_IPC_E_BAD_ENCODING,
+                                                   ipc::DS_IPC_E_UNKNOWN_COMMAND,
+                                                   ipc::DS_IPC_E_UNKNOWN_MAGIC,
+                                                   ipc::DS_IPC_E_NOTSUPPORTED,
+                                                   ipc::DS_IPC_E_FAIL,
+                                                   ipc::DS_IPC_E_NOT_YET_AVAILABLE,
+                                                   ipc::DS_IPC_E_RUNTIME_UNINITIALIZED,
+                                                   ipc::DS_IPC_E_INVALIDARG,
+                                                   ipc::DS_IPC_E_INSUFFICIENT_BUFFER,
+                                                   ipc::DS_IPC_E_ENVVAR_NOT_FOUND};
 
 // Name of the runtime's default diagnostic socket for testPid.
 std::string EndpointName()
@@ -496,9 +501,9 @@ TEST_F(DiagnosticClientUnixTest, ResumeRuntimeReturnsEachServerHResultVerbatim)
 TEST_F(DiagnosticClientUnixTest, ResumeRuntimeDrainsOversizedErrorPayloadAndReturnsHResult)
 {
     // The HRESULT is followed by more payload than the client interprets; the remainder must be drained.
-    const std::string frame = MakeFrame(static_cast<uint16_t>(ipc::headerSize + sizeof(int32_t) + drainPayloadSize),
-                                        0xFF, 0xFF,
-                                        Int32Bytes(ipc::DS_IPC_E_INVALIDARG) + std::string(drainPayloadSize, 'x'));
+    const std::string frame =
+        MakeFrame(static_cast<uint16_t>(ipc::headerSize + sizeof(int32_t) + drainPayloadSize), 0xFF, 0xFF,
+                  Int32Bytes(ipc::DS_IPC_E_INVALIDARG) + std::string(drainPayloadSize, 'x'));
     EXPECT_EQ(Resume(Respond(frame)), ipc::DS_IPC_E_INVALIDARG);
 }
 
@@ -583,8 +588,8 @@ TEST_F(DiagnosticClientUnixTest, ResumeRuntimeRejectsServerClosingBeforePayloadI
 TEST_F(DiagnosticClientUnixTest, ResumeRuntimeRejectsServerClosingWhileDrainingPayload)
 {
     // The header announces 100 bytes after the HRESULT, but only 10 arrive.
-    const std::string frame = MakeFrame(static_cast<uint16_t>(ipc::headerSize + sizeof(int32_t) + 100),
-                                        0xFF, 0xFF, Int32Bytes(ipc::DS_IPC_E_FAIL) + std::string(10, 'x'));
+    const std::string frame = MakeFrame(static_cast<uint16_t>(ipc::headerSize + sizeof(int32_t) + 100), 0xFF, 0xFF,
+                                        Int32Bytes(ipc::DS_IPC_E_FAIL) + std::string(10, 'x'));
     EXPECT_EQ(Resume(Respond(frame)), ipc::DS_IPC_E_BAD_ENCODING);
 }
 

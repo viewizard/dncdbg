@@ -7,9 +7,9 @@
 // so this single file is built and run on every platform.
 
 #include "utils/print.h"
-#include <gtest/gtest.h>
 #include <cstdint>
 #include <cstdlib>
+#include <gtest/gtest.h>
 #include <limits>
 #include <string>
 #include <vector>
@@ -98,35 +98,32 @@ TEST_P(PrintFloatTest, FormatsValueLikeCSharp)
 }
 
 INSTANTIATE_TEST_SUITE_P(
-    FloatCases,
-    PrintFloatTest,
-    ::testing::Values(
-        FloatCase{"Zero", 0.0f, "0"},
-        FloatCase{"NegativeZero", -0.0f, "-0"},
-        FloatCase{"One", 1.0f, "1"},
-        FloatCase{"NegativeFraction", -2.5f, "-2.5"},
-        FloatCase{"TenthIsShortest", 0.1f, "0.1"},
-        FloatCase{"IntegerWithTrailingZeros", 100.0f, "100"},
-        FloatCase{"MixedIntegerAndFraction", 9.9f, "9.9"},
-        FloatCase{"MultipleFractionDigits", 123.456f, "123.456"},
-        // Largest fixed-point float: max_digits10 - 1 = 8 is the last fixed exponent.
-        FloatCase{"LargestFixedPointValue", 1e8f, "100000000"},
-        // The first values that switch to scientific notation.
-        FloatCase{"SmallestScientificPositive", 1e9f, "1E+09"},
-        FloatCase{"SmallestScientificNegative", -1e9f, "-1E+09"},
-        // Smallest fixed-point exponent is -4.
-        FloatCase{"SmallFixedPoint", 0.0001f, "0.0001"},
-        FloatCase{"SmallScientific", 0.00001f, "1E-05"},
-        FloatCase{"SmallScientificTwoDigits", 0.00009f, "9E-05"},
-        FloatCase{"MaxFloat", std::numeric_limits<float>::max(), "3.4028235E+38"},
-        FloatCase{"LowestFloat", std::numeric_limits<float>::lowest(), "-3.4028235E+38"},
-        FloatCase{"SmallestNormal", std::numeric_limits<float>::min(), "1.1754944E-38"},
-        FloatCase{"SmallestDenormal", std::numeric_limits<float>::denorm_min(), "1E-45"},
-        FloatCase{"QuietNaN", std::numeric_limits<float>::quiet_NaN(), "NaN"},
-        FloatCase{"NegativeNaNPrintsAsNaN", -std::numeric_limits<float>::quiet_NaN(), "NaN"},
-        FloatCase{"PositiveInfinity", std::numeric_limits<float>::infinity(), "Infinity"},
-        FloatCase{"NegativeInfinity", -std::numeric_limits<float>::infinity(), "-Infinity"}),
-    [](const ::testing::TestParamInfo<FloatCase> &info) { return info.param.name; });
+    FloatCases, PrintFloatTest,
+    ::testing::Values(FloatCase{"Zero", 0.0f, "0"}, FloatCase{"NegativeZero", -0.0f, "-0"}, FloatCase{"One", 1.0f, "1"},
+                      FloatCase{"NegativeFraction", -2.5f, "-2.5"}, FloatCase{"TenthIsShortest", 0.1f, "0.1"},
+                      FloatCase{"IntegerWithTrailingZeros", 100.0f, "100"},
+                      FloatCase{"MixedIntegerAndFraction", 9.9f, "9.9"},
+                      FloatCase{"MultipleFractionDigits", 123.456f, "123.456"},
+                      // Largest fixed-point float: max_digits10 - 1 = 8 is the last fixed exponent.
+                      FloatCase{"LargestFixedPointValue", 1e8f, "100000000"},
+                      // The first values that switch to scientific notation.
+                      FloatCase{"SmallestScientificPositive", 1e9f, "1E+09"},
+                      FloatCase{"SmallestScientificNegative", -1e9f, "-1E+09"},
+                      // Smallest fixed-point exponent is -4.
+                      FloatCase{"SmallFixedPoint", 0.0001f, "0.0001"}, FloatCase{"SmallScientific", 0.00001f, "1E-05"},
+                      FloatCase{"SmallScientificTwoDigits", 0.00009f, "9E-05"},
+                      FloatCase{"MaxFloat", std::numeric_limits<float>::max(), "3.4028235E+38"},
+                      FloatCase{"LowestFloat", std::numeric_limits<float>::lowest(), "-3.4028235E+38"},
+                      FloatCase{"SmallestNormal", std::numeric_limits<float>::min(), "1.1754944E-38"},
+                      FloatCase{"SmallestDenormal", std::numeric_limits<float>::denorm_min(), "1E-45"},
+                      FloatCase{"QuietNaN", std::numeric_limits<float>::quiet_NaN(), "NaN"},
+                      FloatCase{"NegativeNaNPrintsAsNaN", -std::numeric_limits<float>::quiet_NaN(), "NaN"},
+                      FloatCase{"PositiveInfinity", std::numeric_limits<float>::infinity(), "Infinity"},
+                      FloatCase{"NegativeInfinity", -std::numeric_limits<float>::infinity(), "-Infinity"}),
+    [](const ::testing::TestParamInfo<FloatCase> &info)
+    {
+        return info.param.name;
+    });
 
 class PrintDoubleTest : public ::testing::TestWithParam<DoubleCase>
 {
@@ -139,42 +136,44 @@ TEST_P(PrintDoubleTest, FormatsValueLikeCSharp)
 }
 
 INSTANTIATE_TEST_SUITE_P(
-    DoubleCases,
-    PrintDoubleTest,
-    ::testing::Values(
-        DoubleCase{"Zero", 0.0, "0"},
-        DoubleCase{"NegativeZero", -0.0, "-0"},
-        DoubleCase{"One", 1.0, "1"},
-        DoubleCase{"NegativeFraction", -2.5, "-2.5"},
-        DoubleCase{"TenthIsShortest", 0.1, "0.1"},
-        DoubleCase{"IntegerWithTrailingZeros", 100.0, "100"},
-        // Repeating fraction: the shortest round-trip representation has 16 digits.
-        DoubleCase{"RepeatingFraction", 1.0 / 3.0, "0.3333333333333333"},
-        DoubleCase{"LargeIntegerFixedPoint", 1.5e10, "15000000000"},
-        // Largest fixed-point double: max_digits10 - 1 = 16 is the last fixed exponent.
-        DoubleCase{"LargestFixedPointValue", 1e16, "10000000000000000"},
-        DoubleCase{"SmallestScientificPositive", 1e17, "1E+17"},
-        DoubleCase{"SmallestScientificNegative", -1e17, "-1E+17"},
-        // Smallest fixed-point exponent is -4.
-        DoubleCase{"SmallFixedPoint", 0.0001, "0.0001"},
-        DoubleCase{"SmallScientific", 0.00001, "1E-05"},
-        DoubleCase{"SmallScientificTwoDigits", 0.00009, "9E-05"},
-        DoubleCase{"MaxDouble", std::numeric_limits<double>::max(), "1.7976931348623157E+308"},
-        DoubleCase{"LowestDouble", std::numeric_limits<double>::lowest(), "-1.7976931348623157E+308"},
-        DoubleCase{"SmallestNormal", std::numeric_limits<double>::min(), "2.2250738585072014E-308"},
-        DoubleCase{"SmallestDenormal", std::numeric_limits<double>::denorm_min(), "5E-324"},
-        DoubleCase{"QuietNaN", std::numeric_limits<double>::quiet_NaN(), "NaN"},
-        DoubleCase{"NegativeNaNPrintsAsNaN", -std::numeric_limits<double>::quiet_NaN(), "NaN"},
-        DoubleCase{"PositiveInfinity", std::numeric_limits<double>::infinity(), "Infinity"},
-        DoubleCase{"NegativeInfinity", -std::numeric_limits<double>::infinity(), "-Infinity"}),
-    [](const ::testing::TestParamInfo<DoubleCase> &info) { return info.param.name; });
+    DoubleCases, PrintDoubleTest,
+    ::testing::Values(DoubleCase{"Zero", 0.0, "0"}, DoubleCase{"NegativeZero", -0.0, "-0"}, DoubleCase{"One", 1.0, "1"},
+                      DoubleCase{"NegativeFraction", -2.5, "-2.5"}, DoubleCase{"TenthIsShortest", 0.1, "0.1"},
+                      DoubleCase{"IntegerWithTrailingZeros", 100.0, "100"},
+                      // Repeating fraction: the shortest round-trip representation has 16 digits.
+                      DoubleCase{"RepeatingFraction", 1.0 / 3.0, "0.3333333333333333"},
+                      DoubleCase{"LargeIntegerFixedPoint", 1.5e10, "15000000000"},
+                      // Largest fixed-point double: max_digits10 - 1 = 16 is the last fixed exponent.
+                      DoubleCase{"LargestFixedPointValue", 1e16, "10000000000000000"},
+                      DoubleCase{"SmallestScientificPositive", 1e17, "1E+17"},
+                      DoubleCase{"SmallestScientificNegative", -1e17, "-1E+17"},
+                      // Smallest fixed-point exponent is -4.
+                      DoubleCase{"SmallFixedPoint", 0.0001, "0.0001"}, DoubleCase{"SmallScientific", 0.00001, "1E-05"},
+                      DoubleCase{"SmallScientificTwoDigits", 0.00009, "9E-05"},
+                      DoubleCase{"MaxDouble", std::numeric_limits<double>::max(), "1.7976931348623157E+308"},
+                      DoubleCase{"LowestDouble", std::numeric_limits<double>::lowest(), "-1.7976931348623157E+308"},
+                      DoubleCase{"SmallestNormal", std::numeric_limits<double>::min(), "2.2250738585072014E-308"},
+                      DoubleCase{"SmallestDenormal", std::numeric_limits<double>::denorm_min(), "5E-324"},
+                      DoubleCase{"QuietNaN", std::numeric_limits<double>::quiet_NaN(), "NaN"},
+                      DoubleCase{"NegativeNaNPrintsAsNaN", -std::numeric_limits<double>::quiet_NaN(), "NaN"},
+                      DoubleCase{"PositiveInfinity", std::numeric_limits<double>::infinity(), "Infinity"},
+                      DoubleCase{"NegativeInfinity", -std::numeric_limits<double>::infinity(), "-Infinity"}),
+    [](const ::testing::TestParamInfo<DoubleCase> &info)
+    {
+        return info.param.name;
+    });
 
 // The output is the shortest string that round-trips, so parsing it back gives the same value.
 TEST(PrintFloatingPointTest, FloatOutputRoundTrips)
 {
     const std::vector<float> values{
-        0.1f, 1.0f / 3.0f, -9.87e-7f, 123456.789f, std::numeric_limits<float>::max(),
-        std::numeric_limits<float>::min(), std::numeric_limits<float>::denorm_min(),
+        0.1f,
+        1.0f / 3.0f,
+        -9.87e-7f,
+        123456.789f,
+        std::numeric_limits<float>::max(),
+        std::numeric_limits<float>::min(),
+        std::numeric_limits<float>::denorm_min(),
     };
     for (const float value : values)
     {
@@ -186,8 +185,14 @@ TEST(PrintFloatingPointTest, FloatOutputRoundTrips)
 TEST(PrintFloatingPointTest, DoubleOutputRoundTrips)
 {
     const std::vector<double> values{
-        0.1, 1.0 / 3.0, -9.87e-7, 123456.789, 1e16, 1e17,
-        std::numeric_limits<double>::max(), std::numeric_limits<double>::min(),
+        0.1,
+        1.0 / 3.0,
+        -9.87e-7,
+        123456.789,
+        1e16,
+        1e17,
+        std::numeric_limits<double>::max(),
+        std::numeric_limits<double>::min(),
         std::numeric_limits<double>::denorm_min(),
     };
     for (const double value : values)
@@ -218,20 +223,20 @@ TEST_P(FormatHexErrorCodeTest, FormatsAsEightDigitLowercaseHex)
     EXPECT_EQ(dncdbg::FormatHexErrorCode(MakeHResult(testCase.bits)), testCase.expected);
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    HResultCases,
-    FormatHexErrorCodeTest,
-    ::testing::Values(
-        HResultCase{"SOk", 0x00000000, "0x00000000"},
-        HResultCase{"SmallValueKeepsLeadingZeros", 0x0000000A, "0x0000000a"},
-        HResultCase{"SCanExitConstant", 0x00777001, "0x00777001"},
-        HResultCase{"EFail", 0x80004005, "0x80004005"},
-        HResultCase{"EAccessDenied", 0x80070005, "0x80070005"},
-        HResultCase{"MinimumNegativeValue", 0x80000000, "0x80000000"},
-        HResultCase{"MaximumPositiveValue", 0x7FFFFFFF, "0x7fffffff"},
-        HResultCase{"AllBitsSetIsNegativeOne", 0xFFFFFFFF, "0xffffffff"},
-        HResultCase{"MixedDigitsAreLowercase", 0xDEADBEEF, "0xdeadbeef"}),
-    [](const ::testing::TestParamInfo<HResultCase> &info) { return info.param.name; });
+INSTANTIATE_TEST_SUITE_P(HResultCases, FormatHexErrorCodeTest,
+                         ::testing::Values(HResultCase{"SOk", 0x00000000, "0x00000000"},
+                                           HResultCase{"SmallValueKeepsLeadingZeros", 0x0000000A, "0x0000000a"},
+                                           HResultCase{"SCanExitConstant", 0x00777001, "0x00777001"},
+                                           HResultCase{"EFail", 0x80004005, "0x80004005"},
+                                           HResultCase{"EAccessDenied", 0x80070005, "0x80070005"},
+                                           HResultCase{"MinimumNegativeValue", 0x80000000, "0x80000000"},
+                                           HResultCase{"MaximumPositiveValue", 0x7FFFFFFF, "0x7fffffff"},
+                                           HResultCase{"AllBitsSetIsNegativeOne", 0xFFFFFFFF, "0xffffffff"},
+                                           HResultCase{"MixedDigitsAreLowercase", 0xDEADBEEF, "0xdeadbeef"}),
+                         [](const ::testing::TestParamInfo<HResultCase> &info)
+                         {
+                             return info.param.name;
+                         });
 
 TEST(FormatHexErrorCodeTest, NegativeHResultMatchesItsBitPattern)
 {

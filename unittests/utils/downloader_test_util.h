@@ -5,13 +5,13 @@
 #ifndef UNITTESTS_UTILS_DOWNLOADER_TEST_UTIL_H
 #define UNITTESTS_UTILS_DOWNLOADER_TEST_UTIL_H
 
-#include <gtest/gtest.h>
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <gtest/gtest.h>
 #include <limits>
 #include <map>
 #include <memory>
@@ -79,8 +79,8 @@ inline bool SendAll(SocketHandle socket, std::string_view data)
         const char *const chunk = data.data() + offset;
         const size_t size = data.size() - offset;
 #if defined(_WIN32)
-        const int sent = ::send(socket, chunk,
-            static_cast<int>(std::min(size, static_cast<size_t>(std::numeric_limits<int>::max()))), 0);
+        const int sent = ::send(
+            socket, chunk, static_cast<int>(std::min(size, static_cast<size_t>(std::numeric_limits<int>::max()))), 0);
 #elif defined(__linux__)
         // MSG_NOSIGNAL prevents SIGPIPE when the client has already gone away.
         const ssize_t sent = ::send(socket, chunk, size, MSG_NOSIGNAL);
@@ -100,8 +100,8 @@ inline void SetReceiveTimeout(SocketHandle socket) noexcept
 {
 #if defined(_WIN32)
     const DWORD timeoutMs = static_cast<DWORD>(receiveTimeoutSeconds) * 1000U;
-    static_cast<void>(::setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO,
-        reinterpret_cast<const char *>(&timeoutMs), sizeof(timeoutMs)));
+    static_cast<void>(
+        ::setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char *>(&timeoutMs), sizeof(timeoutMs)));
 #else
     timeval timeout{};
     timeout.tv_sec = receiveTimeoutSeconds;
@@ -133,7 +133,11 @@ class HttpTestServer
     HttpTestServer()
     {
         OpenListeningSocket();
-        m_thread = std::thread([this] { Run(); });
+        m_thread = std::thread(
+            [this]
+            {
+                Run();
+            });
     }
 
     ~HttpTestServer()
@@ -156,7 +160,8 @@ class HttpTestServer
 
     // Registers the raw response for a request target (path and optional query). A request for an
     // unregistered target receives "404 Not Found". `delay` is applied before the response is sent.
-    void AddRoute(std::string target, std::string rawResponse, std::chrono::milliseconds delay = std::chrono::milliseconds{0})
+    void AddRoute(std::string target, std::string rawResponse,
+                  std::chrono::milliseconds delay = std::chrono::milliseconds{0})
     {
         const std::scoped_lock guard(m_mutex);
         m_routes[std::move(target)] = Route{std::move(rawResponse), delay};
@@ -291,8 +296,8 @@ class HttpTestServer
         if (targetStart != std::string::npos)
         {
             const size_t targetEnd = requestLine.find(' ', targetStart + 1);
-            target = requestLine.substr(targetStart + 1,
-                targetEnd == std::string::npos ? std::string::npos : targetEnd - targetStart - 1);
+            target = requestLine.substr(targetStart + 1, targetEnd == std::string::npos ? std::string::npos
+                                                                                        : targetEnd - targetStart - 1);
         }
 
         std::string response = MakeResponse("404 Not Found", "not found");
@@ -356,4 +361,3 @@ class DownloaderTest : public ::testing::Test
 } // namespace downloader_test
 
 #endif // UNITTESTS_UTILS_DOWNLOADER_TEST_UTIL_H
-

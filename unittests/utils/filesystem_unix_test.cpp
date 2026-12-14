@@ -5,20 +5,20 @@
 // POSIX implementation of utils/filesystem_unix.cpp is used on macOS and Linux.
 #if defined(__APPLE__) || defined(__linux__)
 
-#include "utils/filesystem.h"
 #include "filesystem_test_util.h"
-#include <gtest/gtest.h>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <unistd.h>
+#include "utils/filesystem.h"
 #include <array>
 #include <cerrno>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <gtest/gtest.h>
 #include <string>
+#include <sys/types.h>
+#include <sys/wait.h>
 #include <system_error>
+#include <unistd.h>
 
 namespace
 {
@@ -106,7 +106,9 @@ void RunInChild(Func func, std::string &result)
 class WorkDirGuard
 {
   public:
-    WorkDirGuard() : saved_(fs::current_path())
+
+    WorkDirGuard()
+        : saved_(fs::current_path())
     {
     }
 
@@ -122,6 +124,7 @@ class WorkDirGuard
     WorkDirGuard &operator=(WorkDirGuard &&) = delete;
 
   private:
+
     fs::path saved_;
 };
 
@@ -173,7 +176,6 @@ TEST(FileSystemUnixTest, BackslashIsNotPathSeparatorForBasenameAndFullPath)
     EXPECT_FALSE(IsFullPath("dir\\file.dll"));
     EXPECT_TRUE(IsFullPath("dir/file.dll"));
 }
-
 
 // GetTempDir() returns the TMPDIR environment variable as is. When TMPDIR is not set, it falls back to P_tmpdir.
 // An empty TMPDIR is treated as unset, otherwise temporary files would be created in the working directory.
@@ -296,4 +298,3 @@ TEST(FileSystemUnixTest, SetWorkDirFailsForPathThatCannotBeEntered)
 } // unnamed namespace
 
 #endif // defined(__APPLE__) || defined(__linux__)
-

@@ -2,9 +2,9 @@
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
-#include <json/json.hpp>
-#include <gtest/gtest.h>
 #include <cstdint>
+#include <gtest/gtest.h>
+#include <json/json.hpp>
 #include <limits>
 #include <string>
 #include <vector>

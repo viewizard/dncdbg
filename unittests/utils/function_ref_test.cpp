@@ -115,10 +115,15 @@ TEST(FunctionRefTypeTraitsTest, NotConstructibleFromIncompatibleCallables)
     // A pointer to a function object is not a callable: only function pointers are accepted.
     EXPECT_FALSE((std::is_constructible_v<FunctionRef<int(int)>, const ConstFunctor *>));
     // Return type that cannot be converted to the signature return type.
-    auto stringLambda = [](int) { return std::string("x"); };
+    auto stringLambda = [](int)
+    {
+        return std::string("x");
+    };
     EXPECT_FALSE((std::is_constructible_v<FunctionRef<int(int)>, decltype(stringLambda) &>));
     // Callables with a void result cannot provide a non-void return value.
-    auto voidLambda = [](int) {};
+    auto voidLambda = [](int)
+    {
+    };
     EXPECT_FALSE((std::is_constructible_v<FunctionRef<int(int)>, decltype(voidLambda) &>));
     // A callable with a non-const operator() is not accepted, because FunctionRef invokes it as const.
     EXPECT_FALSE((std::is_constructible_v<FunctionRef<int(int)>, MutableFunctor &>));
@@ -127,7 +132,8 @@ TEST(FunctionRefTypeTraitsTest, NotConstructibleFromIncompatibleCallables)
 TEST(FunctionRefTest, InvokesLambdaWithCapturedState)
 {
     int counter = 0;
-    auto add = [&counter](int step) {
+    auto add = [&counter](int step)
+    {
         counter += step;
         return counter;
     };
@@ -202,7 +208,13 @@ TEST(FunctionRefTest, FunctionIsPassedWhereFunctionRefIsExpected)
 
 TEST(FunctionRefTest, LambdaTemporaryIsValidForFullExpression)
 {
-    EXPECT_EQ(ApplyToValue([](int value) { return value + 100; }, 1), 101);
+    EXPECT_EQ(ApplyToValue(
+                  [](int value)
+                  {
+                      return value + 100;
+                  },
+                  1),
+              101);
 }
 
 TEST(FunctionRefTest, ReferenceParameterModifiesCallerObjectByFunction)
@@ -217,7 +229,10 @@ TEST(FunctionRefTest, ReferenceParameterModifiesCallerObjectByFunction)
 TEST(FunctionRefTest, ReferenceParameterModifiesCallerObjectByLambda)
 {
     int value = 3;
-    auto doubler = [](int &target) { target *= 2; };
+    auto doubler = [](int &target)
+    {
+        target *= 2;
+    };
     FunctionRef<void(int &)> ref = doubler;
 
     ref(value);
@@ -228,7 +243,10 @@ TEST(FunctionRefTest, ReturnedReferenceRefersToOriginalObject)
 {
     int target = 5;
     int dummy = 0;
-    auto pick = [&target](int &) -> int & { return target; };
+    auto pick = [&target](int &) -> int &
+    {
+        return target;
+    };
     FunctionRef<int &(int &)> ref = pick;
 
     int &result = ref(dummy);
@@ -240,7 +258,10 @@ TEST(FunctionRefTest, ReturnedReferenceRefersToOriginalObject)
 TEST(FunctionRefTest, ValueArgumentIsCopiedFromCaller)
 {
     std::string seen;
-    auto store = [&seen](std::string text) { seen = std::move(text); };
+    auto store = [&seen](std::string text)
+    {
+        seen = std::move(text);
+    };
     FunctionRef<void(std::string)> ref = store;
 
     std::string original = "abc";
@@ -253,7 +274,10 @@ TEST(FunctionRefTest, ValueArgumentIsCopiedFromCaller)
 TEST(FunctionRefTest, ConstReferenceArgumentIsPassedThrough)
 {
     std::string seen;
-    auto store = [&seen](const std::string &text) { seen = text; };
+    auto store = [&seen](const std::string &text)
+    {
+        seen = text;
+    };
     FunctionRef<void(const std::string &)> ref = store;
 
     ref(std::string("const-ref"));
@@ -262,7 +286,10 @@ TEST(FunctionRefTest, ConstReferenceArgumentIsPassedThrough)
 
 TEST(FunctionRefTest, RvalueReferenceParameterReceivesForwardedValue)
 {
-    auto takeRvalue = [](int &&value) { return value + 1; };
+    auto takeRvalue = [](int &&value)
+    {
+        return value + 1;
+    };
     FunctionRef<int(int)> ref = takeRvalue;
 
     EXPECT_EQ(ref(41), 42);
@@ -271,7 +298,10 @@ TEST(FunctionRefTest, RvalueReferenceParameterReceivesForwardedValue)
 TEST(FunctionRefTest, MoveOnlyArgumentIsForwarded)
 {
     std::unique_ptr<int> stored;
-    auto take = [&stored](std::unique_ptr<int> value) { stored = std::move(value); };
+    auto take = [&stored](std::unique_ptr<int> value)
+    {
+        stored = std::move(value);
+    };
     FunctionRef<void(std::unique_ptr<int>)> ref = take;
 
     ref(std::make_unique<int>(42));
@@ -282,7 +312,10 @@ TEST(FunctionRefTest, MoveOnlyArgumentIsForwarded)
 
 TEST(FunctionRefTest, MoveOnlyReturnValueIsPropagated)
 {
-    auto make = [](int value) { return std::make_unique<int>(value); };
+    auto make = [](int value)
+    {
+        return std::make_unique<int>(value);
+    };
     FunctionRef<std::unique_ptr<int>(int)> ref = make;
 
     std::unique_ptr<int> result = ref(7);
@@ -292,14 +325,20 @@ TEST(FunctionRefTest, MoveOnlyReturnValueIsPropagated)
 
 TEST(FunctionRefTest, ArgumentIsConvertedToSignatureParameterType)
 {
-    FunctionRef<int(long)> ref = [](int value) { return value + 1; };
+    FunctionRef<int(long)> ref = [](int value)
+    {
+        return value + 1;
+    };
 
     EXPECT_EQ(ref(41L), 42);
 }
 
 TEST(FunctionRefTest, ReturnValueIsConvertedToSignatureReturnType)
 {
-    FunctionRef<long(int)> ref = [](int value) { return value; };
+    FunctionRef<long(int)> ref = [](int value)
+    {
+        return value;
+    };
 
     static_assert(std::is_same_v<decltype(ref(0)), long>);
     EXPECT_EQ(ref(9), 9L);
@@ -308,7 +347,10 @@ TEST(FunctionRefTest, ReturnValueIsConvertedToSignatureReturnType)
 TEST(FunctionRefTest, ZeroArgumentSignature)
 {
     int calls = 0;
-    auto next = [&calls] { return ++calls; };
+    auto next = [&calls]
+    {
+        return ++calls;
+    };
     FunctionRef<int()> ref = next;
 
     EXPECT_EQ(ref(), 1);
@@ -318,7 +360,10 @@ TEST(FunctionRefTest, ZeroArgumentSignature)
 
 TEST(FunctionRefTest, ManyArgumentsAreForwardedInOrder)
 {
-    auto weighted = [](int a, int b, int c, int d) { return a * 1000 + b * 100 + c * 10 + d; };
+    auto weighted = [](int a, int b, int c, int d)
+    {
+        return a * 1000 + b * 100 + c * 10 + d;
+    };
     FunctionRef<int(int, int, int, int)> ref = weighted;
 
     EXPECT_EQ(ref(1, 2, 3, 4), 1234);
@@ -326,7 +371,10 @@ TEST(FunctionRefTest, ManyArgumentsAreForwardedInOrder)
 
 TEST(FunctionRefTest, ExceptionsPropagateToCaller)
 {
-    auto thrower = []() { throw std::runtime_error("boom"); };
+    auto thrower = []()
+    {
+        throw std::runtime_error("boom");
+    };
     FunctionRef<void()> ref = thrower;
 
     EXPECT_THROW(ref(), std::runtime_error);
@@ -335,7 +383,8 @@ TEST(FunctionRefTest, ExceptionsPropagateToCaller)
 TEST(FunctionRefTest, VoidSignatureAcceptsCallableWithNonVoidResult)
 {
     int calls = 0;
-    auto returnsInt = [&calls] {
+    auto returnsInt = [&calls]
+    {
         ++calls;
         return 5;
     };
@@ -348,7 +397,8 @@ TEST(FunctionRefTest, VoidSignatureAcceptsCallableWithNonVoidResult)
 TEST(FunctionRefTest, VoidSignatureWrapsNonVoidFunctionRef)
 {
     int calls = 0;
-    auto returnsInt = [&calls] {
+    auto returnsInt = [&calls]
+    {
         ++calls;
         return 5;
     };
@@ -372,7 +422,10 @@ TEST(FunctionRefTest, VoidSignatureWithValueResultDiscardsIt)
 TEST(FunctionRefTest, CopyRefersToSameCallable)
 {
     int state = 0;
-    auto increment = [&state] { return ++state; };
+    auto increment = [&state]
+    {
+        return ++state;
+    };
     FunctionRef<int()> first = increment;
     FunctionRef<int()> second = first;
 
@@ -432,7 +485,10 @@ TEST(FunctionRefTest, FunctionPointerOfCompatibleSignatureIsAccepted)
 
 TEST(FunctionRefTest, FunctionPointerWithDifferentReturnTypeIsAccepted)
 {
-    long (*const function)(int) = [](int value) -> long { return value * 3L; };
+    long (*const function)(int) = [](int value) -> long
+    {
+        return value * 3L;
+    };
     FunctionRef<long(int)> ref(function);
 
     EXPECT_EQ(ref(4), 12L);

@@ -6,10 +6,10 @@
 #define UNITTESTS_UTILS_MEMORYBUFFER_TEST_UTIL_H
 
 #include "utils/memorybuffer.h"
-#include <gtest/gtest.h>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <gtest/gtest.h>
 #include <random>
 #include <string>
 #include <string_view>

@@ -2,11 +2,11 @@
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
-#include <miniz/miniz.h>
-#include <gtest/gtest.h>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <gtest/gtest.h>
+#include <miniz/miniz.h>
 #include <string>
 #include <vector>
 
@@ -45,7 +45,8 @@ std::vector<unsigned char> StoredBlock(const std::string &data, bool final)
 }
 
 // zlib-wrapped version of a raw deflate stream: 2-byte header + data + big-endian Adler-32.
-std::vector<unsigned char> ZlibWrap(const std::vector<unsigned char> &raw, const std::string &plain, unsigned char h0, unsigned char h1)
+std::vector<unsigned char> ZlibWrap(const std::vector<unsigned char> &raw, const std::string &plain, unsigned char h0,
+                                    unsigned char h1)
 {
     const uint32_t adler = static_cast<uint32_t>(mz_adler32(MZ_ADLER32_INIT, AsBytes(plain), plain.size()));
 
@@ -136,7 +137,6 @@ TEST(MinizTest, Adler32KnownValues)
     EXPECT_EQ(mz_adler32(MZ_ADLER32_INIT, AsBytes(abc), abc.size()), static_cast<mz_ulong>(0x024D0127u));
 }
 
-
 TEST(MinizTest, UncompressZlibStream)
 {
     std::vector<unsigned char> out(64, 0);
@@ -168,7 +168,8 @@ TEST(MinizTest, UncompressDetectsAdler32Mismatch)
     std::vector<unsigned char> out(64, 0);
     mz_ulong out_len = static_cast<mz_ulong>(out.size());
 
-    EXPECT_EQ(mz_uncompress(out.data(), &out_len, corrupted.data(), static_cast<mz_ulong>(corrupted.size())), MZ_DATA_ERROR);
+    EXPECT_EQ(mz_uncompress(out.data(), &out_len, corrupted.data(), static_cast<mz_ulong>(corrupted.size())),
+              MZ_DATA_ERROR);
 }
 
 TEST(MinizTest, UncompressTruncatedInputReportsDataError)
@@ -231,7 +232,8 @@ TEST(MinizTest, InflateByteByByteWithNoFlush)
 TEST(MinizTest, TinflDecompressToHeapZlibStream)
 {
     size_t out_len = 0;
-    void *heap = tinfl_decompress_mem_to_heap(kZlibHello.data(), kZlibHello.size(), &out_len, TINFL_FLAG_PARSE_ZLIB_HEADER);
+    void *heap =
+        tinfl_decompress_mem_to_heap(kZlibHello.data(), kZlibHello.size(), &out_len, TINFL_FLAG_PARSE_ZLIB_HEADER);
     ASSERT_NE(heap, nullptr);
 
     EXPECT_EQ(AsString(static_cast<const unsigned char *>(heap), out_len), kHello);

@@ -7,14 +7,14 @@
 // same way for the cases below. OS-specific behavior is tested in downloader_win32_test.cpp,
 // downloader_macos_test.cpp and downloader_linux_test.cpp.
 
-#include "utils/downloader.h"
 #include "config/config.h"
 #include "downloader_test_util.h"
-#include <gtest/gtest.h>
+#include "utils/downloader.h"
 #include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <gtest/gtest.h>
 #include <string>
 #include <thread>
 #include <utility>
@@ -84,22 +84,17 @@ TEST_P(DownloaderRejectedUrlTest, UrlIsRejectedWithoutRequest)
 }
 
 INSTANTIATE_TEST_SUITE_P(NonHttpOrMalformed, DownloaderRejectedUrlTest,
-    ::testing::Values(
-        // Schemes other than http and https.
-        std::string("ftp://127.0.0.1/file.cs"),
-        std::string("file:///etc/hosts"),
-        std::string("mailto:user@example.com"),
-        // No scheme.
-        std::string("example.com/path"),
-        std::string("//127.0.0.1/path"),
-        std::string("127.0.0.1:8080"),
-        // Scheme without a host.
-        std::string("http://"),
-        std::string("https://"),
-        std::string("HTTP://"),
-        std::string("http:///path"),
-        std::string("https://?query"),
-        std::string("http://#fragment")));
+                         ::testing::Values(
+                             // Schemes other than http and https.
+                             std::string("ftp://127.0.0.1/file.cs"), std::string("file:///etc/hosts"),
+                             std::string("mailto:user@example.com"),
+                             // No scheme.
+                             std::string("example.com/path"), std::string("//127.0.0.1/path"),
+                             std::string("127.0.0.1:8080"),
+                             // Scheme without a host.
+                             std::string("http://"), std::string("https://"), std::string("HTTP://"),
+                             std::string("http:///path"), std::string("https://?query"),
+                             std::string("http://#fragment")));
 
 TEST_F(DownloaderTest, UrlWithInvalidUtf8IsRejected)
 {
@@ -160,9 +155,8 @@ TEST_F(DownloaderTest, NoContentIsSuccess)
 
 TEST_F(DownloaderTest, ChunkedTransferEncodingIsDecoded)
 {
-    server->AddRoute("/chunked",
-        "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
-        "5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n");
+    server->AddRoute("/chunked", "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+                                 "5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n");
 
     std::string output;
     ASSERT_TRUE(dncdbg::DownloadSource(server->Url("/chunked"), output)) << output;
@@ -203,14 +197,10 @@ TEST_P(DownloaderStatusCodeTest, ErrorStatusFailsWithStatusCode)
 }
 
 INSTANTIATE_TEST_SUITE_P(ErrorStatus, DownloaderStatusCodeTest,
-    ::testing::Values(
-        std::string("300 Multiple Choices"),
-        std::string("400 Bad Request"),
-        std::string("401 Unauthorized"),
-        std::string("403 Forbidden"),
-        std::string("404 Not Found"),
-        std::string("500 Internal Server Error"),
-        std::string("503 Service Unavailable")));
+                         ::testing::Values(std::string("300 Multiple Choices"), std::string("400 Bad Request"),
+                                           std::string("401 Unauthorized"), std::string("403 Forbidden"),
+                                           std::string("404 Not Found"), std::string("500 Internal Server Error"),
+                                           std::string("503 Service Unavailable")));
 
 TEST_F(DownloaderTest, RedirectIsFollowed)
 {
@@ -323,18 +313,19 @@ TEST_F(DownloaderTest, ConcurrentDownloadsReturnTheirOwnBodies)
     std::vector<std::thread> workers;
     for (int i = 0; i < threads; ++i)
     {
-        workers.emplace_back([this, i, &bodies, &failures]
-        {
-            const std::string url = server->Url("/thread" + std::to_string(i));
-            for (int j = 0; j < requestsPerThread; ++j)
+        workers.emplace_back(
+            [this, i, &bodies, &failures]
             {
-                std::string output;
-                if (!dncdbg::DownloadSource(url, output) || output != bodies[static_cast<size_t>(i)])
+                const std::string url = server->Url("/thread" + std::to_string(i));
+                for (int j = 0; j < requestsPerThread; ++j)
                 {
-                    ++failures;
+                    std::string output;
+                    if (!dncdbg::DownloadSource(url, output) || output != bodies[static_cast<size_t>(i)])
+                    {
+                        ++failures;
+                    }
                 }
-            }
-        });
+            });
     }
     for (std::thread &worker : workers)
     {

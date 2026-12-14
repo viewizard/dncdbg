@@ -6,9 +6,9 @@
 // OS-specific code, so this file is built and run on every platform (Windows, macOS, Linux).
 
 #include "utils/int_to_string.h"
-#include <gtest/gtest.h>
 #include <cstddef>
 #include <cstdint>
+#include <gtest/gtest.h>
 #include <limits>
 #include <string>
 #include <type_traits>
@@ -40,16 +40,8 @@ class IntegerToStringTypedTest : public ::testing::Test
 {
 };
 
-using IntegerTypes = ::testing::Types<signed char,
-                                      short,
-                                      int,
-                                      long,
-                                      long long,
-                                      unsigned char,
-                                      unsigned short,
-                                      unsigned int,
-                                      unsigned long,
-                                      unsigned long long>;
+using IntegerTypes = ::testing::Types<signed char, short, int, long, long long, unsigned char, unsigned short,
+                                      unsigned int, unsigned long, unsigned long long>;
 TYPED_TEST_SUITE(IntegerToStringTypedTest, IntegerTypes);
 
 TYPED_TEST(IntegerToStringTypedTest, ZeroIsZero)

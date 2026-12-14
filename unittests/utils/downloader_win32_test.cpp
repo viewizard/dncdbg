@@ -6,8 +6,8 @@
 // behavior that only the Windows implementation has. Shared behavior is in downloader_test.cpp.
 #ifdef _WIN32
 
-#include "utils/downloader.h"
 #include "downloader_test_util.h"
+#include "utils/downloader.h"
 #include <gtest/gtest.h>
 #include <string>
 
@@ -44,8 +44,8 @@ TEST_F(DownloaderTest, ConnectionFailureIsReportedByWinHttp)
     std::string output;
     EXPECT_FALSE(dncdbg::DownloadSource("http://127.0.0.1:1/file.cs", output));
     const bool reportedByWinHttp = output.rfind("WinHttpConnect failed", 0) == 0 ||
-        output.rfind("WinHttpSendRequest failed", 0) == 0 ||
-        output.rfind("WinHttpReceiveResponse failed", 0) == 0;
+                                   output.rfind("WinHttpSendRequest failed", 0) == 0 ||
+                                   output.rfind("WinHttpReceiveResponse failed", 0) == 0;
     EXPECT_TRUE(reportedByWinHttp) << output;
 }
 

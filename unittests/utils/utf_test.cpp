@@ -3,9 +3,9 @@
 // See the LICENSE file in the project root for more information.
 
 #include "utils/utf.h"
-#include <gtest/gtest.h>
 #include <cstddef>
 #include <cstdint>
+#include <gtest/gtest.h>
 #include <iterator>
 #include <string>
 #include <string_view>
@@ -218,8 +218,7 @@ TEST(ToUtf16Test, MixedScriptsAreConverted)
     EXPECT_EQ(dncdbg::ToUtf16("привет"), W("привет"));
     EXPECT_EQ(dncdbg::ToUtf16("αβγ"), W("αβγ"));
     EXPECT_EQ(dncdbg::ToUtf16("日本語"), W("日本語"));
-    EXPECT_EQ(dncdbg::ToUtf16("a\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80"),
-              ToWSTRING(u"a\u00E9\u20AC\xD83D\xDE00"));
+    EXPECT_EQ(dncdbg::ToUtf16("a\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80"), ToWSTRING(u"a\u00E9\u20AC\xD83D\xDE00"));
 }
 
 TEST(ToUtf16Test, EmbeddedNullIsPreserved)
@@ -305,7 +304,8 @@ TEST(UtfRoundTripTest, LargeCyrillicInputIsConverted)
 TEST(UtfRoundTripTest, ConcurrentConversionsAreThreadSafe)
 {
     // Each thread has its own conversion descriptor, so the threads must not interfere.
-    // The constants are static constexpr, so the lambda below does not capture them (MSVC C3493, Clang -Wunused-lambda-capture).
+    // The constants are static constexpr, so the lambda below does not capture them (MSVC C3493, Clang
+    // -Wunused-lambda-capture).
     static constexpr size_t countThreads = 8;
     static constexpr size_t iterations = 200;
 
@@ -315,16 +315,18 @@ TEST(UtfRoundTripTest, ConcurrentConversionsAreThreadSafe)
 
     for (size_t t = 0; t < countThreads; ++t)
     {
-        threads.emplace_back([t, &results]() {
-            bool ok = true;
-            for (size_t i = 0; i < iterations && ok; ++i)
+        threads.emplace_back(
+            [t, &results]()
             {
-                const Sample sample = BuildMixedSample(t + 1);
-                const WSTRING utf16 = ToWSTRING(sample.utf16);
-                ok = dncdbg::ToUtf16(sample.utf8) == utf16 && dncdbg::ToUtf8(utf16.c_str()) == sample.utf8;
-            }
-            results[t] = ok ? 1 : 0;
-        });
+                bool ok = true;
+                for (size_t i = 0; i < iterations && ok; ++i)
+                {
+                    const Sample sample = BuildMixedSample(t + 1);
+                    const WSTRING utf16 = ToWSTRING(sample.utf16);
+                    ok = dncdbg::ToUtf16(sample.utf8) == utf16 && dncdbg::ToUtf8(utf16.c_str()) == sample.utf8;
+                }
+                results[t] = ok ? 1 : 0;
+            });
     }
 
     for (std::thread &thread : threads)
@@ -349,15 +351,16 @@ TEST(UtfRoundTripTest, ConcurrentConversionsAreThreadSafe)
 TEST(UtfInvalidInputTest, MalformedUtf8ReturnsEmptyString)
 {
     const std::string_view invalid[] = {
-        "\x80",             // lone continuation byte
-        "\xFF",             // byte that never appears in UTF-8
-        "\xC0\x80",         // overlong encoding of U+0000
-        "\xE0\x80\x80",     // overlong encoding of U+0000 (3 bytes)
-        "\xED\xA0\x80",     // encoded surrogate U+D800
+        "\x80",                 // lone continuation byte
+        "\xFF",                 // byte that never appears in UTF-8
+        "\xC0\x80",             // overlong encoding of U+0000
+        "\xE0\x80\x80",         // overlong encoding of U+0000 (3 bytes)
+        "\xED\xA0\x80",         // encoded surrogate U+D800
         "\xF8\x80\x80\x80\x80", // 5-byte sequence, not valid in UTF-8
-        "\xE2\x82",         // truncated 3-byte sequence
-        "\xF0\x9F\x98",     // truncated 4-byte sequence
-        "abc\xFF" "def",    // invalid byte in the middle of valid ASCII
+        "\xE2\x82",             // truncated 3-byte sequence
+        "\xF0\x9F\x98",         // truncated 4-byte sequence
+        "abc\xFF"
+        "def", // invalid byte in the middle of valid ASCII
     };
 
     for (size_t i = 0; i < std::size(invalid); ++i)
@@ -369,9 +372,10 @@ TEST(UtfInvalidInputTest, MalformedUtf8ReturnsEmptyString)
 TEST(UtfInvalidInputTest, UnpairedSurrogatesReturnEmptyString)
 {
     const WSTRING invalid[] = {
-        ToWSTRING(u"\xD83D"),       // high surrogate at the end
-        ToWSTRING(u"\xDE00"),       // low surrogate without a high surrogate
-        ToWSTRING(u"a\xD83D" u"b"), // high surrogate followed by a non-surrogate
+        ToWSTRING(u"\xD83D"), // high surrogate at the end
+        ToWSTRING(u"\xDE00"), // low surrogate without a high surrogate
+        ToWSTRING(u"a\xD83D"
+                  u"b"),            // high surrogate followed by a non-surrogate
         ToWSTRING(u"\xDE00\xD83D"), // reversed pair
         ToWSTRING(u"\xD800\xD800"), // two high surrogates
     };

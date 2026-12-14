@@ -6,11 +6,11 @@
 #define UNITTESTS_UTILS_LOGGER_TEST_UTIL_H
 
 #include "utils/logger.h"
-#include <gtest/gtest.h>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <gtest/gtest.h>
 #include <initializer_list>
 #include <optional>
 #include <random>
@@ -45,7 +45,8 @@ struct LogRecord
 // Milliseconds always have three digits; process and thread identifiers have at least four digits.
 inline const std::regex &LogLinePattern()
 {
-    static const std::regex pattern(R"RE(^(\d+)\.(\d{3}) ([DIWE])\(P(\d{4,}), T(\d{4,})\): ([^:]+):(\d+) (.+?)\(\) > (.*)$)RE");
+    static const std::regex pattern(
+        R"RE(^(\d+)\.(\d{3}) ([DIWE])\(P(\d{4,}), T(\d{4,})\): ([^:]+):(\d+) (.+?)\(\) > (.*)$)RE");
     return pattern;
 }
 
@@ -128,13 +129,15 @@ inline void ExpectTimestampBetween(std::uint64_t timestampMs, std::uint64_t befo
     const std::uint64_t start = beforeMs % timestampPeriodMs;
     const std::uint64_t windowLength = (afterMs + timestampPeriodMs - start) % timestampPeriodMs;
     const std::uint64_t offset = (timestampMs + timestampPeriodMs - start) % timestampPeriodMs;
-    EXPECT_LE(offset, windowLength) << "timestamp " << timestampMs << " ms is not between " << beforeMs << " ms and " << afterMs << " ms";
+    EXPECT_LE(offset, windowLength) << "timestamp " << timestampMs << " ms is not between " << beforeMs << " ms and "
+                                    << afterMs << " ms";
 }
 
 // Checks which levels are enabled when the minimal level is `minimal`. A log stream must be open.
 inline void ExpectMinimumLevel(dncdbg::LogLevel minimal)
 {
-    for (const auto level : {dncdbg::LogLevel::DBG, dncdbg::LogLevel::INF, dncdbg::LogLevel::WRN, dncdbg::LogLevel::ERR})
+    for (const auto level :
+         {dncdbg::LogLevel::DBG, dncdbg::LogLevel::INF, dncdbg::LogLevel::WRN, dncdbg::LogLevel::ERR})
     {
         EXPECT_EQ(dncdbg::Logger::IsEnabled(level), level >= minimal)
             << "minimal level " << static_cast<int>(minimal) << ", checked level " << static_cast<int>(level);

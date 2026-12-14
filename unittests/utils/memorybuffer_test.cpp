@@ -5,11 +5,11 @@
 // Behavior of MemoryBuffer that must be the same on every platform. The implementation
 // details of each platform are covered in memorybuffer_unix_test.cpp and memorybuffer_win32_test.cpp.
 
-#include "utils/memorybuffer.h"
 #include "memorybuffer_test_util.h"
-#include <gtest/gtest.h>
+#include "utils/memorybuffer.h"
 #include <cstddef>
 #include <filesystem>
+#include <gtest/gtest.h>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -31,6 +31,7 @@ constexpr int byteValueCount = 256;
 class MemoryBufferTest : public ::testing::Test
 {
   protected:
+
     void SetUp() override
     {
         m_dir = util::CreateTestDirectory();
@@ -47,6 +48,7 @@ class MemoryBufferTest : public ::testing::Test
     }
 
   private:
+
     fs::path m_dir;
 };
 
@@ -335,7 +337,7 @@ TEST_F(MemoryBufferTest, MovedFromBufferCanBeOpenedAgain)
 
     // The moved-from object is reused, which is allowed after Open(). The reuse is the contract under test.
     ASSERT_TRUE(source.Open(secondPath.u8string())); // NOLINT(clang-analyzer-cplusplus.Move)
-    util::ExpectBufferContent(source, content);     // NOLINT(clang-analyzer-cplusplus.Move)
+    util::ExpectBufferContent(source, content);      // NOLINT(clang-analyzer-cplusplus.Move)
 }
 
 TEST_F(MemoryBufferTest, MovedToBufferCanBeFlushed)

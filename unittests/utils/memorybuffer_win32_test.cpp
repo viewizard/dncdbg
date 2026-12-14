@@ -5,18 +5,18 @@
 // Windows implementation of MemoryBuffer (utils/memorybuffer_win32.cpp).
 #ifdef _WIN32
 
-#include "utils/memorybuffer.h"
 #include "memorybuffer_test_util.h"
-#include <gtest/gtest.h>
-#include <windows.h>
-#include <winioctl.h>
+#include "utils/memorybuffer.h"
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <gtest/gtest.h>
 #include <limits>
 #include <string>
 #include <system_error>
+#include <windows.h>
+#include <winioctl.h>
 
 namespace
 {
@@ -153,9 +153,9 @@ TEST_F(MemoryBufferWin32Test, OpenSucceedsWhileFileIsOpenedByAnotherReader)
     const fs::path filePath = util::WriteTestFile(TestDir() / "shared.bin", content);
 
     // The buffer is opened with FILE_SHARE_READ, so another reader must not prevent mapping.
-    const HANDLE reader = CreateFileW(filePath.c_str(), GENERIC_READ,
-                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                                      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    const HANDLE reader =
+        CreateFileW(filePath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     ASSERT_NE(reader, INVALID_HANDLE_VALUE) << "GetLastError=" << GetLastError();
 
     MemoryBuffer buffer;

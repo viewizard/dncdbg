@@ -5,10 +5,10 @@
 #ifndef UNITTESTS_UTILS_FILESYSTEM_TEST_UTIL_H
 #define UNITTESTS_UTILS_FILESYSTEM_TEST_UTIL_H
 
-#include <gtest/gtest.h>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <gtest/gtest.h>
 #include <random>
 #include <string>
 #include <system_error>

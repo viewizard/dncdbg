@@ -5,18 +5,18 @@
 // POSIX implementation of utils/dynlibs_unix.cpp is used on macOS and Linux.
 #if defined(__APPLE__) || defined(__linux__)
 
-#include "utils/dynlibs.h"
 #include "filesystem_test_util.h"
-#include <gtest/gtest.h>
-#include <fcntl.h>
-#include <sys/types.h>
-#include <unistd.h>
+#include "utils/dynlibs.h"
 #include <cstdio>
+#include <fcntl.h>
 #include <filesystem>
 #include <fstream>
+#include <gtest/gtest.h>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <sys/types.h>
+#include <unistd.h>
 #include <utility>
 
 namespace
@@ -41,10 +41,12 @@ constexpr const char *systemSymbol = "getpid";
 using GetPidFn = pid_t (*)();
 
 // Redirects the standard error descriptor into a file, so the messages printed by the DL* functions can be checked.
-// Stop() restores the descriptor and returns everything written to it. The destructor restores it if Stop() was not called.
+// Stop() restores the descriptor and returns everything written to it. The destructor restores it if Stop() was not
+// called.
 class StderrCapture
 {
   public:
+
     explicit StderrCapture(fs::path file)
         : m_file(std::move(file))
     {
@@ -103,6 +105,7 @@ class StderrCapture
     }
 
   private:
+
     fs::path m_file;
     int m_savedFd = -1;
 };
@@ -110,6 +113,7 @@ class StderrCapture
 class DynLibsUnixTest : public ::testing::Test
 {
   protected:
+
     void SetUp() override
     {
         m_dir = util::CreateTestDirectory();
@@ -126,6 +130,7 @@ class DynLibsUnixTest : public ::testing::Test
     }
 
   private:
+
     fs::path m_dir;
 };
 
@@ -226,4 +231,3 @@ TEST_F(DynLibsUnixTest, DLSymSuccessAfterFailureDoesNotReportStaleError)
 } // unnamed namespace
 
 #endif // defined(__APPLE__) || defined(__linux__)
-

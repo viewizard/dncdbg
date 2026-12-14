@@ -6,14 +6,14 @@
 #define UNITTESTS_UTILS_IOREDIRECT_TEST_UTIL_H
 
 #include "utils/ioredirect.h"
-#include <gsl/span>
-#include <gtest/gtest.h>
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <gsl/span>
+#include <gtest/gtest.h>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -178,7 +178,11 @@ class OutputRecorder
     bool WaitForSize(StreamType type, size_t size, std::chrono::milliseconds timeout)
     {
         std::unique_lock guard(mutex_);
-        return condition_.wait_for(guard, timeout, [this, type, size] { return Buffer(type).size() >= size; });
+        return condition_.wait_for(guard, timeout,
+                                   [this, type, size]
+                                   {
+                                       return Buffer(type).size() >= size;
+                                   });
     }
 
   private:
@@ -199,7 +203,10 @@ class OutputRecorder
 
 inline dncdbg::IORedirect::OutputCallback RecordOutput(const std::shared_ptr<OutputRecorder> &recorder)
 {
-    return [recorder](StreamType type, gsl::span<char> data) { recorder->Record(type, data); };
+    return [recorder](StreamType type, gsl::span<char> data)
+    {
+        recorder->Record(type, data);
+    };
 }
 
 } // namespace ioredirect_test

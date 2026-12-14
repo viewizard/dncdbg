@@ -6,8 +6,8 @@
 // behavior that only the macOS implementation has. Shared behavior is in downloader_test.cpp.
 #if (defined(__APPLE__) && defined(__MACH__))
 
-#include "utils/downloader.h"
 #include "downloader_test_util.h"
+#include "utils/downloader.h"
 #include <gtest/gtest.h>
 #include <string>
 

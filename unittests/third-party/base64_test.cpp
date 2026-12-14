@@ -3,9 +3,9 @@
 // See the LICENSE file in the project root for more information.
 
 #include <base64/base64.hpp>
-#include <gtest/gtest.h>
 #include <cstdint>
 #include <cstring>
+#include <gtest/gtest.h>
 #include <stdexcept>
 #include <string>
 #include <vector>

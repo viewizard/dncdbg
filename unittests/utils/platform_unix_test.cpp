@@ -6,18 +6,18 @@
 #if defined(__APPLE__) || defined(__linux__)
 
 #include "utils/platform.h"
-#include <gtest/gtest.h>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <unistd.h>
 #include <array>
 #include <cerrno>
 #include <chrono>
 #include <csignal>
 #include <cstdlib>
+#include <gtest/gtest.h>
 #include <signal.h>
 #include <stdexcept>
+#include <sys/types.h>
+#include <sys/wait.h>
 #include <system_error>
+#include <unistd.h>
 
 namespace
 {

@@ -6,8 +6,8 @@
 // so this file is built and run on every platform (Windows, macOS, Linux).
 
 #include "utils/torelease.h"
-#include <gtest/gtest.h>
 #include <cstdint>
+#include <gtest/gtest.h>
 #include <type_traits>
 #include <utility>
 

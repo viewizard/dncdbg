@@ -5,14 +5,14 @@
 // Windows implementation of utils/filesystem_win32.cpp.
 #ifdef _WIN32
 
-#include "utils/filesystem.h"
 #include "filesystem_test_util.h"
-#include <gtest/gtest.h>
-#include <windows.h>
+#include "utils/filesystem.h"
 #include <cstddef>
 #include <filesystem>
+#include <gtest/gtest.h>
 #include <string>
 #include <system_error>
+#include <windows.h>
 
 namespace
 {
