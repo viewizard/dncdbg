@@ -277,8 +277,8 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
                 pSetValueData = &decimalValue;
             }
 
-            IfFailRet(trGenericValue->SetValue(
-                const_cast<void *>(pSetValueData))); // NOLINT(cppcoreguidelines-pro-type-const-cast)
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
+            IfFailRet(trGenericValue->SetValue(const_cast<void *>(pSetValueData)));
             *ppLiteralValue = trValue.Detach();
             break;
         }
@@ -456,8 +456,8 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
             IfFailRet(trEval->CreateValue(elemType, nullptr, &trValue));
             ToRelease<ICorDebugGenericValue> trGenericValue;
             IfFailRet(trValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
-            IfFailRet(trGenericValue->SetValue(
-                const_cast<void *>(pSetValueData))); // NOLINT(cppcoreguidelines-pro-type-const-cast)
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
+            IfFailRet(trGenericValue->SetValue(const_cast<void *>(pSetValueData)));
             *ppLiteralValue = trValue.Detach();
             break;
         }

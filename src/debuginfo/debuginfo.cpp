@@ -15,6 +15,7 @@
 #include "utils/hresult.h"
 #include "utils/utftoupper.h"
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <mutex>
 #include <string_view>
@@ -40,7 +41,7 @@ constexpr uint8_t ignoredSize = 58;
 struct MemoryDosHeader
 {
     uint16_t e_magic;
-    uint8_t ignored[ignoredSize]; // NOLINT(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
+    std::array<uint8_t, ignoredSize> ignored;
     uint32_t e_lfanew;
 };
 
@@ -52,15 +53,15 @@ struct MemoryDataDirectory
 
 struct MemoryRsdsHeader
 {
-    uint32_t signature;     // Magic "RSDS" (0x53445352)
-    uint8_t guid[guidSize]; // The target PDB GUID  // NOLINT(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
-    uint32_t age;           // The target PDB Age (for Portable PDB, it is always 1)
+    uint32_t signature;                 // Magic "RSDS" (0x53445352)
+    std::array<uint8_t, guidSize> guid; // The target PDB GUID
+    uint32_t age;                       // The target PDB Age (for Portable PDB, it is always 1)
     // Followed immediately by a null-terminated UTF-8 string containing the PDB Path
 };
 
 struct MemorySectionHeader
 {
-    char name[sectionNameSize]; // NOLINT(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
+    std::array<char, sectionNameSize> name;
     uint32_t virtual_size;
     uint32_t virtual_address; // RVA of section
     uint32_t size_of_raw_data;
@@ -280,7 +281,7 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
                 continue;
             }
 
-            std::memcpy(pdbId.data(), static_cast<void *>(rsds.guid), guidSize);
+            std::memcpy(pdbId.data(), rsds.guid.data(), guidSize);
             static_assert(sizeof(dir.time_date_stamp) == stampSize);
             std::memcpy(pdbId.data() + guidSize, &dir.time_date_stamp, stampSize);
 

@@ -31,7 +31,8 @@ class FunctionRef<R(Args...)>
                                                       !std::is_function_v<F> &&
                                                       !std::is_pointer_v<F> &&
                                                       std::is_invocable_r_v<R, const F &, Args...>>>
-    FunctionRef(const F &callable) noexcept // NOLINT(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
+    // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
+    FunctionRef(const F &callable) noexcept
         : m_callable(std::addressof(callable)),
           m_invoker(&InvokeObject<F>)
     {
@@ -51,7 +52,8 @@ class FunctionRef<R(Args...)>
                                                        std::is_pointer_v<Fn> &&
                                                        std::is_function_v<std::remove_pointer_t<Fn>> &&
                                                        std::is_invocable_r_v<R, Fn, Args...>>>
-    FunctionRef(Fn function) noexcept // NOLINT(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
+    // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
+    FunctionRef(Fn function) noexcept
         : m_callable(ToDataPointer(function)),
           m_invoker(&InvokeFunction<Fn>)
     {

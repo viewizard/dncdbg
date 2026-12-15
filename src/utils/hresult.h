@@ -17,7 +17,8 @@ namespace dncdbg
 
 // clang-format off
 #ifndef IfFailRet
-#define IfFailRet(EXPR) do { hr = (EXPR); if (FAILED(hr)) { return (hr); } } while (0) // NOLINT(cppcoreguidelines-macro-usage)
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage)
+#define IfFailRet(EXPR) do { hr = (EXPR); if (FAILED(hr)) { return (hr); } } while (0)
 #endif
 // clang-format on
 

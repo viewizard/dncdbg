@@ -11,9 +11,10 @@
 #include <dnmd.h>
 #include <json/json.hpp>
 #include <limits>
+#include <string_view>
+
 #define MINIZ_NO_ARCHIVE_APIS
 #include <miniz/miniz.h>
-#include <string_view>
 
 namespace dncdbg::PDBReader
 {

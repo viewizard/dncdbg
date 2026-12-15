@@ -314,10 +314,10 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
     }
 
     // cppcoreguidelines-pro-type-vararg: fcntl is a POSIX variadic function;
-    // F_SETFL takes an int argument. bugprone-signed-bitwise: the file status
-    // flags are an int bit mask by POSIX API definition.
-    const int nonBlockingFlags = static_cast<int>(
-        static_cast<unsigned int>(flags) | static_cast<unsigned int>(O_NONBLOCK)); // NOLINT(bugprone-signed-bitwise)
+    // F_SETFL takes an int argument. The file status flags are an int bit mask
+    // by POSIX API definition, so the OR is done in unsigned arithmetic.
+    const int nonBlockingFlags =
+        static_cast<int>(static_cast<unsigned int>(flags) | static_cast<unsigned int>(O_NONBLOCK));
     if (::fcntl(fd, F_SETFL, nonBlockingFlags) < 0) // NOLINT(cppcoreguidelines-pro-type-vararg)
     {
         LOGE(log << "DiagnosticIpc: fcntl(O_NONBLOCK) failed, errno=" << errno);

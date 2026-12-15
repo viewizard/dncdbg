@@ -73,8 +73,9 @@ constexpr size_t PathLen(std::string_view path)
 } // namespace dncdbg
 
 // clang-format off
-// Following macros shouldn't be used directly, they are intended for internal use.
-#define LOG_(prio, cbLog) do { if (dncdbg::Logger::IsEnabled(prio)) { dncdbg::Logger::LogPrint(prio, &__FILE__[dncdbg::PathLen(__FILE__)], __LINE__, __func__, [&](std::ostream &log){ cbLog; }); } } while (0) // NOLINT(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-bounds-constant-array-index)
+// The following macros should not be used directly; they are intended for internal use.
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-bounds-constant-array-index)
+#define LOG_(prio, cbLog) do { if (dncdbg::Logger::IsEnabled(prio)) { dncdbg::Logger::LogPrint(prio, &__FILE__[dncdbg::PathLen(__FILE__)], __LINE__, __func__, [&](std::ostream &log){ cbLog; }); } } while (0)
 // clang-format on
 
 #ifdef DEBUG
