@@ -2,8 +2,16 @@ src:*/third-party/*
 src:/opt/homebrew/Cellar/llvm/*
 src:/usr/*
 
-# Unsigned overflow in arithmetic operations is well-defined (wraps)
-# These are intentional for hash combining and shift operations
+# Unsigned integer wrap-around and unsigned left shifts that drop bits are well-defined in C++.
+# The debugger uses them on purpose to implement C# unchecked arithmetic (WrapAdd/WrapSub/WrapMul,
+# LeftShift) and hash combining (HashCombine), so suppress only the two "integer" sanitizer checks
+# in these helpers and keep the remaining UBSan checks (signed overflow, bounds, shift count, etc.) active.
+[unsigned-integer-overflow]
 fun:*HashCombine*
-fun:*LeftShiftExpression*
-fun:*SubtractExpression*
+fun:*WrapAdd*
+fun:*WrapSub*
+fun:*WrapMul*
+
+[unsigned-shift-base]
+fun:*HashCombine*
+fun:*LeftShift*

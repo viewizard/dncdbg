@@ -45,6 +45,7 @@ Upcoming changes compared to the previous version.
 - Changed `WalkStackVars()` to read names with a stack buffer and convert ASCII names in place, removing allocations.
 - Changed `WalkStackVars()` to parse the method signature at most once for unavailable arguments, including after a failed parse, removing repeated parsing and allocations.
 - Changed `WalkStackVars()` to reserve its used-name set and release value enumerators early, reducing allocations and memory.
+- Changed sanitizer builds to abort execution on the first ASan/UBSan error instead of continuing after printing a diagnostic.
 
 #### Fixed
 - Fixed Windows `--server` hang when closing while waiting for client input.
@@ -85,6 +86,8 @@ Upcoming changes compared to the previous version.
 - Fixed `WalkIndexers()` and `WalkMethods()` resolving inherited generic parameters against the derived type's arguments instead of the base type's.
 - Fixed `InitializeStaticFields()` marking a type as initialized when its static constructor lookup fails.
 - Fixed `WalkStackVars()` reusing a possibly neutered frame, dereferencing a null IL frame when the frame query fails, and failing the whole locals list when a display class local's value is unavailable.
+- Fixed combined `-DASAN=1 -DUBSAN=1` builds silently disabling AddressSanitizer and producing a broken `-fsanitize=address;undefined` linker option.
+- Fixed Objective-C++ sources (macOS `.mm` files) not being instrumented by sanitizer builds.
 
 <br>
 <br>

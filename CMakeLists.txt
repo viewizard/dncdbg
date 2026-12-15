@@ -69,13 +69,13 @@ else()
     set(CLR_CMAKE_KEEP_NATIVE_SYMBOLS 1)
 endif()
 
-# AddressSanitizer
+# Sanitizers (can be combined, e.g. -DASAN=1 -DUBSAN=1)
 if(ASAN)
-    set(CLR_CMAKE_ENABLE_SANITIZERS "address")
+    list(APPEND CLR_CMAKE_ENABLE_SANITIZERS "address")
 endif()
 # UBSanitizer
 if(UBSAN)
-    set(CLR_CMAKE_ENABLE_SANITIZERS "undefined")
+    list(APPEND CLR_CMAKE_ENABLE_SANITIZERS "undefined")
 endif()
 
 include(cmake/configurepaths.cmake)
@@ -116,6 +116,13 @@ set(FEATURE_EVENT_TRACE 0)
 #     #endif
 # - correct `third-party/diagnostics/eng/native/configurecompiler.cmake`, disable the UBSanitizer options
 #   in CLR_CMAKE_BUILD_SANITIZERS: vptr, object-size
+# - correct `third-party/diagnostics/eng/native/configurecompiler.cmake`, on APPLE (macOS) apply the
+#   sanitizer compile options to OBJCXX sources (.mm files) in addition to C/CXX
+# - correct `third-party/diagnostics/eng/native/configurecompiler.cmake`, use CLR_LINK_SANITIZERS_OPTIONS
+#   instead of the raw CLR_CMAKE_SANITIZER_RUNTIMES list in the linker option, so combined
+#   sanitizers (e.g. -DASAN=1 -DUBSAN=1) link with "-fsanitize=address,undefined"
+# - correct `third-party/diagnostics/eng/native/configurecompiler.cmake`, add -fno-sanitize-recover=all
+#   to the sanitizer compile options so ASan/UBSan errors abort execution instead of continuing
 # - correct `third-party/diagnostics/src/shared/pal/src/configure.cmake`, add:
 #       else()
 #         # On macOS and other systems, pthreads may be built into the system library
