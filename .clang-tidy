@@ -26,6 +26,6 @@ CheckOptions:
   misc-include-cleaner.MissingIncludes: 'false'
   misc-non-private-member-variables-in-classes.IgnoreClassesWithAllMemberVariablesBeingPublic: 'true'
 WarningsAsErrors: "*"
-HeaderFilterRegex: 'src/'
+HeaderFilterRegex: '(src|unittests)/'
 ExcludeHeaderFilterRegex: 'third-party/'
 ...
