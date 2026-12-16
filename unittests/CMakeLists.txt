@@ -6,6 +6,7 @@
 # they are listed here the same way as in src/CMakeLists.txt.
 set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debuginfo/sourcefilemap.cpp
+    ${PROJECT_SOURCE_DIR}/src/expressionparser/parser.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/diagnostic_client.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/diagnostic_ipc.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/filesystem.cpp
@@ -14,9 +15,12 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/utils/print.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/utf.cpp
     debuginfo/sourcefilemap_test.cpp
+    expressionparser/parser_test.cpp
     third-party/base64_test.cpp
     third-party/json_test.cpp
     third-party/miniz_test.cpp
+    third-party/tree_sitter_c_sharp_test.cpp
+    third-party/tree_sitter_test.cpp
     utils/dbgshim_test.cpp
     utils/diagnostic_client_test.cpp
     utils/diagnostic_ipc_test.cpp
@@ -44,6 +48,7 @@ target_include_directories(dncdbg_unittests PRIVATE
 
 target_link_libraries(dncdbg_unittests PRIVATE
     miniz
+    tree-sitter-csharp
 )
 
 # The dbgshim tests load the real library built by third-party/diagnostics/src/dbgshim. The test executable
