@@ -5,7 +5,6 @@
 #include "expressionparser/parser.h"
 #include <algorithm>
 #include <array>
-#include <cassert>
 #include <cctype>
 #include <exception>
 #include <memory>
@@ -22,6 +21,20 @@ namespace
 
 // Initial capacity of the traversal stack, enough for typical expressions.
 constexpr size_t initialWorkStackCapacity = 32;
+// Tree-sitter field names used to address node children. Grammar fields are preferred over child positions,
+// because comments can appear between any two children.
+constexpr std::string_view leftField = "left";
+constexpr std::string_view rightField = "right";
+constexpr std::string_view operatorField = "operator";
+constexpr std::string_view nameField = "name";
+constexpr std::string_view expressionField = "expression";
+constexpr std::string_view subscriptField = "subscript";
+constexpr std::string_view conditionField = "condition";
+constexpr std::string_view functionField = "function";
+constexpr std::string_view argumentsField = "arguments";
+constexpr std::string_view initializerField = "initializer";
+constexpr std::string_view qualifierField = "qualifier";
+constexpr std::string_view typeField = "type";
 // Maximum number of characters packString() can pack into a key.
 constexpr size_t maxPackedStringLength = 4;
 constexpr uint8_t bitsInByte = 8;
@@ -39,6 +52,82 @@ std::string_view GetNodeText(TSNode node, std::string_view source)
     return source.substr(start, end - start);
 }
 
+// Returns the child stored under a grammar field, or a null node when the field is absent.
+TSNode GetField(TSNode node, std::string_view fieldName)
+{
+    if (ts_node_is_null(node))
+    {
+        return {};
+    }
+
+    return ts_node_child_by_field_name(node, fieldName.data(), static_cast<uint32_t>(fieldName.size()));
+}
+
+// Returns the child at the given position, ignoring comments, or a null node when there is no such child.
+TSNode GetChild(TSNode node, uint32_t index)
+{
+    if (ts_node_is_null(node))
+    {
+        return {};
+    }
+
+    const uint32_t childCount = ts_node_child_count(node);
+    uint32_t position = 0;
+    for (uint32_t i = 0; i < childCount; ++i)
+    {
+        const TSNode child = ts_node_child(node, i);
+        if (ts_node_is_extra(child))
+        {
+            continue;
+        }
+        if (position == index)
+        {
+            return child;
+        }
+        ++position;
+    }
+    return {};
+}
+
+// Returns the last child, ignoring comments, or a null node when there is no such child.
+TSNode GetLastChild(TSNode node)
+{
+    if (ts_node_is_null(node))
+    {
+        return {};
+    }
+
+    for (uint32_t i = ts_node_child_count(node); i > 0; --i)
+    {
+        const TSNode child = ts_node_child(node, i - 1);
+        if (!ts_node_is_extra(child))
+        {
+            return child;
+        }
+    }
+    return {};
+}
+
+// Returns the number of named children, ignoring comments.
+uint32_t CountNamedChildren(TSNode node)
+{
+    if (ts_node_is_null(node))
+    {
+        return 0;
+    }
+
+    const uint32_t childCount = ts_node_named_child_count(node);
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < childCount; ++i)
+    {
+        if (!ts_node_is_extra(ts_node_named_child(node, i)))
+        {
+            ++count;
+        }
+    }
+    return count;
+}
+
 // Packs a 1-4 character string into a uint32_t for use as a lookup key.
 // The first character goes in the lowest byte, and each subsequent character
 // goes in the next higher byte. This guarantees that operators of different
@@ -50,7 +139,6 @@ std::string_view GetNodeText(TSNode node, std::string_view source)
 // matches a valid key and callers can use it as "no match" without any extra check.
 constexpr uint32_t packString(std::string_view str)
 {
-    assert(!str.empty() && str.size() <= maxPackedStringLength && "String must be 1 to 4 characters only");
     if (str.empty() || str.size() > maxPackedStringLength)
     {
         return 0;
@@ -145,6 +233,25 @@ void PushVisit(WorkStack &workStack, TSNode node)
     workStack.push_back(WorkItem{node, 0, SyntaxKind::IdentifierName, WorkType::Visit});
 }
 
+// Pushes a visit for every named child except comments. Children are pushed in reverse order,
+// so the first child is visited first.
+void PushNamedChildrenVisits(WorkStack &workStack, TSNode node)
+{
+    if (ts_node_is_null(node))
+    {
+        return;
+    }
+
+    for (uint32_t i = ts_node_named_child_count(node); i > 0; --i)
+    {
+        const TSNode child = ts_node_named_child(node, i - 1);
+        if (!ts_node_is_extra(child))
+        {
+            PushVisit(workStack, child);
+        }
+    }
+}
+
 void PushEmit(WorkStack &workStack, SyntaxKind kind, uint32_t count = 0)
 {
     workStack.push_back(WorkItem{TSNode{}, count, kind, WorkType::Emit});
@@ -162,7 +269,7 @@ HRESULT StringLiteralHandler(TSNode node, std::string_view source, std::list<Opc
     return S_OK;
 }
 
-// Returns a per-thread tree-sitter parser for the C# grammar. Creating a parser is expensive,
+// Returns a per-thread Tree-sitter parser for the C# grammar. Creating a parser is expensive,
 // so it is created once per thread and reused by every call. Returns nullptr on failure.
 TSParser *GetThreadParser()
 {
@@ -211,18 +318,25 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode node, std::string_view source, std::list<Opcode> & /*program*/, std::string &output,
                        WorkStack &workStack) -> HRESULT
 {
-    const uint32_t childCount = ts_node_child_count(node);
-    if (childCount == 0)
+    const TSNode exprNode = GetLastChild(node); // The value is always the last child
+    if (ts_node_is_null(exprNode))
     {
         output = "Malformed argument expression.";
         return E_INVALIDARG;
     }
-    const TSNode exprNode = ts_node_child(node, childCount - 1); // The core value expression is always last
 
-    // A modifier (ref, out, in) or a name (x:) can only precede the value, so the first child decides.
-    if (childCount > 1)
+    // Anything before the value is either a named argument (x: value) or a modifier (ref, out, in).
+    const TSNode prefixNode = GetChild(node, 0);
+    if (!ts_node_eq(prefixNode, exprNode))
     {
-        const std::string_view modifier = GetNodeText(ts_node_child(node, 0), source);
+        if (!ts_node_is_null(GetField(node, nameField)))
+        {
+            // TODO named argument (x: value)
+            output = "Named argument (x: value) not implemented.";
+            return E_NOTIMPL;
+        }
+
+        const std::string_view modifier = GetNodeText(prefixNode, source);
         if (modifier == "ref" || modifier == "out" || modifier == "in")
         {
             // TODO implement ref/out/in modifiers
@@ -243,7 +357,7 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> & /*program*/,
                        std::string &output, WorkStack & /*workStack*/) -> HRESULT
 {
-    // TODO implement in evaluation/stackmachine: child 0 = left expression, child 2 = type node;
+    // TODO implement in evaluation/stackmachine: left field = left expression, right field = type node;
     //      PushEmit(SyntaxKind::AsExpression), PushVisit(typeNode), PushVisit(exprNode).
     output = "'as' expression not implemented.";
     return E_NOTIMPL;
@@ -268,9 +382,10 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode node, std::string_view source, std::list<Opcode> & /*program*/, std::string &output,
                        WorkStack &workStack) -> HRESULT
 {
-    const TSNode left = ts_node_child(node, 0);                              // Always the first child (index 0)
-    const TSNode right = ts_node_child(node, 2);                             // Always the third child (index 2)
-    const std::string_view op = GetNodeText(ts_node_child(node, 1), source); // The operator token (index 1)
+    // Fields are used instead of child indexes, because comments are extra nodes that can appear between the operands.
+    const TSNode left = GetField(node, leftField);
+    const TSNode right = GetField(node, rightField);
+    const std::string_view op = GetNodeText(GetField(node, operatorField), source);
 
     // The operator is packed into a single uint32_t key, so the lookup is a switch on an
     // integer instead of a table scan. An unknown operator (including an empty or too long
@@ -377,7 +492,7 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> & /*program*/,
                        std::string &output, WorkStack & /*workStack*/) -> HRESULT
 {
-    // TODO implement in evaluation/stackmachine: child 1 = type node, child 3 = expression node;
+    // TODO implement in evaluation/stackmachine: type field = type node, value field = expression node;
     //      PushEmit(SyntaxKind::CastExpression), PushVisit(typeNode), PushVisit(exprNode).
     output = "Cast expression not implemented.";
     return E_NOTIMPL;
@@ -401,8 +516,8 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> & /*program*/,
                        std::string &output, WorkStack & /*workStack*/) -> HRESULT
 {
-    // TODO implement in evaluation/stackmachine. In Tree-sitter C# the node has 4 children:
-    //      0 = "checked"/"unchecked", 1 = "(", 2 = inner expression, 3 = ")".
+    // TODO implement in evaluation/stackmachine. The children are the keyword, '(',
+    //      the inner expression at index 2, and ')'.
     output = "Checked and Unchecked expressions not implemented.";
     return E_NOTIMPL;
 }},
@@ -411,12 +526,11 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/,
                        std::string & /*output*/, WorkStack &workStack) -> HRESULT
 {
-    // In Tree-sitter C#, conditional_access_expression always has exactly 3 children:
-    // child 0: The base expression (e.g., 'user' or 'array')
-    // child 1: The operator token ('?.' or '?[')
-    // child 2: The binding expression (member_binding_expression or element_binding_expression)
-    const TSNode baseExpr = ts_node_child(node, 0);
-    const TSNode binding = ts_node_child(node, 2);
+    // In Tree-sitter C#, conditional_access_expression has three children, ignoring comments:
+    // the condition field (e.g., 'user' or 'array'), the '?' token,
+    // and the binding expression (member_binding_expression or element_binding_expression).
+    const TSNode baseExpr = GetField(node, conditionField);
+    const TSNode binding = GetChild(node, 2);
 
     // FIXME: Binding currently always performs a null check. Emit the conditional jump or
     //        provide a marker in MemberBindingExpression and ElementBindingExpression.
@@ -431,8 +545,8 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> & /*program*/,
                        std::string &output, WorkStack & /*workStack*/) -> HRESULT
 {
-    // TODO implement in evaluation/stackmachine. In Tree-sitter C# the node has 5 children:
-    //      0 = condition, 1 = "?", 2 = true branch, 3 = ":", 4 = false branch.
+    // TODO implement in evaluation/stackmachine. Use the condition, consequence and alternative fields,
+    //      because comments can appear between the operands.
     output = "Conditional expression not implemented.";
     return E_NOTIMPL;
 }},
@@ -441,15 +555,12 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/,
                        std::string & /*output*/, WorkStack &workStack) -> HRESULT
 {
-    const TSNode expression = ts_node_named_child(node, 0);
-    const TSNode indexList = ts_node_named_child(node, 1);
-    const uint32_t argCount = ts_node_named_child_count(indexList);
+    const TSNode expression = GetField(node, expressionField);
+    const TSNode indexList = GetField(node, subscriptField);
+    const uint32_t argCount = CountNamedChildren(indexList);
 
     PushEmit(workStack, SyntaxKind::ElementAccessExpression, argCount);
-    for (uint32_t i = argCount; i > 0; --i)
-    {
-        PushVisit(workStack, ts_node_named_child(indexList, i - 1));
-    }
+    PushNamedChildrenVisits(workStack, indexList);
     PushVisit(workStack, expression);
     return S_OK;
 }},
@@ -458,14 +569,11 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/,
                        std::string & /*output*/, WorkStack &workStack) -> HRESULT
 {
-    const TSNode indexList = ts_node_named_child(node, 0);
-    const uint32_t argCount = ts_node_named_child_count(indexList);
+    // The bracketed argument list is aliased to this node, so the arguments are its direct named children.
+    const uint32_t argCount = CountNamedChildren(node);
 
     PushEmit(workStack, SyntaxKind::ElementBindingExpression, argCount);
-    for (uint32_t i = argCount; i > 0; --i)
-    {
-        PushVisit(workStack, ts_node_named_child(indexList, i - 1));
-    }
+    PushNamedChildrenVisits(workStack, node);
     return S_OK;
 }},
     // Roslyn: FalseLiteralExpression (one-word expression: "false")
@@ -481,16 +589,13 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/,
                        std::string & /*output*/, WorkStack &workStack) -> HRESULT
 {
-    const TSNode nameNode = ts_node_named_child(node, 0);
-    const TSNode typeArgs = ts_node_named_child(node, 1);
-    const uint32_t count = ts_node_named_child_count(typeArgs);
+    const TSNode nameNode = GetChild(node, 0);
+    const TSNode typeArgs = GetChild(node, 1);
+    const uint32_t count = CountNamedChildren(typeArgs);
 
     // Emit GenericName (name text taken from nameNode) after all type-argument children.
     PushEmitText(workStack, SyntaxKind::GenericName, nameNode, count);
-    for (uint32_t i = count; i > 0; --i)
-    {
-        PushVisit(workStack, ts_node_named_child(typeArgs, i - 1));
-    }
+    PushNamedChildrenVisits(workStack, typeArgs);
     return S_OK;
 }},
     // Roslyn: IdentifierName
@@ -514,16 +619,13 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/,
                        std::string & /*output*/, WorkStack &workStack) -> HRESULT
 {
-    const TSNode function = ts_node_named_child(node, 0);
-    const TSNode argList = ts_node_named_child(node, 1);
-    const uint32_t argCount = ts_node_is_null(argList) ? 0 : ts_node_named_child_count(argList);
+    const TSNode function = GetField(node, functionField);
+    const TSNode argList = GetField(node, argumentsField);
+    const uint32_t argCount = CountNamedChildren(argList);
 
     // Post-order: InvocationExpression after the function and its args.
     PushEmit(workStack, SyntaxKind::InvocationExpression, argCount);
-    for (uint32_t i = argCount; i > 0; --i)
-    {
-        PushVisit(workStack, ts_node_named_child(argList, i - 1));
-    }
+    PushNamedChildrenVisits(workStack, argList);
     PushVisit(workStack, function);
     return S_OK;
 }},
@@ -532,7 +634,7 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> & /*program*/,
                        std::string &output, WorkStack & /*workStack*/) -> HRESULT
 {
-    // TODO implement in evaluation/stackmachine: child 0 = left expression, child 2 = type or pattern node;
+    // TODO implement in evaluation/stackmachine: left field = left expression, right field = type node;
     //      PushEmit(SyntaxKind::IsExpression), PushVisit(typeNode), PushVisit(exprNode).
     output = "'is' expression not implemented.";
     return E_NOTIMPL;
@@ -550,11 +652,11 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode node, std::string_view source, std::list<Opcode> & /*program*/, std::string &output,
                        WorkStack &workStack) -> HRESULT
 {
-    const TSNode expr = ts_node_child(node, 0);
-    const TSNode op = ts_node_child(node, 1); // The operator token (. or ->)
-    const TSNode name = ts_node_child(node, 2);
+    const TSNode expr = GetField(node, expressionField);
+    const TSNode op = GetChild(node, 1); // The operator token (. or ->) has no field name
+    const TSNode name = GetField(node, nameField);
 
-    // Check which separator is used in the source code
+    // Check which separator is used in the source code.
     if (GetNodeText(op, source) == "->")
     {
         // TODO implement PointerMemberAccessExpression in evaluation/stackmachine:
@@ -574,7 +676,7 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/,
                        std::string & /*output*/, WorkStack &workStack) -> HRESULT
 {
-    const TSNode name = ts_node_named_child(node, 0);
+    const TSNode name = GetField(node, nameField);
 
     PushEmit(workStack, SyntaxKind::MemberBindingExpression);
     PushVisit(workStack, name);
@@ -595,32 +697,22 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/, std::string &output,
                        WorkStack &workStack) -> HRESULT
 {
-    static constexpr std::string_view typeField = "type";
-    static constexpr std::string_view argumentsField = "arguments";
-    static constexpr std::string_view initializerField = "initializer";
-    const TSNode typeNode =
-        ts_node_child_by_field_name(node, typeField.data(), static_cast<uint32_t>(typeField.size()));
-    const TSNode argList =
-        ts_node_child_by_field_name(node, argumentsField.data(), static_cast<uint32_t>(argumentsField.size()));
-    const TSNode initializerNode =
-        ts_node_child_by_field_name(node, initializerField.data(), static_cast<uint32_t>(initializerField.size()));
+    const TSNode typeNode = GetField(node, typeField);
+    const TSNode argList = GetField(node, argumentsField);
 
-    if (!ts_node_is_null(initializerNode))
+    if (!ts_node_is_null(GetField(node, initializerField)))
     {
         output =
             "Object/collection initializers are not implemented (only plain constructor calls, e.g. `new Foo(1, 2)`).";
         return E_NOTIMPL;
     }
 
-    const uint32_t argCount = ts_node_is_null(argList) ? 0 : ts_node_named_child_count(argList);
+    const uint32_t argCount = CountNamedChildren(argList);
 
     // Post-order: ObjectCreationExpression after the args and the type. Children are
     // pushed in reverse order so that the type is processed first.
     PushEmit(workStack, SyntaxKind::ObjectCreationExpression, argCount);
-    for (uint32_t i = argCount; i > 0; --i)
-    {
-        PushVisit(workStack, ts_node_named_child(argList, i - 1));
-    }
+    PushNamedChildrenVisits(workStack, argList);
     PushVisit(workStack, typeNode);
     return S_OK;
 }},
@@ -629,10 +721,9 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/,
                        std::string & /*output*/, WorkStack &workStack) -> HRESULT
 {
-    // child 0: "(", child 1: core inner expression node, child 2: ")"
-    // Descend directly into the parenthesized expression.
-    // The tree shape already preserves operator precedence.
-    PushVisit(workStack, ts_node_child(node, 1));
+    // The children are '(', the inner expression and ')'. GetChild() skips comments, so index 1 is always
+    // the inner expression. The tree shape already preserves operator precedence.
+    PushVisit(workStack, GetChild(node, 1));
     return S_OK;
 }},
     // Roslyn Unary Group: PostIncrement, PostDecrement
@@ -641,8 +732,8 @@ constexpr std::array nodeTypeHandlers{
                        WorkStack & /*workStack*/) -> HRESULT
 {
     // TODO implement in evaluation/stackmachine: PostIncrementExpression / PostDecrementExpression
-    //      (PushEmit(kind), PushVisit(operand) with operand = ts_node_named_child(node, 0)).
-    const std::string_view op = GetNodeText(ts_node_child(node, 1), source);
+    //      (PushEmit(kind), PushVisit(operand) with operand = GetChild(node, 0)).
+    const std::string_view op = GetNodeText(GetChild(node, 1), source);
     if (op == "++")
     {
         output = "Post-increment expression not implemented.";
@@ -671,8 +762,8 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode node, std::string_view source, std::list<Opcode> & /*program*/, std::string &output,
                        WorkStack &workStack) -> HRESULT
 {
-    const TSNode operand = ts_node_named_child(node, 0);
-    const std::string_view op = GetNodeText(ts_node_child(node, 0), source); // The operator is the first child
+    const TSNode operand = GetChild(node, 1); // The operand is the second child, after the operator token
+    const std::string_view op = GetNodeText(GetChild(node, 0), source); // The operator token is the first child
 
     SyntaxKind kind{};
     switch (packString(op))
@@ -713,12 +804,12 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/,
                        std::string & /*output*/, WorkStack &workStack) -> HRESULT
 {
-    const TSNode left = ts_node_named_child(node, 0);
-    const TSNode right = ts_node_named_child(node, 1);
+    const TSNode qualifier = GetField(node, qualifierField);
+    const TSNode name = GetField(node, nameField);
 
     PushEmit(workStack, SyntaxKind::QualifiedName);
-    PushVisit(workStack, right);
-    PushVisit(workStack, left);
+    PushVisit(workStack, name);
+    PushVisit(workStack, qualifier);
     return S_OK;
 }},
     // Roslyn: QueryExpression, LINQ query expression
@@ -745,7 +836,7 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode node, std::string_view /*source*/, std::list<Opcode> & /*program*/,
                        std::string & /*output*/, WorkStack &workStack) -> HRESULT
 {
-    const TSNode typeNode = ts_node_named_child(node, 0);
+    const TSNode typeNode = GetField(node, typeField);
 
     PushEmit(workStack, SyntaxKind::SizeOfExpression);
     PushVisit(workStack, typeNode);
@@ -774,7 +865,7 @@ constexpr std::array nodeTypeHandlers{
                     [](TSNode /*node*/, std::string_view /*source*/, std::list<Opcode> & /*program*/,
                        std::string &output, WorkStack & /*workStack*/) -> HRESULT
 {
-    // TODO implement in evaluation/stackmachine: child 2 = type node;
+    // TODO implement in evaluation/stackmachine: type field = type node;
     //      PushEmit(SyntaxKind::TypeOfExpression), PushVisit(typeNode).
     output = "'typeof' expression not implemented.";
     return E_NOTIMPL;
@@ -881,20 +972,25 @@ HRESULT GenerateExecutionSteps(TSNode startNode, std::string_view source, std::l
 
 HRESULT GenerateProgram(std::string_view expression, std::list<Opcode> &program, std::string &output)
 {
-    // Trim trailing whitespace from the input expression.
-    size_t length = expression.size();
-    while (length > 0 && std::isspace(static_cast<unsigned char>(expression.at(length - 1))) != 0)
+    // Trim leading and trailing whitespace from the input expression.
+    size_t begin = 0;
+    size_t end = expression.size();
+    while (begin < end && std::isspace(static_cast<unsigned char>(expression.at(begin))) != 0)
     {
-        --length;
+        ++begin;
+    }
+    while (end > begin && std::isspace(static_cast<unsigned char>(expression.at(end - 1))) != 0)
+    {
+        --end;
     }
 
-    // Reject empty input before paying for the tree-sitter parse.
-    if (length == 0)
+    // Reject empty input before paying for the Tree-sitter parse.
+    if (begin == end)
     {
         output = "Expression is empty.";
         return E_INVALIDARG;
     }
-    const std::string_view trimmedExpression = expression.substr(0, length);
+    const std::string_view trimmedExpression = expression.substr(begin, end - begin);
 
     TSParser *parser = GetThreadParser();
     if (parser == nullptr)

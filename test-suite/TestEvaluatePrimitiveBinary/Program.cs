@@ -85,6 +85,8 @@ class Program
 
                 Context.CheckErrorAtRequest(@"__FILE__:__LINE__", frameId, "char1+bool1", "error: Operator '+' cannot be applied to operands of type 'char' and 'bool'");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "142", "int", "char1+char1");
+                Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "142", "int", "char1/*comment*/+char1");
+                Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "142", "int", "char1+/*comment*/char1");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "\"Gtest\"", "string", "char1+string1");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "106", "int", "char1+byte1");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "5348", "int", "char1+ushort1");

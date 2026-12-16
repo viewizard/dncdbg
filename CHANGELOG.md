@@ -88,6 +88,11 @@ Upcoming changes compared to the previous version.
 - Fixed `WalkStackVars()` reusing a possibly neutered frame, dereferencing a null IL frame when the frame query fails, and failing the whole locals list when a display class local's value is unavailable.
 - Fixed combined `-DASAN=1 -DUBSAN=1` builds silently disabling AddressSanitizer and producing a broken `-fsanitize=address;undefined` linker option.
 - Fixed Objective-C++ sources (macOS `.mm` files) not being instrumented by sanitizer builds.
+- Fixed the expression parser rejecting comments inside expressions, such as `a /*c*/ + b` or `Foo(/*c*/ 1)`, by looking up children through grammar field names and skipping comment nodes.
+- Fixed named arguments (e.g. `Foo(x: 1)`) being rejected as unknown argument modifiers; they now report as not implemented.
+- Fixed conditional element access with multiple indexes (e.g. `a?[1, 2]`) emitting only one index.
+- Fixed expression parsing failing on leading whitespace, since only trailing whitespace was trimmed.
+- Fixed `packString()` asserting on invalid input instead of returning 0 as documented.
 
 <br>
 <br>

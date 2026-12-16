@@ -548,6 +548,7 @@ class Program
 
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "{int[5]}", "int[]", "array1");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "10", "int", "array1[0]");
+                Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "10", "int", "array1[/*comment*/0]");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "30", "int", "array1[2]");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "50", "int", "array1[4]");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "10", "int", "array1[i1]");
@@ -556,6 +557,7 @@ class Program
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "10", "int", "array1[ 0]"); // check spaces
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "30", "int", "array1[2 ]"); // check spaces
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "50", "int", "array1 [ 4 ]"); // check spaces
+                Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "15", "int", "TestArrayArg(/*comment*/array1, /*comment*/5)");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "15", "int", "TestArrayArg(array1, 5)");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "11", "int", "TestArrayArg(array2, 11)");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "5", "int", "array1.Length");
@@ -568,6 +570,7 @@ class Program
 
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "{int[2, 3]}", "int[,]", "multi_array2");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "101", "int", "multi_array2[0,0]");
+                Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "101", "int", "multi_array2?[0,0]");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "105", "int", "multi_array2[1,1]");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "104", "int", "multi_array2[1,0]");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "102", "int", "multi_array2[0,1]");
@@ -615,6 +618,9 @@ class Program
                 Int64 frameId = Context.DetectFrameId(@"__FILE__:__LINE__", "BREAK2");
 
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "2", "int", "1 + 1");
+                Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "2", "int", " 1 + 1");
+                Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "2", "int", "1 /* comment */ + 1");
+                Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "2", "int", "1 /*comment*/ + 1");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "2", "float", "1u + 1f");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "2", "long", "1u + 1");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "2", "decimal", "1m + 1m");
@@ -1232,6 +1238,7 @@ class Program
                 Context.CheckErrorAtRequest(@"__FILE__:__LINE__", frameId, "MethodCallTest?.Calc1()", "error:");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "6", "int", "MethodCallTest?.Calc2()");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "\"TestEvaluate.MethodCallTest1\"", "string", "MethodCallTest?.ToString()");
+                Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "\"TestEvaluate.MethodCallTest1\"", "string", "MethodCallTest?.ToString(/*comment*/)");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "null", "TestEvaluate.MethodCallTest1", "methodCallTest1Null?.Calc2()");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "{System.NullReferenceException}", "System.NullReferenceException", "methodCallTest1Null.Calc2()");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "null", "TestEvaluate.MethodCallTest2", "methodCallTest2Null?.member.Calc2()");
