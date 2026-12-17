@@ -19,7 +19,12 @@ bool try_get_string(mdcxt_t* cxt, size_t offset, char const** str)
     if (h->size <= offset)
         return false;
 
-    *str = (char const*)(h->ptr + offset);
+    // The string must be null-terminated before the end of the string heap.
+    char const* string = (char const*)(h->ptr + offset);
+    if (memchr(string, 0, h->size - offset) == NULL)
+        return false;
+
+    *str = string;
     return true;
 }
 
@@ -47,6 +52,10 @@ bool try_get_blob(mdcxt_t* cxt, size_t offset, uint8_t const** blob, uint32_t* b
     if (!decompress_u32(&ptr, &data_len, &byte_count))
         return false;
 
+    // The blob data cannot extend beyond the end of the blob heap.
+    if (byte_count > data_len)
+        return false;
+
     *blob = ptr;
     *blob_len = byte_count;
     return true;
@@ -71,8 +80,7 @@ bool try_get_guid(mdcxt_t* cxt, size_t idx, mdguid_t* guid)
         return true;
     }
 
-    mdguid_t* guids = (mdguid_t*)h->ptr;
-    *guid = guids[idx - 1];
+    memcpy(guid, h->ptr + (idx - 1) * sizeof(mdguid_t), sizeof(*guid));
     return true;
 }
 bool initialize_tables(mdcxt_t* cxt)
@@ -115,6 +123,9 @@ bool initialize_tables(mdcxt_t* cxt)
     }
 
     size_t n = count_set_bits(valid_tables);
+    if (n > curr_len / sizeof(uint32_t))
+        return false;
+
     uint8_t const* table_begin = curr + (n * sizeof(uint32_t));
 
     // We need to collect table row counts first.
@@ -137,6 +148,10 @@ bool initialize_tables(mdcxt_t* cxt)
         valid = valid >> 1;
     }
 
+    // Validate we processed the row counts properly
+    if (curr != table_begin)
+        return false;
+
     // There is an extra flag that is respected by metadata readers but is not defined in the ECMA spec.
     // If the 0x40 bit is set, then there is an extra 4-byte integer after the row counts before the table data.
     // This is referred to as the ExtraData heap size flag in the System.Reflection.Metadata reader.
@@ -145,10 +160,6 @@ bool initialize_tables(mdcxt_t* cxt)
         if (!advance_stream(&curr, &curr_len, sizeof(uint32_t)))
             return false;
     }
-
-    // Validate we processed the row counts properly
-    if (curr != table_begin)
-        return false;
 
 #ifdef DNMD_PORTABLE_PDB
     md_pdb_t pdb;
@@ -229,6 +240,9 @@ bool try_get_pdb(mdcxt_t* cxt, md_pdb_t* pdb)
 
     pdb->referenced_type_system_tables = tables;
     size_t n = count_set_bits(tables);
+    if (n > curr_len / sizeof(uint32_t))
+        return false;
+
     uint8_t const* pdb_end = curr + (n * sizeof(uint32_t));
 
     // Read in all row data defined by the reference bits.

@@ -33,6 +33,8 @@ md_blob_parse_result_t md_parse_document_name(mdhandle_t handle, uint8_t const* 
             if (name_current == NULL || remaining_name_len == 0)
             {
                 result = mdbpr_InsufficientBuffer;
+                name_current = NULL;
+                remaining_name_len = 0;
             }
             else
             {
@@ -58,6 +60,8 @@ md_blob_parse_result_t md_parse_document_name(mdhandle_t handle, uint8_t const* 
         if (name_current == NULL || remaining_name_len < part_len)
         {
             result = mdbpr_InsufficientBuffer;
+            name_current = NULL;
+            remaining_name_len = 0;
             continue;
         }
         else
@@ -185,6 +189,8 @@ md_blob_parse_result_t md_parse_sequence_points(
         return mdbpr_InvalidBlob;
 
     mdcxt_t* cxt = extract_mdcxt(md_extract_handle_from_cursor(method_debug_information));
+    if (cxt == NULL)
+        return mdbpr_InvalidArgument;
 
     // header InitialDocument
     // Per the Portable PDB spec, the initial document is determined by
@@ -205,13 +211,19 @@ md_blob_parse_result_t md_parse_sequence_points(
 
         if (document_rid != 0)
         {
+            if (document_rid > 0x00FFFFFF)
+                return mdbpr_InvalidBlob;
+
             if (!md_token_to_cursor(cxt, CreateTokenType(mdtid_Document) | document_rid, &sequence_points->document))
                 return mdbpr_InvalidBlob;
         }
         else
         {
             // No document — initialize to a null-like cursor.
-            sequence_points->document = create_cursor(&cxt->tables[mdtid_Document], 0);
+            mdtable_t* documentTable = &cxt->tables[mdtid_Document];
+            if (documentTable->table_id == 0)
+                documentTable->table_id = mdtid_Document;
+            sequence_points->document = create_cursor(documentTable, 0);
         }
     }
 
@@ -235,6 +247,9 @@ md_blob_parse_result_t md_parse_sequence_points(
         {
             uint32_t document_row_id;
             if (!decompress_u32(&blob, &blob_len, &document_row_id)) // Document
+                return mdbpr_InvalidBlob;
+
+            if (document_row_id > 0x00FFFFFF)
                 return mdbpr_InvalidBlob;
 
             sequence_points->records[i].kind = mdsp_DocumentRecord;
@@ -433,6 +448,9 @@ md_blob_parse_result_t md_parse_imports(mdhandle_t handle, uint8_t const* blob, 
                 if (!decompress_u32(&blob, &blob_len, &raw))
                     return mdbpr_InvalidBlob;
 
+                if (raw > 0x00FFFFFF)
+                    return mdbpr_InvalidBlob;
+
                 imports->imports[i].assembly = CreateTokenType(mdtid_AssemblyRef) | raw;
 
                 if (!decompress_u32(&blob, &blob_len, &raw))
@@ -449,6 +467,9 @@ md_blob_parse_result_t md_parse_imports(mdhandle_t handle, uint8_t const* blob, 
                     return mdbpr_InvalidBlob;
 
                 if (!decompose_coded_index(raw, mdtc_idx_coded | InsertCodedIndex(mdci_TypeDefOrRef), &table, &row_id))
+                    return mdbpr_InvalidBlob;
+
+                if (row_id > 0x00FFFFFF)
                     return mdbpr_InvalidBlob;
 
                 imports->imports[i].target_type = CreateTokenType(table) | row_id;
@@ -485,6 +506,9 @@ md_blob_parse_result_t md_parse_imports(mdhandle_t handle, uint8_t const* blob, 
                 if (!decompress_u32(&blob, &blob_len, &raw))
                     return mdbpr_InvalidBlob;
 
+                if (raw > 0x00FFFFFF)
+                    return mdbpr_InvalidBlob;
+
                 imports->imports[i].assembly = CreateTokenType(mdtid_AssemblyRef) | raw;
                 break;
             case mdidk_AliasAssemblyNamespace:
@@ -495,6 +519,9 @@ md_blob_parse_result_t md_parse_imports(mdhandle_t handle, uint8_t const* blob, 
                     return mdbpr_InvalidBlob;
 
                 if (!decompress_u32(&blob, &blob_len, &raw))
+                    return mdbpr_InvalidBlob;
+
+                if (raw > 0x00FFFFFF)
                     return mdbpr_InvalidBlob;
 
                 imports->imports[i].assembly = CreateTokenType(mdtid_AssemblyRef) | raw;
@@ -519,6 +546,9 @@ md_blob_parse_result_t md_parse_imports(mdhandle_t handle, uint8_t const* blob, 
                     return mdbpr_InvalidBlob;
 
                 if (!decompose_coded_index(raw, mdtc_idx_coded | InsertCodedIndex(mdci_TypeDefOrRef), &table, &row_id))
+                    return mdbpr_InvalidBlob;
+
+                if (row_id > 0x00FFFFFF)
                     return mdbpr_InvalidBlob;
 
                 imports->imports[i].target_type = CreateTokenType(table) | row_id;

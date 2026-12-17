@@ -18,7 +18,7 @@ static mdtable_t* type_to_table(mdcxt_t* cxt, mdtable_id_t table_id)
 
 bool md_create_cursor(mdhandle_t handle, mdtable_id_t table_id, mdcursor_t* cursor, uint32_t* count)
 {
-    if (count == NULL)
+    if (cursor == NULL || count == NULL)
         return false;
 
     // Set the token to the first row.
@@ -56,7 +56,8 @@ bool md_cursor_move(mdcursor_t* c, int32_t delta)
 
 bool md_token_to_cursor(mdhandle_t handle, mdToken tk, mdcursor_t* c)
 {
-    assert(c != NULL);
+    if (c == NULL)
+        return false;
 
     mdcxt_t* cxt = extract_mdcxt(handle);
     if (cxt == NULL)
@@ -128,7 +129,7 @@ static bool get_column_value_as_token_or_cursor(mdcursor_t* c, uint32_t col_idx,
     {
         // The raw value is the row index into the table that
         // is embedded in the column details.
-        table_row = RidFromToken(raw);
+        table_row = raw;
         table_id = ExtractTable(acxt.col_details);
     }
     else
@@ -138,7 +139,8 @@ static bool get_column_value_as_token_or_cursor(mdcursor_t* c, uint32_t col_idx,
             return false;
     }
 
-    if (0 > table_id || table_id >= MDTABLE_MAX_COUNT)
+    // Table row identifiers are 24-bit in metadata tokens.
+    if (0 > table_id || table_id >= MDTABLE_MAX_COUNT || table_row > 0x00FFFFFF)
         return false;
 
     mdtable_t* table;
@@ -189,7 +191,9 @@ bool md_get_column_value_as_cursor(mdcursor_t c, col_index_t col_idx, mdcursor_t
 
 bool md_get_column_value_as_range(mdcursor_t c, col_index_t col_idx, mdcursor_t* cursor, uint32_t* count)
 {
-    assert(cursor != NULL);
+    if (cursor == NULL || count == NULL)
+        return false;
+
     if (!get_column_value_as_token_or_cursor(&c, col_idx, NULL, cursor))
         return false;
 
@@ -255,6 +259,8 @@ bool md_get_column_value_as_constant(mdcursor_t c, col_index_t col_idx, uint32_t
 
 bool md_get_column_value_as_utf8(mdcursor_t c, col_index_t col_idx, char const** str)
 {
+    assert(str != NULL);
+
     access_cxt_t acxt;
     if (!create_access_context(&c, col_idx, &acxt))
         return false;

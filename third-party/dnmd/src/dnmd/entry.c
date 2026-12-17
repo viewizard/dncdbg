@@ -6,6 +6,12 @@
 // Defined in II.24.2.1
 #define METADATA_SIG 0x424A5342
 
+static bool stream_name_equals(char const* name, size_t name_len, char const* expected)
+{
+    size_t expected_len = strlen(expected);
+    return name_len == expected_len && memcmp(name, expected, name_len) == 0;
+}
+
 static mdcxt_t* allocate_full_context(mdcxt_t* cxt)
 {
     // The intent here is to call the allocator once.
@@ -121,7 +127,7 @@ bool md_create_handle(void const* data, size_t data_len, mdhandle_t* handle)
     // Iterate over the discovered streams
     uint32_t offset;
     uint32_t stream_size;
-    uint8_t* name_end;
+    uint8_t const* name_end;
     size_t name_len;
     bool tables_heap_uncompressed = false;
     for (size_t i = 0; i < stream_count; ++i)
@@ -146,7 +152,7 @@ bool md_create_handle(void const* data, size_t data_len, mdhandle_t* handle)
             return false;
 
         name_len = name_end - curr;
-        if (strncmp((char const*)curr, "#~", name_len) == 0)
+        if (stream_name_equals((char const*)curr, name_len, "#~"))
         {
             cxt.tables_heap.ptr = base + offset;
             cxt.tables_heap.size = stream_size;
@@ -154,7 +160,7 @@ bool md_create_handle(void const* data, size_t data_len, mdhandle_t* handle)
         }
         // The #- stream is used for images that may have the *Ptr indirection tables.
         // The indirection tables, as well as the #- stream, are not documented in the ECMA spec.
-        else if (strncmp((char const*)curr, "#-", name_len) == 0)
+        else if (stream_name_equals((char const*)curr, name_len, "#-"))
         {
             cxt.tables_heap.ptr = base + offset;
             cxt.tables_heap.size = stream_size;
@@ -162,12 +168,12 @@ bool md_create_handle(void const* data, size_t data_len, mdhandle_t* handle)
         }
         // The #JTD stream is a marker that the image is a minimal EnC delta, as compared to an image
         // with the EnC data included. This stream is not documented in the ECMA spec.
-        else if (strncmp((char const*)curr, "#JTD", name_len) == 0)
+        else if (stream_name_equals((char const*)curr, name_len, "#JTD"))
         {
             // The content of the stream is ignored.
             cxt.context_flags |= mdc_minimal_delta;
         }
-        else if (strncmp((char const*)curr, "#Strings", name_len) == 0)
+        else if (stream_name_equals((char const*)curr, name_len, "#Strings"))
         {
             cxt.strings_heap.ptr = base + offset;
             cxt.strings_heap.size = stream_size;
@@ -176,30 +182,33 @@ bool md_create_handle(void const* data, size_t data_len, mdhandle_t* handle)
             // There may be up to three extra '\0' characters appended for padding.
             // ENC minimal delta images require the precise size of the base image string heap to be known,
             // so we trim the trailing padding.
-            uint8_t const* p = cxt.strings_heap.ptr + cxt.strings_heap.size - 1;
-            while (cxt.strings_heap.size >= 2 && p[0] == 0 && p[-1] == 0)
+            if (cxt.strings_heap.size > 0)
             {
-                p--;
-                cxt.strings_heap.size--;
+                uint8_t const* p = cxt.strings_heap.ptr + cxt.strings_heap.size - 1;
+                while (cxt.strings_heap.size >= 2 && p[0] == 0 && p[-1] == 0)
+                {
+                    p--;
+                    cxt.strings_heap.size--;
+                }
             }
         }
-        else if (strncmp((char const*)curr, "#Blob", name_len) == 0)
+        else if (stream_name_equals((char const*)curr, name_len, "#Blob"))
         {
             cxt.blob_heap.ptr = base + offset;
             cxt.blob_heap.size = stream_size;
         }
-        else if (strncmp((char const*)curr, "#US", name_len) == 0)
+        else if (stream_name_equals((char const*)curr, name_len, "#US"))
         {
             cxt.user_string_heap.ptr = base + offset;
             cxt.user_string_heap.size = stream_size;
         }
-        else if (strncmp((char const*)curr, "#GUID", name_len) == 0)
+        else if (stream_name_equals((char const*)curr, name_len, "#GUID"))
         {
             cxt.guid_heap.ptr = base + offset;
             cxt.guid_heap.size = stream_size;
         }
 #ifdef DNMD_PORTABLE_PDB
-        else if (strncmp((char const*)curr, "#Pdb", name_len) == 0)
+        else if (stream_name_equals((char const*)curr, name_len, "#Pdb"))
         {
             cxt.pdb.ptr = base + offset;
             cxt.pdb.size = stream_size;
@@ -207,7 +216,6 @@ bool md_create_handle(void const* data, size_t data_len, mdhandle_t* handle)
 #endif // DNMD_PORTABLE_PDB
         else
         {
-            assert(!"Unknown stream");
             return false;
         }
 
@@ -267,17 +275,17 @@ bool md_get_pdb_id(mdhandle_t handle, size_t* pdb_id_len, uint8_t* pdb_id)
     if (cxt == NULL)
         return false;
 
-    md_pdb_t pdb;
-    if (!try_get_pdb(cxt, &pdb))
+    if (!pdb_id_len)
         return false;
 
-    if (!pdb_id_len)
+    md_pdb_t pdb;
+    if (!try_get_pdb(cxt, &pdb))
         return false;
 
     size_t input_len = *pdb_id_len;
     *pdb_id_len = ARRAY_SIZE(pdb.pdb_id);
 
-    if (input_len < ARRAY_SIZE(pdb.pdb_id))
+    if (input_len < ARRAY_SIZE(pdb.pdb_id) || pdb_id == NULL)
         return false;
 
     memcpy(pdb_id, pdb.pdb_id, ARRAY_SIZE(pdb.pdb_id));

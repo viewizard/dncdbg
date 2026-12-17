@@ -11,7 +11,8 @@ bool create_access_context(mdcursor_t* cursor, col_index_t col_idx, access_cxt_t
         return false;
 
     uint8_t idx = col_to_index(col_idx, table);
-    assert(idx < table->column_count);
+    if (idx >= table->column_count)
+        return false;
 
     // Metadata row indexing is 1-based.
     row--;

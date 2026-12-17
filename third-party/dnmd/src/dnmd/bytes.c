@@ -31,7 +31,13 @@ bool advance_stream(uint8_t const** data, size_t* data_len, size_t b)
 
 bool advance_output_stream(uint8_t** data, size_t* data_len, size_t b)
 {
-    return advance_stream((uint8_t const**)data, data_len, b);
+    assert(data != NULL && data_len != NULL);
+    if (*data_len < b)
+        return false;
+
+    *data += b;
+    *data_len -= b;
+    return true;
 }
 
 // This is a little-endian format in the physical form.
@@ -154,6 +160,9 @@ bool write_u8(uint8_t** data, size_t* data_len, uint8_t o)
 bool decompress_u32(uint8_t const** data, size_t* data_len, uint32_t* o)
 {
     assert(data != NULL && data_len != NULL && o != NULL);
+    if (*data_len == 0)
+        return false;
+
     uint8_t const* s = *data;
     assert(s != NULL);
 
@@ -211,6 +220,8 @@ enum {
 // This is a big-endian format in the physical form.
 bool decompress_i32(uint8_t const** data, size_t* data_len, int32_t* o)
 {
+    assert(data != NULL && data_len != NULL && o != NULL);
+
     uint32_t unsigned_value;
     size_t original_data_len = *data_len;
     if (!decompress_u32(data, data_len, &unsigned_value))

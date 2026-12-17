@@ -257,7 +257,6 @@ bool initialize_table_details(
     mdtable_t* table)
 {
     assert(all_table_row_counts != NULL && (mdtid_First <= id && id < mdtid_End) && table != NULL);
-    assert(all_table_row_counts[id] != 0 && "Unable to initialize a table with a row count of 0.");
     if (all_table_row_counts[id] == 0)
         return false;
 
@@ -594,7 +593,6 @@ bool initialize_table_details(
 #endif // DNMD_PORTABLE_PDB
 
     default:
-        assert(!"Unknown metadata table ID");
         return false;
     }
 #undef TABLE_INDEX_ARGS
@@ -617,9 +615,12 @@ bool consume_table_rows(mdtable_t* table, uint8_t const** data, size_t* data_len
         return true;
 
     uint8_t const* rows = *data;
-    size_t rows_len = table->row_size_bytes * (size_t)table->row_count;
-    if (!advance_stream(data, data_len, rows_len))
+    size_t rows_len;
+    if (!safe_mul_size(table->row_size_bytes, (size_t)table->row_count, &rows_len)
+        || !advance_stream(data, data_len, rows_len))
+    {
         return false;
+    }
 
     table->data.ptr = rows;
     table->data.size = rows_len;
