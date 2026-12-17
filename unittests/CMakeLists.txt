@@ -17,6 +17,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debuginfo/sourcefilemap_test.cpp
     expressionparser/parser_test.cpp
     third-party/base64_test.cpp
+    third-party/dnmd_pdb_test.cpp
+    third-party/dnmd_test.cpp
     third-party/json_test.cpp
     third-party/miniz_test.cpp
     third-party/tree_sitter_c_sharp_test.cpp
@@ -47,6 +49,7 @@ target_include_directories(dncdbg_unittests PRIVATE
 )
 
 target_link_libraries(dncdbg_unittests PRIVATE
+    dnmd_pdb
     miniz
     tree-sitter-csharp
 )
