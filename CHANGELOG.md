@@ -3,6 +3,7 @@ Upcoming changes compared to the previous version.
 
 #### Added
 - Added trimmed [googletest](https://github.com/google/googletest) sources v1.18.0.
+- Updated tree-sitter-c-sharp version to 0.25.0.
 
 #### Changed
 - Updated tree-sitter version to 0.27.3.

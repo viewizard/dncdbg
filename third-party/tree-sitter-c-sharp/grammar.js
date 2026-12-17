@@ -102,10 +102,6 @@ export default grammar({
     // simple-lambda parameter list (at least one element has a parameter
     // modifier) closed by ')=>'.
     $._lambda_paren_open,
-    // `#if` immediately followed (after the condition line) by `else`.
-    // Kept (unused) so src/scanner.c's TokenType enum stays aligned even
-    // though the minimized grammar has no preprocessor rules.
-    $._preproc_else_if_start,
   ],
 
   extras: $ => [
@@ -114,6 +110,16 @@ export default grammar({
   ],
 
   inline: $ => [
+    $._expression_statement_expression,
+    $._join_body,
+    $._interpolated_string_content,
+    $._interpolated_unescaped_string_content,
+    $._query_clause,
+    $._top_level_item,
+    $._query_body,
+    $._lambda_parameters,
+    $._implicit_parameter_list_with_modifiers,
+    $._select_or_group_clause,
     $._nullable_base_type,
   ],
 
@@ -548,13 +554,13 @@ export default grammar({
       seq(
         alias($.interpolation_verbatim_start, $.interpolation_start),
         alias($.interpolation_start_quote, '"'),
-        repeat($._interpolated_verbatim_string_content),
+        repeat($._interpolated_unescaped_string_content),
         alias($.interpolation_end_quote, '"'),
       ),
       seq(
         alias($.interpolation_raw_start, $.interpolation_start),
         alias($.interpolation_start_quote, $.interpolation_quote),
-        repeat($._interpolated_raw_string_content),
+        repeat($._interpolated_unescaped_string_content),
         alias($.interpolation_end_quote, $.interpolation_quote),
       ),
     ),
@@ -565,12 +571,7 @@ export default grammar({
       $.interpolation,
     ),
 
-    _interpolated_verbatim_string_content: $ => choice(
-      alias($.interpolation_string_content, $.string_content),
-      $.interpolation,
-    ),
-
-    _interpolated_raw_string_content: $ => choice(
+    _interpolated_unescaped_string_content: $ => choice(
       alias($.interpolation_string_content, $.string_content),
       $.interpolation,
     ),
