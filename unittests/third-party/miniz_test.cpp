@@ -92,7 +92,7 @@ int InflateRawStream(const std::vector<unsigned char> &input, size_t out_capacit
     return status;
 }
 
-} // namespace
+} // unnamed namespace
 
 TEST(MinizTest, VersionMatchesHeaderMacro)
 {

@@ -239,4 +239,4 @@ TEST(JsonTest, EqualityComparesStructure)
     EXPECT_NE(a, c);
 }
 
-} // namespace
+} // unnamed namespace

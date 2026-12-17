@@ -140,4 +140,4 @@ TEST(Base64Test, MoreThanTwoPaddingSignsThrows)
     EXPECT_THROW(base64::from_base64("A==="), std::runtime_error);
 }
 
-} // namespace
+} // unnamed namespace
