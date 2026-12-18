@@ -739,17 +739,17 @@ void TryLoadModuleSymbols(ICorDebugModule *pModule, Module &module)
     mdhandle_t pdbHandle = nullptr;
     MemoryBuffer memBuff;
     std::vector<uint8_t> embeddedPDB;
-    const HRESULT hr = LoadPDB(pModule, pdbHandle, memBuff, module.path, module.symbolFilePath, embeddedPDB);
-    module.symbolStatus = SUCCEEDED(hr) ? SymbolStatus::Loaded : SymbolStatus::NotFound;
-
-    if (module.symbolStatus != SymbolStatus::Loaded)
+    if (FAILED(LoadPDB(pModule, pdbHandle, memBuff, module.path, module.symbolFilePath, embeddedPDB)))
     {
+        module.symbolStatus = SymbolStatus::NotFound;
         return;
     }
 
     CORDB_ADDRESS modAddress = 0;
     if (FAILED(pModule->GetBaseAddress(&modAddress)))
     {
+        md_destroy_handle(pdbHandle);
+        module.symbolStatus = SymbolStatus::NotFound;
         DAP::EmitOutputEvent({OutputCategory::StdErr, "Could not find module base address.\n"});
         return;
     }
@@ -780,7 +780,8 @@ void TryLoadModuleSymbols(ICorDebugModule *pModule, Module &module)
     // staying resident. The metadata handle references memory inside the mapped view, and Flush()
     // may change the address of the mapped data (the Windows implementation recreates the mapped
     // view), so re-create the handle if the mapped data location has changed.
-    if (Config::GetPdbMmapPolicy() == Config::pdbMmapFlushAfterInit)
+    // The embedded PDB case has no mapped data, so there is nothing to flush.
+    if (memBuff.Data() != nullptr && Config::GetPdbMmapPolicy() == Config::pdbMmapFlushAfterInit)
     {
         const void *mappedDataBeforeFlush = memBuff.Data();
         memBuff.Flush();
@@ -790,6 +791,7 @@ void TryLoadModuleSymbols(ICorDebugModule *pModule, Module &module)
             pdbHandle = nullptr;
             if (!md_create_handle(memBuff.Data(), static_cast<uint32_t>(memBuff.Size()), &pdbHandle))
             {
+                module.symbolStatus = SymbolStatus::NotFound;
                 DAP::EmitOutputEvent({OutputCategory::StdErr,
                                       "Could not re-create the PDB handle after flushing memory-mapped data.\n"});
                 return;
@@ -797,6 +799,7 @@ void TryLoadModuleSymbols(ICorDebugModule *pModule, Module &module)
         }
     }
 
+    module.symbolStatus = SymbolStatus::Loaded;
     pModule->AddRef();
     PDBInfo pdbInfo{pdbHandle,
                     std::move(memBuff),

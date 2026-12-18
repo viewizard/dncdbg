@@ -95,6 +95,8 @@ Upcoming changes compared to the previous version.
 - Fixed conditional element access with multiple indexes (e.g. `a?[1, 2]`) emitting only one index.
 - Fixed expression parsing failing on leading whitespace, since only trailing whitespace was trimmed.
 - Fixed `packString()` asserting on invalid input instead of returning 0 as documented.
+- Fixed `TryLoadModuleSymbols()` leaving the module symbol status unset when symbol loading fails, and leaking the PDB handle when the module base address lookup fails.
+
 
 <br>
 <br>
