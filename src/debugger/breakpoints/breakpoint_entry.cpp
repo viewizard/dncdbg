@@ -45,8 +45,8 @@ ToRelease<ICorDebugFunctionBreakpoint> &GetFuncBreakpoint()
 mdMethodDef GetEntryPointTokenFromFile(const std::string &path)
 {
 #ifdef _WIN32
-    const auto pathUtf16 = ToUtf16(path);
-    std::ifstream file(pathUtf16.c_str(), std::ios::binary);
+    const WSTRING wPath = ToUtf16(path);
+    std::ifstream file(wPath.c_str(), std::ios::binary);
 #else
     std::ifstream file(path, std::ios::binary);
 #endif // _WIN32

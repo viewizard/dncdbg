@@ -13,6 +13,9 @@
 #include "utils/filesystem.h"
 #include "utils/logger.h"
 #include "utils/print.h"
+#ifdef _WIN32
+#include "utils/utf.h"
+#endif // _WIN32
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -348,7 +351,12 @@ bool ReadLaunchSettings(const std::string &filePath, nlohmann::ordered_json &set
     fileExists = false;
 
     // Binary mode: the exact bytes are read, without the newline translation of the text mode.
+#ifdef _WIN32
+    const WSTRING wFilePath = ToUtf16(filePath);
+    std::ifstream file(wFilePath.c_str(), std::ios::binary);
+#else
     std::ifstream file(filePath, std::ios::binary);
+#endif // _WIN32
     if (!file.is_open())
     {
         return false;

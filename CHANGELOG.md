@@ -99,6 +99,7 @@ Upcoming changes compared to the previous version.
 - Fixed expression parsing failing on leading whitespace, since only trailing whitespace was trimmed.
 - Fixed `packString()` asserting on invalid input instead of returning 0 as documented.
 - Fixed `TryLoadModuleSymbols()` leaving the module symbol status unset when symbol loading fails, and leaking the PDB handle when the module base address lookup fails.
+- Fixed Windows `launchSettings.json` files that cannot be opened when their path contains non-ASCII characters, by converting the path to UTF-16 before opening it.
 
 
 <br>
