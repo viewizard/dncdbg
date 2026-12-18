@@ -49,6 +49,7 @@ Upcoming changes compared to the previous version.
 - Changed sanitizer builds to abort execution on the first ASan/UBSan error instead of continuing after printing a diagnostic.
 
 #### Fixed
+- Fixed the DAP request header being read without a size limit: a header longer than the `Content-Length` field with a 10-digit length and the `\r\n\r\n` delimiter (30 bytes) is now rejected with a `stderr` output event and closes the debug session.
 - Fixed Windows `--server` hang when closing while waiting for client input.
 - Fixed Windows debugger ports being shared with other processes by using exclusive socket binding.
 - Fixed Windows remote console hang when closing while a client is connected and idle.

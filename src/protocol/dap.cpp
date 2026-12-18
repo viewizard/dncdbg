@@ -10,6 +10,7 @@
 #include "protocol/dap_events.h"
 #include "protocol/internal_helpers.h"
 #include "types/protocol.h"
+#include "utils/int_to_string.h"
 #include "utils/logger.h"
 #include "utils/print.h"
 #include "utils/remote_server.h"
@@ -161,25 +162,60 @@ static_assert(IsSortedByName(debuggerSetupCommandSet,
 }),
               "The debugger setup command set must be strictly sorted by name.");
 
+// Reads one header line up to the '\n' terminator, which is not stored in `line`. `headerSize` accumulates the bytes
+// consumed by the whole header, so the header is rejected as soon as it exceeds maxHeaderSize and cannot grow the
+// buffer indefinitely on hostile input. Returns false on a stream error, on EOF or on an oversized header.
+bool ReadHeaderLine(std::istream &stream, std::string &line, size_t &headerSize)
+{
+    // The header consists of a single "Content-Length: <size>" field terminated by TWO_CRLF. The <size> is a 32-bit
+    // unsigned value (at most 4294967295, 10 decimal digits), so a longer header is a protocol violation.
+    static constexpr size_t maxContentLengthDigits = 10;
+    static constexpr size_t maxHeaderSize = CONTENT_LENGTH.size() + maxContentLengthDigits + TWO_CRLF.size();
+
+    line.clear();
+    char ch = 0;
+    while (stream.get(ch))
+    {
+        if (++headerSize > maxHeaderSize)
+        {
+            std::string message = "Protocol error: DAP header exceeds the maximum size of ";
+            AppendInteger(message, maxHeaderSize);
+            message += " bytes.";
+            LOGE(log << message);
+            message.push_back('\n');
+            EmitOutputEvent({OutputCategory::StdErr, std::move(message)});
+            return false;
+        }
+
+        if (ch == '\n')
+        {
+            return true;
+        }
+        line.push_back(ch);
+    }
+
+    if (stream.eof())
+    {
+        LOGI(log << "EOF");
+    }
+    else
+    {
+        LOGE(log << "input stream reading error");
+    }
+    return false;
+}
+
 std::string ReadData(std::istream &stream)
 {
     // Parse the header (only the content length) until an empty line.
     size_t contentLen = 0;
     bool contentLenFound = false;
+    size_t headerSize = 0;
     std::string line;
     while (true)
     {
-        std::getline(stream, line);
-        if (!stream.good())
+        if (!ReadHeaderLine(stream, line, headerSize))
         {
-            if (stream.eof())
-            {
-                LOGI(log << "EOF");
-            }
-            else
-            {
-                LOGE(log << "input stream reading error");
-            }
             return {};
         }
 
@@ -192,7 +228,7 @@ std::string ReadData(std::istream &stream)
         {
             if (!contentLenFound)
             {
-                LOGE(log << "protocol error: no 'Content Length:' field!");
+                LOGE(log << "Protocol error: no 'Content-Length:' field!");
                 return {};
             }
             break; // header and content delimiter
@@ -202,7 +238,7 @@ std::string ReadData(std::istream &stream)
         {
             if (contentLenFound)
             {
-                LOGW(log << "protocol violation: duplicate '" << line << "'");
+                LOGW(log << "Protocol violation: duplicate '" << line << "'");
             }
 
             // Parse the length with std::from_chars: it is locale-independent, does not touch the global
@@ -226,7 +262,7 @@ std::string ReadData(std::istream &stream)
             });
             if (parseErr != std::errc{} || hasNonBlankTail)
             {
-                LOGE(log << "protocol violation: '" << line << "'");
+                LOGE(log << "Protocol violation: '" << line << "'");
                 return {};
             }
 
