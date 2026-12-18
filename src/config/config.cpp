@@ -43,9 +43,9 @@ constexpr std::string_view rootHiddenWalkLimitName = "DNCDBG_ROOTHIDDEN_WALK_LIM
 constexpr uint32_t defaultRootHiddenWalkLimit = 32;
 constexpr std::string_view innerExceptionWalkLimitName = "DNCDBG_INNER_EXCEPTION_WALK_LIMIT";
 constexpr uint32_t defaultInnerExceptionWalkLimit = 32;
-constexpr std::string_view pdbMmapPolicyName = "DNCDBG_PDB_MMAP_POLICY";
-constexpr uint32_t defaultPdbMmapPolicy = pdbMmapFlushAfterInit;
-constexpr uint32_t maxAllowedPdbMmapPolicy = pdbMmapFlushAfterInit;
+constexpr std::string_view pdbLoadPolicyName = "DNCDBG_PDB_LOAD_POLICY";
+constexpr uint32_t defaultPdbLoadPolicy = pdbMmapFlushAfterInit;
+constexpr uint32_t maxAllowedPdbLoadPolicy = pdbMmapLoadIntoMemory;
 constexpr std::string_view remoteConsolePortName = "DNCDBG_REMOTECONSOLE_PORT";
 constexpr uint32_t defaultRemoteConsolePort = 22534;
 constexpr uint32_t minAllowedRemoteConsolePort = 1;
@@ -200,10 +200,10 @@ SessionValue &GetInnerExceptionWalkLimitState() noexcept
     return innerExceptionWalkLimitState;
 }
 
-SessionValue &GetPdbMmapPolicyState() noexcept
+SessionValue &GetPdbLoadPolicyState() noexcept
 {
-    static SessionValue pdbMmapPolicyState{defaultPdbMmapPolicy, defaultPdbMmapPolicy};
-    return pdbMmapPolicyState;
+    static SessionValue pdbLoadPolicyState{defaultPdbLoadPolicy, defaultPdbLoadPolicy};
+    return pdbLoadPolicyState;
 }
 
 SessionValue &GetRemoteConsolePortState() noexcept
@@ -240,7 +240,7 @@ const auto &GetEnvSettings() noexcept
                    std::numeric_limits<uint32_t>::max()},
         EnvSetting{innerExceptionWalkLimitName, &GetInnerExceptionWalkLimitState(), defaultInnerExceptionWalkLimit, 0,
                    std::numeric_limits<uint32_t>::max()},
-        EnvSetting{pdbMmapPolicyName, &GetPdbMmapPolicyState(), defaultPdbMmapPolicy, 0, maxAllowedPdbMmapPolicy},
+        EnvSetting{pdbLoadPolicyName, &GetPdbLoadPolicyState(), defaultPdbLoadPolicy, 0, maxAllowedPdbLoadPolicy},
         EnvSetting{remoteConsolePortName, &GetRemoteConsolePortState(), defaultRemoteConsolePort,
                    minAllowedRemoteConsolePort, maxAllowedRemoteConsolePort},
     };
@@ -418,9 +418,9 @@ uint32_t GetInnerExceptionWalkLimit() noexcept
     return GetInnerExceptionWalkLimitState().current;
 }
 
-uint32_t GetPdbMmapPolicy() noexcept
+uint32_t GetPdbLoadPolicy() noexcept
 {
-    return GetPdbMmapPolicyState().current;
+    return GetPdbLoadPolicyState().current;
 }
 
 uint32_t GetRemoteConsolePort() noexcept

@@ -137,7 +137,7 @@ DebugInfoMap &GetDebugInfoMap()
 }
 
 HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::string &pathPdb,
-                         std::vector<uint8_t> &embeddedPDB)
+                         std::vector<uint8_t> &embeddedPdb)
 {
     HRESULT hr = S_OK;
 
@@ -238,7 +238,7 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
             return false;
         }
 
-        return DecompressDeflateBuffer(compressedBuffer.data(), compressedSize, embeddedPDB, mpdb.uncompressed_size);
+        return DecompressDeflateBuffer(compressedBuffer.data(), compressedSize, embeddedPdb, mpdb.uncompressed_size);
     };
 
     // Helper: Process debug directories and extract PDB info
@@ -405,19 +405,22 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
 }
 
 HRESULT LoadPDB(ICorDebugModule *pModule, mdhandle_t &pdbHandle, MemoryBuffer &memBuff,
-                const std::string &moduleFilePath, std::string &pdbFilePath, std::vector<uint8_t> &embeddedPDB)
+                const std::string &moduleFilePath, std::string &pdbFilePath, std::vector<uint8_t> &inMemoryPdb)
 {
     HRESULT hr = S_OK;
     PDB::Identity pdbId;
-    IfFailRet(GetModulePdbInfo(pModule, pdbId, pdbFilePath, embeddedPDB));
+    IfFailRet(GetModulePdbInfo(pModule, pdbId, pdbFilePath, inMemoryPdb));
 
-    if (!embeddedPDB.empty())
+    // An embedded PDB is already held in memory, so create the handle directly from it.
+    if (!inMemoryPdb.empty())
     {
-        return md_create_handle(embeddedPDB.data(), static_cast<uint32_t>(embeddedPDB.size()), &pdbHandle) ? S_OK
-                                                                                                           : E_FAIL;
+        return md_create_handle(inMemoryPdb.data(), inMemoryPdb.size(), &pdbHandle) ? S_OK : E_FAIL;
     }
 
-    if (SUCCEEDED(PDBReader::OpenPDB(pdbFilePath, pdbId, memBuff, pdbHandle)))
+    // With pdbMmapLoadIntoMemory, OpenPDB reads the PDB file into inMemoryPdb instead of memory-mapping it.
+    const bool loadIntoMemory = Config::GetPdbLoadPolicy() == Config::pdbMmapLoadIntoMemory;
+
+    if (SUCCEEDED(PDBReader::OpenPDB(pdbFilePath, pdbId, loadIntoMemory, memBuff, inMemoryPdb, pdbHandle)))
     {
         return S_OK;
     }
@@ -426,7 +429,7 @@ HRESULT LoadPDB(ICorDebugModule *pModule, mdhandle_t &pdbHandle, MemoryBuffer &m
     const std::string modulePath = GetParentPath(moduleFilePath);
     pdbFilePath = modulePath + pdbFileName;
 
-    if (SUCCEEDED(PDBReader::OpenPDB(pdbFilePath, pdbId, memBuff, pdbHandle)))
+    if (SUCCEEDED(PDBReader::OpenPDB(pdbFilePath, pdbId, loadIntoMemory, memBuff, inMemoryPdb, pdbHandle)))
     {
         return S_OK;
     }
@@ -434,7 +437,7 @@ HRESULT LoadPDB(ICorDebugModule *pModule, mdhandle_t &pdbHandle, MemoryBuffer &m
     const std::string dncdbgPath = GetParentPath(GetExeAbsPath());
     pdbFilePath = dncdbgPath + pdbFileName;
 
-    if (SUCCEEDED(PDBReader::OpenPDB(pdbFilePath, pdbId, memBuff, pdbHandle)))
+    if (SUCCEEDED(PDBReader::OpenPDB(pdbFilePath, pdbId, loadIntoMemory, memBuff, inMemoryPdb, pdbHandle)))
     {
         return S_OK;
     }
@@ -738,8 +741,8 @@ void TryLoadModuleSymbols(ICorDebugModule *pModule, Module &module)
 {
     mdhandle_t pdbHandle = nullptr;
     MemoryBuffer memBuff;
-    std::vector<uint8_t> embeddedPDB;
-    if (FAILED(LoadPDB(pModule, pdbHandle, memBuff, module.path, module.symbolFilePath, embeddedPDB)))
+    std::vector<uint8_t> inMemoryPdb;
+    if (FAILED(LoadPDB(pModule, pdbHandle, memBuff, module.path, module.symbolFilePath, inMemoryPdb)))
     {
         module.symbolStatus = SymbolStatus::NotFound;
         return;
@@ -780,8 +783,9 @@ void TryLoadModuleSymbols(ICorDebugModule *pModule, Module &module)
     // staying resident. The metadata handle references memory inside the mapped view, and Flush()
     // may change the address of the mapped data (the Windows implementation recreates the mapped
     // view), so re-create the handle if the mapped data location has changed.
-    // The embedded PDB case has no mapped data, so there is nothing to flush.
-    if (memBuff.Data() != nullptr && Config::GetPdbMmapPolicy() == Config::pdbMmapFlushAfterInit)
+    // Embedded PDBs and PDBs loaded into memory (pdbMmapLoadIntoMemory) are not memory-mapped, so
+    // memBuff is empty in those cases and there is nothing to flush.
+    if (memBuff.Data() != nullptr && Config::GetPdbLoadPolicy() == Config::pdbMmapFlushAfterInit)
     {
         const void *mappedDataBeforeFlush = memBuff.Data();
         memBuff.Flush();
@@ -803,7 +807,7 @@ void TryLoadModuleSymbols(ICorDebugModule *pModule, Module &module)
     pModule->AddRef();
     PDBInfo pdbInfo{pdbHandle,
                     std::move(memBuff),
-                    std::move(embeddedPDB),
+                    std::move(inMemoryPdb),
                     pModule,
                     std::move(sourceFileNameToIndicesMap),
                     std::move(sourceMethodRanges),

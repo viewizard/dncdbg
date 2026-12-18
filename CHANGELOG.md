@@ -4,8 +4,10 @@ Upcoming changes compared to the previous version.
 #### Added
 - Added trimmed [googletest](https://github.com/google/googletest) sources v1.18.0.
 - Added the `DNCDBG_DAP_REQUEST_BODY_LIMIT` environment variable to limit the DAP request body size in bytes (50 MB by default; zero disables).
+- Added the value 2 to the `DNCDBG_PDB_LOAD_POLICY` environment variable: all PDB data is loaded into memory instead of memory-mapping the PDB file.
 
 #### Changed
+- Renamed the `DNCDBG_PDB_MMAP_POLICY` environment variable to `DNCDBG_PDB_LOAD_POLICY`.
 - Updated tree-sitter version to 0.27.3.
 - Updated tree-sitter-c-sharp version to 0.25.0.
 - Changed Diagnostic IPC timeouts from 30 seconds to 2 seconds.

@@ -32,7 +32,7 @@ These environment variables can be set in the DNCDbg process environment before 
 
 | Variable | Description |
 | --- | --- |
-| `DNCDBG_PDB_MMAP_POLICY` | The policy for flushing memory-mapped PDB data after module symbol initialization (range 0 - 1); zero disables flushing; defaults to 1 |
+| `DNCDBG_PDB_LOAD_POLICY` | The PDB data loading policy (range 0 - 2); zero memory-maps the PDB file and keeps the mapped pages; one memory-maps the PDB file and releases the mapped pages after module symbol initialization; two loads the whole PDB file into memory; defaults to 1 |
 
 ### Remote console
 

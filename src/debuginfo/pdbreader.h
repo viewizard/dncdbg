@@ -65,7 +65,8 @@ using SequencePointsBuffer = AlignedBuffer<md_sequence_points_t>;
 using SourceFileIndexWithName = std::vector<std::pair<uint32_t, std::string>>;
 using SourceFileIndexWithNameAndURL = std::vector<std::tuple<uint32_t, std::string, std::string>>;
 
-HRESULT OpenPDB(const std::string &pdbPath, const PDB::Identity &pdbId, MemoryBuffer &memBuffer, mdhandle_t &pdbHandle);
+HRESULT OpenPDB(const std::string &pdbPath, const PDB::Identity &pdbId, bool loadIntoMemory, MemoryBuffer &memBuffer,
+                std::vector<uint8_t> &inMemoryPdb, mdhandle_t &pdbHandle);
 HRESULT GetSourceFile(mdhandle_t pdbHandle, uint32_t sourceFileIndex, std::string &sourceFilePath,
                       std::string &algorithm, std::string &checksum);
 HRESULT GetAllSourceFiles(mdhandle_t pdbHandle, PDB::SourceNameMap &sourceFileNameToIndices);

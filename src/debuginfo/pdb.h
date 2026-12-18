@@ -185,8 +185,11 @@ using ImportsAndAliases = std::unordered_map<PDB::ImportsKind, std::vector<PDB::
 struct PDBInfo
 {
     mdhandle_t m_pdbHandle = nullptr;
+    // The PDB data is either memory-mapped into m_memBuff or held in memory in m_inMemoryPdb (an embedded
+    // PDB or a PDB file loaded into memory according to the DNCDBG_PDB_LOAD_POLICY policy). The handle
+    // references one of these buffers, so the buffer holding the data must outlive the handle.
     MemoryBuffer m_memBuff;
-    std::vector<uint8_t> m_embeddedPDB;
+    std::vector<uint8_t> m_inMemoryPdb;
     ToRelease<ICorDebugModule> m_trModule;
     PDB::SourceNameMap m_sourceFileNameToIndices;
     PDB::SourceMethodRanges m_sourceMethodRanges;
@@ -194,13 +197,13 @@ struct PDBInfo
     std::unordered_map<uint32_t, uint32_t> m_kickoffToMoveNext;
 
     PDBInfo() = default;
-    PDBInfo(mdhandle_t handle, MemoryBuffer &&memBuff, std::vector<uint8_t> &&embeddedPDB, ICorDebugModule *pModule,
+    PDBInfo(mdhandle_t handle, MemoryBuffer &&memBuff, std::vector<uint8_t> &&inMemoryPdb, ICorDebugModule *pModule,
             PDB::SourceNameMap &&sourceMap, PDB::SourceMethodRanges &&sourceMethodRanges,
             std::unordered_map<uint32_t, uint32_t> &&moveNextToKickoff,
             std::unordered_map<uint32_t, uint32_t> &&kickoffToMoveNext)
         : m_pdbHandle(handle),
           m_memBuff(std::move(memBuff)),
-          m_embeddedPDB(std::move(embeddedPDB)),
+          m_inMemoryPdb(std::move(inMemoryPdb)),
           m_trModule(pModule),
           m_sourceFileNameToIndices(std::move(sourceMap)),
           m_sourceMethodRanges(std::move(sourceMethodRanges)),
@@ -212,7 +215,7 @@ struct PDBInfo
     PDBInfo(PDBInfo &&other) noexcept
         : m_pdbHandle(other.m_pdbHandle),
           m_memBuff(std::move(other.m_memBuff)),
-          m_embeddedPDB(std::move(other.m_embeddedPDB)),
+          m_inMemoryPdb(std::move(other.m_inMemoryPdb)),
           m_trModule(std::move(other.m_trModule)),
           m_sourceFileNameToIndices(std::move(other.m_sourceFileNameToIndices)),
           m_sourceMethodRanges(std::move(other.m_sourceMethodRanges)),

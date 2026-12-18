@@ -9,6 +9,7 @@
 #include <array>
 #include <cstring>
 #include <dnmd.h>
+#include <fstream>
 #include <json/json.hpp>
 #include <limits>
 #include <string_view>
@@ -211,31 +212,56 @@ bool InflateDeflateBuffer(const uint8_t *compressedData, uint32_t compressedSize
     return false;
 }
 
-} // unnamed namespace
+// Limit the PDB file size to 4 GB for consistency across platforms, since the metadata reader takes the
+// size as a 32-bit value.
+constexpr uint64_t maxPdbFileSize = std::numeric_limits<uint32_t>::max();
 
-HRESULT OpenPDB(const std::string &pdbPath, const PDB::Identity &pdbId, MemoryBuffer &memBuffer, mdhandle_t &pdbHandle)
+// Reads the whole PDB file into data. Returns false if the file cannot be opened, is empty, exceeds the
+// size limit or cannot be read completely.
+bool ReadPdbFileIntoMemory(const std::string &pdbPath, std::vector<uint8_t> &data)
 {
-    MemoryBuffer tmpBuff;
-    if (!tmpBuff.Open(pdbPath))
+#ifdef _WIN32
+    const WSTRING wPdbPath = ToUtf16(pdbPath);
+    std::ifstream file(wPdbPath.c_str(), std::ios::binary);
+#else
+    std::ifstream file(pdbPath, std::ios::binary);
+#endif // _WIN32
+    if (!file.is_open())
     {
-        return E_FAIL;
+        return false;
     }
 
+    file.seekg(0, std::ios::end);
+    const std::streamoff fileSize = file.tellg();
+    file.seekg(0, std::ios::beg);
+    if (fileSize <= 0 || static_cast<uint64_t>(fileSize) > maxPdbFileSize)
+    {
+        return false;
+    }
+
+    data.resize(static_cast<size_t>(fileSize));
+    if (!file.read(reinterpret_cast<char *>(data.data()), static_cast<std::streamsize>(data.size())))
+    {
+        data.clear();
+        return false;
+    }
+
+    return true;
+}
+
+// Creates a metadata handle over the PDB data and verifies that the PDB ID matches pdbId.
+// The data must outlive the handle. On success, a previous handle held by pdbHandle is destroyed and replaced.
+HRESULT CreateVerifiedPdbHandle(const void *pdbData, size_t pdbSize, const PDB::Identity &pdbId, mdhandle_t &pdbHandle)
+{
     mdhandle_t tmpHandle = nullptr;
-    if (!md_create_handle(tmpBuff.Data(), static_cast<uint32_t>(tmpBuff.Size()), &tmpHandle))
+    if (!md_create_handle(pdbData, pdbSize, &tmpHandle))
     {
         return E_FAIL;
     }
 
     std::array<uint8_t, PDB::identitySize> rawPdbId{};
     size_t size = PDB::identitySize;
-    if (!md_get_pdb_id(tmpHandle, &size, rawPdbId.data()))
-    {
-        md_destroy_handle(tmpHandle);
-        return E_FAIL;
-    }
-
-    if (rawPdbId != pdbId)
+    if (!md_get_pdb_id(tmpHandle, &size, rawPdbId.data()) || rawPdbId != pdbId)
     {
         md_destroy_handle(tmpHandle);
         return E_FAIL;
@@ -247,6 +273,45 @@ HRESULT OpenPDB(const std::string &pdbPath, const PDB::Identity &pdbId, MemoryBu
         md_destroy_handle(pdbHandle);
     }
     pdbHandle = tmpHandle;
+    return S_OK;
+}
+
+} // unnamed namespace
+
+HRESULT OpenPDB(const std::string &pdbPath, const PDB::Identity &pdbId, bool loadIntoMemory, MemoryBuffer &memBuffer,
+                std::vector<uint8_t> &inMemoryPdb, mdhandle_t &pdbHandle)
+{
+    if (loadIntoMemory)
+    {
+        // Read the whole PDB file into memory and use it the same way as an embedded PDB.
+        std::vector<uint8_t> tmpData;
+        if (!ReadPdbFileIntoMemory(pdbPath, tmpData))
+        {
+            return E_FAIL;
+        }
+
+        const HRESULT hr = CreateVerifiedPdbHandle(tmpData.data(), tmpData.size(), pdbId, pdbHandle);
+        if (FAILED(hr))
+        {
+            return hr;
+        }
+
+        inMemoryPdb = std::move(tmpData);
+        return S_OK;
+    }
+
+    MemoryBuffer tmpBuff;
+    if (!tmpBuff.Open(pdbPath))
+    {
+        return E_FAIL;
+    }
+
+    const HRESULT hr = CreateVerifiedPdbHandle(tmpBuff.Data(), tmpBuff.Size(), pdbId, pdbHandle);
+    if (FAILED(hr))
+    {
+        return hr;
+    }
+
     memBuffer = std::move(tmpBuff);
     return S_OK;
 }

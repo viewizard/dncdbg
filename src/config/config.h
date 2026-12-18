@@ -42,12 +42,15 @@ uint32_t GetRootHiddenWalkLimit() noexcept;
 // Maximum number of inner exceptions traversed while building exception details, provided by the
 // DNCDBG_INNER_EXCEPTION_WALK_LIMIT environment variable. Zero disables the walk entirely.
 uint32_t GetInnerExceptionWalkLimit() noexcept;
-// Memory-mapped PDB data flush policy, provided by the DNCDBG_PDB_MMAP_POLICY environment variable.
-// Zero (pdbMmapNeverFlush) disables flushing; one (pdbMmapFlushAfterInit) releases the mapped pages
-// once module symbol initialization reads are done, so they are re-read from the backing file on demand.
+// PDB data loading policy, provided by the DNCDBG_PDB_LOAD_POLICY environment variable.
+// Zero (pdbMmapNeverFlush) memory-maps the PDB file and never releases the mapped pages;
+// one (pdbMmapFlushAfterInit) memory-maps the PDB file and releases the mapped pages once module
+// symbol initialization reads are done, so they are re-read from the backing file on demand;
+// two (pdbMmapLoadIntoMemory) loads all PDB data into memory instead of memory-mapping the PDB file.
 constexpr uint32_t pdbMmapNeverFlush = 0;
 constexpr uint32_t pdbMmapFlushAfterInit = 1;
-uint32_t GetPdbMmapPolicy() noexcept;
+constexpr uint32_t pdbMmapLoadIntoMemory = 2;
+uint32_t GetPdbLoadPolicy() noexcept;
 // TCP port for the remote console loopback server, provided by the DNCDBG_REMOTECONSOLE_PORT environment variable.
 uint32_t GetRemoteConsolePort() noexcept;
 
