@@ -20,6 +20,9 @@ void Initialize(const std::map<std::string, std::string> &env);
 uint32_t GetStackTraceLimit() noexcept;
 // DAP request execution timeout in milliseconds, provided by the DNCDBG_DAP_REQUEST_TIMEOUT environment variable.
 uint32_t GetDapRequestTimeoutMs() noexcept;
+// Maximum size of a DAP request body in bytes, provided by the DNCDBG_DAP_REQUEST_BODY_LIMIT
+// environment variable. Zero disables the limit.
+uint32_t GetDapRequestBodyLimit() noexcept;
 // Normal evaluation timeout in milliseconds, provided by the DNCDBG_NORMAL_EVAL_TIMEOUT environment variable.
 uint32_t GetNormalEvalTimeoutMs() noexcept;
 // Abort evaluation timeout in milliseconds, provided by the DNCDBG_ABORT_EVAL_TIMEOUT environment variable.

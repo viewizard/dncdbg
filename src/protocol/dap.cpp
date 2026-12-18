@@ -162,6 +162,18 @@ static_assert(IsSortedByName(debuggerSetupCommandSet,
 }),
               "The debugger setup command set must be strictly sorted by name.");
 
+// Reports a protocol limit violation to the log file and to the DAP client (stderr output event).
+// The message consists of the prefix, the limit value in bytes, and the " bytes." suffix.
+void ReportProtocolLimitError(std::string_view prefix, size_t limit)
+{
+    std::string message{prefix};
+    AppendInteger(message, limit);
+    message += " bytes.";
+    LOGE(log << message);
+    message.push_back('\n');
+    EmitOutputEvent({OutputCategory::StdErr, std::move(message)});
+}
+
 // Reads one header line up to the '\n' terminator, which is not stored in `line`. `headerSize` accumulates the bytes
 // consumed by the whole header, so the header is rejected as soon as it exceeds maxHeaderSize and cannot grow the
 // buffer indefinitely on hostile input. Returns false on a stream error, on EOF or on an oversized header.
@@ -178,12 +190,7 @@ bool ReadHeaderLine(std::istream &stream, std::string &line, size_t &headerSize)
     {
         if (++headerSize > maxHeaderSize)
         {
-            std::string message = "Protocol error: DAP header exceeds the maximum size of ";
-            AppendInteger(message, maxHeaderSize);
-            message += " bytes.";
-            LOGE(log << message);
-            message.push_back('\n');
-            EmitOutputEvent({OutputCategory::StdErr, std::move(message)});
+            ReportProtocolLimitError("Protocol error: DAP header exceeds the maximum size of ", maxHeaderSize);
             return false;
         }
 
@@ -269,6 +276,15 @@ std::string ReadData(std::istream &stream)
             contentLen = parsedContentLen;
             contentLenFound = true;
         }
+    }
+
+    // Reject a body larger than the configured limit before any read, so an oversized request is not
+    // buffered at all. Zero disables the limit.
+    const uint32_t bodyLimit = Config::GetDapRequestBodyLimit();
+    if (bodyLimit != 0 && contentLen > bodyLimit)
+    {
+        ReportProtocolLimitError("Protocol error: DAP request body exceeds the maximum size of ", bodyLimit);
+        return {};
     }
 
     // The content is read in bounded chunks, so the buffer grows only as data actually arrives. A hostile

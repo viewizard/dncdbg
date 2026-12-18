@@ -25,6 +25,8 @@ constexpr uint32_t defaultStackTraceLimit = 250;
 constexpr uint32_t maxAllowedStackTraceLimit = static_cast<uint32_t>(std::numeric_limits<int>::max());
 constexpr std::string_view dapRequestTimeoutName = "DNCDBG_DAP_REQUEST_TIMEOUT";
 constexpr uint32_t defaultDapRequestTimeoutMs = 15000;
+constexpr std::string_view dapRequestBodyLimitName = "DNCDBG_DAP_REQUEST_BODY_LIMIT";
+constexpr uint32_t defaultDapRequestBodyLimit = 50U * 1024U * 1024U;
 constexpr std::string_view normalEvalTimeoutName = "DNCDBG_NORMAL_EVAL_TIMEOUT";
 constexpr uint32_t defaultNormalEvalTimeoutMs = 5000;
 constexpr std::string_view abortEvalTimeoutName = "DNCDBG_ABORT_EVAL_TIMEOUT";
@@ -144,6 +146,12 @@ SessionValue &GetDapRequestTimeoutState() noexcept
     return dapRequestTimeoutState;
 }
 
+SessionValue &GetDapRequestBodyLimitState() noexcept
+{
+    static SessionValue dapRequestBodyLimitState{defaultDapRequestBodyLimit, defaultDapRequestBodyLimit};
+    return dapRequestBodyLimitState;
+}
+
 SessionValue &GetNormalEvalTimeoutState() noexcept
 {
     static SessionValue normalEvalTimeoutState{defaultNormalEvalTimeoutMs, defaultNormalEvalTimeoutMs};
@@ -213,6 +221,8 @@ const auto &GetEnvSettings() noexcept
         EnvSetting{stackTraceLimitName, &GetStackTraceLimitState(), defaultStackTraceLimit, 0,
                    maxAllowedStackTraceLimit},
         EnvSetting{dapRequestTimeoutName, &GetDapRequestTimeoutState(), defaultDapRequestTimeoutMs, 0,
+                   std::numeric_limits<uint32_t>::max()},
+        EnvSetting{dapRequestBodyLimitName, &GetDapRequestBodyLimitState(), defaultDapRequestBodyLimit, 0,
                    std::numeric_limits<uint32_t>::max()},
         EnvSetting{normalEvalTimeoutName, &GetNormalEvalTimeoutState(), defaultNormalEvalTimeoutMs, 0,
                    std::numeric_limits<uint32_t>::max()},
@@ -361,6 +371,11 @@ uint32_t GetStackTraceLimit() noexcept
 uint32_t GetDapRequestTimeoutMs() noexcept
 {
     return GetDapRequestTimeoutState().current;
+}
+
+uint32_t GetDapRequestBodyLimit() noexcept
+{
+    return GetDapRequestBodyLimitState().current;
 }
 
 uint32_t GetNormalEvalTimeoutMs() noexcept

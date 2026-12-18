@@ -3,10 +3,11 @@ Upcoming changes compared to the previous version.
 
 #### Added
 - Added trimmed [googletest](https://github.com/google/googletest) sources v1.18.0.
-- Updated tree-sitter-c-sharp version to 0.25.0.
+- Added the `DNCDBG_DAP_REQUEST_BODY_LIMIT` environment variable to limit the DAP request body size in bytes (50 MB by default; zero disables).
 
 #### Changed
 - Updated tree-sitter version to 0.27.3.
+- Updated tree-sitter-c-sharp version to 0.25.0.
 - Changed Diagnostic IPC timeouts from 30 seconds to 2 seconds.
 - Changed identifier resolution to collect imports and aliases only for type lookups, reducing allocations and debugger calls.
 - Changed `EvalWaiter` to use a condition variable instead of `std::promise`/`std::future`, removing heap allocations from every evaluation.
