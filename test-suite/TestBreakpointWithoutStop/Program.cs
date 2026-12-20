@@ -28,7 +28,7 @@ class Program
                 Context.WasEntryPointHit(@"__FILE__:__LINE__");
                 Context.Continue(@"__FILE__:__LINE__");
 
-                System.Threading.Thread.Sleep(5000);
+                System.Threading.Thread.Sleep(2000);
 
                 Context.AddBreakpoint(@"__FILE__:__LINE__", "bp");
                 Context.SetBreakpoints(@"__FILE__:__LINE__");
@@ -36,7 +36,7 @@ class Program
                 Context.SetFunctionBreakpoints(@"__FILE__:__LINE__");
             });
 
-        System.Threading.Thread.Sleep(15000);
+        System.Threading.Thread.Sleep(5000);
 
         Console.WriteLine("A breakpoint \"bp\" is set on this line");           Label.Breakpoint("bp");
 
