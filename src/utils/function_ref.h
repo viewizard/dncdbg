@@ -30,6 +30,7 @@ class FunctionRef<R(Args...)>
     template <typename F, typename = std::enable_if_t<!std::is_same_v<F, FunctionRef> &&
                                                       !std::is_function_v<F> &&
                                                       !std::is_pointer_v<F> &&
+                                                      !std::is_member_pointer_v<F> &&
                                                       std::is_invocable_r_v<R, const F &, Args...>>>
     // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
     FunctionRef(const F &callable) noexcept
@@ -40,8 +41,8 @@ class FunctionRef<R(Args...)>
 
     // Plain functions have no object to point to, so the function pointer value itself is stored as a data pointer.
     // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
-    FunctionRef(FunctionPtr function) noexcept
-        : m_callable(ToDataPointer(function)),
+    FunctionRef(FunctionPtr pFunction) noexcept
+        : m_callable(ToDataPointer(pFunction)),
           m_invoker(&InvokeFunction<FunctionPtr>)
     {
     }
@@ -53,8 +54,8 @@ class FunctionRef<R(Args...)>
                                                        std::is_function_v<std::remove_pointer_t<Fn>> &&
                                                        std::is_invocable_r_v<R, Fn, Args...>>>
     // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
-    FunctionRef(Fn function) noexcept
-        : m_callable(ToDataPointer(function)),
+    FunctionRef(Fn pFunction) noexcept
+        : m_callable(ToDataPointer(pFunction)),
           m_invoker(&InvokeFunction<Fn>)
     {
     }
@@ -98,20 +99,20 @@ class FunctionRef<R(Args...)>
     // Function pointers are converted through memcpy instead of reinterpret_cast, because conversion between
     // function pointers and object pointers is conditionally-supported in the standard.
     template <typename Fn>
-    static const void *ToDataPointer(Fn function) noexcept
+    static const void *ToDataPointer(Fn pFunction) noexcept
     {
         static_assert(sizeof(Fn) == sizeof(const void *), "Function pointer size must match data pointer size");
-        const void *data = nullptr;
-        std::memcpy(&data, &function, sizeof(data));
-        return data;
+        const void *pData = nullptr;
+        std::memcpy(&pData, &pFunction, sizeof(pData));
+        return pData;
     }
 
     template <typename Fn>
-    static Fn ToFunctionPtr(const void *data) noexcept
+    static Fn ToFunctionPtr(const void *pData) noexcept
     {
-        Fn function = nullptr;
-        std::memcpy(&function, &data, sizeof(function));
-        return function;
+        Fn pFunction = nullptr;
+        std::memcpy(&pFunction, &pData, sizeof(pFunction));
+        return pFunction;
     }
 
     // Holds either a pointer to the callable object or the function pointer value itself.
