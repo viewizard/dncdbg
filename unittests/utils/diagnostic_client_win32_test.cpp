@@ -8,16 +8,14 @@
 // and payload handling.
 #ifdef _WIN32
 
+#include "diagnostic_client_test_util.h"
 #include "utils/diagnostic_client.h"
-#include "utils/diagnostic_ipc.h"
-#include <array>
-#include <cstddef>
-#include <cstdint>
+#include <chrono>
 #include <future>
 #include <gtest/gtest.h>
 #include <limits>
-#include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <windows.h>
 
@@ -26,78 +24,23 @@ namespace
 
 namespace client = dncdbg::DiagnosticClient;
 namespace ipc = dncdbg::DiagnosticIpc;
+using diagnostic_client_test::drainPayloadSize;
+using diagnostic_client_test::ErrorFrame;
+using diagnostic_client_test::errorFrameSize;
+using diagnostic_client_test::ExpectedRequest;
+using diagnostic_client_test::Int32Bytes;
+using diagnostic_client_test::MakeFrame;
+using diagnostic_client_test::OkFrame;
+using diagnostic_client_test::okFrameSize;
+using diagnostic_client_test::serverErrorCodes;
 
 // PID of the fake runtime. Its pipe name is unique enough not to collide with a real process.
 constexpr uint32_t testPid = 0x7F00CAFEU;
-// Frame sizes announced by the fake runtime: header only, and header plus the 4-byte HRESULT.
-constexpr auto okFrameSize = static_cast<uint16_t>(ipc::headerSize);
-constexpr auto errorFrameSize = static_cast<uint16_t>(ipc::headerSize + sizeof(int32_t));
-// Payload size larger than the client's drain chunk (64 bytes), so that the drain loop runs several times.
-constexpr size_t drainPayloadSize = 300;
 
-// Server-side HRESULTs from the .NET Diagnostic IPC protocol, as they are carried in an error response.
-constexpr std::array<HRESULT, 10> serverErrorCodes{ipc::DS_IPC_E_BAD_ENCODING,
-                                                   ipc::DS_IPC_E_UNKNOWN_COMMAND,
-                                                   ipc::DS_IPC_E_UNKNOWN_MAGIC,
-                                                   ipc::DS_IPC_E_NOTSUPPORTED,
-                                                   ipc::DS_IPC_E_FAIL,
-                                                   ipc::DS_IPC_E_NOT_YET_AVAILABLE,
-                                                   ipc::DS_IPC_E_RUNTIME_UNINITIALIZED,
-                                                   ipc::DS_IPC_E_INVALIDARG,
-                                                   ipc::DS_IPC_E_INSUFFICIENT_BUFFER,
-                                                   ipc::DS_IPC_E_ENVVAR_NOT_FOUND};
-
-// Named pipe the runtime creates for testPid.
+// Named pipe the runtime creates for `pid`.
 std::string PipeName(uint32_t pid)
 {
     return R"(\\.\pipe\dotnet-diagnostic-)" + std::to_string(pid);
-}
-
-// The exact ResumeRuntime request: "DOTNET_IPC_V1\0", size 20, command set 0x04, command id 0x01, reserved 0.
-std::string ExpectedRequest()
-{
-    std::string request("DOTNET_IPC_V1", 14); // 13 characters plus the terminating NUL
-    request.append({'\x14', '\x00', '\x04', '\x01', '\x00', '\x00'});
-    return request;
-}
-
-// Encodes an int32_t as four little-endian bytes.
-std::string Int32Bytes(int32_t value)
-{
-    const auto unsignedValue = static_cast<uint32_t>(value);
-    std::string bytes(sizeof(int32_t), '\0');
-    for (size_t i = 0; i < bytes.size(); ++i)
-    {
-        bytes[i] = static_cast<char>((unsignedValue >> (8U * i)) & 0xFFU);
-    }
-    return bytes;
-}
-
-// Builds one frame as the runtime sends it: a 20-byte header followed by the payload. `size` is written as
-// given, so a test can announce a size that does not match the payload.
-std::string MakeFrame(uint16_t size, uint8_t commandSet, uint8_t commandId, const std::string &payload = {})
-{
-    std::string frame("DOTNET_IPC_V1", 14); // magic with the terminating NUL
-    frame.push_back(static_cast<char>(size & 0xFFU));
-    frame.push_back(static_cast<char>((size >> 8U) & 0xFFU));
-    frame.push_back(static_cast<char>(commandSet));
-    frame.push_back(static_cast<char>(commandId));
-    frame.push_back('\0'); // reserved, low byte
-    frame.push_back('\0'); // reserved, high byte
-    frame += payload;
-    return frame;
-}
-
-// Success response: command set 0xFF, command id 0x00, no payload.
-std::string OkFrame()
-{
-    return MakeFrame(okFrameSize, 0xFF, 0x00);
-}
-
-// Error response: command set 0xFF, command id 0xFF, payload is the little-endian server HRESULT.
-std::string ErrorFrame(HRESULT status)
-{
-    return MakeFrame(errorFrameSize, 0xFF, 0xFF, Int32Bytes(static_cast<int32_t>(status)));
 }
 
 // Fake runtime endpoint: one byte-mode duplex named pipe instance with the name the runtime uses.
@@ -186,9 +129,19 @@ struct ServerScript
 {
     // Bytes sent after the request has been read. Empty: send nothing.
     std::string response;
+    // 0: send the response at once; otherwise send it in pieces of this size, with a short pause between pieces.
+    size_t chunkSize = 0;
     // false: close the pipe right after the client connects, without reading the request.
     bool readRequest = true;
 };
+
+// Script that answers with `response` and nothing else.
+ServerScript Respond(std::string response)
+{
+    ServerScript script;
+    script.response = std::move(response);
+    return script;
+}
 
 // Fake runtime: waits for the client, reads the request, sends the scripted response and ends the connection,
 // as the runtime does after every command. Returns the request bytes that were received.
@@ -208,7 +161,21 @@ std::string RunServer(PipeServer &server, const ServerScript &script)
     std::string request = server.Read(ipc::headerSize);
     if (!script.response.empty())
     {
-        static_cast<void>(server.Write(script.response));
+        if (script.chunkSize == 0)
+        {
+            static_cast<void>(server.Write(script.response));
+        }
+        else
+        {
+            for (size_t offset = 0; offset < script.response.size(); offset += script.chunkSize)
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds{5});
+                if (!server.Write(std::string_view(script.response).substr(offset, script.chunkSize)))
+                {
+                    break;
+                }
+            }
+        }
     }
     server.FlushAndDisconnect();
     return request;
@@ -216,8 +183,8 @@ std::string RunServer(PipeServer &server, const ServerScript &script)
 
 // Runs one ResumeRuntime exchange against a fake runtime that follows `script`. A named pipe is created
 // with the runtime's name for testPid, and the request bytes the fake runtime received are returned in
-// `receivedRequest`, if given.
-HRESULT Resume(const ServerScript &script, std::string *receivedRequest = nullptr)
+// `pReceivedRequest`, if given.
+HRESULT Resume(const ServerScript &script, std::string *pReceivedRequest = nullptr)
 {
     const std::string name = PipeName(testPid);
     PipeServer server(name);
@@ -234,9 +201,9 @@ HRESULT Resume(const ServerScript &script, std::string *receivedRequest = nullpt
 
     const HRESULT hr = client::ResumeRuntime(testPid);
     std::string request = pending.get();
-    if (receivedRequest != nullptr)
+    if (pReceivedRequest != nullptr)
     {
-        *receivedRequest = std::move(request);
+        *pReceivedRequest = std::move(request);
     }
     return hr;
 }
@@ -248,31 +215,32 @@ HRESULT Resume(const ServerScript &script, std::string *receivedRequest = nullpt
 TEST(DiagnosticClientWin32Test, ResumeRuntimeSucceedsOnOkResponseAndSendsExactRequest)
 {
     std::string request;
-    ServerScript script;
-    script.response = OkFrame();
-    EXPECT_EQ(Resume(script, &request), S_OK);
+    EXPECT_EQ(Resume(Respond(OkFrame()), &request), S_OK);
     EXPECT_EQ(request, ExpectedRequest());
 }
 
 TEST(DiagnosticClientWin32Test, ResumeRuntimeSucceedsWhenOkResponseCarriesPayload)
 {
-    // The success response has no defined payload. Any payload is drained and ignored, and the call still succeeds.
-    ServerScript script;
-    script.response = MakeFrame(24, 0xFF, 0x00, Int32Bytes(ipc::DS_IPC_E_FAIL));
+    // The success response has no defined payload. Even an HRESULT-shaped payload followed by more bytes
+    // than the client's drain chunk is drained, ignored, and the call still succeeds.
+    const std::string frame =
+        MakeFrame(static_cast<uint16_t>(ipc::headerSize + sizeof(int32_t) + drainPayloadSize), 0xFF, 0x00,
+                  Int32Bytes(ipc::DS_IPC_E_FAIL) + std::string(drainPayloadSize, 'x'));
+    EXPECT_EQ(Resume(Respond(frame)), S_OK);
+}
+
+TEST(DiagnosticClientWin32Test, ResumeRuntimeSucceedsWhenResponseIsDeliveredInPieces)
+{
+    ServerScript script = Respond(OkFrame());
+    script.chunkSize = 3;
     EXPECT_EQ(Resume(script), S_OK);
 }
 
 TEST(DiagnosticClientWin32Test, ResumeRuntimeIsRepeatableAcrossCalls)
 {
-    ServerScript ok;
-    ok.response = OkFrame();
-    EXPECT_EQ(Resume(ok), S_OK);
-
-    ServerScript error;
-    error.response = ErrorFrame(ipc::DS_IPC_E_FAIL);
-    EXPECT_EQ(Resume(error), ipc::DS_IPC_E_FAIL);
-
-    EXPECT_EQ(Resume(ok), S_OK);
+    EXPECT_EQ(Resume(Respond(OkFrame())), S_OK);
+    EXPECT_EQ(Resume(Respond(ErrorFrame(ipc::DS_IPC_E_FAIL))), ipc::DS_IPC_E_FAIL);
+    EXPECT_EQ(Resume(Respond(OkFrame())), S_OK);
 }
 
 // ---------------------------------------------------------------------------
@@ -283,27 +251,31 @@ TEST(DiagnosticClientWin32Test, ResumeRuntimeReturnsEachServerHResultVerbatim)
 {
     for (const HRESULT code : serverErrorCodes)
     {
-        ServerScript script;
-        script.response = ErrorFrame(code);
-        EXPECT_EQ(Resume(script), code) << std::hex << static_cast<uint32_t>(code);
+        EXPECT_EQ(Resume(Respond(ErrorFrame(code))), code) << std::hex << static_cast<uint32_t>(code);
     }
 }
 
 TEST(DiagnosticClientWin32Test, ResumeRuntimeDrainsOversizedErrorPayloadAndReturnsHResult)
 {
     // The HRESULT is followed by more payload than the client interprets; the remainder must be drained.
-    ServerScript script;
-    script.response = MakeFrame(static_cast<uint16_t>(ipc::headerSize + sizeof(int32_t) + drainPayloadSize), 0xFF, 0xFF,
-                                Int32Bytes(ipc::DS_IPC_E_INVALIDARG) + std::string(drainPayloadSize, 'x'));
-    EXPECT_EQ(Resume(script), ipc::DS_IPC_E_INVALIDARG);
+    const std::string frame =
+        MakeFrame(static_cast<uint16_t>(ipc::headerSize + sizeof(int32_t) + drainPayloadSize), 0xFF, 0xFF,
+                  Int32Bytes(ipc::DS_IPC_E_INVALIDARG) + std::string(drainPayloadSize, 'x'));
+    EXPECT_EQ(Resume(Respond(frame)), ipc::DS_IPC_E_INVALIDARG);
+}
+
+TEST(DiagnosticClientWin32Test, ResumeRuntimeReturnsHResultWhenErrorResponseIsDeliveredInPieces)
+{
+    ServerScript script = Respond(ErrorFrame(ipc::DS_IPC_E_NOT_YET_AVAILABLE));
+    script.chunkSize = 1;
+    EXPECT_EQ(Resume(script), ipc::DS_IPC_E_NOT_YET_AVAILABLE);
 }
 
 TEST(DiagnosticClientWin32Test, ResumeRuntimeRejectsErrorResponseWithTooSmallPayload)
 {
     // An error response must carry the whole 4-byte HRESULT.
-    ServerScript script;
-    script.response = MakeFrame(okFrameSize, 0xFF, 0xFF);
-    EXPECT_EQ(Resume(script), ipc::DS_IPC_E_BAD_ENCODING);
+    EXPECT_EQ(Resume(Respond(MakeFrame(okFrameSize, 0xFF, 0xFF))), ipc::DS_IPC_E_BAD_ENCODING);
+    EXPECT_EQ(Resume(Respond(MakeFrame(22, 0xFF, 0xFF, std::string(2, '\0')))), ipc::DS_IPC_E_BAD_ENCODING);
 }
 
 TEST(DiagnosticClientWin32Test, ResumeRuntimeRejectsErrorResponseWithNonFailureHResult)
@@ -311,78 +283,100 @@ TEST(DiagnosticClientWin32Test, ResumeRuntimeRejectsErrorResponseWithNonFailureH
     // An error response carrying a success or positive code would make a failed resume look successful.
     for (const int32_t value : {static_cast<int32_t>(S_OK), 1, std::numeric_limits<int32_t>::max()})
     {
-        ServerScript script;
-        script.response = ErrorFrame(static_cast<HRESULT>(value));
-        EXPECT_EQ(Resume(script), ipc::DS_IPC_E_BAD_ENCODING) << "payload value " << value;
+        EXPECT_EQ(Resume(Respond(ErrorFrame(static_cast<HRESULT>(value)))), ipc::DS_IPC_E_BAD_ENCODING)
+            << "payload value " << value;
     }
 }
 
 // ---------------------------------------------------------------------------
-// Protocol violations and transport failures
+// Protocol violations
 // ---------------------------------------------------------------------------
 
 TEST(DiagnosticClientWin32Test, ResumeRuntimeRejectsUnexpectedCommandIdentifiers)
 {
-    ServerScript unknownId;
-    unknownId.response = MakeFrame(okFrameSize, 0xFF, 0x02);
-    EXPECT_EQ(Resume(unknownId), ipc::DS_IPC_E_BAD_ENCODING);
-
-    ServerScript wrongSet;
-    wrongSet.response = MakeFrame(okFrameSize, 0x04, 0x01);
-    EXPECT_EQ(Resume(wrongSet), ipc::DS_IPC_E_BAD_ENCODING);
+    EXPECT_EQ(Resume(Respond(MakeFrame(okFrameSize, 0xFF, 0x02))), ipc::DS_IPC_E_BAD_ENCODING);
+    EXPECT_EQ(Resume(Respond(MakeFrame(okFrameSize, 0xFF, 0x01))), ipc::DS_IPC_E_BAD_ENCODING);
+    EXPECT_EQ(Resume(Respond(MakeFrame(okFrameSize, 0x04, 0x01))), ipc::DS_IPC_E_BAD_ENCODING);
+    // A command set 0x04 response with an error payload is not an error response either.
+    EXPECT_EQ(Resume(Respond(MakeFrame(errorFrameSize, 0x04, 0xFF, Int32Bytes(ipc::DS_IPC_E_FAIL)))),
+              ipc::DS_IPC_E_BAD_ENCODING);
 }
 
 TEST(DiagnosticClientWin32Test, ResumeRuntimeRejectsMalformedHeaders)
 {
     std::string badMagic = OkFrame();
     badMagic[0] = 'X';
-    const std::array<std::string, 2> malformed{
+    std::string missingTerminator = OkFrame();
+    missingTerminator[13] = 'x'; // the NUL terminating the magic
+    const std::array<std::string, 4> malformed{
         badMagic,
+        missingTerminator,
+        MakeFrame(0, 0xFF, 0x00),
         MakeFrame(static_cast<uint16_t>(ipc::headerSize - 1), 0xFF, 0x00),
     };
 
     for (size_t i = 0; i < malformed.size(); ++i)
     {
-        ServerScript script;
-        script.response = malformed[i];
-        EXPECT_EQ(Resume(script), ipc::DS_IPC_E_BAD_ENCODING) << "malformed frame " << i;
+        EXPECT_EQ(Resume(Respond(malformed[i])), ipc::DS_IPC_E_BAD_ENCODING) << "malformed frame " << i;
     }
 }
 
+// ---------------------------------------------------------------------------
+// Transport failures
+// ---------------------------------------------------------------------------
+
 TEST(DiagnosticClientWin32Test, ResumeRuntimeRejectsServerClosingBeforeHeaderIsComplete)
 {
-    ServerScript script;
-    script.response = OkFrame().substr(0, 10);
-    EXPECT_EQ(Resume(script), ipc::DS_IPC_E_BAD_ENCODING);
+    EXPECT_EQ(Resume(Respond(OkFrame().substr(0, 10))), ipc::DS_IPC_E_BAD_ENCODING);
 }
 
 TEST(DiagnosticClientWin32Test, ResumeRuntimeRejectsServerClosingWithoutResponse)
 {
-    EXPECT_EQ(Resume(ServerScript{}), ipc::DS_IPC_E_BAD_ENCODING);
+    EXPECT_EQ(Resume(Respond({})), ipc::DS_IPC_E_BAD_ENCODING);
 }
 
 TEST(DiagnosticClientWin32Test, ResumeRuntimeRejectsServerClosingBeforePayloadIsComplete)
 {
     // The header announces a 4-byte HRESULT, but only 2 of its bytes arrive.
-    ServerScript script;
-    script.response = ErrorFrame(ipc::DS_IPC_E_INVALIDARG).substr(0, ipc::headerSize + 2);
-    EXPECT_EQ(Resume(script), ipc::DS_IPC_E_BAD_ENCODING);
+    EXPECT_EQ(Resume(Respond(ErrorFrame(ipc::DS_IPC_E_INVALIDARG).substr(0, ipc::headerSize + 2))),
+              ipc::DS_IPC_E_BAD_ENCODING);
 }
 
 TEST(DiagnosticClientWin32Test, ResumeRuntimeRejectsServerClosingWhileDrainingPayload)
 {
     // The header announces 100 bytes after the HRESULT, but only 10 arrive.
-    ServerScript script;
-    script.response = MakeFrame(static_cast<uint16_t>(ipc::headerSize + sizeof(int32_t) + 100), 0xFF, 0xFF,
-                                Int32Bytes(ipc::DS_IPC_E_FAIL) + std::string(10, 'x'));
-    EXPECT_EQ(Resume(script), ipc::DS_IPC_E_BAD_ENCODING);
+    const std::string frame = MakeFrame(static_cast<uint16_t>(ipc::headerSize + sizeof(int32_t) + 100), 0xFF, 0xFF,
+                                        Int32Bytes(ipc::DS_IPC_E_FAIL) + std::string(10, 'x'));
+    EXPECT_EQ(Resume(Respond(frame)), ipc::DS_IPC_E_BAD_ENCODING);
 }
 
-TEST(DiagnosticClientWin32Test, ResumeRuntimeFailsWhenServerDisconnectsBeforeReadingRequest)
+TEST(DiagnosticClientWin32Test, ResumeRuntimeFailsWhenServerClosesBeforeReadingRequest)
 {
     ServerScript script;
     script.readRequest = false;
     EXPECT_TRUE(FAILED(Resume(script)));
+}
+
+// Waits for the full connect timeout (connectTimeoutMs, 2 seconds): the only pipe instance stays busy.
+TEST(DiagnosticClientWin32Test, ResumeRuntimeFailsWhenPipeStaysBusy)
+{
+    const std::string name = PipeName(testPid);
+    PipeServer server(name);
+    ASSERT_TRUE(server.IsValid()) << "GetLastError=" << GetLastError();
+
+    const HANDLE busyHandle =
+        CreateFileA(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    ASSERT_NE(busyHandle, INVALID_HANDLE_VALUE) << "GetLastError=" << GetLastError();
+    ASSERT_TRUE(server.WaitForClient());
+
+    const auto start = std::chrono::steady_clock::now();
+    const HRESULT hr = client::ResumeRuntime(testPid);
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+
+    static_cast<void>(CloseHandle(busyHandle));
+
+    EXPECT_EQ(hr, HRESULT_FROM_WIN32(ERROR_PIPE_BUSY));
+    EXPECT_GE(elapsed, std::chrono::milliseconds{1500});
 }
 
 // ---------------------------------------------------------------------------

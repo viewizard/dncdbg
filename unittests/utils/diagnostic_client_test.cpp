@@ -8,7 +8,6 @@
 // Built on all platforms.
 
 #include "utils/diagnostic_client.h"
-#include <cstdint>
 #include <gtest/gtest.h>
 #include <limits>
 
@@ -21,8 +20,8 @@ namespace
 
 namespace client = dncdbg::DiagnosticClient;
 
-// No live process can own this PID: it is far above pid_max on Linux and macOS, and the Windows
-// pipe name derived from it does not exist.
+// No live process can own this PID: it is far above the maximum PID of Linux and macOS, and no
+// diagnostic pipe for it exists on Windows.
 constexpr uint32_t unusedPid = 0x7FFFFFF0U;
 
 TEST(DiagnosticClientTest, ResumeRuntimeReturnsNotFoundWhenNoEndpointExists)
@@ -40,14 +39,17 @@ TEST(DiagnosticClientTest, ResumeRuntimeReturnsNotFoundForMaximumPid)
     EXPECT_EQ(client::ResumeRuntime(std::numeric_limits<uint32_t>::max()), HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
 }
 
-TEST(DiagnosticClientTest, ResumeRuntimeFailureIsFailedHResult)
+TEST(DiagnosticClientTest, ResumeRuntimeReportsFailureAsFailedHResult)
 {
-    const HRESULT hr = client::ResumeRuntime(unusedPid);
-    EXPECT_TRUE(FAILED(hr));
-    EXPECT_NE(hr, S_OK);
+    for (const uint32_t pid : {0U, unusedPid, std::numeric_limits<uint32_t>::max()})
+    {
+        const HRESULT hr = client::ResumeRuntime(pid);
+        EXPECT_TRUE(FAILED(hr)) << "PID " << pid;
+        EXPECT_NE(hr, S_OK) << "PID " << pid;
+    }
 }
 
-TEST(DiagnosticClientTest, ResumeRuntimeKeepsNoStateBetweenCalls)
+TEST(DiagnosticClientTest, ResumeRuntimeIsRepeatableAcrossCalls)
 {
     // The client is stateless: a failed call must not change the result of the next one.
     EXPECT_EQ(client::ResumeRuntime(unusedPid), HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));

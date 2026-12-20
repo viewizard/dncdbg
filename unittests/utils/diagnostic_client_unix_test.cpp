@@ -8,13 +8,10 @@
 // payload handling.
 #if defined(__APPLE__) || defined(__linux__)
 
+#include "diagnostic_client_test_util.h"
 #include "utils/diagnostic_client.h"
-#include "utils/diagnostic_ipc.h"
-#include <array>
 #include <cerrno>
 #include <chrono>
-#include <cstddef>
-#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -25,7 +22,6 @@
 #include <palrt.h> // S_OK, E_FAIL, FAILED, HRESULT_FROM_WIN32 (via pal.h chain)
 #include <poll.h>
 #include <random>
-#include <string>
 #include <string_view>
 #include <sys/socket.h>
 #include <sys/time.h>
@@ -42,6 +38,15 @@ namespace
 namespace fs = std::filesystem;
 namespace client = dncdbg::DiagnosticClient;
 namespace ipc = dncdbg::DiagnosticIpc;
+using diagnostic_client_test::drainPayloadSize;
+using diagnostic_client_test::ErrorFrame;
+using diagnostic_client_test::errorFrameSize;
+using diagnostic_client_test::ExpectedRequest;
+using diagnostic_client_test::Int32Bytes;
+using diagnostic_client_test::MakeFrame;
+using diagnostic_client_test::OkFrame;
+using diagnostic_client_test::okFrameSize;
+using diagnostic_client_test::serverErrorCodes;
 
 // PID of the fake runtime. Its endpoint lives in a private temp directory, so it cannot collide with a real process.
 constexpr uint32_t testPid = 4242;
@@ -54,75 +59,11 @@ constexpr int backlog = 8;
 constexpr int peerTimeoutMs = 10000;
 // Upper bound for every blocking read on the fake runtime side.
 constexpr time_t peerTimeoutSec = 10;
-// Frame sizes announced by the fake runtime: header only, and header plus the 4-byte HRESULT.
-constexpr auto okFrameSize = static_cast<uint16_t>(ipc::headerSize);
-constexpr auto errorFrameSize = static_cast<uint16_t>(ipc::headerSize + sizeof(int32_t));
-// Payload size larger than the client's drain chunk (64 bytes), so that the drain loop runs several times.
-constexpr size_t drainPayloadSize = 300;
-
-// Server-side HRESULTs from the .NET Diagnostic IPC protocol, as they are carried in an error response.
-constexpr std::array<HRESULT, 10> serverErrorCodes{ipc::DS_IPC_E_BAD_ENCODING,
-                                                   ipc::DS_IPC_E_UNKNOWN_COMMAND,
-                                                   ipc::DS_IPC_E_UNKNOWN_MAGIC,
-                                                   ipc::DS_IPC_E_NOTSUPPORTED,
-                                                   ipc::DS_IPC_E_FAIL,
-                                                   ipc::DS_IPC_E_NOT_YET_AVAILABLE,
-                                                   ipc::DS_IPC_E_RUNTIME_UNINITIALIZED,
-                                                   ipc::DS_IPC_E_INVALIDARG,
-                                                   ipc::DS_IPC_E_INSUFFICIENT_BUFFER,
-                                                   ipc::DS_IPC_E_ENVVAR_NOT_FOUND};
 
 // Name of the runtime's default diagnostic socket for testPid.
 std::string EndpointName()
 {
     return "dotnet-diagnostic-" + std::to_string(testPid) + "-" + testKey + "-socket";
-}
-
-// The exact ResumeRuntime request: "DOTNET_IPC_V1\0", size 20, command set 0x04, command id 0x01, reserved 0.
-std::string ExpectedRequest()
-{
-    std::string request("DOTNET_IPC_V1", 14); // 13 characters plus the terminating NUL
-    request.append({'\x14', '\x00', '\x04', '\x01', '\x00', '\x00'});
-    return request;
-}
-
-// Encodes an int32_t as four little-endian bytes.
-std::string Int32Bytes(int32_t value)
-{
-    const auto unsignedValue = static_cast<uint32_t>(value);
-    std::string bytes(sizeof(int32_t), '\0');
-    for (size_t i = 0; i < bytes.size(); ++i)
-    {
-        bytes[i] = static_cast<char>((unsignedValue >> (8U * i)) & 0xFFU);
-    }
-    return bytes;
-}
-
-// Builds one frame as the runtime sends it: a 20-byte header followed by the payload. `size` is written as
-// given, so a test can announce a size that does not match the payload.
-std::string MakeFrame(uint16_t size, uint8_t commandSet, uint8_t commandId, const std::string &payload = {})
-{
-    std::string frame("DOTNET_IPC_V1", 14); // magic with the terminating NUL
-    frame.push_back(static_cast<char>(size & 0xFFU));
-    frame.push_back(static_cast<char>((size >> 8U) & 0xFFU));
-    frame.push_back(static_cast<char>(commandSet));
-    frame.push_back(static_cast<char>(commandId));
-    frame.push_back('\0'); // reserved, low byte
-    frame.push_back('\0'); // reserved, high byte
-    frame += payload;
-    return frame;
-}
-
-// Success response: command set 0xFF, command id 0x00, no payload.
-std::string OkFrame()
-{
-    return MakeFrame(okFrameSize, 0xFF, 0x00);
-}
-
-// Error response: command set 0xFF, command id 0xFF, payload is the little-endian server HRESULT.
-std::string ErrorFrame(HRESULT status)
-{
-    return MakeFrame(errorFrameSize, 0xFF, 0xFF, Int32Bytes(static_cast<int32_t>(status)));
 }
 
 // RAII owner of a file descriptor. Movable, not copyable.
@@ -240,6 +181,13 @@ FileDescriptor Listen(const std::string &path)
     return listener;
 }
 
+// Creates a socket file at `path`, as the runtime does for its diagnostic endpoint. The listener is closed
+// again right away; the file itself stays in the file system.
+void CreateSocketFile(const fs::path &path)
+{
+    static_cast<void>(Listen(path.string()));
+}
+
 // Flags for the fake runtime's send(): Linux suppresses SIGPIPE per call, macOS uses SO_NOSIGPIPE (see Accept()).
 #ifdef MSG_NOSIGNAL
 constexpr int sendFlags = MSG_NOSIGNAL;
@@ -329,7 +277,7 @@ struct ServerScript
     size_t chunkSize = 0;
     // false: close the connection right after accept(), without reading the request.
     bool readRequest = true;
-    // When valid, keep the connection open until this future becomes ready (the client then sees silence).
+    // When valid, keep the connection open until this future becomes ready, so the client gets no EOF.
     std::shared_future<void> hold;
 };
 
@@ -375,6 +323,41 @@ std::string RunServer(FileDescriptor listener, ServerScript script)
     }
     return request;
 }
+
+// Fake runtime that keeps the connection open after its scripted response until this object is destroyed,
+// so the client sees no EOF while the exchange is still running. The destructor releases the hold and waits
+// for the server to finish.
+class HeldServer
+{
+  public:
+
+    // Replaces any socket file left at `endpointPath` and listens there, applying `script` to the exchange.
+    HeldServer(const fs::path &endpointPath, ServerScript script)
+    {
+        std::error_code ec;
+        fs::remove(endpointPath, ec);
+
+        script.hold = m_release.get_future().share();
+        FileDescriptor listener = Listen(endpointPath.string());
+        m_server = std::async(std::launch::async, RunServer, std::move(listener), std::move(script));
+    }
+
+    ~HeldServer()
+    {
+        m_release.set_value();
+        static_cast<void>(m_server.get());
+    }
+
+    HeldServer(const HeldServer &) = delete;
+    HeldServer &operator=(const HeldServer &) = delete;
+    HeldServer(HeldServer &&) = delete;
+    HeldServer &operator=(HeldServer &&) = delete;
+
+  private:
+
+    std::promise<void> m_release;
+    std::future<std::string> m_server;
+};
 
 // Fixture: every test gets its own directory under /tmp, which is also the TMPDIR of the client. TMPDIR is
 // restored after each test.
@@ -426,7 +409,7 @@ class DiagnosticClientUnixTest : public ::testing::Test
 
     // Runs one ResumeRuntime exchange against a fake runtime that follows `script`. The socket file of the
     // previous exchange is removed first, so the endpoint can be bound again.
-    HRESULT Resume(const ServerScript &script, std::string *receivedRequest = nullptr)
+    HRESULT Resume(const ServerScript &script, std::string *pReceivedRequest = nullptr)
     {
         std::error_code ec;
         fs::remove(EndpointPath(), ec);
@@ -440,9 +423,9 @@ class DiagnosticClientUnixTest : public ::testing::Test
         auto server = std::async(std::launch::async, RunServer, std::move(listener), script);
         const HRESULT hr = client::ResumeRuntime(testPid);
         std::string request = server.get();
-        if (receivedRequest != nullptr)
+        if (pReceivedRequest != nullptr)
         {
-            *receivedRequest = std::move(request);
+            *pReceivedRequest = std::move(request);
         }
         return hr;
     }
@@ -467,8 +450,11 @@ TEST_F(DiagnosticClientUnixTest, ResumeRuntimeSucceedsOnOkResponseAndSendsExactR
 
 TEST_F(DiagnosticClientUnixTest, ResumeRuntimeSucceedsWhenOkResponseCarriesPayload)
 {
-    // The success response has no defined payload. Any payload is drained and ignored, and the call still succeeds.
-    const std::string frame = MakeFrame(24, 0xFF, 0x00, Int32Bytes(ipc::DS_IPC_E_FAIL));
+    // The success response has no defined payload. Even an HRESULT-shaped payload followed by more bytes
+    // than the client's drain chunk is drained, ignored, and the call still succeeds.
+    const std::string frame =
+        MakeFrame(static_cast<uint16_t>(ipc::headerSize + sizeof(int32_t) + drainPayloadSize), 0xFF, 0x00,
+                  Int32Bytes(ipc::DS_IPC_E_FAIL) + std::string(drainPayloadSize, 'x'));
     EXPECT_EQ(Resume(Respond(frame)), S_OK);
 }
 
@@ -605,35 +591,30 @@ TEST_F(DiagnosticClientUnixTest, ResumeRuntimeFailsWhenServerClosesBeforeReading
 TEST_F(DiagnosticClientUnixTest, ResumeRuntimeFailsWhenEndpointHasNoListener)
 {
     // A socket file left behind by a dead runtime: the file exists but connect() is refused.
-    std::error_code ec;
-    fs::remove(EndpointPath(), ec);
-    static_cast<void>(Listen(EndpointPath()));
-
+    CreateSocketFile(EndpointPath());
     EXPECT_EQ(client::ResumeRuntime(testPid), E_FAIL);
 }
 
 // Waits for the full I/O timeout (ioTimeoutMs, 2 seconds): the server accepts and reads the request, then stays silent.
 TEST_F(DiagnosticClientUnixTest, ResumeRuntimeFailsWhenServerNeverAnswers)
 {
-    std::promise<void> release;
-    ServerScript script;
-    script.hold = release.get_future().share();
-
-    std::error_code ec;
-    fs::remove(EndpointPath(), ec);
-    FileDescriptor listener = Listen(EndpointPath());
-    ASSERT_GE(listener.Get(), 0);
-    auto server = std::async(std::launch::async, RunServer, std::move(listener), script);
+    HeldServer server(EndpointPath(), ServerScript{});
 
     const auto start = std::chrono::steady_clock::now();
     const HRESULT hr = client::ResumeRuntime(testPid);
     const auto elapsed = std::chrono::steady_clock::now() - start;
 
-    release.set_value();
-    static_cast<void>(server.get());
-
     EXPECT_EQ(hr, ipc::DS_IPC_E_BAD_ENCODING);
     EXPECT_GE(elapsed, std::chrono::milliseconds{1500});
+}
+
+TEST_F(DiagnosticClientUnixTest, ResumeRuntimeSucceedsWithoutWaitingForServerToClose)
+{
+    // The runtime closes the connection after the response, but the client must finish as soon as the
+    // response is complete. The server keeps the connection open here, so a client that waited for EOF
+    // would hit the I/O timeout and fail.
+    HeldServer server(EndpointPath(), Respond(OkFrame()));
+    EXPECT_EQ(client::ResumeRuntime(testPid), S_OK);
 }
 
 // ---------------------------------------------------------------------------
@@ -654,9 +635,17 @@ TEST_F(DiagnosticClientUnixTest, ResumeRuntimeReportsNotFoundWhenTempDirDoesNotE
 TEST_F(DiagnosticClientUnixTest, ResumeRuntimeIgnoresEndpointOfAnotherPid)
 {
     const std::string other = "dotnet-diagnostic-" + std::to_string(testPid + 1) + "-" + testKey + "-socket";
-    static_cast<void>(Listen((Dir() / other).string()));
+    CreateSocketFile(Dir() / other);
 
     EXPECT_EQ(client::ResumeRuntime(testPid), HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
+}
+
+TEST_F(DiagnosticClientUnixTest, ResumeRuntimeUsesLexicallySmallestEndpointWhenSeveralMatch)
+{
+    // Two socket files match the PID, but only the lexically smallest one has a listening server, so a
+    // client that picks the other endpoint fails to connect.
+    CreateSocketFile(Dir() / ("dotnet-diagnostic-" + std::to_string(testPid) + "-1800000000000-socket"));
+    EXPECT_EQ(Resume(Respond(OkFrame())), S_OK);
 }
 
 TEST_F(DiagnosticClientUnixTest, ResumeRuntimeRejectsRegularFileAsEndpoint)
