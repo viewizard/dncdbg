@@ -6,57 +6,51 @@
 // utils/dynlibs_win32.cpp. The tests here cover the cases that depend on the Windows loader.
 #ifdef _WIN32
 
+#include "dbgshim_test_util.h"
 #include "utils/dbgshim.h"
 #include <filesystem>
 #include <gtest/gtest.h>
-#include <stdexcept>
 #include <string>
-#include <windows.h>
 
 namespace
 {
 
 namespace fs = std::filesystem;
+using dbgshim_test::DefaultLibPath;
+using dbgshim_test::ExpectAllFunctionsResolved;
+using dbgshim_test::ExpectInvalidArgument;
 using dncdbg::DbgShim;
 
 // kernel32.dll is always loaded in a Windows process, and it does not export dbgshim functions.
 constexpr const char *systemLibrary = "kernel32.dll";
 
 // A library that loads successfully but does not export the dbgshim functions must be rejected by
-// the GetProcAddress() check.
+// the GetProcAddress() check, which also releases the library handle before throwing.
 TEST(DbgShimWin32Test, ConstructorThrowsWhenLibraryLacksDbgShimExports)
 {
-    try
+    ExpectInvalidArgument([]
     {
         DbgShim shim(systemLibrary);
-        FAIL() << "DbgShim must throw for a library without dbgshim exports";
-    }
-    catch (const std::invalid_argument &e)
-    {
-        EXPECT_EQ(std::string(e.what()), "Unable to dlsym for dbgshim module");
-    }
+    }, "Unable to dlsym for dbgshim module");
 }
 
 // The default constructor loads dbgshim.dll from the directory of the running executable. The test
-// executable is not built next to dbgshim.dll, so the library is normally not found there. Either way,
-// the constructor must succeed with all functions resolved, or throw with the expected library path.
+// executable is not built next to dbgshim.dll, so the library is normally not found there; if it is
+// present, the constructor must load it with all functions resolved.
 TEST(DbgShimWin32Test, DefaultConstructorLooksForLibraryNextToExecutable)
 {
-    const std::string exeDir = fs::path(dncdbg::GetExeAbsPath()).parent_path().string();
-    const std::string expectedPath = (fs::path(exeDir) / "dbgshim.dll").string();
-
-    try
+    const std::string expectedPath = DefaultLibPath();
+    if (fs::exists(expectedPath))
     {
         DbgShim shim;
-        EXPECT_NE(shim.GetCreateProcessForLaunch(), nullptr);
-        EXPECT_NE(shim.GetResumeProcess(), nullptr);
-        EXPECT_NE(shim.GetCloseResumeHandle(), nullptr);
-        EXPECT_NE(shim.GetRegisterForRuntimeStartup(), nullptr);
-        EXPECT_NE(shim.GetUnregisterForRuntimeStartup(), nullptr);
+        ExpectAllFunctionsResolved(shim);
     }
-    catch (const std::invalid_argument &e)
+    else
     {
-        EXPECT_EQ(std::string(e.what()), "Unable to load " + expectedPath);
+        ExpectInvalidArgument([]
+        {
+            DbgShim shim;
+        }, "Unable to load " + expectedPath);
     }
 }
 

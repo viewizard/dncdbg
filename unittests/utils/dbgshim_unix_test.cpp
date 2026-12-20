@@ -6,64 +6,56 @@
 // The tests here cover the cases that depend on the POSIX loader and on the library name used per OS.
 #if defined(__APPLE__) || defined(__linux__)
 
+#include "dbgshim_test_util.h"
 #include "utils/dbgshim.h"
-#include <cstddef>
 #include <filesystem>
 #include <gtest/gtest.h>
-#include <stdexcept>
 #include <string>
 
 namespace
 {
 
 namespace fs = std::filesystem;
+using dbgshim_test::DefaultLibPath;
+using dbgshim_test::ExpectAllFunctionsResolved;
+using dbgshim_test::ExpectInvalidArgument;
 using dncdbg::DbgShim;
 
 #if defined(__APPLE__)
-constexpr const char *dbgShimFileName = "libdbgshim.dylib";
 // libSystem exports many symbols, but none of them are dbgshim exports.
 constexpr const char *systemLibrary = "libSystem.B.dylib";
 #else
-constexpr const char *dbgShimFileName = "libdbgshim.so";
 // libc is always loaded in a Linux process, and it does not export dbgshim symbols.
 constexpr const char *systemLibrary = "libc.so.6";
 #endif
 
 // A library that loads successfully but does not export the dbgshim functions must be rejected by
-// the dlsym check, which also releases the library handle before throwing.
+// the DLSym() check, which also releases the library handle before throwing.
 TEST(DbgShimUnixTest, ConstructorThrowsWhenLibraryLacksDbgShimExports)
 {
-    try
+    ExpectInvalidArgument([]
     {
         DbgShim shim(systemLibrary);
-        FAIL() << "DbgShim must throw for a library without dbgshim exports";
-    }
-    catch (const std::invalid_argument &e)
-    {
-        EXPECT_EQ(std::string(e.what()), "Unable to dlsym for dbgshim module");
-    }
+    }, "Unable to dlsym for dbgshim module");
 }
 
 // The default constructor loads the library from the directory of the running executable. The test
-// executable is not built next to libdbgshim, so the library is normally not found there. Either way,
-// the constructor must succeed with all functions resolved, or throw with the expected library path.
+// executable is not built next to the dbgshim library, so the library is normally not found there;
+// if it is present, the constructor must load it with all functions resolved.
 TEST(DbgShimUnixTest, DefaultConstructorLooksForLibraryNextToExecutable)
 {
-    const std::string exeDir = fs::path(dncdbg::GetExeAbsPath()).parent_path().string();
-    const std::string expectedPath = (fs::path(exeDir) / dbgShimFileName).string();
-
-    try
+    const std::string expectedPath = DefaultLibPath();
+    if (fs::exists(expectedPath))
     {
         DbgShim shim;
-        EXPECT_NE(shim.GetCreateProcessForLaunch(), nullptr);
-        EXPECT_NE(shim.GetResumeProcess(), nullptr);
-        EXPECT_NE(shim.GetCloseResumeHandle(), nullptr);
-        EXPECT_NE(shim.GetRegisterForRuntimeStartup(), nullptr);
-        EXPECT_NE(shim.GetUnregisterForRuntimeStartup(), nullptr);
+        ExpectAllFunctionsResolved(shim);
     }
-    catch (const std::invalid_argument &e)
+    else
     {
-        EXPECT_EQ(std::string(e.what()), "Unable to load " + expectedPath);
+        ExpectInvalidArgument([]
+        {
+            DbgShim shim;
+        }, "Unable to load " + expectedPath);
     }
 }
 
