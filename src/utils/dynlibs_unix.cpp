@@ -22,14 +22,14 @@ namespace dncdbg
 // In case of error, the function returns nullptr.
 DLHandle DLOpen(const char *path)
 {
-    void *tmpPointer = ::dlopen(path, RTLD_GLOBAL | RTLD_NOW);
-    if (tmpPointer == nullptr)
+    void *const pLibrary = ::dlopen(path, RTLD_GLOBAL | RTLD_NOW);
+    if (pLibrary == nullptr)
     {
-        const char *err = ::dlerror();
-        std::cerr << "dlopen() error: " << err << "\n";
-        LOGE(log << "dlopen() error: " << err);
+        const char *pError = ::dlerror();
+        std::cerr << "dlopen() error: " << pError << "\n";
+        LOGE(log << "dlopen() error: " << pError);
     }
-    return reinterpret_cast<DLHandle>(tmpPointer);
+    return reinterpret_cast<DLHandle>(pLibrary);
 }
 
 // This function resolves the symbol address within the library specified by handle,
@@ -38,31 +38,38 @@ void *DLSym(DLHandle handle, const char *symbol)
 {
     ::dlerror(); // Clear any existing error
 
-    void *tmpPointer = ::dlsym(handle, symbol);
+    void *const pSymbol = ::dlsym(handle, symbol);
 
-    const char *err = ::dlerror();
-    if (err != nullptr)
+    const char *pError = ::dlerror();
+    if (pError != nullptr)
     {
-        std::cerr << "dlsym() error: " << err << "\n";
-        LOGE(log << "dlsym() error: " << err);
+        std::cerr << "dlsym() error: " << pError << "\n";
+        LOGE(log << "dlsym() error: " << pError);
     }
 
-    return tmpPointer;
+    return pSymbol;
 }
 
 // This function unloads the previously loaded library specified by handle.
 // In case of error, this function returns `false`.
 bool DLClose(DLHandle handle)
 {
-    const int ret = ::dlclose(handle);
-    if (ret != 0)
+    // A null handle references no library, but dlclose() dereferences it, so the handle is checked
+    // here instead of passing it to the OS loader.
+    if (handle == nullptr)
     {
-        const char *err = ::dlerror();
-        std::cerr << "dlclose() error: " << err << "\n";
-        LOGE(log << "dlclose() error: " << err);
+        return false;
     }
 
-    return (ret == 0);
+    const int result = ::dlclose(handle);
+    if (result != 0)
+    {
+        const char *pError = ::dlerror();
+        std::cerr << "dlclose() error: " << pError << "\n";
+        LOGE(log << "dlclose() error: " << pError);
+    }
+
+    return (result == 0);
 }
 
 } // namespace dncdbg

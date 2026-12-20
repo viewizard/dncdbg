@@ -11,12 +11,12 @@ namespace dncdbg
 
 struct DLHandleRef;
 
-// Opaque type representing loaded dynamic library handle.
+// Opaque type representing a loaded dynamic library handle.
 using DLHandle = DLHandleRef *;
 
 // This function loads the specified library and returns a handle (which then
 // can be passed to DLSym and DLClose functions).
-// In case of error function returns nullptr.
+// In case of error, the function returns nullptr.
 DLHandle DLOpen(const char *path);
 
 // This function resolves the symbol address within the library specified by handle,
