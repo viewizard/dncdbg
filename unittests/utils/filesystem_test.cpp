@@ -2,19 +2,19 @@
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
-// The path helpers in utils/filesystem.cpp behave the same on every OS, so this file is built and run on every
-// platform. Behavior that depends on the separator set (FileSystem::pathSeparator, IsFullPath(), GetBasename())
-// and on the OS API (GetExeAbsPath(), GetTempDir(), SetWorkDir()) is tested in filesystem_unix_test.cpp
-// (macOS, Linux) and filesystem_win32_test.cpp (Windows).
+// The path helpers of utils/filesystem.cpp that behave the same on every OS are covered here, so this file is
+// built and run on every platform. The parts of the API that depend on the separator set
+// (FileSystem::pathSeparator, IsFullPath(), GetBasename()) and on the OS API (GetExeAbsPath(), GetTempDir(),
+// SetWorkDir()) are tested in filesystem_unix_test.cpp (macOS, Linux) and filesystem_win32_test.cpp (Windows).
 
 #include "utils/filesystem.h"
 #include <filesystem>
 #include <gtest/gtest.h>
-#include <string>
 
 namespace
 {
 
+namespace fs = std::filesystem;
 using dncdbg::GetExeAbsPath;
 using dncdbg::GetFileName;
 using dncdbg::GetParentPath;
@@ -45,6 +45,8 @@ TEST(FileSystemTest, GetParentPathReturnsDirectoryWithTrailingSeparator)
     EXPECT_EQ(GetParentPath("dir\\file.dll"), "dir\\");
     EXPECT_EQ(GetParentPath("C:\\dir\\sub\\file.dll"), "C:\\dir\\sub\\");
     EXPECT_EQ(GetParentPath("/usr/lib/libfoo.so"), "/usr/lib/");
+    // The drive root is the parent of a file in the root directory.
+    EXPECT_EQ(GetParentPath("C:\\file.dll"), "C:\\");
 }
 
 TEST(FileSystemTest, GetParentPathOfPathWithoutDirectory)
@@ -52,8 +54,9 @@ TEST(FileSystemTest, GetParentPathOfPathWithoutDirectory)
     // A bare file name or an empty path has no parent directory part.
     EXPECT_EQ(GetParentPath(""), "");
     EXPECT_EQ(GetParentPath("file.dll"), "");
-    // The root has no parent directory part either.
+    // The root, and any path that consists only of separators, has no parent directory part either.
     EXPECT_EQ(GetParentPath("/"), "");
+    EXPECT_EQ(GetParentPath("//"), "");
 }
 
 TEST(FileSystemTest, GetParentPathOfPathWithTrailingSeparators)
@@ -113,9 +116,10 @@ TEST(FileSystemTest, GetExeAbsPathReturnsAbsolutePathOfTestExecutable)
     const std::string exePath = GetExeAbsPath();
     ASSERT_FALSE(exePath.empty());
     EXPECT_TRUE(IsFullPath(exePath));
-    EXPECT_TRUE(std::filesystem::path(exePath).is_absolute());
-    EXPECT_TRUE(std::filesystem::is_regular_file(exePath));
-    EXPECT_EQ(std::filesystem::path(exePath).stem().string(), "dncdbg_unittests");
+    const fs::path path(exePath);
+    EXPECT_TRUE(path.is_absolute());
+    EXPECT_TRUE(fs::is_regular_file(path));
+    EXPECT_EQ(path.stem().string(), "dncdbg_unittests");
 }
 
 TEST(FileSystemTest, GetExeAbsPathIsStableAcrossCalls)

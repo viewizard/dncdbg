@@ -5,7 +5,6 @@
 #ifndef UNITTESTS_UTILS_FILESYSTEM_TEST_UTIL_H
 #define UNITTESTS_UTILS_FILESYSTEM_TEST_UTIL_H
 
-#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
@@ -13,7 +12,7 @@
 #include <string>
 #include <system_error>
 
-// Helpers shared by the filesystem unit tests of macOS, Linux and Windows.
+// Helpers shared by the unit tests that work with files and directories of the local file system.
 namespace filesystem_test
 {
 
@@ -50,6 +49,65 @@ inline std::filesystem::path CreateTestFile(const std::filesystem::path &filePat
     }
     return filePath;
 }
+
+// A uniquely named directory inside the system temporary directory. The directory is removed with all its
+// content on destruction, so a failed check does not leave it behind.
+class TestDirectory
+{
+  public:
+
+    TestDirectory()
+        : m_path(CreateTestDirectory())
+    {
+    }
+
+    ~TestDirectory()
+    {
+        RemoveTestDirectory(m_path);
+    }
+
+    TestDirectory(const TestDirectory &) = delete;
+    TestDirectory &operator=(const TestDirectory &) = delete;
+    TestDirectory(TestDirectory &&) = delete;
+    TestDirectory &operator=(TestDirectory &&) = delete;
+
+    [[nodiscard]] const std::filesystem::path &Path() const
+    {
+        return m_path;
+    }
+
+  private:
+
+    std::filesystem::path m_path;
+};
+
+// Restores the working directory of the test process on destruction.
+class WorkDirGuard
+{
+  public:
+
+    WorkDirGuard()
+        : m_savedPath(std::filesystem::current_path())
+    {
+    }
+
+    ~WorkDirGuard()
+    {
+        // A destructor must not throw, and there is nothing the test can do about a failure here, so the error
+        // is ignored.
+        std::error_code ec;
+        std::filesystem::current_path(m_savedPath, ec);
+    }
+
+    WorkDirGuard(const WorkDirGuard &) = delete;
+    WorkDirGuard &operator=(const WorkDirGuard &) = delete;
+    WorkDirGuard(WorkDirGuard &&) = delete;
+    WorkDirGuard &operator=(WorkDirGuard &&) = delete;
+
+  private:
+
+    std::filesystem::path m_savedPath;
+};
 
 } // namespace filesystem_test
 

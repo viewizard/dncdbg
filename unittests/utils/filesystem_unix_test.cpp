@@ -2,7 +2,7 @@
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
-// POSIX implementation of utils/filesystem_unix.cpp is used on macOS and Linux.
+// The POSIX implementation of utils/filesystem_unix.cpp is used on macOS and Linux.
 #if defined(__APPLE__) || defined(__linux__)
 
 #include "filesystem_test_util.h"
@@ -12,24 +12,22 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
-#include <gtest/gtest.h>
-#include <string>
-#include <sys/types.h>
 #include <sys/wait.h>
-#include <system_error>
 #include <unistd.h>
 
 namespace
 {
 
+namespace fs = std::filesystem;
+namespace util = filesystem_test;
 using dncdbg::GetBasename;
 using dncdbg::GetExeAbsPath;
 using dncdbg::GetTempDir;
 using dncdbg::IsFullPath;
 using dncdbg::SetWorkDir;
-namespace fs = std::filesystem;
-namespace util = filesystem_test;
+
+// The size of the buffer that reads the output of a child process.
+constexpr size_t readBufferSize = 256;
 
 // GetTempDir() caches its result in a static variable, and the environment is process-wide. The tests that
 // change TMPDIR or the working directory therefore run the code under test in a forked child, so these changes
@@ -49,7 +47,7 @@ void RunInChild(Func func, std::string &result)
     if (pid == 0)
     {
         // The child only writes to the pipe, so it closes the read end.
-        ::close(pipeFds[0]);
+        ::close(pipeFds.at(0));
         int exitCode = 0;
         try
         {
@@ -57,7 +55,11 @@ void RunInChild(Func func, std::string &result)
             size_t total = 0;
             while (total < value.size())
             {
-                const ssize_t written = ::write(pipeFds[1], value.data() + total, value.size() - total);
+                const ssize_t written = ::write(pipeFds.at(1), value.data() + total, value.size() - total);
+                if (written == -1 && errno == EINTR)
+                {
+                    continue;
+                }
                 if (written <= 0)
                 {
                     exitCode = 2;
@@ -70,18 +72,18 @@ void RunInChild(Func func, std::string &result)
         {
             exitCode = 1;
         }
-        ::close(pipeFds[1]);
+        ::close(pipeFds.at(1));
         _exit(exitCode);
     }
 
     // The write end belongs to the child only.
-    ::close(pipeFds[1]);
+    ::close(pipeFds.at(1));
 
     result.clear();
-    std::array<char, 256> buffer{};
+    std::array<char, readBufferSize> buffer{};
     for (;;)
     {
-        const ssize_t count = ::read(pipeFds[0], buffer.data(), buffer.size());
+        const ssize_t count = ::read(pipeFds.at(0), buffer.data(), buffer.size());
         if (count == -1 && errno == EINTR)
         {
             continue;
@@ -92,44 +94,32 @@ void RunInChild(Func func, std::string &result)
         }
         result.append(buffer.data(), static_cast<size_t>(count));
     }
-    ::close(pipeFds[0]);
+    ::close(pipeFds.at(0));
 
     int status = 0;
-    while (::waitpid(pid, &status, 0) == -1 && errno == EINTR)
+    pid_t waited = -1;
+    do
     {
-    }
-    ASSERT_TRUE(WIFEXITED(status)) << "child did not exit normally";
+        waited = ::waitpid(pid, &status, 0);
+    } while (waited == -1 && errno == EINTR);
+    ASSERT_EQ(waited, pid) << "waitpid() failed: " << std::system_category().message(errno);
+    ASSERT_TRUE(WIFEXITED(status)) << "the child did not exit normally";
     EXPECT_EQ(WEXITSTATUS(status), 0);
 }
 
-// Restores the working directory of the test process on destruction.
-class WorkDirGuard
+// Changes the working directory to path and returns the new working directory, or an empty string if the call
+// fails.
+std::string EnterWorkDir(const std::string &path)
 {
-  public:
-
-    WorkDirGuard()
-        : saved_(fs::current_path())
+    if (!SetWorkDir(path))
     {
+        return {};
     }
-
-    ~WorkDirGuard()
-    {
-        std::error_code ec;
-        fs::current_path(saved_, ec);
-    }
-
-    WorkDirGuard(const WorkDirGuard &) = delete;
-    WorkDirGuard &operator=(const WorkDirGuard &) = delete;
-    WorkDirGuard(WorkDirGuard &&) = delete;
-    WorkDirGuard &operator=(WorkDirGuard &&) = delete;
-
-  private:
-
-    fs::path saved_;
-};
+    return fs::current_path().string();
+}
 
 // The result of GetExeAbsPath() is an absolute, canonical path: it has no symbolic links and no "." or ".."
-// components (on Linux it is /proc/self/exe, on macOS it is resolved with realpath()).
+// components (on Linux it is read from /proc/self/exe, on macOS it is resolved with realpath()).
 TEST(FileSystemUnixTest, GetExeAbsPathIsCanonicalAbsolutePath)
 {
     const std::string exePath = GetExeAbsPath();
@@ -142,6 +132,8 @@ TEST(FileSystemUnixTest, GetExeAbsPathIsCanonicalAbsolutePath)
 }
 
 #ifdef __linux__
+// Linux reports the path of the running executable through a symbolic link, so GetExeAbsPath() is expected to
+// return exactly the value of that link.
 TEST(FileSystemUnixTest, GetExeAbsPathMatchesProcSelfExe)
 {
     std::error_code ec;
@@ -150,11 +142,6 @@ TEST(FileSystemUnixTest, GetExeAbsPathMatchesProcSelfExe)
     EXPECT_EQ(GetExeAbsPath(), procExe.string());
 }
 #endif
-
-TEST(FileSystemUnixTest, GetExeAbsPathIsStableAcrossCalls)
-{
-    EXPECT_EQ(GetExeAbsPath(), GetExeAbsPath());
-}
 
 // Unix uses '/' as the only path separator.
 TEST(FileSystemUnixTest, PathSeparatorIsSlash)
@@ -167,6 +154,8 @@ TEST(FileSystemUnixTest, PathSeparatorIsSlash)
 TEST(FileSystemUnixTest, BackslashIsNotPathSeparatorForBasenameAndFullPath)
 {
     EXPECT_EQ(GetBasename("dir\\file.dll"), "dir\\file.dll");
+    // A trailing backslash is a part of the file name as well.
+    EXPECT_EQ(GetBasename("dir\\"), "dir\\");
     EXPECT_EQ(GetBasename("dir/file.dll"), "file.dll");
     EXPECT_EQ(GetBasename("/usr/lib/file.dll"), "file.dll");
     EXPECT_EQ(GetBasename("file.dll"), "file.dll");
@@ -174,6 +163,7 @@ TEST(FileSystemUnixTest, BackslashIsNotPathSeparatorForBasenameAndFullPath)
     EXPECT_EQ(GetBasename("dir/"), "");
 
     EXPECT_FALSE(IsFullPath("dir\\file.dll"));
+    EXPECT_FALSE(IsFullPath("dir\\"));
     EXPECT_TRUE(IsFullPath("dir/file.dll"));
 }
 
@@ -215,8 +205,8 @@ TEST(FileSystemUnixTest, GetTempDirFallsBackToSystemTempDirWhenTmpdirIsEmpty)
 
 TEST(FileSystemUnixTest, GetTempDirReturnsExistingDirectoryFromTmpdir)
 {
-    const fs::path dir = util::CreateTestDirectory();
-    const std::string dirString = dir.string();
+    const util::TestDirectory dir;
+    const std::string dirString = dir.Path().string();
     std::string result;
     RunInChild([&dirString]
     {
@@ -225,62 +215,70 @@ TEST(FileSystemUnixTest, GetTempDirReturnsExistingDirectoryFromTmpdir)
     }, result);
     EXPECT_EQ(result, dirString);
     EXPECT_TRUE(fs::is_directory(result));
-    util::RemoveTestDirectory(dir);
+}
+
+// GetTempDir() reads the environment only once and keeps the result for the lifetime of the process.
+TEST(FileSystemUnixTest, GetTempDirKeepsFirstResultForProcessLifetime)
+{
+    std::string result;
+    RunInChild([]
+    {
+        setenv("TMPDIR", "/dncdbg/first/tmp/", 1);
+        static_cast<void>(GetTempDir());
+        setenv("TMPDIR", "/dncdbg/second/tmp/", 1);
+        return std::string(GetTempDir());
+    }, result);
+    EXPECT_EQ(result, "/dncdbg/first/tmp/");
 }
 
 // SetWorkDir() returns true and changes the working directory when the path is an existing directory.
 TEST(FileSystemUnixTest, SetWorkDirChangesWorkingDirectory)
 {
-    const fs::path dir = util::CreateTestDirectory();
-    const std::string dirString = dir.string();
+    const util::TestDirectory dir;
+    const std::string dirString = dir.Path().string();
     std::string result;
     RunInChild([&dirString]
     {
-        // The first character of the result is the return value of SetWorkDir(), the rest is the working directory.
-        const bool ok = SetWorkDir(dirString);
-        return std::string(ok ? "1" : "0") + fs::current_path().string();
+        return EnterWorkDir(dirString);
     }, result);
     ASSERT_FALSE(result.empty());
-    EXPECT_EQ(result.front(), '1');
-    EXPECT_EQ(fs::canonical(result.substr(1)), fs::canonical(dir));
-    util::RemoveTestDirectory(dir);
+    EXPECT_EQ(fs::canonical(result), fs::canonical(dir.Path()));
 }
 
 // SetWorkDir() accepts a relative path, which is resolved against the current working directory.
 TEST(FileSystemUnixTest, SetWorkDirAcceptsRelativePath)
 {
-    const fs::path dir = util::CreateTestDirectory();
-    const std::string dirString = dir.string();
+    const util::TestDirectory dir;
+    const fs::path subDir = dir.Path() / "sub";
+    std::error_code ec;
+    fs::create_directory(subDir, ec);
+    ASSERT_FALSE(ec) << ec.message();
+
+    const std::string dirString = dir.Path().string();
     std::string result;
     RunInChild([&dirString]
     {
         fs::current_path(dirString);
-        const bool ok = SetWorkDir(".");
-        return std::string(ok ? "1" : "0") + fs::current_path().string();
+        return EnterWorkDir("sub");
     }, result);
     ASSERT_FALSE(result.empty());
-    EXPECT_EQ(result.front(), '1');
-    EXPECT_EQ(fs::canonical(result.substr(1)), fs::canonical(dir));
-    util::RemoveTestDirectory(dir);
+    EXPECT_EQ(fs::canonical(result), fs::canonical(subDir));
 }
 
 // SetWorkDir() returns false, and the working directory stays the same, for any path that cannot be entered.
 TEST(FileSystemUnixTest, SetWorkDirFailsForPathThatCannotBeEntered)
 {
-    const fs::path dir = util::CreateTestDirectory();
-    const fs::path file = util::CreateTestFile(dir / "regular_file.txt");
-    const std::string missingString = (dir / "missing_directory").string();
-    const std::string fileString = file.string();
+    const util::TestDirectory dir;
+    const fs::path file = util::CreateTestFile(dir.Path() / "regular_file.txt");
+    const fs::path missingDir = dir.Path() / "missing_directory";
 
-    WorkDirGuard guard;
+    const util::WorkDirGuard guard;
     const fs::path before = fs::current_path();
 
-    EXPECT_FALSE(SetWorkDir(missingString));
-    EXPECT_FALSE(SetWorkDir(fileString));
+    EXPECT_FALSE(SetWorkDir(missingDir.string()));
+    EXPECT_FALSE(SetWorkDir(file.string()));
     EXPECT_FALSE(SetWorkDir(""));
     EXPECT_EQ(fs::current_path(), before);
-
-    util::RemoveTestDirectory(dir);
 }
 
 } // unnamed namespace
