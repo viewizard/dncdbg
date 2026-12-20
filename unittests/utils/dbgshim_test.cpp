@@ -5,8 +5,9 @@
 // DbgShim is a header-only class, so these tests build against src/utils/dbgshim.h on every OS.
 // The library path is passed to the test executable by unittests/CMakeLists.txt (DNCDBG_DBGSHIM_PATH)
 // and points to the library built from third-party/diagnostics/src/dbgshim.
-// Behavior that depends on the OS loader is tested in dbgshim_unix_test.cpp (macOS, Linux) and
-// dbgshim_win32_test.cpp (Windows).
+// Tests that depend on the OS loader are at the end of this file: the POSIX tests (macOS, Linux) use
+// DLOpen() and DLSym() from utils/dynlibs_unix.cpp, and the Windows tests use LoadLibraryExA() and
+// GetProcAddress() from utils/dynlibs_win32.cpp.
 
 #include "dbgshim_test_util.h"
 #include "filesystem_test_util.h"
@@ -31,7 +32,9 @@ namespace
 namespace fs = std::filesystem;
 namespace util = filesystem_test;
 using dbgshim_test::ExpectAllFunctionsResolved;
+using dbgshim_test::ExpectDefaultConstructorLoadsOrThrows;
 using dbgshim_test::ExpectInvalidArgument;
+using dbgshim_test::ExpectMissingDbgShimExports;
 using dncdbg::DbgShim;
 using dncdbg::DLClose;
 using dncdbg::DLHandle;
@@ -127,7 +130,7 @@ TEST_F(DbgShimTest, TwoInstancesCanBeConstructedAndDestroyedIndependently)
     ExpectAllFunctionsResolved(*first);
     ExpectAllFunctionsResolved(second);
 
-    // Releasing one reference must not invalidate the functions of the other instance.
+    // Destroying one instance must not invalidate the functions of the other instance.
     first.reset();
     ExpectAllFunctionsResolved(second);
 }
@@ -195,5 +198,54 @@ static_assert(!std::is_move_assignable_v<DbgShim>);
 // The library path constructor is explicit, so a path cannot be converted to DbgShim implicitly.
 static_assert(!std::is_convertible_v<std::string, DbgShim>);
 static_assert(!std::is_convertible_v<const char *, DbgShim>);
+
+#if defined(__APPLE__) || defined(__linux__)
+
+#if defined(__APPLE__)
+// libSystem exports many symbols, but none of them are dbgshim exports.
+constexpr const char *systemLibrary = "libSystem.B.dylib";
+#else
+// libc is always loaded in a Linux process, and it does not export dbgshim symbols.
+constexpr const char *systemLibrary = "libc.so.6";
+#endif
+
+// A library that loads successfully but does not export the dbgshim functions must be rejected by
+// the DLSym() check, which also releases the library handle before throwing.
+TEST(DbgShimUnixTest, ConstructorThrowsWhenLibraryLacksDbgShimExports)
+{
+    ExpectMissingDbgShimExports(systemLibrary);
+}
+
+// The default constructor loads the library from the directory of the running executable. The test
+// executable is not built next to the dbgshim library, so the library is normally not found there;
+// if it is present, the constructor must load it with all functions resolved.
+TEST(DbgShimUnixTest, DefaultConstructorLooksForLibraryNextToExecutable)
+{
+    ExpectDefaultConstructorLoadsOrThrows();
+}
+
+#endif // defined(__APPLE__) || defined(__linux__)
+
+#ifdef _WIN32
+
+// kernel32.dll is always loaded in a Windows process, and it does not export dbgshim functions.
+constexpr const char *systemLibrary = "kernel32.dll";
+
+// A library that loads successfully but does not export the dbgshim functions must be rejected by
+// the GetProcAddress() check, which also releases the library handle before throwing.
+TEST(DbgShimWin32Test, ConstructorThrowsWhenLibraryLacksDbgShimExports)
+{
+    ExpectMissingDbgShimExports(systemLibrary);
+}
+
+// The default constructor loads dbgshim.dll from the directory of the running executable. The test
+// executable is not built next to dbgshim.dll, so the library is normally not found there; if it is
+// present, the constructor must load it with all functions resolved.
+TEST(DbgShimWin32Test, DefaultConstructorLooksForLibraryNextToExecutable)
+{
+    ExpectDefaultConstructorLoadsOrThrows();
+}
+
+#endif // _WIN32
 
 } // unnamed namespace

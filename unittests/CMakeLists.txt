@@ -93,7 +93,6 @@ if(WIN32)
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_win32.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/winexit.cpp
-        utils/dbgshim_win32_test.cpp
         utils/diagnostic_client_win32_test.cpp
         utils/diagnostic_ipc_win32_test.cpp
         utils/downloader_win32_test.cpp
@@ -149,7 +148,6 @@ elseif(APPLE)
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_macos.mm
-        utils/dbgshim_unix_test.cpp
         utils/diagnostic_client_unix_test.cpp
         utils/diagnostic_ipc_unix_test.cpp
         utils/downloader_macos_test.cpp
@@ -208,7 +206,6 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         ${PROJECT_SOURCE_DIR}/src/utils/remote_server.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/utftoupper_unix.cpp
         ${PROJECT_SOURCE_DIR}/src/utils/waitpid.cpp
-        utils/dbgshim_unix_test.cpp
         utils/diagnostic_client_unix_test.cpp
         utils/diagnostic_ipc_unix_test.cpp
         utils/downloader_linux_test.cpp
