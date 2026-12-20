@@ -2,20 +2,16 @@
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
-// POSIX implementation of utils/dynlibs_unix.cpp is used on macOS and Linux.
+// The POSIX implementation of utils/dynlibs_unix.cpp is used on macOS and Linux.
 #if defined(__APPLE__) || defined(__linux__)
 
 #include "filesystem_test_util.h"
 #include "utils/dynlibs.h"
 #include <cstdio>
+#include <dlfcn.h>
 #include <fcntl.h>
-#include <filesystem>
-#include <fstream>
-#include <gtest/gtest.h>
 #include <iostream>
 #include <sstream>
-#include <string>
-#include <sys/types.h>
 #include <unistd.h>
 #include <utility>
 
@@ -37,12 +33,28 @@ constexpr const char *systemLibrary = "libc.so.6";
 
 // The symbol is exported by the system library on both macOS and Linux.
 constexpr const char *systemSymbol = "getpid";
+// The name of a symbol that no loaded library exports.
+constexpr const char *missingSymbol = "dncdbg_no_such_symbol";
+// Permissions of the file that receives the captured messages: owner read and write only.
+constexpr mode_t captureFileMode = 0600;
 
 using GetPidFn = pid_t (*)();
 
-// Redirects the standard error descriptor into a file, so the messages printed by the DL* functions can be checked.
-// Stop() restores the descriptor and returns everything written to it. The destructor restores it if Stop() was not
-// called.
+// Returns the full path of the system library, as reported by the loader for one of its functions.
+// The path depends on the OS and, on Linux, on the distribution, so it is queried at run time.
+std::string SystemLibraryFullPath()
+{
+    Dl_info info{};
+    if (::dladdr(reinterpret_cast<const void *>(&::getpid), &info) == 0 || info.dli_fname == nullptr)
+    {
+        return {};
+    }
+    return info.dli_fname;
+}
+
+// Redirects the standard error descriptor into a file, so the messages printed by the DL* functions can be
+// checked. Stop() restores the descriptor and returns everything written to the file. The destructor restores
+// the descriptor if Stop() was not called.
 class StderrCapture
 {
   public:
@@ -59,11 +71,15 @@ class StderrCapture
 
     StderrCapture(const StderrCapture &) = delete;
     StderrCapture &operator=(const StderrCapture &) = delete;
+    StderrCapture(StderrCapture &&) = delete;
+    StderrCapture &operator=(StderrCapture &&) = delete;
 
     [[nodiscard]] bool Start()
     {
         std::cerr.flush();
-        const int fileFd = ::open(m_file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+        // open() is variadic and takes the file mode as its third argument.
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg)
+        const int fileFd = ::open(m_file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, captureFileMode);
         if (fileFd == -1)
         {
             return false;
@@ -85,7 +101,7 @@ class StderrCapture
         return true;
     }
 
-    std::string Stop()
+    [[nodiscard]] std::string Stop()
     {
         if (m_savedFd == -1)
         {
@@ -93,12 +109,12 @@ class StderrCapture
         }
 
         std::cerr.flush();
-        std::fflush(stderr);
+        static_cast<void>(std::fflush(stderr));
         ::dup2(m_savedFd, STDERR_FILENO);
         ::close(m_savedFd);
         m_savedFd = -1;
 
-        std::ifstream in(m_file, std::ios::binary);
+        const std::ifstream in(m_file, std::ios::binary);
         std::ostringstream text;
         text << in.rdbuf();
         return text.str();
@@ -136,45 +152,56 @@ class DynLibsUnixTest : public ::testing::Test
 
 TEST_F(DynLibsUnixTest, DLOpenSystemLibraryReturnsHandle)
 {
-    DLHandle handle = DLOpen(systemLibrary);
+    const DLHandle handle = DLOpen(systemLibrary);
     ASSERT_NE(handle, nullptr);
+    EXPECT_TRUE(DLClose(handle));
+}
+
+TEST_F(DynLibsUnixTest, DLOpenByFullPathReturnsHandle)
+{
+    const std::string path = SystemLibraryFullPath();
+    ASSERT_FALSE(path.empty());
+
+    const DLHandle handle = DLOpen(path.c_str());
+    ASSERT_NE(handle, nullptr);
+    EXPECT_NE(DLSym(handle, systemSymbol), nullptr);
     EXPECT_TRUE(DLClose(handle));
 }
 
 TEST_F(DynLibsUnixTest, DLSymResolvesFunctionFromLibrary)
 {
-    DLHandle handle = DLOpen(systemLibrary);
+    const DLHandle handle = DLOpen(systemLibrary);
     ASSERT_NE(handle, nullptr);
 
-    void *symbol = DLSym(handle, systemSymbol);
-    ASSERT_NE(symbol, nullptr);
-    EXPECT_EQ(reinterpret_cast<GetPidFn>(symbol)(), ::getpid());
+    void *const pSymbol = DLSym(handle, systemSymbol);
+    ASSERT_NE(pSymbol, nullptr);
+    EXPECT_EQ(reinterpret_cast<GetPidFn>(pSymbol)(), ::getpid());
 
     EXPECT_TRUE(DLClose(handle));
 }
 
 TEST_F(DynLibsUnixTest, DLOpenTwiceReturnsIndependentlyUsableHandles)
 {
-    DLHandle first = DLOpen(systemLibrary);
+    const DLHandle first = DLOpen(systemLibrary);
     ASSERT_NE(first, nullptr);
-    DLHandle second = DLOpen(systemLibrary);
+    const DLHandle second = DLOpen(systemLibrary);
     ASSERT_NE(second, nullptr);
 
     // Closing one reference must not invalidate the other one.
     EXPECT_TRUE(DLClose(first));
-    void *symbol = DLSym(second, systemSymbol);
-    ASSERT_NE(symbol, nullptr);
-    EXPECT_EQ(reinterpret_cast<GetPidFn>(symbol)(), ::getpid());
+    void *const pSymbol = DLSym(second, systemSymbol);
+    ASSERT_NE(pSymbol, nullptr);
+    EXPECT_EQ(reinterpret_cast<GetPidFn>(pSymbol)(), ::getpid());
 
     EXPECT_TRUE(DLClose(second));
 }
 
 TEST_F(DynLibsUnixTest, DLSymMissingSymbolFails)
 {
-    DLHandle handle = DLOpen(systemLibrary);
+    const DLHandle handle = DLOpen(systemLibrary);
     ASSERT_NE(handle, nullptr);
 
-    EXPECT_EQ(DLSym(handle, "dncdbg_no_such_symbol"), nullptr);
+    EXPECT_EQ(DLSym(handle, missingSymbol), nullptr);
 
     EXPECT_TRUE(DLClose(handle));
 }
@@ -195,16 +222,17 @@ TEST_F(DynLibsUnixTest, DLOpenMissingFileReportsErrorToStderr)
 
 TEST_F(DynLibsUnixTest, DLSymMissingSymbolReportsErrorToStderr)
 {
-    DLHandle handle = DLOpen(systemLibrary);
+    const DLHandle handle = DLOpen(systemLibrary);
     ASSERT_NE(handle, nullptr);
 
     StderrCapture capture(Dir() / "stderr.txt");
     ASSERT_TRUE(capture.Start());
-    const void *symbol = DLSym(handle, "dncdbg_no_such_symbol");
+    const void *const pSymbol = DLSym(handle, missingSymbol);
     const std::string output = capture.Stop();
 
-    EXPECT_EQ(symbol, nullptr);
+    EXPECT_EQ(pSymbol, nullptr);
     EXPECT_NE(output.find("dlsym() error: "), std::string::npos) << output;
+    EXPECT_NE(output.find(missingSymbol), std::string::npos) << output;
 
     EXPECT_TRUE(DLClose(handle));
 }
@@ -213,16 +241,16 @@ TEST_F(DynLibsUnixTest, DLSymMissingSymbolReportsErrorToStderr)
 // must not print the stale error again.
 TEST_F(DynLibsUnixTest, DLSymSuccessAfterFailureDoesNotReportStaleError)
 {
-    DLHandle handle = DLOpen(systemLibrary);
+    const DLHandle handle = DLOpen(systemLibrary);
     ASSERT_NE(handle, nullptr);
-    EXPECT_EQ(DLSym(handle, "dncdbg_no_such_symbol"), nullptr);
+    EXPECT_EQ(DLSym(handle, missingSymbol), nullptr);
 
     StderrCapture capture(Dir() / "stderr.txt");
     ASSERT_TRUE(capture.Start());
-    const void *symbol = DLSym(handle, systemSymbol);
+    const void *const pSymbol = DLSym(handle, systemSymbol);
     const std::string output = capture.Stop();
 
-    EXPECT_NE(symbol, nullptr);
+    EXPECT_NE(pSymbol, nullptr);
     EXPECT_EQ(output.find("dlsym() error: "), std::string::npos) << output;
 
     EXPECT_TRUE(DLClose(handle));

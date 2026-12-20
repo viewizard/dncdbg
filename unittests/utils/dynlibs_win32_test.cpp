@@ -27,31 +27,38 @@ using GetCurrentProcessIdFn = DWORD(WINAPI *)();
 // kernel32.dll is always loaded in a Windows process, so it is a safe library to load and resolve symbols from.
 constexpr const char *systemLibrary = "kernel32.dll";
 constexpr const char *systemSymbol = "GetCurrentProcessId";
+// The name of a symbol that no loaded library exports.
+constexpr const char *missingSymbol = "dncdbg_no_such_symbol";
 
 // Returns the full path of kernel32.dll in the system directory.
 std::string SystemLibraryFullPath()
 {
     std::string systemDir(MAX_PATH, '\0');
     const UINT size = ::GetSystemDirectoryA(systemDir.data(), static_cast<UINT>(systemDir.size()));
-    EXPECT_GT(size, 0U);
-    EXPECT_LT(static_cast<size_t>(size), systemDir.size());
+    if (size == 0 || static_cast<size_t>(size) >= systemDir.size())
+    {
+        ADD_FAILURE() << "GetSystemDirectoryA() failed, error " << ::GetLastError();
+        return {};
+    }
     systemDir.resize(size);
     return (fs::path(systemDir) / systemLibrary).string();
 }
 
 TEST(DynLibsWin32Test, DLOpenSystemLibraryReturnsHandle)
 {
-    DLHandle handle = DLOpen(systemLibrary);
+    const DLHandle handle = DLOpen(systemLibrary);
     ASSERT_NE(handle, nullptr);
     EXPECT_TRUE(DLClose(handle));
 }
 
+// A module that is already loaded keeps its base address, so the loader returns the handle that
+// GetModuleHandleA() reports for it.
 TEST(DynLibsWin32Test, DLOpenLoadedModuleReturnsSameModuleHandle)
 {
     const HMODULE expected = ::GetModuleHandleA(systemLibrary);
     ASSERT_NE(expected, nullptr);
 
-    DLHandle handle = DLOpen(systemLibrary);
+    const DLHandle handle = DLOpen(systemLibrary);
     ASSERT_NE(handle, nullptr);
     EXPECT_EQ(reinterpret_cast<HMODULE>(handle), expected);
 
@@ -61,7 +68,9 @@ TEST(DynLibsWin32Test, DLOpenLoadedModuleReturnsSameModuleHandle)
 TEST(DynLibsWin32Test, DLOpenByFullPathReturnsHandle)
 {
     const std::string path = SystemLibraryFullPath();
-    DLHandle handle = DLOpen(path.c_str());
+    ASSERT_FALSE(path.empty());
+
+    const DLHandle handle = DLOpen(path.c_str());
     ASSERT_NE(handle, nullptr);
     EXPECT_EQ(reinterpret_cast<HMODULE>(handle), ::GetModuleHandleA(systemLibrary));
 
@@ -70,38 +79,38 @@ TEST(DynLibsWin32Test, DLOpenByFullPathReturnsHandle)
 
 TEST(DynLibsWin32Test, DLSymResolvesFunctionFromLibrary)
 {
-    DLHandle handle = DLOpen(systemLibrary);
+    const DLHandle handle = DLOpen(systemLibrary);
     ASSERT_NE(handle, nullptr);
 
-    void *symbol = DLSym(handle, systemSymbol);
-    ASSERT_NE(symbol, nullptr);
-    EXPECT_EQ(reinterpret_cast<GetCurrentProcessIdFn>(symbol)(), ::GetCurrentProcessId());
+    void *const pSymbol = DLSym(handle, systemSymbol);
+    ASSERT_NE(pSymbol, nullptr);
+    EXPECT_EQ(reinterpret_cast<GetCurrentProcessIdFn>(pSymbol)(), ::GetCurrentProcessId());
 
     EXPECT_TRUE(DLClose(handle));
 }
 
 TEST(DynLibsWin32Test, DLSymMissingSymbolFails)
 {
-    DLHandle handle = DLOpen(systemLibrary);
+    const DLHandle handle = DLOpen(systemLibrary);
     ASSERT_NE(handle, nullptr);
 
-    EXPECT_EQ(DLSym(handle, "dncdbg_no_such_symbol"), nullptr);
+    EXPECT_EQ(DLSym(handle, missingSymbol), nullptr);
 
     EXPECT_TRUE(DLClose(handle));
 }
 
 TEST(DynLibsWin32Test, DLOpenTwiceReturnsIndependentlyUsableHandles)
 {
-    DLHandle first = DLOpen(systemLibrary);
+    const DLHandle first = DLOpen(systemLibrary);
     ASSERT_NE(first, nullptr);
-    DLHandle second = DLOpen(systemLibrary);
+    const DLHandle second = DLOpen(systemLibrary);
     ASSERT_NE(second, nullptr);
 
     // Releasing one reference must not invalidate the other one.
     EXPECT_TRUE(DLClose(first));
-    void *symbol = DLSym(second, systemSymbol);
-    ASSERT_NE(symbol, nullptr);
-    EXPECT_EQ(reinterpret_cast<GetCurrentProcessIdFn>(symbol)(), ::GetCurrentProcessId());
+    void *const pSymbol = DLSym(second, systemSymbol);
+    ASSERT_NE(pSymbol, nullptr);
+    EXPECT_EQ(reinterpret_cast<GetCurrentProcessIdFn>(pSymbol)(), ::GetCurrentProcessId());
 
     EXPECT_TRUE(DLClose(second));
 }
@@ -109,12 +118,6 @@ TEST(DynLibsWin32Test, DLOpenTwiceReturnsIndependentlyUsableHandles)
 TEST(DynLibsWin32Test, DLOpenMissingLibraryByNameFails)
 {
     EXPECT_EQ(DLOpen("dncdbg_no_such_library.dll"), nullptr);
-}
-
-// FreeLibrary() fails for a NULL module, so DLClose() must report the failure as `false`.
-TEST(DynLibsWin32Test, DLCloseNullHandleFails)
-{
-    EXPECT_FALSE(DLClose(nullptr));
 }
 
 } // unnamed namespace

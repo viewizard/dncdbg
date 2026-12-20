@@ -8,16 +8,13 @@
 
 #include "filesystem_test_util.h"
 #include "utils/dynlibs.h"
-#include <filesystem>
-#include <fstream>
-#include <gtest/gtest.h>
-#include <string>
 
 namespace
 {
 
 namespace fs = std::filesystem;
 namespace util = filesystem_test;
+using dncdbg::DLClose;
 using dncdbg::DLOpen;
 
 class DynLibsTest : public ::testing::Test
@@ -71,6 +68,13 @@ TEST_F(DynLibsTest, DLOpenDirectoryFails)
 {
     const std::string path = Dir().string();
     EXPECT_EQ(DLOpen(path.c_str()), nullptr);
+}
+
+// A null handle references no loaded library, so DLClose() must report the failure as `false`
+// instead of passing the handle to the OS library loader.
+TEST_F(DynLibsTest, DLCloseNullHandleFails)
+{
+    EXPECT_FALSE(DLClose(nullptr));
 }
 
 } // unnamed namespace
