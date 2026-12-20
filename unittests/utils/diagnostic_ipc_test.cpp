@@ -8,12 +8,8 @@
 
 #include "utils/diagnostic_ipc.h"
 #include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
 #include <gtest/gtest.h>
 #include <limits>
-#include <string>
 
 #ifndef _WIN32
 #include <palrt.h> // S_OK for the HRESULT checks (the Windows build gets it from winerror.h)
@@ -58,6 +54,19 @@ std::array<uint8_t, 4> EncodeInt32LE(int32_t value)
             static_cast<uint8_t>((unsignedValue >> 16U) & 0xFFU), static_cast<uint8_t>((unsignedValue >> 24U) & 0xFFU)};
 }
 
+// Server -> client error HRESULTs from the .NET Diagnostic IPC protocol, as they are carried in the payload
+// of an error response (command set 0xFF, command id 0xFF).
+constexpr std::array<HRESULT, 10> serverErrorCodes{ipc::DS_IPC_E_BAD_ENCODING,
+                                                   ipc::DS_IPC_E_UNKNOWN_COMMAND,
+                                                   ipc::DS_IPC_E_UNKNOWN_MAGIC,
+                                                   ipc::DS_IPC_E_NOTSUPPORTED,
+                                                   ipc::DS_IPC_E_FAIL,
+                                                   ipc::DS_IPC_E_NOT_YET_AVAILABLE,
+                                                   ipc::DS_IPC_E_RUNTIME_UNINITIALIZED,
+                                                   ipc::DS_IPC_E_INVALIDARG,
+                                                   ipc::DS_IPC_E_INSUFFICIENT_BUFFER,
+                                                   ipc::DS_IPC_E_ENVVAR_NOT_FOUND};
+
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
@@ -100,22 +109,11 @@ TEST(DiagnosticIpcConstantsTest, ServerErrorCodesHaveProtocolValues)
 
 TEST(DiagnosticIpcConstantsTest, ServerErrorCodesAreDistinct)
 {
-    const std::array<HRESULT, 10> codes{ipc::DS_IPC_E_BAD_ENCODING,
-                                        ipc::DS_IPC_E_UNKNOWN_COMMAND,
-                                        ipc::DS_IPC_E_UNKNOWN_MAGIC,
-                                        ipc::DS_IPC_E_NOTSUPPORTED,
-                                        ipc::DS_IPC_E_FAIL,
-                                        ipc::DS_IPC_E_NOT_YET_AVAILABLE,
-                                        ipc::DS_IPC_E_RUNTIME_UNINITIALIZED,
-                                        ipc::DS_IPC_E_INVALIDARG,
-                                        ipc::DS_IPC_E_INSUFFICIENT_BUFFER,
-                                        ipc::DS_IPC_E_ENVVAR_NOT_FOUND};
-
-    for (size_t i = 0; i < codes.size(); ++i)
+    for (size_t i = 0; i < serverErrorCodes.size(); ++i)
     {
-        for (size_t j = i + 1; j < codes.size(); ++j)
+        for (size_t j = i + 1; j < serverErrorCodes.size(); ++j)
         {
-            EXPECT_NE(codes[i], codes[j]) << "indices " << i << " and " << j;
+            EXPECT_NE(serverErrorCodes[i], serverErrorCodes[j]) << "indices " << i << " and " << j;
         }
     }
 }
@@ -378,8 +376,9 @@ TEST(DiagnosticIpcHeaderTest, DecodeFailureLeavesHeaderUntouched)
 
 TEST(DiagnosticIpcDecodeInt32Test, DecodesLittleEndianBytes)
 {
-    const std::array<uint8_t, 4> bytes{0x84, 0x13, 0x13, 0x80};
-    EXPECT_EQ(ipc::DecodeInt32LE(bytes.data()), static_cast<int32_t>(0x80131384));
+    // 0x12345678 is stored as 0x78 0x56 0x34 0x12: each byte holds a distinct value.
+    const std::array<uint8_t, 4> bytes{0x78, 0x56, 0x34, 0x12};
+    EXPECT_EQ(ipc::DecodeInt32LE(bytes.data()), 0x12345678);
 }
 
 TEST(DiagnosticIpcDecodeInt32Test, DecodesBoundaryValues)
@@ -399,18 +398,7 @@ TEST(DiagnosticIpcDecodeInt32Test, DecodesBoundaryValues)
 
 TEST(DiagnosticIpcDecodeInt32Test, RoundTripsEveryServerErrorCode)
 {
-    const std::array<HRESULT, 10> codes{ipc::DS_IPC_E_BAD_ENCODING,
-                                        ipc::DS_IPC_E_UNKNOWN_COMMAND,
-                                        ipc::DS_IPC_E_UNKNOWN_MAGIC,
-                                        ipc::DS_IPC_E_NOTSUPPORTED,
-                                        ipc::DS_IPC_E_FAIL,
-                                        ipc::DS_IPC_E_NOT_YET_AVAILABLE,
-                                        ipc::DS_IPC_E_RUNTIME_UNINITIALIZED,
-                                        ipc::DS_IPC_E_INVALIDARG,
-                                        ipc::DS_IPC_E_INSUFFICIENT_BUFFER,
-                                        ipc::DS_IPC_E_ENVVAR_NOT_FOUND};
-
-    for (const HRESULT code : codes)
+    for (const HRESULT code : serverErrorCodes)
     {
         const auto bytes = EncodeInt32LE(static_cast<int32_t>(code));
         EXPECT_EQ(ipc::DecodeInt32LE(bytes.data()), static_cast<int32_t>(code)) << std::hex << code;

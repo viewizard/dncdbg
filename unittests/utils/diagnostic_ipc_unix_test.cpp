@@ -2,15 +2,13 @@
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
-// POSIX implementation of utils/diagnostic_ipc_unix.cpp is used on macOS and Linux.
+// POSIX behavior of the Diagnostic IPC transport on macOS and Linux (utils/diagnostic_ipc_unix.cpp):
+// endpoint discovery, stream connect, and the read / write loops with their timeouts.
 #if defined(__APPLE__) || defined(__linux__)
 
 #include "utils/diagnostic_ipc.h"
-#include <array>
 #include <cerrno>
 #include <chrono>
-#include <cstddef>
-#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
@@ -18,9 +16,9 @@
 #include <fstream>
 #include <future>
 #include <gtest/gtest.h>
+#include <limits>
 #include <palrt.h> // S_OK, E_FAIL, FAILED, HRESULT_FROM_WIN32 (via pal.h chain)
 #include <random>
-#include <string>
 #include <string_view>
 #include <sys/socket.h>
 #include <sys/time.h>
@@ -396,7 +394,8 @@ TEST_F(DiagnosticIpcUnixTest, EndpointResolveRejectsRegularFileWithMatchingName)
 
 TEST_F(DiagnosticIpcUnixTest, EndpointResolveRejectsMalformedSocketNames)
 {
-    const std::string malformed[] = {
+    const std::array<std::string, 11> malformed{
+        "dotnet-diagnostic--socket",              // prefix and suffix with nothing in between
         "dotnet-diagnostic-1234-socket",          // no disambiguation key
         "dotnet-diagnostic-1234--socket",         // empty disambiguation key
         "dotnet-diagnostic-1234-abc-socket",      // non-numeric disambiguation key
@@ -419,7 +418,7 @@ TEST_F(DiagnosticIpcUnixTest, EndpointResolveRejectsMalformedSocketNames)
     EXPECT_TRUE(endpoint.empty());
 }
 
-TEST_F(DiagnosticIpcUnixTest, EndpointResolveHandlesPidZeroAndRejectsLeadingZeros)
+TEST_F(DiagnosticIpcUnixTest, EndpointResolveAcceptsPidZeroAndRejectsLeadingZeros)
 {
     CreateSocketFile(Dir() / "dotnet-diagnostic-00-7-socket");
     UseTempDir(Dir().string());
@@ -430,6 +429,19 @@ TEST_F(DiagnosticIpcUnixTest, EndpointResolveHandlesPidZeroAndRejectsLeadingZero
     const std::string name = "dotnet-diagnostic-0-7-socket";
     CreateSocketFile(Dir() / name);
     EXPECT_EQ(ipc::IpcEndpointResolve(0, endpoint), S_OK);
+    EXPECT_EQ(endpoint, (Dir() / name).string());
+}
+
+TEST_F(DiagnosticIpcUnixTest, EndpointResolveAcceptsMaximumPid)
+{
+    // 4294967296 does not fit into uint32_t and must not match UINT32_MAX.
+    CreateSocketFile(Dir() / "dotnet-diagnostic-4294967296-7-socket");
+    const std::string name = "dotnet-diagnostic-" + std::to_string(std::numeric_limits<uint32_t>::max()) + "-7-socket";
+    CreateSocketFile(Dir() / name);
+    UseTempDir(Dir().string());
+
+    std::string endpoint;
+    EXPECT_EQ(ipc::IpcEndpointResolve(std::numeric_limits<uint32_t>::max(), endpoint), S_OK);
     EXPECT_EQ(endpoint, (Dir() / name).string());
 }
 
@@ -509,6 +521,17 @@ TEST_F(DiagnosticIpcUnixTest, StreamOpenFailsWhenPathIsRegularFile)
     EXPECT_EQ(handle, invalidIpcHandle);
 }
 
+TEST_F(DiagnosticIpcUnixTest, StreamOpenFailsWhenSocketFileHasNoListener)
+{
+    // A socket file left behind by a dead runtime: the path exists, but connect() is refused.
+    const std::string path = SocketPath("stale.sock");
+    CreateSocketFile(path);
+
+    IpcHandle handle = 42;
+    EXPECT_EQ(ipc::IpcStreamOpen(path, handle), E_FAIL);
+    EXPECT_EQ(handle, invalidIpcHandle);
+}
+
 TEST_F(DiagnosticIpcUnixTest, StreamOpenConnectsToListeningSocket)
 {
     const std::string path = SocketPath("connect.sock");
@@ -558,9 +581,10 @@ TEST_F(DiagnosticIpcUnixTest, StreamGuardClosesDescriptorOnScopeExit)
 
 TEST_F(DiagnosticIpcUnixTest, StreamCloseAcceptsInvalidHandle)
 {
-    // Must be a no-op, not a close(-1) call.
+    // Must be a no-op, not a close(-1) call, which would set errno.
+    errno = 0;
     ipc::IpcStreamClose(invalidIpcHandle);
-    SUCCEED();
+    EXPECT_EQ(errno, 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -638,7 +662,7 @@ TEST_F(DiagnosticIpcUnixTest, ReadAllAssemblesDataArrivingInPieces)
     FileDescriptor peer = Accept(listener);
     ASSERT_GE(peer.Get(), 0);
 
-    // The peer sends the data in small pieces, so the reader sees several partial reads.
+    // The peer sends the data in small pieces, so the reader most likely sees several partial reads.
     const std::string payload = MakePayload(300);
     auto writer = std::async(std::launch::async, [fd = peer.Get(), &payload]
     {

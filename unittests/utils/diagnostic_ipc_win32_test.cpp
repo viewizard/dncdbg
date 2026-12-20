@@ -6,15 +6,11 @@
 #ifdef _WIN32
 
 #include "utils/diagnostic_ipc.h"
-#include <array>
 #include <chrono>
-#include <cstddef>
-#include <cstdint>
 #include <future>
 #include <gtest/gtest.h>
 #include <limits>
 #include <random>
-#include <string>
 #include <thread>
 #include <windows.h>
 
@@ -26,8 +22,11 @@ namespace ipc = dncdbg::DiagnosticIpc;
 using ipc::invalidIpcHandle;
 using ipc::IpcHandle;
 
-// Time the test lets the other side run before checking that a blocked call is still blocked.
+// How long the second open must stay pending while the first client holds the only pipe instance.
 constexpr std::chrono::milliseconds quietPeriod{300};
+
+// Pause between the two pieces the fake server sends, so the client most likely sees two partial reads.
+constexpr std::chrono::milliseconds piecePause{100};
 
 // PIDs far above the usual range keep the test pipes apart from real debuggees.
 constexpr uint32_t testPidBase = 0x7F000000U;
@@ -219,7 +218,9 @@ TEST(DiagnosticIpcWin32Test, StreamOpenWaitsForBusyPipeInstanceToBecomeFree)
         return ipc::IpcStreamOpen(name, second);
     });
 
-    std::this_thread::sleep_for(quietPeriod);
+    // The second open must still be blocked while the only pipe instance is held by the first client.
+    EXPECT_EQ(pending.wait_for(quietPeriod), std::future_status::timeout);
+
     ipc::IpcStreamClose(first);
     ASSERT_TRUE(server.Disconnect());
     ASSERT_TRUE(server.WaitForClient());
@@ -231,8 +232,10 @@ TEST(DiagnosticIpcWin32Test, StreamOpenWaitsForBusyPipeInstanceToBecomeFree)
 
 TEST(DiagnosticIpcWin32Test, StreamCloseAcceptsInvalidHandle)
 {
+    // Must be a no-op, not a CloseHandle(nullptr) call, which would set the last error.
+    SetLastError(0);
     ipc::IpcStreamClose(invalidIpcHandle);
-    SUCCEED();
+    EXPECT_EQ(GetLastError(), static_cast<DWORD>(0));
 }
 
 TEST(DiagnosticIpcWin32Test, StreamGuardClosesHandleOnScopeExit)
@@ -269,6 +272,34 @@ TEST(DiagnosticIpcWin32Test, ReadAllAndWriteAllFailOnInvalidHandle)
     const std::array<uint8_t, 4> data{1, 2, 3, 4};
     EXPECT_EQ(ipc::IpcStreamReadAll(invalidIpcHandle, buffer.data(), buffer.size()), E_FAIL);
     EXPECT_EQ(ipc::IpcStreamWriteAll(invalidIpcHandle, data.data(), data.size()), E_FAIL);
+}
+
+TEST(DiagnosticIpcWin32Test, StreamReadAllAssemblesDataArrivingInPieces)
+{
+    const std::string name = PipeNameFor(RandomTestPid());
+    PipeServer server(name);
+    ASSERT_TRUE(server.IsValid()) << "GetLastError=" << GetLastError();
+
+    IpcHandle handle = invalidIpcHandle;
+    ASSERT_EQ(ipc::IpcStreamOpen(name, handle), S_OK);
+    const ipc::IpcStreamGuard guard(handle);
+    ASSERT_TRUE(server.WaitForClient());
+
+    const std::string payload = "abcdef";
+    const size_t splitAt = payload.size() / 2;
+
+    // Two writes with a pause between them, so the first ReadFile() most likely returns only the first piece.
+    auto writer = std::async(std::launch::async, [&server, &payload, splitAt]
+    {
+        const bool firstWritten = server.Write(payload.substr(0, splitAt));
+        std::this_thread::sleep_for(piecePause);
+        return firstWritten && server.Write(payload.substr(splitAt));
+    });
+
+    std::string received(payload.size(), '\0');
+    EXPECT_EQ(ipc::IpcStreamReadAll(handle, reinterpret_cast<uint8_t *>(received.data()), received.size()), S_OK);
+    EXPECT_TRUE(writer.get());
+    EXPECT_EQ(received, payload);
 }
 
 } // unnamed namespace
