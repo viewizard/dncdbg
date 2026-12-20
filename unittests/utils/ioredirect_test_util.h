@@ -10,15 +10,10 @@
 #include <array>
 #include <chrono>
 #include <condition_variable>
-#include <cstddef>
-#include <cstdint>
-#include <gsl/span>
 #include <gtest/gtest.h>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <utility>
 
 #if defined(_WIN32)
@@ -41,7 +36,7 @@ constexpr std::chrono::milliseconds resetTimeout{5000};
 
 // Identifies the objects behind stdin, stdout and stderr. Equal values mean that the streams refer to the
 // same objects (POSIX: device and inode; Windows: the standard handle value).
-using StdStreamIdentity = std::array<std::pair<std::uint64_t, std::uint64_t>, 3>;
+using StdStreamIdentity = std::array<std::pair<uint64_t, uint64_t>, 3>;
 
 #if defined(_WIN32)
 
@@ -52,7 +47,7 @@ inline StdStreamIdentity GetStdStreamIdentity()
     for (size_t i = 0; i < ids.size(); ++i)
     {
         const auto handle = reinterpret_cast<uintptr_t>(GetStdHandle(ids.at(i)));
-        identity.at(i) = {static_cast<std::uint64_t>(handle), 0};
+        identity.at(i) = {static_cast<uint64_t>(handle), 0};
     }
     return identity;
 }
@@ -76,7 +71,7 @@ inline StdStreamIdentity GetStdStreamIdentity()
         struct stat info{};
         if (::fstat(fds.at(i), &info) == 0)
         {
-            identity.at(i) = {static_cast<std::uint64_t>(info.st_dev), static_cast<std::uint64_t>(info.st_ino)};
+            identity.at(i) = {static_cast<uint64_t>(info.st_dev), static_cast<uint64_t>(info.st_ino)};
         }
     }
     return identity;
@@ -140,45 +135,45 @@ class OutputRecorder
     void Record(StreamType type, gsl::span<char> data)
     {
         {
-            const std::scoped_lock guard(mutex_);
+            const std::scoped_lock guard(m_mutex);
             const auto size = static_cast<size_t>(data.size());
-            std::string &target = (type == StreamType::Stdout) ? stdout_ : stderr_;
+            std::string &target = (type == StreamType::Stdout) ? m_stdout : m_stderr;
             target.append(data.data(), size);
-            maxChunkSize_ = std::max(maxChunkSize_, size);
-            ++callbackCount_;
+            m_maxChunkSize = std::max(m_maxChunkSize, size);
+            ++m_callbackCount;
         }
-        condition_.notify_all();
+        m_condition.notify_all();
     }
 
     std::string Stdout() const
     {
-        const std::scoped_lock guard(mutex_);
-        return stdout_;
+        const std::scoped_lock guard(m_mutex);
+        return m_stdout;
     }
 
     std::string Stderr() const
     {
-        const std::scoped_lock guard(mutex_);
-        return stderr_;
+        const std::scoped_lock guard(m_mutex);
+        return m_stderr;
     }
 
     size_t CallbackCount() const
     {
-        const std::scoped_lock guard(mutex_);
-        return callbackCount_;
+        const std::scoped_lock guard(m_mutex);
+        return m_callbackCount;
     }
 
     size_t MaxChunkSize() const
     {
-        const std::scoped_lock guard(mutex_);
-        return maxChunkSize_;
+        const std::scoped_lock guard(m_mutex);
+        return m_maxChunkSize;
     }
 
     // Waits until at least `size` bytes have been received on the stream.
     bool WaitForSize(StreamType type, size_t size, std::chrono::milliseconds timeout)
     {
-        std::unique_lock guard(mutex_);
-        return condition_.wait_for(guard, timeout, [this, type, size]
+        std::unique_lock guard(m_mutex);
+        return m_condition.wait_for(guard, timeout, [this, type, size]
         {
             return Buffer(type).size() >= size;
         });
@@ -186,18 +181,18 @@ class OutputRecorder
 
   private:
 
-    // The caller must hold mutex_.
+    // The caller must hold m_mutex.
     const std::string &Buffer(StreamType type) const
     {
-        return (type == StreamType::Stdout) ? stdout_ : stderr_;
+        return (type == StreamType::Stdout) ? m_stdout : m_stderr;
     }
 
-    mutable std::mutex mutex_;
-    std::condition_variable condition_;
-    std::string stdout_;
-    std::string stderr_;
-    size_t maxChunkSize_ = 0;
-    size_t callbackCount_ = 0;
+    mutable std::mutex m_mutex;
+    std::condition_variable m_condition;
+    std::string m_stdout;
+    std::string m_stderr;
+    size_t m_maxChunkSize = 0;
+    size_t m_callbackCount = 0;
 };
 
 inline dncdbg::IORedirect::OutputCallback RecordOutput(const std::shared_ptr<OutputRecorder> &recorder)

@@ -8,17 +8,9 @@
 #if defined(__APPLE__) || defined(__linux__)
 
 #include "logger_test_util.h"
-#include "utils/logger.h"
-#include <cstdint>
-#include <filesystem>
-#include <fstream>
-#include <gtest/gtest.h>
 #include <iterator>
-#include <optional>
-#include <string>
 #include <thread>
 #include <unistd.h>
-#include <vector>
 
 #if defined(__APPLE__)
 #include <pthread.h>
@@ -32,14 +24,14 @@ using logger_test::LogRecord;
 using logger_test::ParseLogLine;
 
 // Returns the thread identifier of the calling thread, in the same form as the logger writes it.
-std::uint64_t CurrentThreadId()
+uint64_t CurrentThreadId()
 {
 #if defined(__APPLE__)
-    std::uint64_t tid = 0;
+    uint64_t tid = 0;
     pthread_threadid_np(nullptr, &tid);
-    return static_cast<std::uint64_t>(static_cast<unsigned>(tid));
+    return static_cast<uint64_t>(static_cast<unsigned>(tid));
 #else
-    return static_cast<std::uint64_t>(::gettid());
+    return static_cast<uint64_t>(::gettid());
 #endif
 }
 
@@ -63,7 +55,7 @@ TEST_F(LoggerUnixTest, ProcessIdIsCurrentPid)
     ASSERT_EQ(lines.size(), 1U);
     const std::optional<LogRecord> record = ParseLogLine(lines.front());
     ASSERT_TRUE(record.has_value()) << lines.front();
-    EXPECT_EQ(record->pid, static_cast<std::uint64_t>(::getpid()));
+    EXPECT_EQ(record->pid, static_cast<uint64_t>(::getpid()));
 }
 
 TEST_F(LoggerUnixTest, ThreadIdIsCurrentThreadId)
@@ -81,10 +73,10 @@ TEST_F(LoggerUnixTest, ThreadIdIsCurrentThreadId)
 TEST_F(LoggerUnixTest, OtherThreadWritesItsOwnThreadId)
 {
     OpenLog();
-    const std::uint64_t mainTid = CurrentThreadId();
+    const uint64_t mainTid = CurrentThreadId();
 
     // The worker records its own identifier while it is alive, so the value can be compared with the log line.
-    std::uint64_t workerTid = 0;
+    uint64_t workerTid = 0;
     std::thread([&workerTid]()
     {
         workerTid = CurrentThreadId();
@@ -97,7 +89,7 @@ TEST_F(LoggerUnixTest, OtherThreadWritesItsOwnThreadId)
     ASSERT_TRUE(record.has_value()) << lines.front();
     EXPECT_EQ(record->tid, workerTid);
     EXPECT_NE(record->tid, mainTid);
-    EXPECT_EQ(record->pid, static_cast<std::uint64_t>(::getpid()));
+    EXPECT_EQ(record->pid, static_cast<uint64_t>(::getpid()));
 }
 
 TEST_F(LoggerUnixTest, LinesUseLineFeedOnly)

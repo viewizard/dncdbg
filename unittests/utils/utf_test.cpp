@@ -7,8 +7,6 @@
 #include <cstdint>
 #include <gtest/gtest.h>
 #include <iterator>
-#include <string>
-#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -155,7 +153,7 @@ TEST(ToUtf8Test, CodePointBoundariesAreEncoded)
         const WSTRING input = ToWSTRING(units);
 
         EXPECT_EQ(dncdbg::ToUtf8(input.c_str()), std::string(test.utf8))
-            << "code point " << static_cast<std::uint32_t>(test.codePoint);
+            << "code point " << static_cast<uint32_t>(test.codePoint);
     }
 }
 
@@ -202,7 +200,7 @@ TEST(ToUtf16Test, CodePointBoundariesAreEncoded)
         AppendUtf16(units, test.codePoint);
 
         EXPECT_EQ(dncdbg::ToUtf16(test.utf8), ToWSTRING(units))
-            << "code point " << static_cast<std::uint32_t>(test.codePoint);
+            << "code point " << static_cast<uint32_t>(test.codePoint);
     }
 }
 

@@ -6,12 +6,8 @@
 // OS-specific code, so this file is built and run on every platform (Windows, macOS, Linux).
 
 #include "utils/int_to_string.h"
-#include <cstddef>
 #include <cstdint>
 #include <gtest/gtest.h>
-#include <limits>
-#include <string>
-#include <type_traits>
 
 namespace
 {
@@ -189,16 +185,16 @@ TEST(IntegerToStringTest, UnsignedLongLongMax)
 
 TEST(IntegerToStringTest, FixedWidthTypesBoundaries)
 {
-    EXPECT_EQ(IntegerToString(std::int8_t{-128}), "-128");
-    EXPECT_EQ(IntegerToString(std::int8_t{127}), "127");
-    EXPECT_EQ(IntegerToString(std::int16_t{-32768}), "-32768");
-    EXPECT_EQ(IntegerToString(std::int16_t{32767}), "32767");
-    EXPECT_EQ(IntegerToString(std::int32_t{-2147483647 - 1}), "-2147483648");
-    EXPECT_EQ(IntegerToString(std::int64_t{-9223372036854775807LL - 1}), "-9223372036854775808");
-    EXPECT_EQ(IntegerToString(std::uint8_t{255}), "255");
-    EXPECT_EQ(IntegerToString(std::uint16_t{65535}), "65535");
-    EXPECT_EQ(IntegerToString(std::uint32_t{4294967295U}), "4294967295");
-    EXPECT_EQ(IntegerToString(std::uint64_t{18446744073709551615ULL}), "18446744073709551615");
+    EXPECT_EQ(IntegerToString(int8_t{-128}), "-128");
+    EXPECT_EQ(IntegerToString(int8_t{127}), "127");
+    EXPECT_EQ(IntegerToString(int16_t{-32768}), "-32768");
+    EXPECT_EQ(IntegerToString(int16_t{32767}), "32767");
+    EXPECT_EQ(IntegerToString(int32_t{-2147483647 - 1}), "-2147483648");
+    EXPECT_EQ(IntegerToString(int64_t{-9223372036854775807LL - 1}), "-9223372036854775808");
+    EXPECT_EQ(IntegerToString(uint8_t{255}), "255");
+    EXPECT_EQ(IntegerToString(uint16_t{65535}), "65535");
+    EXPECT_EQ(IntegerToString(uint32_t{4294967295U}), "4294967295");
+    EXPECT_EQ(IntegerToString(uint64_t{18446744073709551615ULL}), "18446744073709551615");
 }
 
 TEST(IntegerToStringTest, CharTypesArePrintedAsNumbers)
@@ -275,13 +271,13 @@ TEST(AppendIntegerTest, AppendsToLongString)
 TEST(AppendIntegerTest, AppendsEveryFixedWidthLimit)
 {
     std::string out;
-    AppendInteger(out, std::numeric_limits<std::int8_t>::min());
+    AppendInteger(out, std::numeric_limits<int8_t>::min());
     out += '|';
-    AppendInteger(out, std::numeric_limits<std::uint8_t>::max());
+    AppendInteger(out, std::numeric_limits<uint8_t>::max());
     out += '|';
-    AppendInteger(out, std::numeric_limits<std::int64_t>::min());
+    AppendInteger(out, std::numeric_limits<int64_t>::min());
     out += '|';
-    AppendInteger(out, std::numeric_limits<std::uint64_t>::max());
+    AppendInteger(out, std::numeric_limits<uint64_t>::max());
     EXPECT_EQ(out, "-128|255|-9223372036854775808|18446744073709551615");
 }
 

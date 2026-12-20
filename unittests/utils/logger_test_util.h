@@ -7,9 +7,7 @@
 
 #include "utils/logger.h"
 #include <chrono>
-#include <cstdint>
 #include <filesystem>
-#include <fstream>
 #include <gtest/gtest.h>
 #include <initializer_list>
 #include <optional>
@@ -26,17 +24,17 @@ namespace logger_test
 namespace fs = std::filesystem;
 
 // The logger keeps only the low 23 bits of the seconds in the timestamp, so the timestamp repeats after this period.
-constexpr std::uint64_t timestampPeriodMs = 0x800000ULL * 1000ULL;
+constexpr uint64_t timestampPeriodMs = 0x800000ULL * 1000ULL;
 
 // One line of the log file. See the layout described in Logger::LogPrint().
 struct LogRecord
 {
-    std::uint64_t timestampMs = 0; // Seconds * 1000 + milliseconds.
+    uint64_t timestampMs = 0; // Seconds * 1000 + milliseconds.
     char level = '\0';
-    std::uint64_t pid = 0;
-    std::uint64_t tid = 0;
+    uint64_t pid = 0;
+    uint64_t tid = 0;
     std::string file;
-    std::uint64_t line = 0;
+    uint64_t line = 0;
     std::string func;
     std::string message;
 };
@@ -116,19 +114,19 @@ inline void WriteTestFile(const fs::path &path, std::string_view content)
 }
 
 // Current value of the steady clock, the clock used for the log timestamps, in milliseconds.
-inline std::uint64_t SteadyClockMs()
+inline uint64_t SteadyClockMs()
 {
     const auto now = std::chrono::steady_clock::now().time_since_epoch();
-    return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now).count());
+    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now).count());
 }
 
 // Checks that the timestamp of a record was taken between two readings of the steady clock.
 // The comparison is done modulo timestampPeriodMs, so it is also correct when the stored seconds wrap around.
-inline void ExpectTimestampBetween(std::uint64_t timestampMs, std::uint64_t beforeMs, std::uint64_t afterMs)
+inline void ExpectTimestampBetween(uint64_t timestampMs, uint64_t beforeMs, uint64_t afterMs)
 {
-    const std::uint64_t start = beforeMs % timestampPeriodMs;
-    const std::uint64_t windowLength = (afterMs + timestampPeriodMs - start) % timestampPeriodMs;
-    const std::uint64_t offset = (timestampMs + timestampPeriodMs - start) % timestampPeriodMs;
+    const uint64_t start = beforeMs % timestampPeriodMs;
+    const uint64_t windowLength = (afterMs + timestampPeriodMs - start) % timestampPeriodMs;
+    const uint64_t offset = (timestampMs + timestampPeriodMs - start) % timestampPeriodMs;
     EXPECT_LE(offset, windowLength) << "timestamp " << timestampMs << " ms is not between " << beforeMs << " ms and "
                                     << afterMs << " ms";
 }

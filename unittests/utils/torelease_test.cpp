@@ -22,13 +22,13 @@ class FakeObject
 {
   public:
 
-    std::uint32_t Release()
+    uint32_t Release()
     {
         ++m_releaseCount;
         return m_releaseCount;
     }
 
-    [[nodiscard]] std::uint32_t ReleaseCount() const
+    [[nodiscard]] uint32_t ReleaseCount() const
     {
         return m_releaseCount;
     }
@@ -45,7 +45,7 @@ class FakeObject
 
   private:
 
-    std::uint32_t m_releaseCount = 0;
+    uint32_t m_releaseCount = 0;
     int m_value = 42;
 };
 
@@ -90,8 +90,8 @@ TEST(ToReleaseTest, ConversionToPointerReturnsHeldPointer)
 {
     FakeObject object;
     ToRelease<FakeObject> trHolder(&object);
-    FakeObject *const ptr = trHolder;
-    EXPECT_EQ(ptr, &object);
+    FakeObject *const pObject = trHolder;
+    EXPECT_EQ(pObject, &object);
 }
 
 TEST(ToReleaseTest, ArrowOperatorAccessesHeldObject)
@@ -249,13 +249,13 @@ TEST(ToReleaseTest, GetPtrReturnsHeldPointer)
 TEST(ToReleaseTest, DetachReturnsPointerWithoutRelease)
 {
     FakeObject object;
-    FakeObject *detached = nullptr;
+    FakeObject *pDetached = nullptr;
     {
         ToRelease<FakeObject> trHolder(&object);
-        detached = trHolder.Detach();
+        pDetached = trHolder.Detach();
         EXPECT_EQ(trHolder.GetPtr(), nullptr);
     }
-    EXPECT_EQ(detached, &object);
+    EXPECT_EQ(pDetached, &object);
     EXPECT_EQ(object.ReleaseCount(), 0U);
 }
 
@@ -311,9 +311,9 @@ TEST(ToReleaseTest, AddressOfOnEmptyHolderWritesIntoHolder)
 {
     FakeObject object;
     ToRelease<FakeObject> trHolder;
-    FakeObject **storage = &trHolder;
-    EXPECT_EQ(*storage, nullptr);
-    *storage = &object;
+    FakeObject **ppStorage = &trHolder;
+    EXPECT_EQ(*ppStorage, nullptr);
+    *ppStorage = &object;
     EXPECT_EQ(trHolder.GetPtr(), &object);
     EXPECT_EQ(object.ReleaseCount(), 0U);
 }

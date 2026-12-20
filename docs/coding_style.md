@@ -175,6 +175,7 @@ Use the fixed-size integer types from `<cstdint>`:
 int8_t, uint8_t, int16_t, uint16_t, int32_t, uint32_t, int64_t, uint64_t
 ```
 
+- Use unqualified fixed-size integer types only.
 - Use `size_t` (unqualified, not `std::size_t`) for object sizes and counts, and `intptr_t`/`uintptr_t` for pointer-sized values.
 - Use `bool` for booleans.
 - Avoid the plain `int`, `unsigned`, `long` and `short` types for quantities.

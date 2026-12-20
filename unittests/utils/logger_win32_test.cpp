@@ -7,17 +7,9 @@
 #ifdef _WIN32
 
 #include "logger_test_util.h"
-#include "utils/logger.h"
 #include <cstddef>
-#include <cstdint>
-#include <filesystem>
-#include <fstream>
-#include <gtest/gtest.h>
 #include <iterator>
-#include <optional>
-#include <string>
 #include <thread>
-#include <vector>
 #include <windows.h>
 
 namespace
@@ -28,9 +20,9 @@ using logger_test::LogRecord;
 using logger_test::ParseLogLine;
 
 // Returns the thread identifier of the calling thread, in the same form as the logger writes it.
-std::uint64_t CurrentThreadId()
+uint64_t CurrentThreadId()
 {
-    return static_cast<std::uint64_t>(GetCurrentThreadId());
+    return static_cast<uint64_t>(GetCurrentThreadId());
 }
 
 // Returns the raw bytes of the file, without any text-mode conversion.
@@ -53,7 +45,7 @@ TEST_F(LoggerWin32Test, ProcessIdIsCurrentPid)
     ASSERT_EQ(lines.size(), 1U);
     const std::optional<LogRecord> record = ParseLogLine(lines.front());
     ASSERT_TRUE(record.has_value()) << lines.front();
-    EXPECT_EQ(record->pid, static_cast<std::uint64_t>(GetCurrentProcessId()));
+    EXPECT_EQ(record->pid, static_cast<uint64_t>(GetCurrentProcessId()));
 }
 
 TEST_F(LoggerWin32Test, ThreadIdIsCurrentThreadId)
@@ -71,10 +63,10 @@ TEST_F(LoggerWin32Test, ThreadIdIsCurrentThreadId)
 TEST_F(LoggerWin32Test, OtherThreadWritesItsOwnThreadId)
 {
     OpenLog();
-    const std::uint64_t mainTid = CurrentThreadId();
+    const uint64_t mainTid = CurrentThreadId();
 
     // The worker records its own identifier while it is alive, so the value can be compared with the log line.
-    std::uint64_t workerTid = 0;
+    uint64_t workerTid = 0;
     std::thread([&workerTid]()
     {
         workerTid = CurrentThreadId();

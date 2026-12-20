@@ -6,15 +6,8 @@
 #ifdef _WIN32
 
 #include "memorybuffer_test_util.h"
-#include "utils/memorybuffer.h"
-#include <cstddef>
 #include <cstdint>
-#include <filesystem>
-#include <fstream>
-#include <gtest/gtest.h>
 #include <limits>
-#include <string>
-#include <system_error>
 #include <windows.h>
 #include <winioctl.h>
 
@@ -28,7 +21,7 @@ namespace util = memorybuffer_test;
 // Spans several pages, so that the whole mapping is checked, not only its first page.
 constexpr size_t largeFileSize = 1024 * 1024 + 123;
 // The largest size accepted by MemoryBuffer::Open() (see maxFileSize in memorybuffer_win32.cpp).
-constexpr std::uint64_t maxFileSize = std::numeric_limits<std::uint32_t>::max();
+constexpr uint64_t maxFileSize = std::numeric_limits<uint32_t>::max();
 
 // Returns the number of handles opened by this process. The count includes file, mapping
 // and event handles, so a leaked handle makes the value grow.
@@ -44,7 +37,7 @@ DWORD CountProcessHandles()
 
 // Creates a sparse file of the given size, so that the large sizes do not use disk space.
 // Returns false if the file could not be created or the file system does not support sparse files.
-bool CreateSparseFile(const fs::path &filePath, std::uint64_t size)
+bool CreateSparseFile(const fs::path &filePath, uint64_t size)
 {
     {
         std::ofstream out(filePath, std::ios::binary | std::ios::trunc);
@@ -215,7 +208,7 @@ TEST_F(MemoryBufferWin32Test, TooLargeFileIsRejected)
 TEST_F(MemoryBufferWin32Test, MaxSizeFileIsAccepted)
 {
     // A 32-bit address space cannot hold a 4 GB mapping, even though size_t can represent the size.
-    if (sizeof(void *) < sizeof(std::uint64_t))
+    if (sizeof(void *) < sizeof(uint64_t))
     {
         GTEST_SKIP() << "A file of 4 GB cannot be mapped on a 32-bit platform";
     }

@@ -7,19 +7,11 @@
 // logger_win32_test.cpp (Windows).
 
 #include "logger_test_util.h"
-#include "utils/logger.h"
 #include <cstddef>
-#include <cstdint>
 #include <cstdio>
-#include <filesystem>
-#include <gtest/gtest.h>
 #include <iomanip>
-#include <optional>
-#include <string>
-#include <string_view>
 #include <thread>
 #include <utility>
-#include <vector>
 
 namespace
 {
@@ -345,7 +337,7 @@ TEST_F(LoggerFormatTest, LineHasHeaderFileLineFunctionAndMessage)
     const LogRecord record = ParseSingleLine();
     EXPECT_EQ(record.level, 'I');
     EXPECT_EQ(record.file, "logger_test.cpp");
-    EXPECT_EQ(record.line, static_cast<std::uint64_t>(line));
+    EXPECT_EQ(record.line, static_cast<uint64_t>(line));
     EXPECT_EQ(record.func, "LogNamedFunction");
     EXPECT_EQ(record.message, "hello");
 }
@@ -418,9 +410,9 @@ TEST_F(LoggerFormatTest, LongMessageIsWrittenCompletely)
 
 TEST_F(LoggerFormatTest, TimestampIsWithinCallWindow)
 {
-    const std::uint64_t before = util::SteadyClockMs();
+    const uint64_t before = util::SteadyClockMs();
     LOGI(log << "timed");
-    const std::uint64_t after = util::SteadyClockMs();
+    const uint64_t after = util::SteadyClockMs();
 
     util::ExpectTimestampBetween(ParseSingleLine().timestampMs, before, after);
 }
@@ -640,7 +632,7 @@ TEST_F(LoggerFileTest, ConcurrentMessagesAreNotInterleaved)
 
     // Every line must be a complete record, and each (thread, message) pair must appear exactly once.
     std::vector<std::vector<bool>> seen(threadCount, std::vector<bool>(messagesPerThread, false));
-    std::vector<std::optional<std::uint64_t>> tidOfThread(threadCount);
+    std::vector<std::optional<uint64_t>> tidOfThread(threadCount);
     for (const std::string &line : lines)
     {
         const std::optional<LogRecord> record = ParseLogLine(line);
@@ -657,7 +649,7 @@ TEST_F(LoggerFileTest, ConcurrentMessagesAreNotInterleaved)
         seen[t][m] = true;
 
         // The thread identifier written for a message must belong to the thread that logged it.
-        std::optional<std::uint64_t> &tid = tidOfThread[t];
+        std::optional<uint64_t> &tid = tidOfThread[t];
         if (!tid.has_value())
         {
             tid = record->tid;
