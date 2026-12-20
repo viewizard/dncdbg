@@ -13,7 +13,7 @@
 namespace dncdbg
 {
 
-// Function returns absolute path to currently running executable.
+// Function returns the absolute path to the currently running executable.
 std::string GetExeAbsPath()
 {
     // GetModuleFileNameA() truncates the path and returns nSize when the buffer is too small, without
@@ -47,7 +47,7 @@ std::string GetExeAbsPath()
     return result;
 }
 
-// Function returns path to directory, which should be used for creation of
+// Function returns the path to the directory, which should be used for creation of
 // temporary files. Typically this is `/tmp` on Unix and something like
 // `C:\Users\localuser\AppData\Local\Temp` on Windows.
 std::string_view GetTempDir()
@@ -75,7 +75,7 @@ std::string_view GetTempDir()
     return result;
 }
 
-// Function changes current working directory. Return value is `false` in case of error.
+// Function changes the current working directory. The return value is `false` in case of error.
 bool SetWorkDir(const std::string &path)
 {
     // In the ANSI version of this function, the name is limited to MAX_PATH characters.

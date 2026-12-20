@@ -23,27 +23,36 @@ constexpr std::string_view pathSeparatorSymbols("/\\");
 #endif
 } // namespace FileSystem
 
-// Function returns absolute path to currently running executable.
+// Function returns the absolute path to the currently running executable.
 std::string GetExeAbsPath();
 
-// Function returns only file name part of the full path.
+// Function returns only the file name part of the full path. Only the path separators of the current OS split
+// the path, so a backslash is an ordinary file name character on Unix.
 std::string GetBasename(const std::string &path);
 
-// Function changes current working directory. Return value is `false` in case of error.
+// Function changes the current working directory. The return value is `false` in case of error.
 bool SetWorkDir(const std::string &path);
 
-// Function returns path to directory, which should be used for creation of
+// Function returns the path to the directory, which should be used for creation of
 // temporary files. Typically this is `/tmp` on Unix and something like
-// `C:\Users\localuser\Appdata\Local\Temp` on Windows.
+// `C:\Users\localuser\AppData\Local\Temp` on Windows.
 std::string_view GetTempDir();
 
-// Function checks, if given path contains directory names (strictly speaking,
-// contains path separator) or consists only of a file name. Return value is `true`
-// if argument is not the file name, but the path which includes directory names.
+// Function checks whether the given path contains directory names (strictly speaking, a path separator) or
+// consists only of a file name. The return value is `true` if the argument is not the file name, but the path
+// which includes directory names. Only the path separators of the current OS split the path.
 bool IsFullPath(const std::string &path);
 
+// Function returns only the file name part of the full path. Unlike GetBasename(), both '/' and '\\' are
+// treated as separators on every platform.
 std::string GetFileName(const std::string &path);
+
+// Function returns the path of the directory, which contains the last path component, with the trailing
+// separator included. A path without a directory part and the root directory have an empty parent path.
 std::string GetParentPath(const std::string &fullPath);
+
+// Function removes the extension of the last path component. A dot in a directory name, a leading dot of a
+// hidden file name and the "." and ".." names are not treated as an extension.
 std::string RemoveExtension(const std::string &fileName);
 
 } // namespace dncdbg
