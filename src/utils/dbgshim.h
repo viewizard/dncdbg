@@ -39,15 +39,19 @@ class DbgShim
     using RegisterForRuntimeStartup_t = HRESULT (*)(DWORD, PSTARTUP_CALLBACK, void *, void **);
     using UnregisterForRuntimeStartup_t = HRESULT (*)(void *);
 
+    // Loads the dbgshim library from the directory of the running executable. Throws
+    // std::runtime_error if the executable path cannot be determined, and std::invalid_argument
+    // if the library cannot be loaded or does not export all of the required functions.
     DbgShim()
         : DbgShim(GetDefaultLibPath())
     {
     }
 
-    // Loads the dbgshim library from the given path. Throws std::invalid_argument if the library
-    // cannot be loaded or does not export all of the required functions.
+    // Loads the dbgshim library from the given path. An empty path cannot name a library, so it
+    // is rejected without calling the loader. Throws std::invalid_argument if the library cannot
+    // be loaded or does not export all of the required functions.
     explicit DbgShim(const std::string &libPath)
-        : m_module(DLOpen(libPath.c_str()))
+        : m_module(libPath.empty() ? nullptr : DLOpen(libPath.c_str()))
     {
         if (m_module == nullptr)
         {
@@ -75,6 +79,14 @@ class DbgShim
             // so release the library handle here to avoid a leak.
             DLClose(m_module);
             throw std::invalid_argument("Unable to dlsym for dbgshim module");
+        }
+    }
+
+    ~DbgShim()
+    {
+        if (m_module != nullptr)
+        {
+            DLClose(m_module);
         }
     }
 
@@ -106,14 +118,6 @@ class DbgShim
     [[nodiscard]] UnregisterForRuntimeStartup_t GetUnregisterForRuntimeStartup() const noexcept
     {
         return m_unregisterForRuntimeStartup;
-    }
-
-    ~DbgShim()
-    {
-        if (m_module != nullptr)
-        {
-            DLClose(m_module);
-        }
     }
 
   private:

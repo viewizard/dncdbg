@@ -1,3 +1,12 @@
+## [Unreleased]
+Upcoming changes compared to the previous version.
+
+#### Fixed
+- Fixed `DbgShim` calling the OS library loader for an empty library path; an empty path is now rejected with `std::invalid_argument`.
+
+<br>
+<br>
+
 ## Version 1.4.1
 
 #### Added
