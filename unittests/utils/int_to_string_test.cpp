@@ -15,6 +15,18 @@ namespace
 using dncdbg::AppendInteger;
 using dncdbg::IntegerToString;
 
+// Base of the decimal number system.
+constexpr int32_t decimalBase = 10;
+
+// Upper bound of the small value range (in absolute value) that is checked against the reference.
+constexpr int32_t smallRangeLimit = 1000;
+
+// Number of values next to the minimum or maximum of a type that are checked against the reference.
+constexpr int32_t valuesNearLimitCount = 100;
+
+// Half-width of the symmetric range around zero where AppendInteger() and IntegerToString() are compared.
+constexpr int32_t comparisonRangeHalfWidth = 500;
+
 // Reference conversion built on std::to_string(), an independent implementation, so the expected values
 // do not depend on the code under test.
 template <typename T>
@@ -75,11 +87,11 @@ TYPED_TEST(IntegerToStringTypedTest, PositivePowersOfTenMatchReference)
     {
         EXPECT_EQ(IntegerToString(power), ReferenceToString(power));
         EXPECT_EQ(IntegerToString(static_cast<T>(power - 1)), ReferenceToString(static_cast<T>(power - 1)));
-        if (power > max / 10)
+        if (power > max / decimalBase)
         {
             break;
         }
-        power = static_cast<T>(power * 10);
+        power = static_cast<T>(power * decimalBase);
     }
 }
 
@@ -87,8 +99,8 @@ TYPED_TEST(IntegerToStringTypedTest, SmallRangeMatchesReference)
 {
     using T = TypeParam;
     const T max = std::numeric_limits<T>::max();
-    // Every value from 0 up to 1000 (or up to max if the type is smaller than that).
-    const T limit = (max < 1000) ? max : static_cast<T>(1000);
+    // Every value from 0 up to 1000, or up to max for types that cannot represent 1000.
+    const T limit = (max < smallRangeLimit) ? max : static_cast<T>(smallRangeLimit);
     for (T value = 0;; ++value)
     {
         EXPECT_EQ(IntegerToString(value), ReferenceToString(value)) << "value=" << ReferenceToString(value);
@@ -103,7 +115,7 @@ TYPED_TEST(IntegerToStringTypedTest, ValuesNearMaxMatchReference)
 {
     using T = TypeParam;
     const T max = std::numeric_limits<T>::max();
-    for (T offset = 0; offset < 100; ++offset)
+    for (T offset = 0; offset < valuesNearLimitCount; ++offset)
     {
         const T value = static_cast<T>(max - offset);
         EXPECT_EQ(IntegerToString(value), ReferenceToString(value)) << "value=" << ReferenceToString(value);
@@ -122,8 +134,13 @@ TYPED_TEST_SUITE(SignedIntegerToStringTypedTest, SignedIntegerTypes);
 TYPED_TEST(SignedIntegerToStringTypedTest, MinValueHasLeadingMinus)
 {
     using T = TypeParam;
-    // The minimum value needs the extra character for the sign; the buffer must fit it.
-    EXPECT_EQ(IntegerToString(std::numeric_limits<T>::min()).front(), '-');
+    const T min = std::numeric_limits<T>::min();
+    // The minimum value needs the extra character for the sign; the buffer must fit it, so nothing
+    // may be truncated.
+    const std::string text = IntegerToString(min);
+    ASSERT_FALSE(text.empty());
+    EXPECT_EQ(text.front(), '-');
+    EXPECT_EQ(text, ReferenceToString(min));
 }
 
 TYPED_TEST(SignedIntegerToStringTypedTest, NegativePowersOfTenMatchReference)
@@ -134,11 +151,27 @@ TYPED_TEST(SignedIntegerToStringTypedTest, NegativePowersOfTenMatchReference)
     while (true)
     {
         EXPECT_EQ(IntegerToString(power), ReferenceToString(power));
-        if (power < min / 10)
+        if (power < min / decimalBase)
         {
             break;
         }
-        power = static_cast<T>(power * 10);
+        power = static_cast<T>(power * decimalBase);
+    }
+}
+
+TYPED_TEST(SignedIntegerToStringTypedTest, SmallNegativeRangeMatchesReference)
+{
+    using T = TypeParam;
+    const T min = std::numeric_limits<T>::min();
+    // Every value from -1 down to -1000, or down to min for types that cannot represent -1000.
+    const T limit = (min > -smallRangeLimit) ? min : static_cast<T>(-smallRangeLimit);
+    for (T value = -1;; --value)
+    {
+        EXPECT_EQ(IntegerToString(value), ReferenceToString(value)) << "value=" << ReferenceToString(value);
+        if (value == limit)
+        {
+            break;
+        }
     }
 }
 
@@ -146,11 +179,43 @@ TYPED_TEST(SignedIntegerToStringTypedTest, ValuesNearMinMatchReference)
 {
     using T = TypeParam;
     const T min = std::numeric_limits<T>::min();
-    for (T offset = 0; offset < 100; ++offset)
+    for (T offset = 0; offset < valuesNearLimitCount; ++offset)
     {
         const T value = static_cast<T>(min + offset);
         EXPECT_EQ(IntegerToString(value), ReferenceToString(value)) << "value=" << ReferenceToString(value);
     }
+}
+
+// AppendInteger() with every integer type: the existing content must be kept and the appended text must
+// match the reference.
+template <typename T>
+class AppendIntegerTypedTest : public ::testing::Test
+{
+};
+
+TYPED_TEST_SUITE(AppendIntegerTypedTest, IntegerTypes);
+
+TYPED_TEST(AppendIntegerTypedTest, MinAndMaxValuesMatchReference)
+{
+    using T = TypeParam;
+
+    std::string minText = "min:";
+    AppendInteger(minText, std::numeric_limits<T>::min());
+    EXPECT_EQ(minText, "min:" + ReferenceToString(std::numeric_limits<T>::min()));
+
+    std::string maxText = "max:";
+    AppendInteger(maxText, std::numeric_limits<T>::max());
+    EXPECT_EQ(maxText, "max:" + ReferenceToString(std::numeric_limits<T>::max()));
+}
+
+TYPED_TEST(AppendIntegerTypedTest, AppendsTwiceInARow)
+{
+    using T = TypeParam;
+    const T max = std::numeric_limits<T>::max();
+    std::string out;
+    AppendInteger(out, max);
+    AppendInteger(out, max);
+    EXPECT_EQ(out, ReferenceToString(max) + ReferenceToString(max));
 }
 
 TEST(IntegerToStringTest, LiteralsAreDecimal)
@@ -183,6 +248,14 @@ TEST(IntegerToStringTest, UnsignedLongLongMax)
     EXPECT_EQ(IntegerToString(std::numeric_limits<unsigned long long>::max()), "18446744073709551615");
 }
 
+TEST(IntegerToStringTest, LongValuesPreserveDigitOrder)
+{
+    // Values with many distinct digits, so any reordered or dropped digit changes the result.
+    EXPECT_EQ(IntegerToString(int64_t{1234567890123456789LL}), "1234567890123456789");
+    EXPECT_EQ(IntegerToString(int64_t{-1234567890123456789LL}), "-1234567890123456789");
+    EXPECT_EQ(IntegerToString(uint64_t{12345678901234567890ULL}), "12345678901234567890");
+}
+
 TEST(IntegerToStringTest, FixedWidthTypesBoundaries)
 {
     EXPECT_EQ(IntegerToString(int8_t{-128}), "-128");
@@ -190,7 +263,9 @@ TEST(IntegerToStringTest, FixedWidthTypesBoundaries)
     EXPECT_EQ(IntegerToString(int16_t{-32768}), "-32768");
     EXPECT_EQ(IntegerToString(int16_t{32767}), "32767");
     EXPECT_EQ(IntegerToString(int32_t{-2147483647 - 1}), "-2147483648");
+    EXPECT_EQ(IntegerToString(int32_t{2147483647}), "2147483647");
     EXPECT_EQ(IntegerToString(int64_t{-9223372036854775807LL - 1}), "-9223372036854775808");
+    EXPECT_EQ(IntegerToString(int64_t{9223372036854775807LL}), "9223372036854775807");
     EXPECT_EQ(IntegerToString(uint8_t{255}), "255");
     EXPECT_EQ(IntegerToString(uint16_t{65535}), "65535");
     EXPECT_EQ(IntegerToString(uint32_t{4294967295U}), "4294967295");
@@ -200,9 +275,12 @@ TEST(IntegerToStringTest, FixedWidthTypesBoundaries)
 TEST(IntegerToStringTest, CharTypesArePrintedAsNumbers)
 {
     // Character types are integral here: they are printed as numbers, not as characters.
-    EXPECT_EQ(IntegerToString(static_cast<unsigned char>('A')), "65");
-    EXPECT_EQ(IntegerToString(static_cast<signed char>('A')), "65");
     EXPECT_EQ(IntegerToString(static_cast<char>('A')), "65");
+    EXPECT_EQ(IntegerToString(static_cast<signed char>('A')), "65");
+    EXPECT_EQ(IntegerToString(static_cast<unsigned char>('A')), "65");
+    EXPECT_EQ(IntegerToString(static_cast<wchar_t>('A')), "65");
+    EXPECT_EQ(IntegerToString(static_cast<char16_t>('A')), "65");
+    EXPECT_EQ(IntegerToString(static_cast<char32_t>('A')), "65");
 }
 
 TEST(IntegerToStringTest, SizeTypeValues)
@@ -229,26 +307,31 @@ TEST(IntegerToStringTest, EachCallStartsFromEmptyResult)
 
 TEST(AppendIntegerTest, AppendsToEmptyString)
 {
+    const int32_t value = 123;
     std::string out;
-    AppendInteger(out, 123);
+    AppendInteger(out, value);
     EXPECT_EQ(out, "123");
 }
 
 TEST(AppendIntegerTest, KeepsExistingContent)
 {
+    const int32_t value = -7;
     std::string out = "pid=";
-    AppendInteger(out, -7);
+    AppendInteger(out, value);
     EXPECT_EQ(out, "pid=-7");
 }
 
 TEST(AppendIntegerTest, AppendsSeveralValuesInOrder)
 {
+    const int32_t first = 1;
+    const int32_t second = 22;
+    const int32_t third = 333;
     std::string out;
-    AppendInteger(out, 1);
+    AppendInteger(out, first);
     out += ',';
-    AppendInteger(out, 22);
+    AppendInteger(out, second);
     out += ',';
-    AppendInteger(out, 333);
+    AppendInteger(out, third);
     EXPECT_EQ(out, "1,22,333");
 }
 
@@ -283,7 +366,7 @@ TEST(AppendIntegerTest, AppendsEveryFixedWidthLimit)
 
 TEST(AppendIntegerTest, AppendAndIntegerToStringAgree)
 {
-    for (int value = -500; value <= 500; ++value)
+    for (int32_t value = -comparisonRangeHalfWidth; value <= comparisonRangeHalfWidth; ++value)
     {
         std::string out = "v";
         AppendInteger(out, value);
