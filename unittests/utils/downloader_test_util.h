@@ -52,8 +52,14 @@ constexpr SocketHandle invalidSocket = -1;
 
 // Upper bound for reading one request, so a misbehaving client cannot keep the server reading forever.
 constexpr size_t maxRequestSize = 64U * 1024U;
+// Size of the buffer used to read requests.
+constexpr size_t receiveBufferSize = 1024U;
+// Listen backlog of the server, enough to hold the connections of the concurrent download tests.
+constexpr int listenBacklog = 16;
 // Upper bound for every read on an accepted connection.
-constexpr int receiveTimeoutSeconds = 5;
+constexpr int32_t receiveTimeoutSeconds = 5;
+// Poll interval of the accept loop, which bounds how long the destructor waits for the thread to notice m_stop.
+constexpr int32_t acceptPollIntervalMicroseconds = 20000;
 // Granularity used when the server waits for a registered delay.
 constexpr std::chrono::milliseconds delayPollInterval{10};
 
@@ -99,7 +105,8 @@ inline bool SendAll(SocketHandle socket, std::string_view data)
 inline void SetReceiveTimeout(SocketHandle socket) noexcept
 {
 #if defined(_WIN32)
-    const DWORD timeoutMs = static_cast<DWORD>(receiveTimeoutSeconds) * 1000U;
+    constexpr DWORD millisecondsPerSecond = 1000U;
+    const DWORD timeoutMs = static_cast<DWORD>(receiveTimeoutSeconds) * millisecondsPerSecond;
     static_cast<void>(
         ::setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char *>(&timeoutMs), sizeof(timeoutMs)));
 #else
@@ -166,8 +173,8 @@ class HttpTestServer
         m_routes[std::move(target)] = Route{std::move(rawResponse), delay};
     }
 
-    // Returns the absolute URL of a request target on this server.
-    std::string Url(std::string_view target) const
+    // Returns the absolute URL of a request target on this server. Without a target the URL has no path.
+    [[nodiscard]] std::string Url(std::string_view target = {}) const
     {
         std::string url = "http://127.0.0.1:";
         url += std::to_string(m_port);
@@ -180,7 +187,7 @@ class HttpTestServer
     struct Route
     {
         std::string response;
-        std::chrono::milliseconds delay;
+        std::chrono::milliseconds delay{0};
     };
 
     [[noreturn]] void Fail(const char *what)
@@ -216,7 +223,7 @@ class HttpTestServer
         {
             Fail("bind()");
         }
-        if (::listen(m_listen, 16) != 0)
+        if (::listen(m_listen, listenBacklog) != 0)
         {
             Fail("listen()");
         }
@@ -237,11 +244,11 @@ class HttpTestServer
     {
         while (!m_stop)
         {
-            fd_set readSet;
-            FD_ZERO(&readSet);
+            fd_set readSet{};
             FD_SET(m_listen, &readSet);
-            // Short poll interval, so the destructor never waits long for the thread to notice m_stop.
-            timeval timeout{0, 20000};
+            timeval timeout{};
+            timeout.tv_sec = 0;
+            timeout.tv_usec = acceptPollIntervalMicroseconds;
 #if defined(_WIN32)
             const int ready = ::select(0, &readSet, nullptr, nullptr, &timeout);
 #else
@@ -273,7 +280,7 @@ class HttpTestServer
 
         // Read until the end of the header block. Request bodies are not used by the downloader.
         std::string request;
-        std::array<char, 1024> buffer{};
+        std::array<char, receiveBufferSize> buffer{};
         while (request.find("\r\n\r\n") == std::string::npos && request.size() < maxRequestSize)
         {
 #if defined(_WIN32)
@@ -323,7 +330,7 @@ class HttpTestServer
     }
 
     SocketHandle m_listen = invalidSocket;
-    std::uint16_t m_port = 0;
+    uint16_t m_port = 0;
     std::atomic<bool> m_stop{false};
     std::mutex m_mutex;
     std::map<std::string, Route> m_routes;
@@ -331,11 +338,11 @@ class HttpTestServer
 };
 
 // Default value of DNCDBG_HTTP_REQUEST_TIMEOUT (see Config::GetHttpRequestTimeoutMs()).
-constexpr std::uint32_t defaultHttpRequestTimeoutMs = 60000;
+constexpr uint32_t defaultHttpRequestTimeoutMs = 60000;
 
 // Sets the HTTP request timeout reported by Config::GetHttpRequestTimeoutMs() during the tests.
 // The implementation is in downloader_test.cpp.
-void SetHttpRequestTimeoutMs(std::uint32_t timeoutMs) noexcept;
+void SetHttpRequestTimeoutMs(uint32_t timeoutMs) noexcept;
 
 // Starts a fresh loopback server for every test and restores the default request timeout afterwards.
 class DownloaderTest : public ::testing::Test
@@ -345,16 +352,24 @@ class DownloaderTest : public ::testing::Test
     void SetUp() override
     {
         SetHttpRequestTimeoutMs(defaultHttpRequestTimeoutMs);
-        server = std::make_unique<HttpTestServer>();
+        m_server = std::make_unique<HttpTestServer>();
     }
 
     void TearDown() override
     {
-        server.reset();
+        m_server.reset();
         SetHttpRequestTimeoutMs(defaultHttpRequestTimeoutMs);
     }
 
-    std::unique_ptr<HttpTestServer> server;
+    // Returns the loopback server of the test.
+    [[nodiscard]] HttpTestServer &Server() const
+    {
+        return *m_server;
+    }
+
+  private:
+
+    std::unique_ptr<HttpTestServer> m_server;
 };
 
 } // namespace downloader_test

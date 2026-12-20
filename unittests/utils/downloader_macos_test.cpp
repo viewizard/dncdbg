@@ -8,25 +8,22 @@
 
 #include "downloader_test_util.h"
 #include "utils/downloader.h"
-#include <gtest/gtest.h>
-#include <string>
 
 namespace
 {
 
 using downloader_test::DownloaderTest;
-using downloader_test::MakeResponse;
 
 // The macOS implementation converts the URL with stringWithUTF8String:, which returns nil for malformed UTF-8.
 TEST_F(DownloaderTest, MalformedUtf8UrlIsReportedAsInvalidUtf8)
 {
     std::string output;
-    EXPECT_FALSE(dncdbg::DownloadSource(server->Url("/") + "\xff", output));
+    EXPECT_FALSE(dncdbg::DownloadSource(Server().Url("/") + "\xff", output));
     EXPECT_EQ(output, "URL is not valid UTF-8");
 }
 
-// NSURL accepts only URLs that can be parsed, so a URL with an invalid percent escape is rejected
-// by the NSURL check and reported with the "absolute HTTP or HTTPS URL" message.
+// NSURL returns nil for a URL it cannot parse, so a URL with an unterminated IPv6 host literal is
+// rejected and reported with the "absolute HTTP or HTTPS URL" message.
 TEST_F(DownloaderTest, UnparsableUrlIsRejectedByNSURL)
 {
     std::string output;
@@ -34,7 +31,7 @@ TEST_F(DownloaderTest, UnparsableUrlIsRejectedByNSURL)
     EXPECT_EQ(output, "URL must be an absolute HTTP or HTTPS URL");
 }
 
-// A failed transport error is reported with the localized NSError description, prefixed by
+// A transport error is reported with the localized NSError description, prefixed with
 // "Request error: ".
 TEST_F(DownloaderTest, TransportErrorIsReportedWithRequestErrorPrefix)
 {
@@ -43,13 +40,15 @@ TEST_F(DownloaderTest, TransportErrorIsReportedWithRequestErrorPrefix)
     EXPECT_EQ(output.rfind("Request error: ", 0), 0U) << output;
 }
 
-TEST_F(DownloaderTest, HttpErrorStatusIsReportedWithStatusCode)
+// A body shorter than its Content-Length must be reported as a failure, not returned as a truncated
+// download. NSURLSession reports the closed connection as a transport error.
+TEST_F(DownloaderTest, TruncatedBodyIsReportedAsFailure)
 {
-    server->AddRoute("/forbidden", MakeResponse("403 Forbidden", "no"));
+    Server().AddRoute("/short", "HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\nConnection: close\r\n\r\nshort");
 
     std::string output;
-    EXPECT_FALSE(dncdbg::DownloadSource(server->Url("/forbidden"), output));
-    EXPECT_EQ(output, "HTTP request failed with status code 403");
+    EXPECT_FALSE(dncdbg::DownloadSource(Server().Url("/short"), output));
+    EXPECT_EQ(output.rfind("Request error: ", 0), 0U) << output;
 }
 
 } // unnamed namespace

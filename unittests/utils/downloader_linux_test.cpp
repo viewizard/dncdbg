@@ -8,8 +8,6 @@
 
 #include "downloader_test_util.h"
 #include "utils/downloader.h"
-#include <gtest/gtest.h>
-#include <string>
 
 namespace
 {
@@ -18,13 +16,14 @@ using downloader_test::DownloaderTest;
 using downloader_test::MakeResponse;
 
 // The libcurl implementation is restricted to HTTP and HTTPS for the request and every redirect.
-// A redirect to another protocol (here file://) must fail instead of being followed.
+// A redirect to another protocol (here file://) must fail instead of being followed. libcurl reports
+// it as a transfer error ("HTTP request failed: ..."), not as a status code error.
 TEST_F(DownloaderTest, RedirectToDisallowedProtocolFails)
 {
-    server->AddRoute("/to-file", MakeResponse("302 Found", "", "Location: file:///etc/hosts\r\n"));
+    Server().AddRoute("/to-file", MakeResponse("302 Found", "", "Location: file:///etc/hosts\r\n"));
 
     std::string output;
-    EXPECT_FALSE(dncdbg::DownloadSource(server->Url("/to-file"), output));
+    EXPECT_FALSE(dncdbg::DownloadSource(Server().Url("/to-file"), output));
     EXPECT_EQ(output.rfind("HTTP request failed: ", 0), 0U) << output;
 }
 
@@ -40,10 +39,10 @@ TEST_F(DownloaderTest, ConnectionFailureIsReportedWithCurlError)
 // download. libcurl detects the incomplete transfer when the connection closes early.
 TEST_F(DownloaderTest, TruncatedBodyIsReportedAsFailure)
 {
-    server->AddRoute("/short", "HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\nConnection: close\r\n\r\nshort");
+    Server().AddRoute("/short", "HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\nConnection: close\r\n\r\nshort");
 
     std::string output;
-    EXPECT_FALSE(dncdbg::DownloadSource(server->Url("/short"), output));
+    EXPECT_FALSE(dncdbg::DownloadSource(Server().Url("/short"), output));
     EXPECT_EQ(output.rfind("HTTP request failed: ", 0), 0U) << output;
 }
 
