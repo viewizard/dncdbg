@@ -3,6 +3,7 @@ Upcoming changes compared to the previous version.
 
 #### Fixed
 - Fixed `DbgShim` calling the OS library loader for an empty library path; an empty path is now rejected with `std::invalid_argument`.
+- Fixed Windows `DownloadSource()` not enforcing the request timeout while waiting for the response.
 
 <br>
 <br>

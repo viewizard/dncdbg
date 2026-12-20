@@ -8,6 +8,7 @@
 #include "utils/downloader.h"
 #include "utils/int_to_string.h"
 #include "utils/utf.h"
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -51,6 +52,20 @@ struct WinHttpHandleDeleter
 
 using WinHttpHandle = std::unique_ptr<void, WinHttpHandleDeleter>;
 
+// Closes Win32 kernel handles, such as events, when they go out of scope.
+struct KernelHandleDeleter
+{
+    void operator()(HANDLE handle) const noexcept
+    {
+        if (handle != nullptr)
+        {
+            CloseHandle(handle);
+        }
+    }
+};
+
+using KernelHandle = std::unique_ptr<void, KernelHandleDeleter>;
+
 // Formats `operation` together with the system message for `error`. When
 // FormatMessageW() has no message, the numeric error code is used instead.
 std::string Win32ErrorMessage(const char *operation, DWORD error)
@@ -82,6 +97,176 @@ std::string Win32ErrorMessage(const char *operation, DWORD error)
         LocalFree(messageBuffer);
     }
     return message;
+}
+
+// State shared between DownloadSource() and the WinHTTP status callback, which WinHTTP calls on its
+// own worker threads.
+struct DownloadState
+{
+    // Set by DownloadSource() when the request timeout expires, so the callback stops starting
+    // new operations for the request.
+    std::atomic<bool> canceled{false};
+    // Signaled once the request has completed or failed. The event belongs to the state, because
+    // the callback can signal it after DownloadSource() has returned.
+    KernelHandle finished;
+    // Receives the body chunks read by WinHttpReadData().
+    std::vector<char> buffer;
+    std::string data;
+    std::string error;
+    bool succeeded = false;
+};
+
+// Reports the result of the request to DownloadSource().
+void SignalFinished(DownloadState &state) noexcept
+{
+    static_cast<void>(SetEvent(state.finished.get()));
+}
+
+// Stores the error message of the request and reports the result to DownloadSource().
+void SetError(DownloadState &state, std::string message)
+{
+    state.error = std::move(message);
+    SignalFinished(state);
+}
+
+// Returns the WinHTTP function an asynchronous error was reported for.
+const char *AsyncOperationName(DWORD_PTR apiId) noexcept
+{
+    switch (apiId)
+    {
+        case API_SEND_REQUEST:
+            return "WinHttpSendRequest";
+        case API_RECEIVE_RESPONSE:
+            return "WinHttpReceiveResponse";
+        case API_QUERY_DATA_AVAILABLE:
+            return "WinHttpQueryDataAvailable";
+        case API_READ_DATA:
+            return "WinHttpReadData";
+        case API_WRITE_DATA:
+            return "WinHttpWriteData";
+        default:
+            return "WinHTTP request";
+    }
+}
+
+// Completes the request started by DownloadSource(). WinHTTP calls the callback on its worker
+// threads, and at most one callback is active for the request handle at a time. The last one,
+// WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING, is guaranteed to be the last notification of the handle
+// and never occurs while another notification for it is handled.
+void CALLBACK DownloadStatusCallback(HINTERNET request, DWORD_PTR context, DWORD status, void *info, DWORD infoLength)
+{
+    if (context == 0)
+    {
+        return;
+    }
+    auto *const statePtr = reinterpret_cast<DownloadState *>(context);
+    if (status == WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING)
+    {
+        // The last notification of the handle, so the state owned by the handle is released here.
+        std::unique_ptr<DownloadState> owner(statePtr);
+        return;
+    }
+
+    DownloadState &state = *statePtr;
+    if (state.canceled.load())
+    {
+        // DownloadSource() has already returned to its caller, so nothing is reported.
+        return;
+    }
+
+    switch (status)
+    {
+        case WINHTTP_CALLBACK_STATUS_SENDREQUEST_COMPLETE:
+            if (!WinHttpReceiveResponse(request, nullptr))
+            {
+                SetError(state, Win32ErrorMessage("WinHttpReceiveResponse", GetLastError()));
+            }
+            return;
+
+        case WINHTTP_CALLBACK_STATUS_HEADERS_AVAILABLE:
+        {
+            DWORD statusCode = 0;
+            DWORD statusCodeSize = sizeof(statusCode);
+            if (!WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                                     WINHTTP_HEADER_NAME_BY_INDEX, &statusCode, &statusCodeSize,
+                                     WINHTTP_NO_HEADER_INDEX))
+            {
+                SetError(state, Win32ErrorMessage("WinHttpQueryHeaders", GetLastError()));
+                return;
+            }
+            if (statusCode < httpStatusOk || statusCode >= httpStatusMultipleChoices)
+            {
+                SetError(state, "HTTP request failed with status code " + IntegerToString(statusCode));
+                return;
+            }
+
+            // Preallocate the body buffer based on the advertised size, so a multi-chunk
+            // response does not have to grow (and copy) the string repeatedly.
+            DWORD contentLength = 0;
+            DWORD contentLengthSize = sizeof(contentLength);
+            if (WinHttpQueryHeaders(request, WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER,
+                                    WINHTTP_HEADER_NAME_BY_INDEX, &contentLength, &contentLengthSize,
+                                    WINHTTP_NO_HEADER_INDEX) &&
+                contentLength != 0)
+            {
+                state.data.reserve(contentLength < maxPreallocatedResponseSize ? contentLength
+                                                                               : maxPreallocatedResponseSize);
+            }
+
+            if (!WinHttpQueryDataAvailable(request, nullptr))
+            {
+                SetError(state, Win32ErrorMessage("WinHttpQueryDataAvailable", GetLastError()));
+            }
+            return;
+        }
+
+        case WINHTTP_CALLBACK_STATUS_DATA_AVAILABLE:
+        {
+            const DWORD available = info == nullptr ? 0 : *static_cast<const DWORD *>(info);
+            if (available == 0)
+            {
+                // The response body has been read completely.
+                state.succeeded = true;
+                SignalFinished(state);
+                return;
+            }
+            // WinHttpQueryDataAvailable() reports the number of bytes that can be read right away, so
+            // no more than the size of the buffer is requested.
+            const DWORD toRead = available < static_cast<DWORD>(state.buffer.size())
+                                     ? available
+                                     : static_cast<DWORD>(state.buffer.size());
+            if (!WinHttpReadData(request, state.buffer.data(), toRead, nullptr))
+            {
+                SetError(state, Win32ErrorMessage("WinHttpReadData", GetLastError()));
+            }
+            return;
+        }
+
+        case WINHTTP_CALLBACK_STATUS_READ_COMPLETE:
+            if (infoLength == 0)
+            {
+                // The server closed the connection, so the response body is complete.
+                state.succeeded = true;
+                SignalFinished(state);
+                return;
+            }
+            state.data.append(static_cast<const char *>(info), infoLength);
+            if (!WinHttpQueryDataAvailable(request, nullptr))
+            {
+                SetError(state, Win32ErrorMessage("WinHttpQueryDataAvailable", GetLastError()));
+            }
+            return;
+
+        case WINHTTP_CALLBACK_STATUS_REQUEST_ERROR:
+        {
+            const auto *const result = static_cast<const WINHTTP_ASYNC_RESULT *>(info);
+            SetError(state, Win32ErrorMessage(AsyncOperationName(result->dwResult), result->dwError));
+            return;
+        }
+
+        default:
+            return;
+    }
 }
 
 } // unnamed namespace
@@ -133,10 +318,15 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
         return false;
     }
 
-    // WinHTTP is used instead of WinINet: WinHttpSetTimeouts() bounds every phase of the request,
-    // including the wait for response headers, which the WinINet per-handle timeouts did not enforce.
-    WinHttpHandle session(
-        WinHttpOpen(L"dncdbg", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
+    // WinHTTP is used instead of WinINet: WinHttpSetTimeouts() bounds the network operations, and the
+    // request as a whole is bounded by DownloadSource() itself. The receive timeout of
+    // WinHttpSetTimeouts() does not bound the wait for the response headers, and the system default
+    // of WINHTTP_OPTION_RECEIVE_RESPONSE_TIMEOUT is much longer than the configured request timeout.
+    //
+    // The session is opened in asynchronous mode, because a pending WinHTTP request can only be
+    // terminated by closing its request handle, which is supported for asynchronous requests only.
+    WinHttpHandle session(WinHttpOpen(L"dncdbg", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
+                                      WINHTTP_NO_PROXY_BYPASS, WINHTTP_FLAG_ASYNC));
     if (!session)
     {
         output = Win32ErrorMessage("WinHttpOpen", GetLastError());
@@ -202,63 +392,76 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
         return false;
     }
 
-    // WinHTTP follows redirects by default, so the status code corresponds to the final response.
-    if (!WinHttpSendRequest(request.get(), WINHTTP_NO_ADDITIONAL_HEADERS, 0, nullptr, 0, 0, 0))
+    auto ownedState = std::make_unique<DownloadState>();
+    DownloadState &state = *ownedState;
+    state.finished.reset(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    if (state.finished.get() == nullptr)
     {
-        output = Win32ErrorMessage("WinHttpSendRequest", GetLastError());
+        output = Win32ErrorMessage("CreateEvent", GetLastError());
         return false;
     }
-    if (!WinHttpReceiveResponse(request.get(), nullptr))
-    {
-        output = Win32ErrorMessage("WinHttpReceiveResponse", GetLastError());
-        return false;
-    }
-    DWORD statusCode = 0;
-    DWORD statusCodeLength = sizeof(statusCode);
-    if (!WinHttpQueryHeaders(request.get(), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-                             WINHTTP_HEADER_NAME_BY_INDEX, &statusCode, &statusCodeLength, WINHTTP_NO_HEADER_INDEX))
-    {
-        output = Win32ErrorMessage("WinHttpQueryHeaders", GetLastError());
-        return false;
-    }
-    if (statusCode < httpStatusOk || statusCode >= httpStatusMultipleChoices)
-    {
-        output = "HTTP request failed with status code " + IntegerToString(statusCode);
-        return false;
-    }
+    state.buffer.resize(readBufferSize);
 
-    std::string responseData;
-
-    // Preallocate the body buffer based on the advertised size, so a multi-chunk
-    // response does not have to grow (and copy) the string repeatedly.
-    DWORD contentLength = 0;
-    DWORD contentLengthBufferSize = sizeof(contentLength);
-    if (WinHttpQueryHeaders(request.get(), WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER,
-                            WINHTTP_HEADER_NAME_BY_INDEX, &contentLength, &contentLengthBufferSize,
-                            WINHTTP_NO_HEADER_INDEX) &&
-        contentLength != 0)
+    // The handle context gives the callback access to the state. It must not be NULL for
+    // WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING to be sent.
+    DWORD_PTR context = reinterpret_cast<DWORD_PTR>(&state);
+    if (!WinHttpSetOption(request.get(), WINHTTP_OPTION_CONTEXT_VALUE, &context, sizeof(context)))
     {
-        responseData.reserve(contentLength < maxPreallocatedResponseSize ? contentLength : maxPreallocatedResponseSize);
+        output = Win32ErrorMessage("WinHttpSetOption", GetLastError());
+        return false;
     }
-
-    std::vector<char> buffer(readBufferSize);
-    for (;;)
+    if (WinHttpSetStatusCallback(request.get(), DownloadStatusCallback, WINHTTP_CALLBACK_FLAG_ALL_NOTIFICATIONS, 0) ==
+        WINHTTP_INVALID_STATUS_CALLBACK)
     {
-        DWORD bytesRead = 0;
-        if (!WinHttpReadData(request.get(), buffer.data(), static_cast<DWORD>(buffer.size()), &bytesRead))
+        output = Win32ErrorMessage("WinHttpSetStatusCallback", GetLastError());
+        return false;
+    }
+    // From here on the request handle owns the state, and the handle closing notification deletes it.
+    // Nothing that can fail follows, so the state is never leaked on an error path.
+    static_cast<void>(ownedState.release());
+
+    // WinHTTP follows redirects by default, so the status code queried by the callback corresponds
+    // to the final response.
+    std::string result;
+    bool succeeded = false;
+    if (!WinHttpSendRequest(request.get(), WINHTTP_NO_ADDITIONAL_HEADERS, 0, nullptr, 0, 0, context))
+    {
+        result = Win32ErrorMessage("WinHttpSendRequest", GetLastError());
+    }
+    else
+    {
+        // The request is bounded by the configured timeout as a whole. A timeout of zero disables
+        // the limit, matching WinHttpSetTimeouts().
+        const DWORD waitResult =
+            WaitForSingleObject(state.finished.get(), timeoutMs > 0 ? static_cast<DWORD>(timeoutMs) : INFINITE);
+        if (waitResult == WAIT_TIMEOUT)
         {
-            output = Win32ErrorMessage("WinHttpReadData", GetLastError());
-            return false;
+            // Closing the request handle below cancels the pending operations of the request.
+            state.canceled.store(true);
+            result = "HTTP request timed out";
         }
-        if (bytesRead == 0)
+        else if (waitResult != WAIT_OBJECT_0)
         {
-            break;
+            state.canceled.store(true);
+            result = Win32ErrorMessage("WaitForSingleObject", GetLastError());
         }
-        responseData.append(buffer.data(), bytesRead);
+        else if (!state.succeeded)
+        {
+            result = state.error.empty() ? "HTTP request failed" : state.error;
+        }
+        else
+        {
+            result = std::move(state.data);
+            succeeded = true;
+        }
     }
 
-    output = std::move(responseData);
-    return true;
+    // Closing the request handle terminates a request that is still in progress. The state stays
+    // alive until the handle closing notification has deleted it, so `state` must not be used below.
+    request.reset();
+
+    output = std::move(result);
+    return succeeded;
 }
 
 } // namespace dncdbg
