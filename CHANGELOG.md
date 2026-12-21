@@ -6,6 +6,7 @@ Upcoming changes compared to the previous version.
 - Fixed Windows `DownloadSource()` not enforcing the request timeout while waiting for the response.
 - Fixed `DLClose()` crashing on Linux for a null handle; a null handle is now reported as a failure on every platform.
 - Fixed the macOS process exit watcher (`kqueue`): the wait is retried when interrupted by a signal, `Cleanup()` no longer terminates the process when it is invoked from the exit callback, the still running process is not reported as exited when the exit event was not observed, and `kevent()` failures are logged with a thread-safe message.
+- Fixed `MemoryBuffer::Release()` not clearing the file size when no view is mapped.
 
 <br>
 <br>

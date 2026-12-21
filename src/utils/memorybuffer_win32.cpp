@@ -112,11 +112,9 @@ void MemoryBuffer::Flush()
     m_mappedData = MapViewOfFile(m_mappingHandle, FILE_MAP_READ, 0, 0, 0);
     if (m_mappedData == nullptr)
     {
-        // Release all resources so the object returns to a closed state and can be reopened.
         const DWORD mapError = GetLastError();
-        m_fileSize = 0;
-        static_cast<void>(CloseHandle(m_mappingHandle));
-        m_mappingHandle = nullptr;
+        // Release all resources so the object returns to a closed state and can be reopened.
+        Release();
         LOGE(log << "Failed to map view of file, error=" << mapError);
     }
 }
@@ -139,13 +137,13 @@ void MemoryBuffer::Release() noexcept
     {
         static_cast<void>(UnmapViewOfFile(m_mappedData));
         m_mappedData = nullptr;
-        m_fileSize = 0;
     }
     if (m_mappingHandle != nullptr)
     {
         static_cast<void>(CloseHandle(m_mappingHandle));
         m_mappingHandle = nullptr;
     }
+    m_fileSize = 0;
 }
 
 MemoryBuffer &MemoryBuffer::operator=(MemoryBuffer &&other) noexcept
@@ -155,7 +153,7 @@ MemoryBuffer &MemoryBuffer::operator=(MemoryBuffer &&other) noexcept
         return *this;
     }
 
-    // Clean up existing resources before taking ownership of new ones
+    // Clean up existing resources before taking ownership of the new ones.
     Release();
 
     m_mappedData = std::exchange(other.m_mappedData, nullptr);

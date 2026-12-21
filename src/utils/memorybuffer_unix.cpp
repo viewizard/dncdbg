@@ -120,8 +120,8 @@ void MemoryBuffer::Release() noexcept
     {
         static_cast<void>(munmap(m_mappedData, m_fileSize));
         m_mappedData = nullptr;
-        m_fileSize = 0;
     }
+    m_fileSize = 0;
 }
 
 MemoryBuffer &MemoryBuffer::operator=(MemoryBuffer &&other) noexcept
@@ -131,7 +131,7 @@ MemoryBuffer &MemoryBuffer::operator=(MemoryBuffer &&other) noexcept
         return *this;
     }
 
-    // Clean up existing resources before taking ownership of new ones
+    // Clean up existing resources before taking ownership of the new ones.
     Release();
 
     m_mappedData = std::exchange(other.m_mappedData, nullptr);
