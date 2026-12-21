@@ -2,7 +2,8 @@
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
-// TerminateChildProcess() has a separate implementation in utils/platform_win32.cpp for Windows.
+// The Windows implementation of utils/platform_win32.cpp is used for TerminateChildProcess().
+// USleep() and GetSystemEnvironment() have the same contract on every OS and are covered by platform_test.cpp.
 #ifdef _WIN32
 
 #include "utils/platform.h"
@@ -13,10 +14,11 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <windows.h>
 
 namespace
 {
+
+using dncdbg::TerminateChildProcess;
 
 // The test executable re-launches itself to create child processes with a known behavior.
 // The child mode is handled before main() (see childModeInitialized), so GoogleTest never
@@ -25,15 +27,19 @@ constexpr std::wstring_view childSwitch = L"--dncdbg-platform-win32-test-child="
 constexpr std::wstring_view exitMode = L"exit";
 constexpr std::wstring_view sleepMode = L"sleep";
 
+// Non-zero exit code, so the status cannot be confused with the default zero value.
 constexpr UINT childExitCode = 3;
+// Upper bound for the child process to exit or to be terminated.
 constexpr DWORD processWaitTimeoutMs = 10000;
-// TerminateChildProcess() waits at most 500 ms for a terminated process (see platform_win32.cpp),
+// TerminateChildProcess() waits up to 500 ms for the process to terminate (see platform_win32.cpp),
 // so a call for a process that does not exist must return well before that.
 constexpr std::chrono::milliseconds terminateWaitLimit{500};
 
-// Child mode: "exit" exits with childExitCode, "sleep" runs until it is terminated.
+// Child mode, selected by the switch on the command line:
+//   exit   exits with childExitCode
+//   sleep  runs until it is terminated
 // Runs during static initialization, which is before main() and before GoogleTest starts.
-int RunChildModeIfRequested()
+int RunChildModeIfRequested() noexcept
 {
     const std::wstring_view commandLine(GetCommandLineW());
     const size_t switchPos = commandLine.find(childSwitch);
@@ -44,12 +50,12 @@ int RunChildModeIfRequested()
 
     // The child mode is the last argument of the command line.
     const std::wstring_view mode = commandLine.substr(switchPos + childSwitch.size());
-    if (mode.substr(0, exitMode.size()) == exitMode)
+    if (mode == exitMode)
     {
         ExitProcess(childExitCode);
     }
 
-    if (mode.substr(0, sleepMode.size()) == sleepMode)
+    if (mode == sleepMode)
     {
         Sleep(INFINITE);
     }
@@ -80,24 +86,30 @@ std::wstring GetCurrentExecutablePath()
     }
 }
 
-// A child process of the test executable. The handles are closed on destruction.
+// A child process of the test executable. The process handle is closed on destruction; a child that is
+// still running is terminated first.
 class ChildProcess
 {
   public:
 
     explicit ChildProcess(std::wstring_view mode)
     {
-        const std::wstring commandLine =
+        std::wstring commandLine =
             L"\"" + GetCurrentExecutablePath() + L"\" " + std::wstring(childSwitch) + std::wstring(mode);
 
         STARTUPINFOW startupInfo{};
         startupInfo.cb = sizeof(startupInfo);
 
-        if (CreateProcessW(nullptr, const_cast<LPWSTR>(commandLine.c_str()), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
-                           nullptr, nullptr, &startupInfo, &processInfo_) == FALSE)
+        if (CreateProcessW(nullptr, commandLine.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr,
+                           &startupInfo, &m_processInfo) == FALSE)
         {
-            throw std::runtime_error("CreateProcessW failed, error=" + std::to_string(GetLastError()));
+            const DWORD error = GetLastError();
+            throw std::runtime_error("CreateProcessW failed, error=" + std::to_string(error));
         }
+
+        // The primary thread handle is not needed: the child runs as soon as it is created.
+        static_cast<void>(CloseHandle(m_processInfo.hThread));
+        m_processInfo.hThread = nullptr;
     }
 
     ChildProcess(const ChildProcess &) = delete;
@@ -107,51 +119,46 @@ class ChildProcess
 
     ~ChildProcess()
     {
-        CloseHandles();
+        CloseProcessHandle();
     }
 
-    DWORD Pid() const
+    [[nodiscard]] DWORD Pid() const noexcept
     {
-        return processInfo_.dwProcessId;
+        return m_processInfo.dwProcessId;
     }
 
-    bool WaitForExit(DWORD timeoutMs = processWaitTimeoutMs) const
+    [[nodiscard]] bool WaitForExit(DWORD timeoutMs = processWaitTimeoutMs) const
     {
-        return WaitForSingleObject(processInfo_.hProcess, timeoutMs) == WAIT_OBJECT_0;
+        return WaitForSingleObject(m_processInfo.hProcess, timeoutMs) == WAIT_OBJECT_0;
     }
 
-    DWORD ExitCode() const
+    [[nodiscard]] DWORD ExitCode() const
     {
         DWORD exitCode = 0;
-        if (GetExitCodeProcess(processInfo_.hProcess, &exitCode) == FALSE)
+        if (GetExitCodeProcess(m_processInfo.hProcess, &exitCode) == FALSE)
         {
-            throw std::runtime_error("GetExitCodeProcess failed, error=" + std::to_string(GetLastError()));
+            const DWORD error = GetLastError();
+            throw std::runtime_error("GetExitCodeProcess failed, error=" + std::to_string(error));
         }
         return exitCode;
     }
 
-    // Closes the handles. A child that is still running is terminated first.
-    void CloseHandles() noexcept
+    // Closes the process handle. A child that is still running is terminated first.
+    void CloseProcessHandle() noexcept
     {
-        if (processInfo_.hProcess != nullptr)
+        if (m_processInfo.hProcess != nullptr)
         {
             // Does nothing if the process has already exited.
-            TerminateProcess(processInfo_.hProcess, 0);
-            WaitForSingleObject(processInfo_.hProcess, processWaitTimeoutMs);
-            CloseHandle(processInfo_.hProcess);
-            processInfo_.hProcess = nullptr;
-        }
-
-        if (processInfo_.hThread != nullptr)
-        {
-            CloseHandle(processInfo_.hThread);
-            processInfo_.hThread = nullptr;
+            static_cast<void>(TerminateProcess(m_processInfo.hProcess, 0));
+            static_cast<void>(WaitForSingleObject(m_processInfo.hProcess, processWaitTimeoutMs));
+            static_cast<void>(CloseHandle(m_processInfo.hProcess));
+            m_processInfo.hProcess = nullptr;
         }
     }
 
   private:
 
-    PROCESS_INFORMATION processInfo_{};
+    PROCESS_INFORMATION m_processInfo{};
 };
 
 // ---------------------------------------------------------------------------
@@ -160,21 +167,23 @@ class ChildProcess
 
 TEST(TerminateChildProcessWin32Test, TerminatesRunningProcessWithFailureExitCode)
 {
-    ChildProcess child(sleepMode);
+    const ChildProcess child(sleepMode);
 
-    dncdbg::TerminateChildProcess(child.Pid());
+    TerminateChildProcess(child.Pid());
 
-    ASSERT_TRUE(child.WaitForExit());
+    // TerminateChildProcess() waits until the process has terminated, so the process handle is already signaled.
+    EXPECT_TRUE(child.WaitForExit(0));
     EXPECT_EQ(child.ExitCode(), static_cast<DWORD>(EXIT_FAILURE));
 }
 
 TEST(TerminateChildProcessWin32Test, KeepsExitCodeOfProcessThatAlreadyExited)
 {
-    ChildProcess child(exitMode);
+    const ChildProcess child(exitMode);
     ASSERT_TRUE(child.WaitForExit());
+    ASSERT_EQ(child.ExitCode(), static_cast<DWORD>(childExitCode));
 
     // The process has exited on its own, so TerminateProcess() must not change its exit code.
-    dncdbg::TerminateChildProcess(child.Pid());
+    TerminateChildProcess(child.Pid());
 
     EXPECT_EQ(child.ExitCode(), static_cast<DWORD>(childExitCode));
 }
@@ -186,12 +195,12 @@ TEST(TerminateChildProcessWin32Test, ReturnsImmediatelyForProcessThatDoesNotExis
         ChildProcess child(exitMode);
         pid = child.Pid();
         ASSERT_TRUE(child.WaitForExit());
-        // Closing all handles destroys the process object, so the PID no longer refers to a process.
-        child.CloseHandles();
+        // Closing the process handle destroys the process object, so the PID no longer refers to a process.
+        child.CloseProcessHandle();
     }
 
     const auto start = std::chrono::steady_clock::now();
-    dncdbg::TerminateChildProcess(pid);
+    TerminateChildProcess(pid);
     const auto elapsed = std::chrono::steady_clock::now() - start;
 
     EXPECT_LT(elapsed, terminateWaitLimit);

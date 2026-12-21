@@ -218,28 +218,36 @@ std::function<void(int)> RecordTo(const std::shared_ptr<ExitRecorder> &recorder)
     };
 }
 
-// Set by the signal handler below. It is only used to make sure that the blocking kevent() call
-// was interrupted by a signal, so it must be reachable from the handler.
-// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
-volatile std::sig_atomic_t signalsDelivered = 0;
+// Counter of SIGALRM signals delivered to the test. It is only used to make sure that the blocking
+// kevent() call was interrupted by a signal, so it must be reachable from the handler. The
+// function-local static is zero-initialized at compile time, so the signal handler can use it.
+volatile std::sig_atomic_t &GetSignalsDelivered() noexcept
+{
+    static volatile std::sig_atomic_t signalsDelivered = 0;
+    return signalsDelivered;
+}
 
 // Write end of the pipe that releases the child process. It is set before the timer is armed, is
-// never changed while the timer is active, and is read by the signal handler.
-// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
-int releaseFd = -1;
+// never changed while the timer is active, and is read by the signal handler. The function-local
+// static is zero-initialized at compile time, so the signal handler can use it.
+int &GetReleaseFd() noexcept
+{
+    static int releaseFd = -1;
+    return releaseFd;
+}
 
 // Releases the child process, so the retried kevent() call reports its exit right away. Only
 // async-signal-safe calls are allowed here.
 extern "C" void OnSignalDelivered(int) noexcept
 {
-    const bool firstSignal = (signalsDelivered == 0);
-    signalsDelivered = signalsDelivered + 1;
+    const bool firstSignal = (GetSignalsDelivered() == 0);
+    GetSignalsDelivered() = GetSignalsDelivered() + 1;
     if (firstSignal)
     {
         // The child exits as soon as it reads the byte. The write is not repeated, because the
         // pipe has no readers left once the child has exited.
         const char byte = 'x';
-        static_cast<void>(::write(releaseFd, &byte, 1));
+        static_cast<void>(::write(GetReleaseFd(), &byte, 1));
     }
 }
 
@@ -710,12 +718,12 @@ TEST_F(KqueueTest, GetExitCodeRetriesWaitInterruptedBySignal)
     // The signal handler releases the child, so the blocking wait is interrupted first, and the
     // retried wait reports the exit of the child.
     const ScopedInterruptHandler handler;
-    signalsDelivered = 0;
-    releaseFd = child.ReleaseFd();
+    GetSignalsDelivered() = 0;
+    GetReleaseFd() = child.ReleaseFd();
     const ScopedSignalTimer timer(signalIntervalUs);
 
     EXPECT_EQ(dncdbg::MacKqueue::GetExitCode(), childExitCode);
-    EXPECT_GE(static_cast<int>(signalsDelivered), 1);
+    EXPECT_GE(static_cast<int>(GetSignalsDelivered()), 1);
 }
 
 } // unnamed namespace

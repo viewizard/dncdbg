@@ -2,10 +2,10 @@
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
-// USleep() and GetSystemEnvironment() have a separate implementation in utils/platform_unix.cpp and
-// utils/platform_win32.cpp, but the same contract on every OS, so this file is built and run on every
-// platform. The OS-specific behavior of TerminateChildProcess() is tested in platform_unix_test.cpp
-// (macOS, Linux) and platform_win32_test.cpp (Windows).
+// Behavior of USleep() and GetSystemEnvironment() that is the same on every platform. The
+// implementations are in utils/platform_unix.cpp and utils/platform_win32.cpp, so this file is built
+// and run on every platform. The OS-specific behavior of TerminateChildProcess() is tested in
+// platform_unix_test.cpp (macOS, Linux) and platform_win32_test.cpp (Windows).
 
 #include "utils/platform.h"
 #include <chrono>
@@ -20,9 +20,12 @@
 namespace
 {
 
+using dncdbg::GetSystemEnvironment;
+using dncdbg::USleep;
+
 constexpr const char *testVariableName = "DNCDBG_PLATFORM_TEST_VARIABLE";
 
-// A timer may end a sleep slightly before the steady clock says the requested time has passed,
+// A timer may end a sleep slightly before the steady clock shows that the requested time has passed,
 // so the lower bound of the sleep duration is checked with this tolerance.
 constexpr std::chrono::microseconds sleepToleranceUsec{2000};
 
@@ -50,9 +53,9 @@ void UnsetTestVariable()
 {
 #ifdef _WIN32
     // On Windows an empty value removes the variable from the CRT environment.
-    _putenv_s(testVariableName, "");
+    static_cast<void>(_putenv_s(testVariableName, ""));
 #else
-    unsetenv(testVariableName);
+    static_cast<void>(unsetenv(testVariableName));
 #endif
 }
 
@@ -60,7 +63,7 @@ void UnsetTestVariable()
 std::vector<std::string> FindEnvironmentEntries(std::string_view name)
 {
     std::vector<std::string> found;
-    for (char **entry = dncdbg::GetSystemEnvironment(); *entry != nullptr; ++entry)
+    for (char *const *entry = GetSystemEnvironment(); *entry != nullptr; ++entry)
     {
         const std::string_view text(*entry);
         const size_t separator = text.find('=');
@@ -79,7 +82,7 @@ std::vector<std::string> FindEnvironmentEntries(std::string_view name)
 TEST(PlatformUSleepTest, ZeroDurationDoesNotBlock)
 {
     const auto start = std::chrono::steady_clock::now();
-    dncdbg::USleep(0);
+    USleep(0);
     const auto elapsed = std::chrono::steady_clock::now() - start;
     EXPECT_LT(elapsed, noBlockLimit);
 }
@@ -93,7 +96,7 @@ TEST_P(PlatformUSleepDurationTest, SleepsAtLeastRequestedDuration)
     const auto requested = std::chrono::microseconds(static_cast<std::chrono::microseconds::rep>(GetParam()));
 
     const auto start = std::chrono::steady_clock::now();
-    dncdbg::USleep(GetParam());
+    USleep(GetParam());
     const auto elapsed =
         std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start);
 
@@ -112,11 +115,11 @@ INSTANTIATE_TEST_SUITE_P(Durations, PlatformUSleepDurationTest, ::testing::Value
 
 TEST(PlatformEnvironmentTest, ReturnsNonEmptyNullTerminatedList)
 {
-    char **environment = dncdbg::GetSystemEnvironment();
+    char **const environment = GetSystemEnvironment();
     ASSERT_NE(environment, nullptr);
 
     size_t count = 0;
-    for (char **entry = environment; *entry != nullptr; ++entry)
+    for (char *const *entry = environment; *entry != nullptr; ++entry)
     {
         ++count;
     }
@@ -127,7 +130,7 @@ TEST(PlatformEnvironmentTest, EveryEntryContainsEqualsSign)
 {
     // Entries have the "NAME=VALUE" form. On Windows the hidden per-drive entries ("=C:=C:\...")
     // have an empty name, but they still contain the separator.
-    for (char **entry = dncdbg::GetSystemEnvironment(); *entry != nullptr; ++entry)
+    for (char *const *entry = GetSystemEnvironment(); *entry != nullptr; ++entry)
     {
         EXPECT_NE(std::string_view(*entry).find('='), std::string_view::npos) << *entry;
     }
@@ -149,7 +152,7 @@ TEST_F(PlatformEnvironmentVariableTest, ContainsVariableSetByProcess)
 
     const std::vector<std::string> entries = FindEnvironmentEntries(testVariableName);
     ASSERT_EQ(entries.size(), 1U);
-    EXPECT_EQ(entries[0], std::string(testVariableName) + "=first-value");
+    EXPECT_EQ(entries.at(0), std::string(testVariableName) + "=first-value");
 
     // The list must agree with the C library lookup.
     ASSERT_NE(std::getenv(testVariableName), nullptr);
@@ -163,7 +166,20 @@ TEST_F(PlatformEnvironmentVariableTest, ReflectsUpdatedValue)
 
     const std::vector<std::string> entries = FindEnvironmentEntries(testVariableName);
     ASSERT_EQ(entries.size(), 1U);
-    EXPECT_EQ(entries[0], std::string(testVariableName) + "=second-value");
+    EXPECT_EQ(entries.at(0), std::string(testVariableName) + "=second-value");
+    ASSERT_NE(std::getenv(testVariableName), nullptr);
+    EXPECT_STREQ(std::getenv(testVariableName), "second-value");
+}
+
+TEST_F(PlatformEnvironmentVariableTest, KeepsValueWithEqualsSign)
+{
+    SetTestVariable("key=value");
+
+    const std::vector<std::string> entries = FindEnvironmentEntries(testVariableName);
+    ASSERT_EQ(entries.size(), 1U);
+    EXPECT_EQ(entries.at(0), std::string(testVariableName) + "=key=value");
+    ASSERT_NE(std::getenv(testVariableName), nullptr);
+    EXPECT_STREQ(std::getenv(testVariableName), "key=value");
 }
 
 TEST_F(PlatformEnvironmentVariableTest, DoesNotListRemovedVariable)
@@ -172,6 +188,7 @@ TEST_F(PlatformEnvironmentVariableTest, DoesNotListRemovedVariable)
     UnsetTestVariable();
 
     EXPECT_TRUE(FindEnvironmentEntries(testVariableName).empty());
+    EXPECT_EQ(std::getenv(testVariableName), nullptr);
 }
 
 } // unnamed namespace
