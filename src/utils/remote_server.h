@@ -127,6 +127,13 @@ class RemoteServer
         explicit InputStreambuf(RemoteServer *server) noexcept
             : m_server(server)
         {
+            Reset();
+        }
+
+        // Drops any data left in the get area from a previous session, so a new session starts
+        // with an empty buffer.
+        void Reset() noexcept
+        {
             // Start with an empty get area; underflow() fills it from the socket.
             setg(m_buffer.data(), m_buffer.data(), m_buffer.data());
         }
@@ -250,6 +257,13 @@ class RemoteServer
 
         explicit OutputStreambuf(RemoteServer *server) noexcept
             : m_server(server)
+        {
+            Reset();
+        }
+
+        // Drops any unflushed data left in the put area from a previous session, so it is not
+        // delivered to the next session.
+        void Reset() noexcept
         {
             setp(m_buffer.data(), m_buffer.data() + m_buffer.size());
         }

@@ -70,6 +70,13 @@ bool RemoteServer::Initialize(uint32_t port)
         m_disconnected.store(false);
         m_clientConnected.store(false);
 
+        // A previous session may have left data buffered in the streams or set the stream state
+        // (e.g. EOF), so start the new session with clean streams.
+        m_inputBuf.Reset();
+        m_outputBuf.Reset();
+        m_input.clear();
+        m_output.clear();
+
         // Spawn the worker thread. It performs the (potentially long) accept(), so Initialize() returns immediately.
         m_workerThread = std::thread(&RemoteServer::WorkerThreadMain, this);
 
