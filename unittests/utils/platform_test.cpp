@@ -53,9 +53,9 @@ void UnsetTestVariable()
 {
 #ifdef _WIN32
     // On Windows an empty value removes the variable from the CRT environment.
-    static_cast<void>(_putenv_s(testVariableName, ""));
+    _putenv_s(testVariableName, "");
 #else
-    static_cast<void>(unsetenv(testVariableName));
+    unsetenv(testVariableName);
 #endif
 }
 

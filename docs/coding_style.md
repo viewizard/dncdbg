@@ -188,4 +188,5 @@ int8_t, uint8_t, int16_t, uint16_t, int32_t, uint32_t, int64_t, uint64_t
 - Define namespace-scope constants in headers as `inline constexpr`, not `constexpr`.
 - Use `static constexpr` for `class`/`struct` members and plain `constexpr` inside functions (except lambda capture workarounds like MSVC C3493 or expression did not evaluate to a constant workarounds like MSVC C2131).
 - Mark functions `noexcept` when they cannot throw, and `[[nodiscard]]` when their result must not be ignored, as done in the existing code.
+- Do not wrap an ignored result in `static_cast<void>(...)` unless a diagnostic requires it. Discarding a return value is legal C++, so the cast is only needed for `[[nodiscard]]` / `warn_unused_result` calls and for the `cert-err33-c` clang-tidy functions in `src/` (for example `signal()`); a plain `foo();` statement is enough otherwise.
 - Keep functions short and focused; prefer early returns over deeply nested blocks.

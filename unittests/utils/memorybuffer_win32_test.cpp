@@ -62,7 +62,7 @@ bool CreateSparseFile(const fs::path &filePath, uint64_t size)
         // Without the sparse flag, setting the end of the file would allocate the disk space.
         created = SetFilePointerEx(handle, position, nullptr, FILE_BEGIN) && SetEndOfFile(handle);
     }
-    static_cast<void>(CloseHandle(handle));
+    CloseHandle(handle);
     return created;
 }
 
@@ -132,7 +132,7 @@ TEST_F(MemoryBufferWin32Test, OpenSucceedsWhileFileIsOpenedByAnotherReader)
 
     MemoryBuffer buffer;
     const bool opened = buffer.Open(filePath.u8string());
-    static_cast<void>(CloseHandle(reader));
+    CloseHandle(reader);
     ASSERT_TRUE(opened);
     util::ExpectBufferContent(buffer, content);
 }
@@ -151,7 +151,7 @@ TEST_F(MemoryBufferWin32Test, WriterCanOpenFileWhileMapped)
         CreateFileW(filePath.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                     OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     ASSERT_NE(writer, INVALID_HANDLE_VALUE) << "GetLastError=" << GetLastError();
-    static_cast<void>(CloseHandle(writer));
+    CloseHandle(writer);
     util::ExpectBufferContent(buffer, content);
 }
 

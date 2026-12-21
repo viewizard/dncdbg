@@ -75,7 +75,7 @@ class ScopedInterruptingAlarm
         if (::setitimer(ITIMER_REAL, &timer, nullptr) != 0)
         {
             const int error = errno;
-            static_cast<void>(::sigaction(SIGALRM, &m_previousAction, nullptr));
+            ::sigaction(SIGALRM, &m_previousAction, nullptr);
             throw std::system_error(error, std::system_category(), "setitimer() failed");
         }
     }
@@ -88,8 +88,8 @@ class ScopedInterruptingAlarm
     ~ScopedInterruptingAlarm()
     {
         const itimerval disarmed{};
-        static_cast<void>(::setitimer(ITIMER_REAL, &disarmed, nullptr));
-        static_cast<void>(::sigaction(SIGALRM, &m_previousAction, nullptr));
+        ::setitimer(ITIMER_REAL, &disarmed, nullptr);
+        ::sigaction(SIGALRM, &m_previousAction, nullptr);
     }
 
   private:
@@ -143,7 +143,7 @@ extern "C" void OnSigterm(int) noexcept
 void SignalReady(int readyFd) noexcept
 {
     const char byte = 'x';
-    static_cast<void>(::write(readyFd, &byte, 1));
+    ::write(readyFd, &byte, 1);
 }
 
 // Runs only in the forked child. After fork() only async-signal-safe calls are allowed here:
@@ -180,7 +180,7 @@ void SignalReady(int readyFd) noexcept
     SignalReady(readyFd);
     for (;;)
     {
-        static_cast<void>(::pause());
+        ::pause();
     }
 }
 
@@ -203,20 +203,20 @@ class UnixChild
         if (m_pid == -1)
         {
             const int error = errno;
-            static_cast<void>(::close(pipeFds.at(0)));
-            static_cast<void>(::close(pipeFds.at(1)));
+            ::close(pipeFds.at(0));
+            ::close(pipeFds.at(1));
             throw std::system_error(error, std::system_category(), "fork() failed");
         }
 
         if (m_pid == 0)
         {
             // The child only writes to the pipe, so it closes the read end.
-            static_cast<void>(::close(pipeFds.at(0)));
+            ::close(pipeFds.at(0));
             RunChild(mode, pipeFds.at(1));
         }
 
         // The write end belongs to the child only.
-        static_cast<void>(::close(pipeFds.at(1)));
+        ::close(pipeFds.at(1));
 
         char byte = 0;
         ssize_t count = 0;
@@ -224,7 +224,7 @@ class UnixChild
         {
             count = ::read(pipeFds.at(0), &byte, 1);
         } while (count == -1 && errno == EINTR);
-        static_cast<void>(::close(pipeFds.at(0)));
+        ::close(pipeFds.at(0));
 
         if (count != 1)
         {
@@ -294,7 +294,7 @@ class UnixChild
             return;
         }
 
-        static_cast<void>(::kill(m_pid, SIGKILL));
+        ::kill(m_pid, SIGKILL);
         int status = 0;
         while (::waitpid(m_pid, &status, 0) == -1 && errno == EINTR)
         {

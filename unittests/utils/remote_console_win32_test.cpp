@@ -59,7 +59,7 @@ class WinsockEnvironment final : public ::testing::Environment
 
     void TearDown() override
     {
-        static_cast<void>(::WSACleanup());
+        ::WSACleanup();
     }
 };
 
@@ -120,7 +120,7 @@ class Socket
     {
         if (m_socket != INVALID_SOCKET)
         {
-            static_cast<void>(::closesocket(m_socket));
+            ::closesocket(m_socket);
             m_socket = INVALID_SOCKET;
         }
     }
@@ -765,7 +765,7 @@ TEST_F(RemoteConsoleTest, CallbackMaySendDataBackReentrantly)
     // Echo server: the callback writes the received bytes back to the same client.
     const uint16_t port = StartServer([this](gsl::span<char> text)
     {
-        static_cast<void>(server.SendData(text));
+        server.SendData(text);
     });
 
     TestClient client(port);
@@ -1021,7 +1021,7 @@ TEST_F(RemoteConsoleTest, CloseConcurrentWithSendDataDoesNotHang)
     {
         for (int i = 0; i < 1000; ++i)
         {
-            static_cast<void>(server.SendData(AsSpan(MakePayload(256))));
+            server.SendData(AsSpan(MakePayload(256)));
         }
     });
 

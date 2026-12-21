@@ -119,7 +119,7 @@ struct DownloadState
 // Reports the result of the request to DownloadSource().
 void SignalFinished(DownloadState &state) noexcept
 {
-    static_cast<void>(SetEvent(state.finished.get()));
+    SetEvent(state.finished.get());
 }
 
 // Stores the error message of the request and reports the result to DownloadSource().
@@ -418,7 +418,7 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
     }
     // From here on the request handle owns the state, and the handle closing notification deletes it.
     // Nothing that can fail follows, so the state is never leaked on an error path.
-    static_cast<void>(ownedState.release());
+    ownedState.release();
 
     // WinHTTP follows redirects by default, so the status code queried by the callback corresponds
     // to the final response.

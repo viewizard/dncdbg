@@ -63,9 +63,8 @@ bool RemoteConsoleServer::CreateListener(uint32_t port)
     const int flags = ::fcntl(s, F_GETFD, 0);
     if (flags >= 0)
     {
-        static_cast<void>(
-            ::fcntl(s, F_SETFD, // NOLINT(cppcoreguidelines-pro-type-vararg)
-                    static_cast<int>(static_cast<unsigned int>(flags) | static_cast<unsigned int>(FD_CLOEXEC))));
+        ::fcntl(s, F_SETFD, // NOLINT(cppcoreguidelines-pro-type-vararg)
+                static_cast<int>(static_cast<unsigned int>(flags) | static_cast<unsigned int>(FD_CLOEXEC)));
     }
 #endif
 
@@ -132,9 +131,8 @@ bool RemoteConsoleServer::AcceptOne()
     const int flags = ::fcntl(c, F_GETFD, 0);
     if (flags >= 0)
     {
-        static_cast<void>(
-            ::fcntl(c, F_SETFD, // NOLINT(cppcoreguidelines-pro-type-vararg)
-                    static_cast<int>(static_cast<unsigned int>(flags) | static_cast<unsigned int>(FD_CLOEXEC))));
+        ::fcntl(c, F_SETFD, // NOLINT(cppcoreguidelines-pro-type-vararg)
+                static_cast<int>(static_cast<unsigned int>(flags) | static_cast<unsigned int>(FD_CLOEXEC)));
     }
 #endif
 

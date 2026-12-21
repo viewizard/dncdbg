@@ -49,7 +49,7 @@ class WinsockEnvironment final : public ::testing::Environment
 
     void TearDown() override
     {
-        static_cast<void>(::WSACleanup());
+        ::WSACleanup();
     }
 };
 
@@ -110,7 +110,7 @@ class Socket
     {
         if (m_socket != INVALID_SOCKET)
         {
-            static_cast<void>(::closesocket(m_socket));
+            ::closesocket(m_socket);
             m_socket = INVALID_SOCKET;
         }
     }
@@ -254,7 +254,7 @@ class TestClient
 std::string ReadExactly(std::istream &in, size_t size)
 {
     std::string data(size, '\0');
-    static_cast<void>(in.read(data.data(), static_cast<std::streamsize>(size)));
+    in.read(data.data(), static_cast<std::streamsize>(size));
     data.resize(static_cast<size_t>(in.gcount()));
     return data;
 }
@@ -291,7 +291,7 @@ class RemoteServerTest : public ::testing::Test
         {
             return true;
         }
-        static_cast<void>(server.Close());
+        server.Close();
         ADD_FAILURE() << "timed out waiting for the asynchronous operation";
         return false;
     }

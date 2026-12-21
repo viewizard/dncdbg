@@ -47,14 +47,14 @@ bool MemoryBuffer::Open(const std::string &filePath)
     if (!GetFileSizeEx(fileHandle, &size))
     {
         const DWORD sizeError = GetLastError();
-        static_cast<void>(CloseHandle(fileHandle));
+        CloseHandle(fileHandle);
         LOGE(log << "Failed to get file size: " << filePath << ", error=" << sizeError);
         return false;
     }
 
     if (static_cast<uint64_t>(size.QuadPart) > maxFileSize)
     {
-        static_cast<void>(CloseHandle(fileHandle));
+        CloseHandle(fileHandle);
         LOGE(log << "File is too large: " << filePath);
         return false;
     }
@@ -62,7 +62,7 @@ bool MemoryBuffer::Open(const std::string &filePath)
     const auto fileSize = static_cast<size_t>(size.QuadPart);
     if (fileSize == 0)
     {
-        static_cast<void>(CloseHandle(fileHandle));
+        CloseHandle(fileHandle);
         LOGE(log << "Empty file: " << filePath);
         return false;
     }
@@ -71,7 +71,7 @@ bool MemoryBuffer::Open(const std::string &filePath)
     const DWORD mappingError = GetLastError();
     // The mapping keeps the file alive, so the file handle can be closed right
     // away. This way a buffer does not hold one handle per mapped file.
-    static_cast<void>(CloseHandle(fileHandle));
+    CloseHandle(fileHandle);
     if (mappingHandle == nullptr)
     {
         LOGE(log << "Failed to create file mapping: " << filePath << ", error=" << mappingError);
@@ -82,7 +82,7 @@ bool MemoryBuffer::Open(const std::string &filePath)
     if (mappedData == nullptr)
     {
         const DWORD mapError = GetLastError();
-        static_cast<void>(CloseHandle(mappingHandle));
+        CloseHandle(mappingHandle);
         LOGE(log << "Failed to map view of file: " << filePath << ", error=" << mapError);
         return false;
     }
@@ -135,12 +135,12 @@ void MemoryBuffer::Release() noexcept
 {
     if (m_mappedData != nullptr)
     {
-        static_cast<void>(UnmapViewOfFile(m_mappedData));
+        UnmapViewOfFile(m_mappedData);
         m_mappedData = nullptr;
     }
     if (m_mappingHandle != nullptr)
     {
-        static_cast<void>(CloseHandle(m_mappingHandle));
+        CloseHandle(m_mappingHandle);
         m_mappingHandle = nullptr;
     }
     m_fileSize = 0;

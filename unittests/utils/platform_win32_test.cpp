@@ -108,7 +108,7 @@ class ChildProcess
         }
 
         // The primary thread handle is not needed: the child runs as soon as it is created.
-        static_cast<void>(CloseHandle(m_processInfo.hThread));
+        CloseHandle(m_processInfo.hThread);
         m_processInfo.hThread = nullptr;
     }
 
@@ -149,9 +149,9 @@ class ChildProcess
         if (m_processInfo.hProcess != nullptr)
         {
             // Does nothing if the process has already exited.
-            static_cast<void>(TerminateProcess(m_processInfo.hProcess, 0));
-            static_cast<void>(WaitForSingleObject(m_processInfo.hProcess, processWaitTimeoutMs));
-            static_cast<void>(CloseHandle(m_processInfo.hProcess));
+            TerminateProcess(m_processInfo.hProcess, 0);
+            WaitForSingleObject(m_processInfo.hProcess, processWaitTimeoutMs);
+            CloseHandle(m_processInfo.hProcess);
             m_processInfo.hProcess = nullptr;
         }
     }

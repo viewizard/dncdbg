@@ -85,7 +85,7 @@ class ShellChild
     {
         if (m_pid != -1)
         {
-            static_cast<void>(::kill(m_pid, SIGKILL));
+            ::kill(m_pid, SIGKILL);
             int status = 0;
             while (::waitpid(m_pid, &status, 0) == -1 && errno == EINTR)
             {
@@ -98,7 +98,7 @@ class ShellChild
     {
         if (m_pid != -1)
         {
-            static_cast<void>(::kill(m_pid, SIGKILL));
+            ::kill(m_pid, SIGKILL);
         }
     }
 
@@ -162,7 +162,7 @@ class ScopedFdLimit
 
     ~ScopedFdLimit()
     {
-        static_cast<void>(::setrlimit(RLIMIT_NOFILE, &m_saved));
+        ::setrlimit(RLIMIT_NOFILE, &m_saved);
     }
 
     ScopedFdLimit(const ScopedFdLimit &) = delete;
@@ -453,7 +453,7 @@ TEST_F(IORedirectUnixTest, ResetDoesNotWaitForStdinWriteBlockedByChild)
     const std::string input(largeInputSize, 'x');
     std::thread writer([&redirect, &input]
     {
-        static_cast<void>(redirect.WriteStdin(AsBytes(input)));
+        redirect.WriteStdin(AsBytes(input));
     });
     // The write cannot be observed while it is blocked, so a short pause lets the writer fill the pipe.
     std::this_thread::sleep_for(writeBlockDelay);

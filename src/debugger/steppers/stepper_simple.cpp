@@ -117,8 +117,8 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugAppDomain *pAppDomain, ICorDebugThrea
     // repeat the steppers enumeration above. Compare-exchange keeps a step that another thread
     // has armed in the meantime.
     int expectedStepThreadId = enabledStepThreadId;
-    static_cast<void>(GetEnabledStepThreadId().compare_exchange_strong(
-        expectedStepThreadId, 0, std::memory_order_acq_rel, std::memory_order_relaxed));
+    GetEnabledStepThreadId().compare_exchange_strong(expectedStepThreadId, 0, std::memory_order_acq_rel,
+                                                     std::memory_order_relaxed);
 
     return S_IGNORE;
 }

@@ -95,7 +95,7 @@ class Socket
     {
         if (m_fd >= 0)
         {
-            static_cast<void>(::close(m_fd));
+            ::close(m_fd);
             m_fd = -1;
         }
     }
@@ -736,7 +736,7 @@ TEST_F(RemoteConsoleTest, CallbackMaySendDataBackReentrantly)
     // Echo server: the callback writes the received bytes back to the same client.
     const uint16_t port = StartServer([this](gsl::span<char> text)
     {
-        static_cast<void>(server.SendData(text));
+        server.SendData(text);
     });
 
     TestClient client(port);
@@ -992,7 +992,7 @@ TEST_F(RemoteConsoleTest, CloseConcurrentWithSendDataDoesNotHang)
     {
         for (int i = 0; i < 1000; ++i)
         {
-            static_cast<void>(server.SendData(AsSpan(MakePayload(256))));
+            server.SendData(AsSpan(MakePayload(256)));
         }
     });
 

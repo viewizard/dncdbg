@@ -332,7 +332,7 @@ TEST(ToReleaseDeathTest, AddressOfOnHoldingObjectAsserts)
 {
     FakeObject object;
     ToRelease<FakeObject> trHolder(&object);
-    EXPECT_DEATH(static_cast<void>(&trHolder), "");
+    EXPECT_DEATH(&trHolder, "");
 }
 
 #endif // !defined(NDEBUG) && !defined(_WIN32)

@@ -109,7 +109,7 @@ class StderrCapture
         }
 
         std::cerr.flush();
-        static_cast<void>(std::fflush(stderr));
+        std::fflush(stderr);
         ::dup2(m_savedFd, STDERR_FILENO);
         ::close(m_savedFd);
         m_savedFd = -1;

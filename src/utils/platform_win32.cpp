@@ -32,11 +32,11 @@ void USleep(unsigned long usec)
     {
         if (SetWaitableTimer(timer, &dueTime, 0, nullptr, nullptr, 0) != FALSE)
         {
-            static_cast<void>(WaitForSingleObject(timer, INFINITE));
-            static_cast<void>(CloseHandle(timer));
+            WaitForSingleObject(timer, INFINITE);
+            CloseHandle(timer);
             return;
         }
-        static_cast<void>(CloseHandle(timer));
+        CloseHandle(timer);
     }
 
     // The waitable timer is unavailable, so fall back to Sleep(), which rounds the time up to milliseconds.
@@ -76,7 +76,7 @@ void TerminateChildProcess(DWORD pid)
     // a handle to it. TerminateProcess() must not change the exit code of an exited process.
     if (WaitForSingleObject(processHandle, 0) == WAIT_OBJECT_0)
     {
-        static_cast<void>(CloseHandle(processHandle));
+        CloseHandle(processHandle);
         return;
     }
 
@@ -84,7 +84,7 @@ void TerminateChildProcess(DWORD pid)
     {
         const DWORD error = GetLastError();
         LOGE(log << "TerminateProcess failed for PID " << pid << ", error=" << error);
-        static_cast<void>(CloseHandle(processHandle));
+        CloseHandle(processHandle);
         return;
     }
 
@@ -107,7 +107,7 @@ void TerminateChildProcess(DWORD pid)
         }
     }
 
-    static_cast<void>(CloseHandle(processHandle));
+    CloseHandle(processHandle);
 }
 
 } // namespace dncdbg

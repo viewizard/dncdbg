@@ -45,14 +45,14 @@ bool MemoryBuffer::Open(const std::string &filePath)
     if (fstat(fd, &sb) == -1)
     {
         const int statError = errno;
-        static_cast<void>(close(fd));
+        close(fd);
         LOGE(log << "Failed to stat file: " << filePath << ": " << std::system_category().message(statError));
         return false;
     }
 
     if (static_cast<uint64_t>(sb.st_size) > maxFileSize)
     {
-        static_cast<void>(close(fd));
+        close(fd);
         LOGE(log << "File is too large: " << filePath);
         return false;
     }
@@ -60,7 +60,7 @@ bool MemoryBuffer::Open(const std::string &filePath)
     const auto fileSize = static_cast<size_t>(sb.st_size);
     if (fileSize == 0)
     {
-        static_cast<void>(close(fd));
+        close(fd);
         LOGE(log << "Empty file: " << filePath);
         return false;
     }
@@ -69,17 +69,17 @@ bool MemoryBuffer::Open(const std::string &filePath)
     if (mappedData == MAP_FAILED)
     {
         const int mapError = errno;
-        static_cast<void>(close(fd));
+        close(fd);
         LOGE(log << "Failed to mmap file: " << filePath << ": " << std::system_category().message(mapError));
         return false;
     }
 
     // The mapping keeps the file alive, so the descriptor can be closed right
     // away. This way a buffer does not hold one descriptor per mapped file.
-    static_cast<void>(close(fd));
+    close(fd);
 
     // Debug info is read in random order, so ask the kernel not to read ahead.
-    static_cast<void>(madvise(mappedData, fileSize, MADV_RANDOM));
+    madvise(mappedData, fileSize, MADV_RANDOM);
 
     m_mappedData = mappedData;
     m_fileSize = fileSize;
@@ -119,7 +119,7 @@ void MemoryBuffer::Release() noexcept
 {
     if (m_mappedData != nullptr)
     {
-        static_cast<void>(munmap(m_mappedData, m_fileSize));
+        munmap(m_mappedData, m_fileSize);
         m_mappedData = nullptr;
     }
     m_fileSize = 0;

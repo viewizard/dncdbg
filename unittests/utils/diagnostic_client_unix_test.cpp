@@ -110,7 +110,7 @@ class FileDescriptor
     {
         if (m_fd >= 0)
         {
-            static_cast<void>(::close(m_fd));
+            ::close(m_fd);
             m_fd = -1;
         }
     }
@@ -185,7 +185,7 @@ FileDescriptor Listen(const std::string &path)
 // again right away; the file itself stays in the file system.
 void CreateSocketFile(const fs::path &path)
 {
-    static_cast<void>(Listen(path.string()));
+    Listen(path.string());
 }
 
 // Flags for the fake runtime's send(): Linux suppresses SIGPIPE per call, macOS uses SO_NOSIGPIPE (see Accept()).
@@ -217,11 +217,11 @@ FileDescriptor Accept(int listenFd)
 
     timeval timeout{};
     timeout.tv_sec = peerTimeoutSec;
-    static_cast<void>(::setsockopt(connection.Get(), SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)));
+    ::setsockopt(connection.Get(), SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
 #ifdef SO_NOSIGPIPE
     // macOS: a write to a closed client must fail with EPIPE, not raise SIGPIPE.
     const int noSigPipe = 1;
-    static_cast<void>(::setsockopt(connection.Get(), SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, sizeof(noSigPipe)));
+    ::setsockopt(connection.Get(), SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, sizeof(noSigPipe));
 #endif
     return connection;
 }
@@ -303,7 +303,7 @@ std::string RunServer(FileDescriptor listener, ServerScript script)
 
     if (script.chunkSize == 0)
     {
-        static_cast<void>(WriteBytes(connection.Get(), script.response));
+        WriteBytes(connection.Get(), script.response);
     }
     else
     {
@@ -345,7 +345,7 @@ class HeldServer
     ~HeldServer()
     {
         m_release.set_value();
-        static_cast<void>(m_server.get());
+        m_server.get();
     }
 
     HeldServer(const HeldServer &) = delete;
@@ -384,7 +384,7 @@ class DiagnosticClientUnixTest : public ::testing::Test
         }
         else
         {
-            static_cast<void>(::unsetenv("TMPDIR"));
+            ::unsetenv("TMPDIR");
         }
 
         std::error_code ec;
@@ -394,7 +394,7 @@ class DiagnosticClientUnixTest : public ::testing::Test
     // Points the endpoint discovery at `dir`, the way a user sets TMPDIR.
     static void UseTempDir(const std::string &dir)
     {
-        static_cast<void>(::setenv("TMPDIR", dir.c_str(), 1));
+        ::setenv("TMPDIR", dir.c_str(), 1);
     }
 
     [[nodiscard]] const fs::path &Dir() const

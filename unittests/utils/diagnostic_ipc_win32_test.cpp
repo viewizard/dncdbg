@@ -107,7 +107,7 @@ class PipeServer
     {
         if (m_pipe != INVALID_HANDLE_VALUE)
         {
-            static_cast<void>(CloseHandle(m_pipe));
+            CloseHandle(m_pipe);
             m_pipe = INVALID_HANDLE_VALUE;
         }
     }

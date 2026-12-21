@@ -208,8 +208,8 @@ int IORedirect::ReadPipe(PipeHandle handle, PipeHandle ioEvent, char *buffer, si
         {
             // The stop was requested (or the wait failed): cancel the read and wait
             // until it is really gone, since the OVERLAPPED must not outlive this call.
-            static_cast<void>(CancelIoEx(handle, &overlapped));
-            static_cast<void>(GetOverlappedResult(handle, &overlapped, &transferred, TRUE));
+            CancelIoEx(handle, &overlapped);
+            GetOverlappedResult(handle, &overlapped, &transferred, TRUE);
             return -1;
         }
 

@@ -230,7 +230,7 @@ HRESULT IpcEndpointResolve(uint32_t pid, std::string &outEndpoint)
             matchName.assign(name);
         }
     }
-    static_cast<void>(closedir(dir));
+    closedir(dir);
 
     if (matchName.empty())
     {
@@ -302,14 +302,14 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
 #ifdef SO_NOSIGPIPE
     // macOS: a write to a closed peer must fail with EPIPE, not raise SIGPIPE.
     const int noSigPipe = 1;
-    static_cast<void>(::setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, sizeof(noSigPipe)));
+    ::setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, sizeof(noSigPipe));
 #endif
 
     const int flags = ::fcntl(fd, F_GETFL, 0); // NOLINT(cppcoreguidelines-pro-type-vararg)
     if (flags < 0)
     {
         LOGE(log << "DiagnosticIpc: fcntl(F_GETFL) failed, errno=" << errno);
-        static_cast<void>(::close(fd));
+        ::close(fd);
         return E_FAIL;
     }
 
@@ -321,7 +321,7 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
     if (::fcntl(fd, F_SETFL, nonBlockingFlags) < 0) // NOLINT(cppcoreguidelines-pro-type-vararg)
     {
         LOGE(log << "DiagnosticIpc: fcntl(O_NONBLOCK) failed, errno=" << errno);
-        static_cast<void>(::close(fd));
+        ::close(fd);
         return E_FAIL;
     }
 
@@ -331,7 +331,7 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
         // Note, EINTR on a non-blocking socket means the connection attempt
         // continues in the background; handle it like EINPROGRESS below.
         LOGD(log << "DiagnosticIpc: connect() failed to '" << endpoint << "', errno=" << errno);
-        static_cast<void>(::close(fd));
+        ::close(fd);
         return E_FAIL;
     }
 
@@ -343,7 +343,7 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
         {
             LOGD(log << "DiagnosticIpc: connect() " << (pollResult == 0 ? "timed out" : "failed") << " to '" << endpoint
                      << "'");
-            static_cast<void>(::close(fd));
+            ::close(fd);
             return E_FAIL;
         }
 
@@ -353,7 +353,7 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
         {
             LOGD(log << "DiagnosticIpc: connect() failed to '" << endpoint
                      << "', SO_ERROR=" << (soErrorLen == sizeof(soError) ? soError : errno));
-            static_cast<void>(::close(fd));
+            ::close(fd);
             return E_FAIL;
         }
     }
@@ -367,7 +367,7 @@ void IpcStreamClose(IpcHandle handle)
 {
     if (handle != invalidIpcHandle)
     {
-        static_cast<void>(::close(handle));
+        ::close(handle);
     }
 }
 

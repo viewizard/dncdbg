@@ -86,7 +86,7 @@ class Socket
     {
         if (m_fd >= 0)
         {
-            static_cast<void>(::close(m_fd));
+            ::close(m_fd);
             m_fd = -1;
         }
     }
@@ -225,7 +225,7 @@ class TestClient
 std::string ReadExactly(std::istream &in, size_t size)
 {
     std::string data(size, '\0');
-    static_cast<void>(in.read(data.data(), static_cast<std::streamsize>(size)));
+    in.read(data.data(), static_cast<std::streamsize>(size));
     data.resize(static_cast<size_t>(in.gcount()));
     return data;
 }
@@ -262,7 +262,7 @@ class RemoteServerTest : public ::testing::Test
         {
             return true;
         }
-        static_cast<void>(server.Close());
+        server.Close();
         ADD_FAILURE() << "timed out waiting for the asynchronous operation";
         return false;
     }

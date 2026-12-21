@@ -64,7 +64,7 @@ bool RemoteServer::CreateListener(uint32_t port)
     const int flags = ::fcntl(s, F_GETFD, 0);
     if (flags >= 0)
     {
-        static_cast<void>(::fcntl(s, F_SETFD, flags | FD_CLOEXEC)); // NOLINT(cppcoreguidelines-pro-type-vararg)
+        ::fcntl(s, F_SETFD, flags | FD_CLOEXEC); // NOLINT(cppcoreguidelines-pro-type-vararg)
     }
 #endif
 
@@ -131,7 +131,7 @@ bool RemoteServer::AcceptOne()
     const int flags = ::fcntl(c, F_GETFD, 0);
     if (flags >= 0)
     {
-        static_cast<void>(::fcntl(c, F_SETFD, flags | FD_CLOEXEC)); // NOLINT(cppcoreguidelines-pro-type-vararg)
+        ::fcntl(c, F_SETFD, flags | FD_CLOEXEC); // NOLINT(cppcoreguidelines-pro-type-vararg)
     }
 #endif
 

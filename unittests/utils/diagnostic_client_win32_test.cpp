@@ -87,8 +87,8 @@ class PipeServer
     // sees EOF after the last byte instead of waiting for more.
     void FlushAndDisconnect() const
     {
-        static_cast<void>(FlushFileBuffers(m_pipe));
-        static_cast<void>(DisconnectNamedPipe(m_pipe));
+        FlushFileBuffers(m_pipe);
+        DisconnectNamedPipe(m_pipe);
     }
 
     // Reads up to `size` bytes from the client. Stops early on EOF or error.
@@ -114,7 +114,7 @@ class PipeServer
     {
         if (m_pipe != INVALID_HANDLE_VALUE)
         {
-            static_cast<void>(CloseHandle(m_pipe));
+            CloseHandle(m_pipe);
             m_pipe = INVALID_HANDLE_VALUE;
         }
     }
@@ -373,7 +373,7 @@ TEST(DiagnosticClientWin32Test, ResumeRuntimeFailsWhenPipeStaysBusy)
     const HRESULT hr = client::ResumeRuntime(testPid);
     const auto elapsed = std::chrono::steady_clock::now() - start;
 
-    static_cast<void>(CloseHandle(busyHandle));
+    CloseHandle(busyHandle);
 
     EXPECT_EQ(hr, HRESULT_FROM_WIN32(ERROR_PIPE_BUSY));
     EXPECT_GE(elapsed, std::chrono::milliseconds{1500});

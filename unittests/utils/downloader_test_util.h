@@ -70,9 +70,9 @@ inline void CloseSocket(SocketHandle socket) noexcept
         return;
     }
 #if defined(_WIN32)
-    static_cast<void>(::closesocket(socket));
+    ::closesocket(socket);
 #else
-    static_cast<void>(::close(socket));
+    ::close(socket);
 #endif
 }
 
@@ -107,12 +107,11 @@ inline void SetReceiveTimeout(SocketHandle socket) noexcept
 #if defined(_WIN32)
     constexpr DWORD millisecondsPerSecond = 1000U;
     const DWORD timeoutMs = static_cast<DWORD>(receiveTimeoutSeconds) * millisecondsPerSecond;
-    static_cast<void>(
-        ::setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char *>(&timeoutMs), sizeof(timeoutMs)));
+    ::setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char *>(&timeoutMs), sizeof(timeoutMs));
 #else
     timeval timeout{};
     timeout.tv_sec = receiveTimeoutSeconds;
-    static_cast<void>(::setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)));
+    ::setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
 #endif
 }
 
@@ -155,7 +154,7 @@ class HttpTestServer
         }
         CloseSocket(m_listen);
 #if defined(_WIN32)
-        static_cast<void>(::WSACleanup());
+        ::WSACleanup();
 #endif
     }
 
@@ -195,7 +194,7 @@ class HttpTestServer
         CloseSocket(m_listen);
         m_listen = invalidSocket;
 #if defined(_WIN32)
-        static_cast<void>(::WSACleanup());
+        ::WSACleanup();
 #endif
         throw std::runtime_error(std::string(what) + " failed");
     }
@@ -274,7 +273,7 @@ class HttpTestServer
 #if defined(__APPLE__)
         // macOS has no MSG_NOSIGNAL; SO_NOSIGPIPE prevents SIGPIPE on a write to a closed peer.
         const int enable = 1;
-        static_cast<void>(::setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &enable, sizeof(enable)));
+        ::setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &enable, sizeof(enable));
 #endif
         SetReceiveTimeout(client);
 
@@ -325,7 +324,7 @@ class HttpTestServer
         }
         if (!m_stop)
         {
-            static_cast<void>(SendAll(client, response));
+            SendAll(client, response);
         }
     }
 

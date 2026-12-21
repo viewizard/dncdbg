@@ -103,7 +103,7 @@ void IpcStreamClose(IpcHandle handle)
 {
     if (handle != invalidIpcHandle)
     {
-        static_cast<void>(CloseHandle(handle));
+        CloseHandle(handle);
     }
 }
 

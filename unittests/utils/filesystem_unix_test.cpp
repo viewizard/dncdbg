@@ -224,7 +224,7 @@ TEST(FileSystemUnixTest, GetTempDirKeepsFirstResultForProcessLifetime)
     RunInChild([]
     {
         setenv("TMPDIR", "/dncdbg/first/tmp/", 1);
-        static_cast<void>(GetTempDir());
+        GetTempDir();
         setenv("TMPDIR", "/dncdbg/second/tmp/", 1);
         return std::string(GetTempDir());
     }, result);

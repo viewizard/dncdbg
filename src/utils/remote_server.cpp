@@ -79,13 +79,13 @@ bool RemoteServer::Initialize(uint32_t port)
     {
         LOGE(log << "RemoteServer::Initialize exception: " << e.what());
         // Release anything acquired so far (socket, platform state).
-        static_cast<void>(Close());
+        Close();
         return false;
     }
     catch (...)
     {
         LOGE(log << "RemoteServer::Initialize: unknown exception");
-        static_cast<void>(Close());
+        Close();
         return false;
     }
 }

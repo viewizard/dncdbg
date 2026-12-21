@@ -54,14 +54,14 @@ enum class ChildMode : uint8_t
 [[noreturn]] void RunChild(ChildMode mode, int value, int releaseFd) noexcept
 {
     char byte = 0;
-    static_cast<void>(::read(releaseFd, &byte, 1));
+    ::read(releaseFd, &byte, 1);
 
     switch (mode)
     {
         case ChildMode::ExitAfterRelease:
             ::_exit(value);
         case ChildMode::RaiseSignalAfterRelease:
-            static_cast<void>(::raise(value));
+            ::raise(value);
             ::_exit(childFailureExitCode); // Reached only if the signal is ignored or blocked.
     }
     ::_exit(childFailureExitCode);
@@ -92,12 +92,12 @@ class ChildProcess
         if (m_pid == 0)
         {
             // The child only reads from the pipe, so it closes the write end.
-            static_cast<void>(::close(m_pipeFds.at(1)));
+            ::close(m_pipeFds.at(1));
             RunChild(mode, value, m_pipeFds.at(0));
         }
 
         // The read end belongs to the child only.
-        static_cast<void>(::close(m_pipeFds.at(0)));
+        ::close(m_pipeFds.at(0));
         m_pipeFds.at(0) = -1;
     }
 
@@ -119,7 +119,7 @@ class ChildProcess
 
         if (result == 0)
         {
-            static_cast<void>(::kill(m_pid, SIGKILL));
+            ::kill(m_pid, SIGKILL);
             while (::waitpid(m_pid, &status, 0) == -1 && errno == EINTR)
             {
             }
@@ -163,7 +163,7 @@ class ChildProcess
         {
             if (fd != -1)
             {
-                static_cast<void>(::close(fd));
+                ::close(fd);
                 fd = -1;
             }
         }
@@ -247,7 +247,7 @@ extern "C" void OnSignalDelivered(int) noexcept
         // The child exits as soon as it reads the byte. The write is not repeated, because the
         // pipe has no readers left once the child has exited.
         const char byte = 'x';
-        static_cast<void>(::write(GetReleaseFd(), &byte, 1));
+        ::write(GetReleaseFd(), &byte, 1);
     }
 }
 
@@ -270,7 +270,7 @@ class ScopedInterruptHandler
 
     ~ScopedInterruptHandler()
     {
-        static_cast<void>(::sigaction(SIGALRM, &m_previous, nullptr));
+        ::sigaction(SIGALRM, &m_previous, nullptr);
     }
 
     ScopedInterruptHandler(const ScopedInterruptHandler &) = delete;
@@ -303,7 +303,7 @@ class ScopedSignalTimer
     ~ScopedSignalTimer()
     {
         const itimerval disarmed{};
-        static_cast<void>(::setitimer(ITIMER_REAL, &disarmed, nullptr));
+        ::setitimer(ITIMER_REAL, &disarmed, nullptr);
     }
 
     ScopedSignalTimer(const ScopedSignalTimer &) = delete;

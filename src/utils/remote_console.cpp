@@ -82,13 +82,13 @@ bool RemoteConsoleServer::Initialize(uint32_t port, DataCallback callback)
     {
         LOGE(log << "RemoteConsoleServer::Initialize exception: " << e.what());
         // Release anything acquired so far (socket, callback, platform state).
-        static_cast<void>(Close());
+        Close();
         return false;
     }
     catch (...)
     {
         LOGE(log << "RemoteConsoleServer::Initialize: unknown exception");
-        static_cast<void>(Close());
+        Close();
         return false;
     }
 }
