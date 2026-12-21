@@ -36,6 +36,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     utils/memorybuffer_test.cpp
     utils/platform_test.cpp
     utils/print_test.cpp
+    utils/remote_console_test.cpp
     utils/torelease_test.cpp
     utils/utf_test.cpp
     utils/utftoupper_test.cpp

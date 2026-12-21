@@ -80,7 +80,7 @@ struct Sample
 // Builds text that mixes 1-, 2-, 3- and 4-byte UTF-8 sequences (and surrogate pairs in UTF-16).
 Sample BuildMixedSample(size_t repeats)
 {
-    static constexpr char32_t codePoints[] = {U'a', 0x0431, 0x4E2D, 0x1F600, 0x10FFFF};
+    constexpr char32_t codePoints[] = {U'a', 0x0431, 0x4E2D, 0x1F600, 0x10FFFF};
 
     Sample sample;
     for (size_t i = 0; i < repeats; ++i)
@@ -302,10 +302,8 @@ TEST(UtfRoundTripTest, LargeCyrillicInputIsConverted)
 TEST(UtfRoundTripTest, ConcurrentConversionsAreThreadSafe)
 {
     // Each thread has its own conversion descriptor, so the threads must not interfere.
-    // The constants are static constexpr, so the lambda below does not capture them (MSVC C3493, Clang
-    // -Wunused-lambda-capture).
-    static constexpr size_t countThreads = 8;
-    static constexpr size_t iterations = 200;
+    constexpr size_t countThreads = 8;
+    static constexpr size_t iterations = 200; // `static constexpr`, workaround for MSVC error C3493
 
     std::vector<int> results(countThreads, 0);
     std::vector<std::thread> threads;

@@ -656,9 +656,9 @@ TEST_F(LoggerFileTest, CallbackIsInvokedOnceForEnabledMessage)
 // if the message has a different form.
 bool ParseThreadMessage(std::string_view message, int &threadIndex, int &messageIndex)
 {
-    static constexpr std::string_view prefix = "thread ";
-    static constexpr std::string_view separator = " message ";
-    static constexpr std::string_view suffix = " end";
+    constexpr std::string_view prefix = "thread ";
+    constexpr std::string_view separator = " message ";
+    constexpr std::string_view suffix = " end";
 
     if (message.size() <= prefix.size() + separator.size() + suffix.size() ||
         message.substr(0, prefix.size()) != prefix ||
@@ -688,8 +688,8 @@ bool ParseThreadMessage(std::string_view message, int &threadIndex, int &message
 
 TEST_F(LoggerFileTest, ConcurrentMessagesAreNotInterleaved)
 {
-    static constexpr int threadCount = 8;
-    static constexpr int messagesPerThread = 300;
+    constexpr int threadCount = 8;
+    static constexpr int messagesPerThread = 300; // `static constexpr`, workaround for MSVC error C3493
 
     OpenLog();
     std::vector<std::thread> threads;
