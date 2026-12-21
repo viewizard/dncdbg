@@ -8,12 +8,15 @@
 #include "utils/logger.h"
 #include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
 #include <initializer_list>
+#include <iterator>
 #include <optional>
 #include <random>
 #include <regex>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -23,8 +26,11 @@ namespace logger_test
 
 namespace fs = std::filesystem;
 
+// Number of milliseconds in one second.
+inline constexpr uint64_t millisecondsPerSecond = 1000;
+
 // The logger keeps only the low 23 bits of the seconds in the timestamp, so the timestamp repeats after this period.
-constexpr uint64_t timestampPeriodMs = 0x800000ULL * 1000ULL;
+inline constexpr uint64_t timestampPeriodMs = 0x800000ULL * millisecondsPerSecond;
 
 // One line of the log file. See the layout described in Logger::LogPrint().
 struct LogRecord
@@ -38,6 +44,17 @@ struct LogRecord
     std::string func;
     std::string message;
 };
+
+// Indexes of the capture groups of LogLinePattern(), in the order the fields appear in a log line.
+inline constexpr size_t secondsGroup = 1;
+inline constexpr size_t millisecondsGroup = 2;
+inline constexpr size_t levelGroup = 3;
+inline constexpr size_t pidGroup = 4;
+inline constexpr size_t tidGroup = 5;
+inline constexpr size_t fileGroup = 6;
+inline constexpr size_t lineGroup = 7;
+inline constexpr size_t funcGroup = 8;
+inline constexpr size_t messageGroup = 9;
 
 // <sec>.<msec> <L>(P<pid>, T<tid>): <file>:<line> <func>() > <message>
 // Milliseconds always have three digits; process and thread identifiers have at least four digits.
@@ -58,14 +75,15 @@ inline std::optional<LogRecord> ParseLogLine(const std::string &text)
     }
 
     LogRecord record;
-    record.timestampMs = std::stoull(match[1].str()) * 1000ULL + std::stoull(match[2].str());
-    record.level = match[3].str().front();
-    record.pid = std::stoull(match[4].str());
-    record.tid = std::stoull(match[5].str());
-    record.file = match[6].str();
-    record.line = std::stoull(match[7].str());
-    record.func = match[8].str();
-    record.message = match[9].str();
+    record.timestampMs =
+        (std::stoull(match.str(secondsGroup)) * millisecondsPerSecond) + std::stoull(match.str(millisecondsGroup));
+    record.level = match.str(levelGroup).front();
+    record.pid = std::stoull(match.str(pidGroup));
+    record.tid = std::stoull(match.str(tidGroup));
+    record.file = match.str(fileGroup);
+    record.line = std::stoull(match.str(lineGroup));
+    record.func = match.str(funcGroup);
+    record.message = match.str(messageGroup);
     return record;
 }
 
@@ -77,7 +95,7 @@ inline std::vector<std::string> ReadLines(const fs::path &path)
     std::string line;
     while (std::getline(in, line))
     {
-        // On Windows the text-mode stream writes CR LF, so the CR is removed as well.
+        // On Windows the text-mode stream writes CRLF, so the CR is removed as well.
         if (!line.empty() && line.back() == '\r')
         {
             line.pop_back();
@@ -85,6 +103,13 @@ inline std::vector<std::string> ReadLines(const fs::path &path)
         lines.push_back(line);
     }
     return lines;
+}
+
+// Returns the raw bytes of the file, without any text-mode conversion.
+inline std::string ReadRawBytes(const fs::path &path)
+{
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 
 // Creates a uniquely named directory inside the system temporary directory.

@@ -8,7 +8,6 @@
 
 #include "logger_test_util.h"
 #include <cstddef>
-#include <iterator>
 #include <thread>
 #include <windows.h>
 
@@ -18,18 +17,12 @@ namespace
 using logger_test::LoggerFileTest;
 using logger_test::LogRecord;
 using logger_test::ParseLogLine;
+using logger_test::ReadRawBytes;
 
 // Returns the thread identifier of the calling thread, in the same form as the logger writes it.
 uint64_t CurrentThreadId()
 {
     return static_cast<uint64_t>(GetCurrentThreadId());
-}
-
-// Returns the raw bytes of the file, without any text-mode conversion.
-std::string ReadRawBytes(const std::filesystem::path &path)
-{
-    std::ifstream in(path, std::ios::binary);
-    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
 class LoggerWin32Test : public LoggerFileTest
@@ -79,9 +72,10 @@ TEST_F(LoggerWin32Test, OtherThreadWritesItsOwnThreadId)
     ASSERT_TRUE(record.has_value()) << lines.front();
     EXPECT_EQ(record->tid, workerTid);
     EXPECT_NE(record->tid, mainTid);
+    EXPECT_EQ(record->pid, static_cast<uint64_t>(GetCurrentProcessId()));
 }
 
-// The stream is opened in text mode (no std::ios::binary), so the line break is written as CR LF.
+// The stream is opened in text mode (no std::ios::binary), so the line break is written as CRLF.
 TEST_F(LoggerWin32Test, LinesEndWithCarriageReturnLineFeed)
 {
     OpenLog();

@@ -8,7 +8,6 @@
 #if defined(__APPLE__) || defined(__linux__)
 
 #include "logger_test_util.h"
-#include <iterator>
 #include <thread>
 #include <unistd.h>
 
@@ -22,8 +21,10 @@ namespace
 using logger_test::LoggerFileTest;
 using logger_test::LogRecord;
 using logger_test::ParseLogLine;
+using logger_test::ReadRawBytes;
 
-// Returns the thread identifier of the calling thread, in the same form as the logger writes it.
+// Returns the thread identifier of the calling thread, in the same form as the logger writes it:
+// the logger truncates the macOS 64-bit thread identifier to 32 bits.
 uint64_t CurrentThreadId()
 {
 #if defined(__APPLE__)
@@ -33,13 +34,6 @@ uint64_t CurrentThreadId()
 #else
     return static_cast<uint64_t>(::gettid());
 #endif
-}
-
-// Returns the raw bytes of the file, without any text-mode conversion.
-std::string ReadRawBytes(const std::filesystem::path &path)
-{
-    std::ifstream in(path, std::ios::binary);
-    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
 class LoggerUnixTest : public LoggerFileTest

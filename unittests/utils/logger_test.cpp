@@ -7,8 +7,8 @@
 // logger_win32_test.cpp (Windows).
 
 #include "logger_test_util.h"
+#include <charconv>
 #include <cstddef>
-#include <cstdio>
 #include <iomanip>
 #include <thread>
 #include <utility>
@@ -28,15 +28,16 @@ namespace util = logger_test;
 // PathLen
 // ---------------------------------------------------------------------------
 
-// PathLen() is constexpr, so it is also checked at compile time.
+// PathLen() is constexpr, so it is also checked at compile time. The result is the length of the directory
+// part of the path, including the trailing separator.
 static_assert(dncdbg::PathLen("") == 0);
 static_assert(dncdbg::PathLen("logger_test.cpp") == 0);
-static_assert(dncdbg::PathLen("/logger_test.cpp") == 1);
-static_assert(dncdbg::PathLen("/a/b/c.cpp") == 5);
-static_assert(dncdbg::PathLen("C:\\src\\c.cpp") == 7);
-static_assert(dncdbg::PathLen("a\\b/c.cpp") == 4);
-static_assert(dncdbg::PathLen("dir/") == 4);
-static_assert(dncdbg::PathLen("/") == 1);
+static_assert(dncdbg::PathLen("/logger_test.cpp") == std::string_view("/").size());
+static_assert(dncdbg::PathLen("/a/b/c.cpp") == std::string_view("/a/b/").size());
+static_assert(dncdbg::PathLen("C:\\src\\c.cpp") == std::string_view("C:\\src\\").size());
+static_assert(dncdbg::PathLen("a\\b/c.cpp") == std::string_view("a\\b/").size());
+static_assert(dncdbg::PathLen("dir/") == std::string_view("dir/").size());
+static_assert(dncdbg::PathLen("/") == std::string_view("/").size());
 
 TEST(PathLenTest, ReturnsPositionAfterLastSeparator)
 {
@@ -200,7 +201,7 @@ TEST_F(LoggerFileTest, LevelIsKeptWhenStreamIsReopened)
 TEST_F(LoggerFileTest, NullFileNameKeepsCurrentStream)
 {
     OpenLog();
-    dncdbg::Logger::OpenLogStream(nullptr);
+    Logger::OpenLogStream(nullptr);
     EXPECT_TRUE(Logger::IsEnabled(LogLevel::INF));
 
     LOGI(log << "still open");
@@ -211,7 +212,7 @@ TEST_F(LoggerFileTest, NullFileNameKeepsCurrentStream)
 
 TEST_F(LoggerFileTest, NullFileNameWithoutStreamLeavesLoggingDisabled)
 {
-    dncdbg::Logger::OpenLogStream(nullptr);
+    Logger::OpenLogStream(nullptr);
     EXPECT_FALSE(Logger::IsEnabled(LogLevel::ERR));
 }
 
@@ -226,7 +227,7 @@ TEST_F(LoggerFileTest, OpenCreatesFileAndEnablesLogging)
 TEST_F(LoggerFileTest, OpenInMissingDirectoryDisablesLogging)
 {
     const std::string path = (LogPath().parent_path() / "missing" / "dncdbg.log").string();
-    dncdbg::Logger::OpenLogStream(path.c_str());
+    Logger::OpenLogStream(path.c_str());
     EXPECT_FALSE(Logger::IsEnabled(LogLevel::ERR));
     EXPECT_FALSE(fs::exists(path));
 }
@@ -260,8 +261,8 @@ TEST_F(LoggerFileTest, ReopeningSameFileAppendsWithoutLosingContent)
 
     const std::vector<std::string> lines = ReadLog();
     ASSERT_EQ(lines.size(), 2U);
-    EXPECT_NE(lines[0].find("first"), std::string::npos);
-    EXPECT_NE(lines[1].find("second"), std::string::npos);
+    EXPECT_NE(lines.at(0).find("first"), std::string::npos);
+    EXPECT_NE(lines.at(1).find("second"), std::string::npos);
 }
 
 TEST_F(LoggerFileTest, OpenWhileAlreadyOpenSwitchesToNewFile)
@@ -271,7 +272,7 @@ TEST_F(LoggerFileTest, OpenWhileAlreadyOpenSwitchesToNewFile)
 
     const fs::path secondPath = LogPath().parent_path() / "second.log";
     const std::string secondName = secondPath.string();
-    dncdbg::Logger::OpenLogStream(secondName.c_str());
+    Logger::OpenLogStream(secondName.c_str());
     LOGI(log << "to second");
 
     const std::vector<std::string> firstLines = ReadLog();
@@ -282,11 +283,11 @@ TEST_F(LoggerFileTest, OpenWhileAlreadyOpenSwitchesToNewFile)
     EXPECT_NE(secondLines.front().find("to second"), std::string::npos);
 }
 
-TEST_F(LoggerFileTest, FailedOpenAfterSuccessfulOneStopsLogging)
+TEST_F(LoggerFileTest, FailedOpenAfterSuccessfulOpenStopsLogging)
 {
     OpenLog();
     const std::string missing = (LogPath().parent_path() / "missing" / "x.log").string();
-    dncdbg::Logger::OpenLogStream(missing.c_str());
+    Logger::OpenLogStream(missing.c_str());
 
     EXPECT_FALSE(Logger::IsEnabled(LogLevel::ERR));
     LOGE(log << "must not be written");
@@ -372,7 +373,8 @@ TEST_F(LoggerFormatTest, EachLevelMacroWritesItsSymbol)
 
 TEST_F(LoggerFormatTest, StreamOutputIsFormattedInMessage)
 {
-    LOGI(log << "int " << 42 << " double " << 2.5 << " string " << std::string("s") << " char " << 'c');
+    constexpr double doubleValue = 2.5;
+    LOGI(log << "int " << 42 << " double " << doubleValue << " string " << std::string("s") << " char " << 'c');
     EXPECT_EQ(ParseSingleLine().message, "int 42 double 2.5 string s char c");
 }
 
@@ -424,8 +426,8 @@ TEST_F(LoggerFormatTest, ProcessAndThreadIdsAreStableWithinThread)
 
     const std::vector<std::string> lines = ReadLog();
     ASSERT_EQ(lines.size(), 2U);
-    const auto first = ParseLogLine(lines[0]);
-    const auto second = ParseLogLine(lines[1]);
+    const auto first = ParseLogLine(lines.at(0));
+    const auto second = ParseLogLine(lines.at(1));
     ASSERT_TRUE(first.has_value());
     ASSERT_TRUE(second.has_value());
     EXPECT_NE(first->pid, 0U);
@@ -443,8 +445,8 @@ TEST_F(LoggerFormatTest, CallbackStreamFlagsDoNotChangeFollowingLines)
 
     const std::vector<std::string> lines = ReadLog();
     ASSERT_EQ(lines.size(), 2U);
-    EXPECT_EQ(ParseLogLine(lines[0]).value_or(LogRecord{}).message, "ff");
-    EXPECT_EQ(ParseLogLine(lines[1]).value_or(LogRecord{}).message, "255");
+    EXPECT_EQ(ParseLogLine(lines.at(0)).value_or(LogRecord{}).message, "ff");
+    EXPECT_EQ(ParseLogLine(lines.at(1)).value_or(LogRecord{}).message, "255");
 }
 
 TEST_F(LoggerFormatTest, CallbackFillDoesNotChangeFollowingLines)
@@ -455,19 +457,37 @@ TEST_F(LoggerFormatTest, CallbackFillDoesNotChangeFollowingLines)
 
     const std::vector<std::string> lines = ReadLog();
     ASSERT_EQ(lines.size(), 2U);
-    EXPECT_EQ(ParseLogLine(lines[0]).value_or(LogRecord{}).message, "*****1");
-    EXPECT_EQ(ParseLogLine(lines[1]).value_or(LogRecord{}).message, "   2");
+    EXPECT_EQ(ParseLogLine(lines.at(0)).value_or(LogRecord{}).message, "*****1");
+    EXPECT_EQ(ParseLogLine(lines.at(1)).value_or(LogRecord{}).message, "   2");
 }
 
 TEST_F(LoggerFormatTest, CallbackPrecisionDoesNotChangeFollowingLines)
 {
-    LOGI(log << std::setprecision(2) << std::fixed << 3.14159);
-    LOGI(log << 2.5);
+    constexpr double piValue = 3.14159;
+    constexpr double doubleValue = 2.5;
+    LOGI(log << std::setprecision(2) << std::fixed << piValue);
+    LOGI(log << doubleValue);
 
     const std::vector<std::string> lines = ReadLog();
     ASSERT_EQ(lines.size(), 2U);
-    EXPECT_EQ(ParseLogLine(lines[0]).value_or(LogRecord{}).message, "3.14");
-    EXPECT_EQ(ParseLogLine(lines[1]).value_or(LogRecord{}).message, "2.5");
+    EXPECT_EQ(ParseLogLine(lines.at(0)).value_or(LogRecord{}).message, "3.14");
+    EXPECT_EQ(ParseLogLine(lines.at(1)).value_or(LogRecord{}).message, "2.5");
+}
+
+TEST_F(LoggerFormatTest, UnknownLevelWritesInfoSymbol)
+{
+    // LogPrint() writes the INFO symbol for a value that matches no LogLevel enumerator. The enum has a fixed
+    // underlying type, so every uint8_t value is a valid value of the enum.
+    constexpr uint8_t unknownLevel = 42;
+    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
+    Logger::LogPrint(static_cast<LogLevel>(unknownLevel), "f.cpp", 1, "func", [](std::ostream &log)
+    {
+        log << "unknown level";
+    });
+
+    const LogRecord record = ParseSingleLine();
+    EXPECT_EQ(record.level, 'I');
+    EXPECT_EQ(record.message, "unknown level");
 }
 
 // ---------------------------------------------------------------------------
@@ -475,16 +495,16 @@ TEST_F(LoggerFormatTest, CallbackPrecisionDoesNotChangeFollowingLines)
 // ---------------------------------------------------------------------------
 
 // MSVC reports the name of a lambda as "operator ()", so the function name may contain spaces and parentheses.
-// The "()" after the name is the separator written by the logger, so the name is "operator ()".
+// The name is followed by the "()" of the logger separator, which gives "operator ()()" in the log line.
 TEST(ParseLogLineTest, FunctionNameMayContainSpacesAndParentheses)
 {
     const std::optional<LogRecord> record =
-        ParseLogLine("11332.732 I(P8628, T7868): logger_test.cpp:592 operator ()() > thread 0 message 0 end");
+        ParseLogLine("11332.732 I(P8628, T7868): logger_test.cpp:592 operator ()() > message");
     ASSERT_TRUE(record.has_value());
     EXPECT_EQ(record->file, "logger_test.cpp");
     EXPECT_EQ(record->line, 592U);
     EXPECT_EQ(record->func, "operator ()");
-    EXPECT_EQ(record->message, "thread 0 message 0 end");
+    EXPECT_EQ(record->message, "message");
 }
 
 TEST(ParseLogLineTest, MessageMayContainFunctionSeparator)
@@ -501,6 +521,10 @@ TEST(ParseLogLineTest, RejectsLinesWithoutFormat)
     EXPECT_FALSE(ParseLogLine("not a log line").has_value());
     EXPECT_FALSE(ParseLogLine("1.001 X(P0001, T0002): a.cpp:1 f() > x").has_value());
     EXPECT_FALSE(ParseLogLine("1.001 I(P0001, T0002): a.cpp:1 f() x").has_value());
+    // Milliseconds always have three digits, and process and thread identifiers at least four.
+    EXPECT_FALSE(ParseLogLine("1.01 I(P0001, T0002): a.cpp:1 f() > x").has_value());
+    EXPECT_FALSE(ParseLogLine("1.001 I(P001, T0002): a.cpp:1 f() > x").has_value());
+    EXPECT_FALSE(ParseLogLine("1.001 I(P0001, T002): a.cpp:1 f() > x").has_value());
 }
 
 TEST_F(LoggerFileTest, DisabledMacroDoesNotEvaluateMessage)
@@ -553,7 +577,8 @@ TEST_F(LoggerFileTest, LogPrintIsNoOpWithoutStream)
 TEST_F(LoggerFileTest, LogPrintUsesGivenFileLineAndFunction)
 {
     OpenLog();
-    Logger::LogPrint(LogLevel::WRN, "custom.cpp", 77, "customFunc", [](std::ostream &log)
+    constexpr int customLine = 77;
+    Logger::LogPrint(LogLevel::WRN, "custom.cpp", customLine, "customFunc", [](std::ostream &log)
     {
         log << "explicit";
     });
@@ -564,7 +589,7 @@ TEST_F(LoggerFileTest, LogPrintUsesGivenFileLineAndFunction)
     ASSERT_TRUE(record.has_value()) << lines.front();
     EXPECT_EQ(record->level, 'W');
     EXPECT_EQ(record->file, "custom.cpp");
-    EXPECT_EQ(record->line, 77U);
+    EXPECT_EQ(record->line, static_cast<uint64_t>(customLine));
     EXPECT_EQ(record->func, "customFunc");
     EXPECT_EQ(record->message, "explicit");
 }
@@ -581,10 +606,32 @@ TEST_F(LoggerFileTest, CallbackWithFailedStreamWritesNoNewline)
     EXPECT_FALSE(Logger::IsEnabled(LogLevel::ERR));
     LOGE(log << "after failure");
 
-    for (const std::string &line : ReadLog())
+    // The header of the failed message has already been written, but the line break is skipped. The stream
+    // buffer is flushed when the file is closed.
+    CloseLogStream();
+    const std::string content = util::ReadRawBytes(LogPath());
+    ASSERT_FALSE(content.empty());
+    EXPECT_NE(content.find("f.cpp:1 func() > "), std::string::npos) << content;
+    EXPECT_NE(content.back(), '\n') << content;
+    EXPECT_EQ(content.find("after failure"), std::string::npos) << content;
+}
+
+TEST_F(LoggerFileTest, ReopenAfterStreamFailureRestoresLogging)
+{
+    OpenLog();
+    Logger::LogPrint(LogLevel::ERR, "f.cpp", 1, "func", [](std::ostream &log)
     {
-        EXPECT_EQ(line.find("after failure"), std::string::npos) << line;
-    }
+        log.setstate(std::ios::badbit);
+    });
+    ASSERT_FALSE(Logger::IsEnabled(LogLevel::ERR));
+
+    // Opening the log file again resets the stream state, so the following messages are written.
+    OpenLog();
+    EXPECT_TRUE(Logger::IsEnabled(LogLevel::INF));
+    LOGI(log << "after reopen");
+
+    const std::string content = util::ReadRawBytes(LogPath());
+    EXPECT_NE(content.find("after reopen"), std::string::npos) << content;
 }
 
 TEST_F(LoggerFileTest, CallbackIsInvokedOnceForEnabledMessage)
@@ -604,6 +651,41 @@ TEST_F(LoggerFileTest, CallbackIsInvokedOnceForEnabledMessage)
 // Concurrency
 // ---------------------------------------------------------------------------
 
+// Extracts the thread and message numbers from a message written by the concurrency test.
+// The message has the form "thread <threadIndex> message <messageIndex> end". Returns false
+// if the message has a different form.
+bool ParseThreadMessage(std::string_view message, int &threadIndex, int &messageIndex)
+{
+    static constexpr std::string_view prefix = "thread ";
+    static constexpr std::string_view separator = " message ";
+    static constexpr std::string_view suffix = " end";
+
+    if (message.size() <= prefix.size() + separator.size() + suffix.size() ||
+        message.substr(0, prefix.size()) != prefix ||
+        message.substr(message.size() - suffix.size()) != suffix)
+    {
+        return false;
+    }
+
+    const std::string_view body = message.substr(prefix.size(), message.size() - prefix.size() - suffix.size());
+    const size_t separatorPos = body.find(separator);
+    if (separatorPos == std::string_view::npos)
+    {
+        return false;
+    }
+
+    const std::string_view threadText = body.substr(0, separatorPos);
+    const std::string_view messageText = body.substr(separatorPos + separator.size());
+    const auto threadResult = std::from_chars(threadText.data(), threadText.data() + threadText.size(), threadIndex);
+    const auto messageResult =
+        std::from_chars(messageText.data(), messageText.data() + messageText.size(), messageIndex);
+
+    return threadResult.ec == std::errc{} &&
+           threadResult.ptr == threadText.data() + threadText.size() &&
+           messageResult.ec == std::errc{} &&
+           messageResult.ptr == messageText.data() + messageText.size();
+}
+
 TEST_F(LoggerFileTest, ConcurrentMessagesAreNotInterleaved)
 {
     static constexpr int threadCount = 8;
@@ -612,13 +694,13 @@ TEST_F(LoggerFileTest, ConcurrentMessagesAreNotInterleaved)
     OpenLog();
     std::vector<std::thread> threads;
     threads.reserve(threadCount);
-    for (int t = 0; t < threadCount; ++t)
+    for (int threadIndex = 0; threadIndex < threadCount; ++threadIndex)
     {
-        threads.emplace_back([t]()
+        threads.emplace_back([threadIndex]()
         {
-            for (int m = 0; m < messagesPerThread; ++m)
+            for (int messageIndex = 0; messageIndex < messagesPerThread; ++messageIndex)
             {
-                LOGI(log << "thread " << t << " message " << m << " end");
+                LOGI(log << "thread " << threadIndex << " message " << messageIndex << " end");
             }
         });
     }
@@ -638,30 +720,34 @@ TEST_F(LoggerFileTest, ConcurrentMessagesAreNotInterleaved)
         const std::optional<LogRecord> record = ParseLogLine(line);
         ASSERT_TRUE(record.has_value()) << "interleaved or malformed line: " << line;
 
-        int t = -1;
-        int m = -1;
-        ASSERT_EQ(std::sscanf(record->message.c_str(), "thread %d message %d end", &t, &m), 2) << line;
-        ASSERT_GE(t, 0);
-        ASSERT_LT(t, threadCount);
-        ASSERT_GE(m, 0);
-        ASSERT_LT(m, messagesPerThread);
-        EXPECT_FALSE(seen[t][m]) << "duplicate message: " << record->message;
-        seen[t][m] = true;
+        int threadIndex = -1;
+        int messageIndex = -1;
+        ASSERT_TRUE(ParseThreadMessage(record->message, threadIndex, messageIndex)) << record->message;
+        ASSERT_GE(threadIndex, 0);
+        ASSERT_LT(threadIndex, threadCount);
+        ASSERT_GE(messageIndex, 0);
+        ASSERT_LT(messageIndex, messagesPerThread);
+
+        const auto threadRow = static_cast<size_t>(threadIndex);
+        const auto messageColumn = static_cast<size_t>(messageIndex);
+        EXPECT_FALSE(seen.at(threadRow).at(messageColumn)) << "duplicate message: " << record->message;
+        seen.at(threadRow).at(messageColumn) = true;
 
         // The thread identifier written for a message must belong to the thread that logged it.
-        std::optional<uint64_t> &tid = tidOfThread[t];
+        std::optional<uint64_t> &tid = tidOfThread.at(threadRow);
         if (!tid.has_value())
         {
             tid = record->tid;
         }
-        EXPECT_EQ(record->tid, *tid) << line;
+        EXPECT_EQ(record->tid, tid.value()) << line;
     }
 
-    for (int t = 0; t < threadCount; ++t)
+    for (int threadIndex = 0; threadIndex < threadCount; ++threadIndex)
     {
-        for (int m = 0; m < messagesPerThread; ++m)
+        for (int messageIndex = 0; messageIndex < messagesPerThread; ++messageIndex)
         {
-            EXPECT_TRUE(seen[t][m]) << "missing message thread " << t << " message " << m;
+            EXPECT_TRUE(seen.at(static_cast<size_t>(threadIndex)).at(static_cast<size_t>(messageIndex)))
+                << "missing message thread " << threadIndex << " message " << messageIndex;
         }
     }
 }
