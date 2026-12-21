@@ -76,15 +76,18 @@ class IconvDescriptor
         const size_t rc = iconv(descriptor, &inPtr, &inBytesLeft, &outBuf, &outBytesLeft);
         inBuf = inPtr;
 
-        if (rc != static_cast<size_t>(-1))
+        if (rc == 0)
         {
             return ConvResult::Ok;
         }
-        if (errno == E2BIG)
+        if (rc == static_cast<size_t>(-1) && errno == E2BIG)
         {
             return ConvResult::NoSpace;
         }
 
+        // Any other result is a failure: the conversion returned (size_t)-1, or it reported an
+        // irreversible conversion. The UTF-8 and UTF-16 conversions are lossless, so an irreversible
+        // conversion means that invalid input was replaced instead of rejected.
         // Drop the state of the failed conversion, so the next call starts from the initial state.
         iconv(descriptor, nullptr, nullptr, nullptr, nullptr);
         return ConvResult::Error;

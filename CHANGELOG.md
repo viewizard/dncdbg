@@ -11,6 +11,7 @@ Upcoming changes compared to the previous version.
 - Fixed `TerminateChildProcess()`: on Windows an already-exited process is no longer passed to `TerminateProcess()` and keeps its exit code; on macOS and Linux `kill()` failures are now logged with the saved `errno` and a thread-safe message.
 - Fixed `PrintFloat()` and `PrintDouble()` keeping trailing zeros in the mantissa when a value switches to scientific notation (e.g. `1.234560000E+09` instead of `1.23456E+09`).
 - Fixed `RemoteServer` reusing stream state from a previous session after `Close()`: buffered data and the stream state (such as EOF) are now reset by `Initialize()`.
+- Fixed macOS `ToUtf16()` returning `?` for a UTF-8 sequence that encodes a code point above U+10FFFF: the system `iconv()` accepts such input as an irreversible conversion instead of rejecting it, which is now reported as a failure.
 
 <br>
 <br>
