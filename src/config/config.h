@@ -47,9 +47,9 @@ uint32_t GetInnerExceptionWalkLimit() noexcept;
 // one (pdbMmapFlushAfterInit) memory-maps the PDB file and releases the mapped pages once module
 // symbol initialization reads are done, so they are re-read from the backing file on demand;
 // two (pdbMmapLoadIntoMemory) loads all PDB data into memory instead of memory-mapping the PDB file.
-constexpr uint32_t pdbMmapNeverFlush = 0;
-constexpr uint32_t pdbMmapFlushAfterInit = 1;
-constexpr uint32_t pdbMmapLoadIntoMemory = 2;
+inline constexpr uint32_t pdbMmapNeverFlush = 0;
+inline constexpr uint32_t pdbMmapFlushAfterInit = 1;
+inline constexpr uint32_t pdbMmapLoadIntoMemory = 2;
 uint32_t GetPdbLoadPolicy() noexcept;
 // TCP port for the remote console loopback server, provided by the DNCDBG_REMOTECONSOLE_PORT environment variable.
 uint32_t GetRemoteConsolePort() noexcept;
@@ -75,10 +75,10 @@ bool GetSuppressJITOptimizations() noexcept;
 void SetSuppressJITOptimizations(bool state) noexcept;
 
 // Expression evaluation flags, provided by the DAP protocol ("launch" request).
-constexpr uint32_t evalDefaults = 0x0000;
-constexpr uint32_t evalNoFuncEval = 0x0002;
-constexpr uint32_t evalNoToString = 0x0004;
-constexpr uint32_t evalShowRawValues = 0x0008;
+inline constexpr uint32_t evalDefaults = 0x0000;
+inline constexpr uint32_t evalNoFuncEval = 0x0002;
+inline constexpr uint32_t evalNoToString = 0x0004;
+inline constexpr uint32_t evalShowRawValues = 0x0008;
 
 uint32_t GetEvalFlags() noexcept;
 void SetEvalFlags(uint32_t evalFlags) noexcept;

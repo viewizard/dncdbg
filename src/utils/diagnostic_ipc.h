@@ -27,38 +27,38 @@ using IpcHandle = int; // file descriptor; -1 == invalid
 #endif
 
 #ifdef _WIN32
-constexpr IpcHandle invalidIpcHandle = nullptr;
+inline constexpr IpcHandle invalidIpcHandle = nullptr;
 #else
-constexpr IpcHandle invalidIpcHandle = -1;
+inline constexpr IpcHandle invalidIpcHandle = -1;
 #endif
 
 // Connect timeout and per-phase I/O timeout for reads / writes.
-constexpr unsigned connectTimeoutMs = 2000;
-constexpr unsigned ioTimeoutMs = 2000;
+inline constexpr unsigned connectTimeoutMs = 2000;
+inline constexpr unsigned ioTimeoutMs = 2000;
 
 // Wire header size in bytes and magic size in bytes.
-constexpr size_t headerSize = 20;
-constexpr size_t magicSize = 14;
+inline constexpr size_t headerSize = 20;
+inline constexpr size_t magicSize = 14;
 
 // Command sets and command / response identifiers on the wire.
-constexpr uint8_t commandSetServer = 0xFF;
-constexpr uint8_t commandSetProcess = 0x04;
-constexpr uint8_t serverResponseIdOk = 0x00;
-constexpr uint8_t serverResponseIdError = 0xFF;
-constexpr uint8_t processCommandIdResumeRuntime = 0x01;
+inline constexpr uint8_t commandSetServer = 0xFF;
+inline constexpr uint8_t commandSetProcess = 0x04;
+inline constexpr uint8_t serverResponseIdOk = 0x00;
+inline constexpr uint8_t serverResponseIdError = 0xFF;
+inline constexpr uint8_t processCommandIdResumeRuntime = 0x01;
 
 // Server -> client error HRESULTs carried in the payload of an error response
 // (command set 0xFF, command id 0xFF, payload: little-endian int32_t HRESULT).
-constexpr HRESULT DS_IPC_E_BAD_ENCODING = static_cast<HRESULT>(0x80131384);
-constexpr HRESULT DS_IPC_E_UNKNOWN_COMMAND = static_cast<HRESULT>(0x80131385);
-constexpr HRESULT DS_IPC_E_UNKNOWN_MAGIC = static_cast<HRESULT>(0x80131386);
-constexpr HRESULT DS_IPC_E_NOTSUPPORTED = static_cast<HRESULT>(0x80131515);
-constexpr HRESULT DS_IPC_E_FAIL = static_cast<HRESULT>(0x80004005);
-constexpr HRESULT DS_IPC_E_NOT_YET_AVAILABLE = static_cast<HRESULT>(0x8013135b);
-constexpr HRESULT DS_IPC_E_RUNTIME_UNINITIALIZED = static_cast<HRESULT>(0x80131371);
-constexpr HRESULT DS_IPC_E_INVALIDARG = static_cast<HRESULT>(0x80070057);
-constexpr HRESULT DS_IPC_E_INSUFFICIENT_BUFFER = static_cast<HRESULT>(0x8007007A);
-constexpr HRESULT DS_IPC_E_ENVVAR_NOT_FOUND = static_cast<HRESULT>(0x800000CB);
+inline constexpr HRESULT DS_IPC_E_BAD_ENCODING = static_cast<HRESULT>(0x80131384);
+inline constexpr HRESULT DS_IPC_E_UNKNOWN_COMMAND = static_cast<HRESULT>(0x80131385);
+inline constexpr HRESULT DS_IPC_E_UNKNOWN_MAGIC = static_cast<HRESULT>(0x80131386);
+inline constexpr HRESULT DS_IPC_E_NOTSUPPORTED = static_cast<HRESULT>(0x80131515);
+inline constexpr HRESULT DS_IPC_E_FAIL = static_cast<HRESULT>(0x80004005);
+inline constexpr HRESULT DS_IPC_E_NOT_YET_AVAILABLE = static_cast<HRESULT>(0x8013135b);
+inline constexpr HRESULT DS_IPC_E_RUNTIME_UNINITIALIZED = static_cast<HRESULT>(0x80131371);
+inline constexpr HRESULT DS_IPC_E_INVALIDARG = static_cast<HRESULT>(0x80070057);
+inline constexpr HRESULT DS_IPC_E_INSUFFICIENT_BUFFER = static_cast<HRESULT>(0x8007007A);
+inline constexpr HRESULT DS_IPC_E_ENVVAR_NOT_FOUND = static_cast<HRESULT>(0x800000CB);
 
 // Wire header: 20 bytes on the wire, all integers little-endian.
 // Serialize manually field-by-field with explicit little-endian encoding (see

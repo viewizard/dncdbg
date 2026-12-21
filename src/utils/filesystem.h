@@ -15,11 +15,11 @@ namespace dncdbg
 namespace FileSystem
 {
 #ifdef FEATURE_PAL
-constexpr char pathSeparator = '/';
-constexpr std::string_view pathSeparatorSymbols("/");
+inline constexpr char pathSeparator = '/';
+inline constexpr std::string_view pathSeparatorSymbols("/");
 #else
-constexpr char pathSeparator = '\\';
-constexpr std::string_view pathSeparatorSymbols("/\\");
+inline constexpr char pathSeparator = '\\';
+inline constexpr std::string_view pathSeparatorSymbols("/\\");
 #endif
 } // namespace FileSystem
 

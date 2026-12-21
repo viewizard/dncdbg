@@ -19,23 +19,23 @@ namespace diagnostic_client_test
 namespace ipc = dncdbg::DiagnosticIpc;
 
 // Frame sizes announced by the fake runtime: header only, and header plus the 4-byte HRESULT.
-constexpr uint16_t okFrameSize = static_cast<uint16_t>(ipc::headerSize);
-constexpr uint16_t errorFrameSize = static_cast<uint16_t>(ipc::headerSize + sizeof(int32_t));
+inline constexpr uint16_t okFrameSize = static_cast<uint16_t>(ipc::headerSize);
+inline constexpr uint16_t errorFrameSize = static_cast<uint16_t>(ipc::headerSize + sizeof(int32_t));
 
 // Payload size larger than the client's drain chunk (64 bytes), so that the drain loop runs several times.
-constexpr size_t drainPayloadSize = 300;
+inline constexpr size_t drainPayloadSize = 300;
 
 // Server-side HRESULTs from the .NET Diagnostic IPC protocol, as they are carried in an error response.
-constexpr std::array<HRESULT, 10> serverErrorCodes{ipc::DS_IPC_E_BAD_ENCODING,
-                                                   ipc::DS_IPC_E_UNKNOWN_COMMAND,
-                                                   ipc::DS_IPC_E_UNKNOWN_MAGIC,
-                                                   ipc::DS_IPC_E_NOTSUPPORTED,
-                                                   ipc::DS_IPC_E_FAIL,
-                                                   ipc::DS_IPC_E_NOT_YET_AVAILABLE,
-                                                   ipc::DS_IPC_E_RUNTIME_UNINITIALIZED,
-                                                   ipc::DS_IPC_E_INVALIDARG,
-                                                   ipc::DS_IPC_E_INSUFFICIENT_BUFFER,
-                                                   ipc::DS_IPC_E_ENVVAR_NOT_FOUND};
+inline constexpr std::array<HRESULT, 10> serverErrorCodes{ipc::DS_IPC_E_BAD_ENCODING,
+                                                          ipc::DS_IPC_E_UNKNOWN_COMMAND,
+                                                          ipc::DS_IPC_E_UNKNOWN_MAGIC,
+                                                          ipc::DS_IPC_E_NOTSUPPORTED,
+                                                          ipc::DS_IPC_E_FAIL,
+                                                          ipc::DS_IPC_E_NOT_YET_AVAILABLE,
+                                                          ipc::DS_IPC_E_RUNTIME_UNINITIALIZED,
+                                                          ipc::DS_IPC_E_INVALIDARG,
+                                                          ipc::DS_IPC_E_INSUFFICIENT_BUFFER,
+                                                          ipc::DS_IPC_E_ENVVAR_NOT_FOUND};
 
 // The exact ResumeRuntime request: "DOTNET_IPC_V1\0", size 20, command set 0x04, command id 0x01, reserved 0.
 inline std::string ExpectedRequest()

@@ -19,11 +19,11 @@ namespace dbgshim_test
 
 #if (defined(__APPLE__) && defined(__MACH__))
 // The dbgshim library name that the default DbgShim constructor looks for next to the executable.
-constexpr const char *dbgShimFileName = "libdbgshim.dylib";
+inline constexpr const char *dbgShimFileName = "libdbgshim.dylib";
 #elif defined(__linux__)
-constexpr const char *dbgShimFileName = "libdbgshim.so";
+inline constexpr const char *dbgShimFileName = "libdbgshim.so";
 #elif defined(_WIN32)
-constexpr const char *dbgShimFileName = "dbgshim.dll";
+inline constexpr const char *dbgShimFileName = "dbgshim.dll";
 #else
 #error "Unsupported platform"
 #endif

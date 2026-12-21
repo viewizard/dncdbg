@@ -185,5 +185,6 @@ int8_t, uint8_t, int16_t, uint16_t, int32_t, uint32_t, int64_t, uint64_t
 ## Rationale for common cases
 
 - Prefer `const` for values that are not modified, and pass read-only objects by `const` reference.
+- Define namespace-scope constants in headers as `inline constexpr`, not `constexpr`.
 - Mark functions `noexcept` when they cannot throw, and `[[nodiscard]]` when their result must not be ignored, as done in the existing code.
 - Keep functions short and focused; prefer early returns over deeply nested blocks.

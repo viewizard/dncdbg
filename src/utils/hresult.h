@@ -22,10 +22,10 @@ namespace dncdbg
 #endif
 // clang-format on
 
-constexpr HRESULT S_CAN_EXIT = 0x00777001L;
-constexpr HRESULT S_USE_SIMPLE_STEPPER = 0x00777003L;
-constexpr HRESULT S_IGNORE = 0x00777004L;
-constexpr HRESULT S_SKIP = 0x00777005L;
+inline constexpr HRESULT S_CAN_EXIT = 0x00777001L;
+inline constexpr HRESULT S_USE_SIMPLE_STEPPER = 0x00777003L;
+inline constexpr HRESULT S_IGNORE = 0x00777004L;
+inline constexpr HRESULT S_SKIP = 0x00777005L;
 
 } // namespace dncdbg
 

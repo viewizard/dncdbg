@@ -152,7 +152,7 @@ using SourceNameMap = std::unordered_map<std::string, std::vector<uint32_t>>;
 using MethodRanges = std::vector<std::vector<MethodRange>>;
 using SourceMethodRanges = std::unordered_map<uint32_t, PDB::MethodRanges>;
 
-constexpr uint8_t identitySize = 20;
+inline constexpr uint8_t identitySize = 20;
 // PDB ID = GUID (16 bytes) + date/time stamp (4 bytes)
 using Identity = std::array<uint8_t, identitySize>;
 

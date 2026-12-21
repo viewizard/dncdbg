@@ -44,24 +44,24 @@ namespace downloader_test
 
 #if defined(_WIN32)
 using SocketHandle = SOCKET;
-constexpr SocketHandle invalidSocket = INVALID_SOCKET;
+inline constexpr SocketHandle invalidSocket = INVALID_SOCKET;
 #else
 using SocketHandle = int;
-constexpr SocketHandle invalidSocket = -1;
+inline constexpr SocketHandle invalidSocket = -1;
 #endif
 
 // Upper bound for reading one request, so a misbehaving client cannot keep the server reading forever.
-constexpr size_t maxRequestSize = 64U * 1024U;
+inline constexpr size_t maxRequestSize = 64U * 1024U;
 // Size of the buffer used to read requests.
-constexpr size_t receiveBufferSize = 1024U;
+inline constexpr size_t receiveBufferSize = 1024U;
 // Listen backlog of the server, enough to hold the connections of the concurrent download tests.
-constexpr int listenBacklog = 16;
+inline constexpr int listenBacklog = 16;
 // Upper bound for every read on an accepted connection.
-constexpr int32_t receiveTimeoutSeconds = 5;
+inline constexpr int32_t receiveTimeoutSeconds = 5;
 // Poll interval of the accept loop, which bounds how long the destructor waits for the thread to notice m_stop.
-constexpr int32_t acceptPollIntervalMicroseconds = 20000;
+inline constexpr int32_t acceptPollIntervalMicroseconds = 20000;
 // Granularity used when the server waits for a registered delay.
-constexpr std::chrono::milliseconds delayPollInterval{10};
+inline constexpr std::chrono::milliseconds delayPollInterval{10};
 
 inline void CloseSocket(SocketHandle socket) noexcept
 {
@@ -338,7 +338,7 @@ class HttpTestServer
 };
 
 // Default value of DNCDBG_HTTP_REQUEST_TIMEOUT (see Config::GetHttpRequestTimeoutMs()).
-constexpr uint32_t defaultHttpRequestTimeoutMs = 60000;
+inline constexpr uint32_t defaultHttpRequestTimeoutMs = 60000;
 
 // Sets the HTTP request timeout reported by Config::GetHttpRequestTimeoutMs() during the tests.
 // The implementation is in downloader_test.cpp.

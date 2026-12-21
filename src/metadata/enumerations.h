@@ -19,10 +19,10 @@ namespace dncdbg::MetadataEnumerations
 {
 
 // Number of metadata tokens fetched per enumeration call.
-constexpr ULONG enumBatchSize = 64;
+inline constexpr ULONG enumBatchSize = 64;
 // Number of items fetched per enumeration call when only a few results are expected,
 // for example, generic parameters and interface implementations.
-constexpr ULONG enumSmallBatchSize = 8;
+inline constexpr ULONG enumSmallBatchSize = 8;
 
 namespace detail
 {

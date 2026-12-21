@@ -30,15 +30,15 @@ namespace ioredirect_test
 
 using StreamType = dncdbg::IORedirect::StreamType;
 
-constexpr std::chrono::milliseconds outputTimeout{10000};
+inline constexpr std::chrono::milliseconds outputTimeout{10000};
 // Upper bound for Reset() when the worker threads are blocked: they must be interrupted, not waited for.
-constexpr std::chrono::milliseconds resetTimeout{5000};
+inline constexpr std::chrono::milliseconds resetTimeout{5000};
 // Must match the size of the worker read buffer in IORedirect (readBufferSize).
-constexpr size_t maxReadChunkSize = 16384;
+inline constexpr size_t maxReadChunkSize = 16384;
 // Input larger than the pipe buffer, so WriteStdin() blocks until the child process reads the data.
-constexpr size_t largeInputSize = 256 * 1024;
+inline constexpr size_t largeInputSize = 256 * 1024;
 // Output larger than the read buffer, so it arrives in several chunks.
-constexpr size_t largeOutputSize = 300000;
+inline constexpr size_t largeOutputSize = 300000;
 
 // Identifies the objects behind stdin, stdout and stderr. Equal values mean that the streams refer to the
 // same objects (POSIX: device and inode; Windows: the standard handle value).
