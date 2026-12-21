@@ -9,11 +9,10 @@
 #include <atomic>
 #include <cerrno>
 #include <cstdlib>
-#include <cstring>
-#include <functional>
 #include <mutex>
 #include <sys/event.h>
 #include <sys/wait.h>
+#include <system_error>
 #include <thread>
 #include <unistd.h>
 #include <utility>
@@ -24,18 +23,29 @@ namespace dncdbg::MacKqueue
 namespace
 {
 
-int &kq()
+// Descriptor of the kqueue that watches the tracked process, or -1 when there is no active session.
+int &GetKqueueDescriptor()
 {
-    static int kq = -1;
-    return kq;
+    static int kqueueDescriptor = -1;
+    return kqueueDescriptor;
+}
+
+// Closes the kqueue descriptor, if any. Requires the interlock to be held.
+void CloseKqueueDescriptor()
+{
+    if (GetKqueueDescriptor() != -1)
+    {
+        close(GetKqueueDescriptor());
+        GetKqueueDescriptor() = -1;
+    }
 }
 
 // Written by the watcher worker and read by GetExitCode(), possibly from different threads,
 // hence it is atomic. Only atomicity is needed here, as the interlock already provides ordering.
-std::atomic<int> &exitCode()
+std::atomic<int> &GetExitCodeValue()
 {
-    static std::atomic<int> exitCode{0}; // Same behavior as CoreCLR: by default, exit code is 0
-    return exitCode;
+    static std::atomic<int> exitCodeValue{0}; // Same behavior as CoreCLR: by default, exit code is 0
+    return exitCodeValue;
 }
 
 // Serializes access to the kqueue descriptor and the watcher state between the debugger
@@ -51,21 +61,32 @@ void UpdateExitCodeFromStatus(int status)
 {
     if (WIFEXITED(status))
     {
-        exitCode().store(WEXITSTATUS(status), std::memory_order_relaxed);
+        GetExitCodeValue().store(WEXITSTATUS(status), std::memory_order_relaxed);
     }
     else if (WIFSIGNALED(status))
     {
         LOGW(log << "Process terminated by signal " << WTERMSIG(status) << ". Assuming EXIT_FAILURE.");
-        exitCode().store(EXIT_FAILURE, std::memory_order_relaxed);
+        GetExitCodeValue().store(EXIT_FAILURE, std::memory_order_relaxed);
     }
 }
 
+// Set when the watcher worker must stop (see Cleanup()), so it does not report the process exit.
 std::atomic<bool> &GetStopRequested()
 {
     static std::atomic<bool> stopRequested{false};
     return stopRequested;
 }
 
+// Set when the process exit event has been consumed, either by the watcher worker or by GetExitCode().
+// The exit is reported to the callback only if it was observed, so a still running process is never
+// reported as exited. Accessed under the interlock only.
+bool &GetExitObserved()
+{
+    static bool exitObserved = false;
+    return exitObserved;
+}
+
+// Exit process callback for the current session, see SetupTrackingHook().
 std::function<void(int)> &GetExitProcessCallback()
 {
     static std::function<void(int)> exitProcessCallback;
@@ -78,11 +99,30 @@ std::thread &GetWaiterWorker()
     return waiterWorker;
 }
 
+// Waits for the process exit event on the kqueue descriptor. The wait is retried when it is interrupted
+// by a signal. Returns the same value as kevent(), and stores the error code in error when the wait fails.
+[[nodiscard]] int WaitForExitEvent(int descriptor, const timespec &timeout, struct kevent &event, int &error)
+{
+    for (;;)
+    {
+        const int eventCount = kevent(descriptor, nullptr, 0, &event, 1, &timeout);
+        if (eventCount != -1)
+        {
+            return eventCount;
+        }
+        error = errno; // Save it before any other libc call can overwrite it.
+        if (error != EINTR)
+        {
+            return eventCount;
+        }
+        // Interrupted by a signal; retry the wait.
+    }
+}
+
 void WaiterWorker()
 {
     constexpr long pollIntervalNs = 500L * 1000L * 1000L; // 500 ms
-    struct timespec timeout{};
-    timeout.tv_nsec = pollIntervalNs;
+    const timespec timeout{0, pollIntervalNs};
 
     for (;;)
     {
@@ -94,27 +134,25 @@ void WaiterWorker()
             break;
         }
 
-        const int fd = kq();
-        if (fd == -1)
+        const int descriptor = GetKqueueDescriptor();
+        if (descriptor == -1)
         {
             break;
         }
 
         struct kevent event{};
-        const int nev = kevent(fd, nullptr, 0, &event, 1, &timeout);
+        int error = 0;
+        const int eventCount = WaitForExitEvent(descriptor, timeout, event, error);
 
-        if (nev == 0)
+        if (eventCount == 0)
         {
             continue; // Timeout: the process is still running; re-check the stop flag.
         }
 
-        if (nev == -1)
+        if (eventCount == -1)
         {
-            if (errno == EINTR)
-            {
-                continue; // Interrupted by a signal; retry the wait.
-            }
-            LOGE(log << "kevent() failed: " << strerror(errno));
+            // std::system_category().message() is thread-safe, unlike strerror() which may return a shared buffer.
+            LOGE(log << "kevent() failed: " << std::system_category().message(error));
             break;
         }
 
@@ -124,19 +162,9 @@ void WaiterWorker()
         }
 
         UpdateExitCodeFromStatus(static_cast<int>(event.data));
-        close(fd);
-        kq() = -1;
+        GetExitObserved() = true;
+        CloseKqueueDescriptor();
         break;
-    }
-
-    // Release the descriptor if the loop was interrupted before the process exit event.
-    {
-        const std::scoped_lock lock(GetInterlock());
-        if (kq() != -1)
-        {
-            close(kq());
-            kq() = -1;
-        }
     }
 
     // If the debug session has not been cleaned up in the meantime, report the process exit to the caller.
@@ -144,14 +172,22 @@ void WaiterWorker()
     int code = 0;
     {
         const std::scoped_lock lock(GetInterlock());
+        // Release the descriptor if the loop was interrupted before the process exit event.
+        CloseKqueueDescriptor();
         // Re-check under the interlock: Cleanup() sets the flag before joining this worker.
         if (GetStopRequested().load(std::memory_order_acquire))
         {
             return;
         }
+        // The exit is reported only if it was observed, either by this worker or by GetExitCode();
+        // the session may also end without the process exit (see GetExitCode()).
+        if (!GetExitObserved())
+        {
+            return;
+        }
         // Move the callback out instead of copying it, as it is invoked only once.
         exitProcess = std::exchange(GetExitProcessCallback(), nullptr);
-        code = exitCode().load(std::memory_order_relaxed);
+        code = GetExitCodeValue().load(std::memory_order_relaxed);
     }
 
     // Invoke the callback without holding the interlock, so it can safely call back into this module.
@@ -168,29 +204,27 @@ bool SetupTrackingPID(pid_t pid)
     const std::scoped_lock lock(GetInterlock());
 
     // Do not leak a descriptor left from a previous session.
-    if (kq() != -1)
-    {
-        close(kq());
-        kq() = -1;
-    }
+    CloseKqueueDescriptor();
 
-    exitCode().store(0, std::memory_order_relaxed); // Same behavior as CoreCLR: by default, exit code is 0
+    GetExitCodeValue().store(0, std::memory_order_relaxed); // Same behavior as CoreCLR: by default, exit code is 0
+    GetExitObserved() = false;
 
-    const int newKq = kqueue();
-    if (newKq == -1)
+    const int descriptor = kqueue();
+    if (descriptor == -1)
     {
-        LOGE(log << "Failed to create kqueue: " << strerror(errno));
+        const int error = errno; // Save it before any other libc call can overwrite it.
+        LOGE(log << "Failed to create kqueue: " << std::system_category().message(error));
         return false;
     }
-    kq() = newKq;
+    GetKqueueDescriptor() = descriptor;
 
     struct kevent change{};
     EV_SET(&change, pid, EVFILT_PROC, EV_ADD | EV_ENABLE, NOTE_EXIT | NOTE_EXITSTATUS, 0, nullptr);
-    if (kevent(newKq, &change, 1, nullptr, 0, nullptr) == -1)
+    if (kevent(descriptor, &change, 1, nullptr, 0, nullptr) == -1)
     {
-        LOGE(log << "Failed to register kevent for PID " << pid << ": " << strerror(errno));
-        close(newKq);
-        kq() = -1;
+        const int error = errno; // Save it before any other libc call can overwrite it.
+        LOGE(log << "Failed to register kevent for PID " << pid << ": " << std::system_category().message(error));
+        CloseKqueueDescriptor();
         return false;
     }
 
@@ -217,12 +251,18 @@ void SetupTrackingHook(pid_t pid, std::function<void(int)> exitProcess)
         GetStopRequested().store(false, std::memory_order_release);
     }
 
-    std::thread &waiterWorker = GetWaiterWorker();
-    if (waiterWorker.joinable())
+    try
     {
-        waiterWorker.join(); // Defensive: never assign over a joinable thread.
+        // Cleanup() above leaves no joinable worker behind, so the thread object can be assigned.
+        GetWaiterWorker() = std::thread{WaiterWorker};
     }
-    waiterWorker = std::thread{WaiterWorker};
+    catch (const std::system_error &e)
+    {
+        LOGE(log << "Failed to start the process exit watcher: " << e.what());
+        // Without the worker the process exit cannot be detected, so the session must not be
+        // left half-initialized.
+        Cleanup();
+    }
 }
 
 int GetExitCode()
@@ -231,10 +271,10 @@ int GetExitCode()
     // closed by the watcher worker or the cleanup path while it is in use.
     const std::scoped_lock lock(GetInterlock());
 
-    const int fd = kq();
-    if (fd == -1)
+    const int descriptor = GetKqueueDescriptor();
+    if (descriptor == -1)
     {
-        return exitCode().load(std::memory_order_relaxed);
+        return GetExitCodeValue().load(std::memory_order_relaxed);
     }
 
     // Note, this function is triggered by ManagedCallback::ExitProcess() after the
@@ -242,48 +282,73 @@ int GetExitCode()
     // 3-second timeout as a fallback mechanism, in case the kevent registration
     // in kqueue is still lagging.
     constexpr long timeoutSeconds = 3;
-    struct timespec timeout{};
-    timeout.tv_sec = timeoutSeconds;
+    const timespec timeout{timeoutSeconds, 0};
 
     struct kevent event{};
-    const int nev = kevent(fd, nullptr, 0, &event, 1, &timeout);
-    if (nev > 0 && event.filter == EVFILT_PROC && ((event.fflags & NOTE_EXIT) != 0U))
+    int error = 0;
+    const int eventCount = WaitForExitEvent(descriptor, timeout, event, error);
+
+    if (eventCount > 0 && event.filter == EVFILT_PROC && ((event.fflags & NOTE_EXIT) != 0U))
     {
         UpdateExitCodeFromStatus(static_cast<int>(event.data));
+        GetExitObserved() = true;
     }
-    else if (nev == 0)
+    else if (eventCount == 0)
     {
         LOGE(log << "kevent() timeout.");
     }
-    else if (nev == -1)
+    else if (eventCount == -1)
     {
-        LOGE(log << "kevent() failed: " << strerror(errno));
+        LOGE(log << "kevent() failed: " << std::system_category().message(error));
     }
 
-    close(fd);
-    kq() = -1;
+    if (!GetExitObserved())
+    {
+        // The process exit was not observed, so the session is over: the watcher worker, if any,
+        // must not report the exit of a still running process.
+        GetStopRequested().store(true, std::memory_order_release);
+    }
 
-    return exitCode().load(std::memory_order_relaxed);
+    CloseKqueueDescriptor();
+
+    return GetExitCodeValue().load(std::memory_order_relaxed);
 }
 
 void Cleanup()
 {
-    // Signal the worker (if any) before joining, so it does not report the process exit.
-    GetStopRequested().store(true, std::memory_order_release);
-    if (GetWaiterWorker().joinable())
+    std::thread waiterWorker;
+
     {
-        GetWaiterWorker().join();
+        const std::scoped_lock lock(GetInterlock());
+        // The session is over: stop the watcher worker, so it does not report the process exit.
+        GetStopRequested().store(true, std::memory_order_release);
+        // Drop the callback right away, so a concurrently reported exit cannot invoke it.
+        GetExitProcessCallback() = {};
+        GetExitObserved() = false;
+        waiterWorker = std::move(GetWaiterWorker());
+    }
+
+    // The interlock must not be held while joining, since the worker may still need it while
+    // leaving its loop, and the exit callback is invoked without it.
+    if (waiterWorker.joinable())
+    {
+        // Cleanup() may be invoked from the exit callback, which runs on the worker thread itself.
+        // Joining the current thread would throw std::system_error, so the worker is detached instead;
+        // it is already leaving its loop and touches no session state after the callback returns.
+        if (waiterWorker.get_id() == std::this_thread::get_id())
+        {
+            waiterWorker.detach();
+        }
+        else
+        {
+            waiterWorker.join();
+        }
     }
 
     const std::scoped_lock lock(GetInterlock());
-    if (kq() != -1)
-    {
-        close(kq());
-        kq() = -1;
-    }
+    CloseKqueueDescriptor();
 
-    exitCode().store(0, std::memory_order_relaxed); // Same behavior as CoreCLR: by default, exit code is 0
-    GetExitProcessCallback() = {};
+    GetExitCodeValue().store(0, std::memory_order_relaxed); // Same behavior as CoreCLR: by default, exit code is 0
 }
 
 } // namespace dncdbg::MacKqueue
