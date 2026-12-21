@@ -24,7 +24,7 @@
 #include <unistd.h>
 #endif
 
-// Helpers shared by the IORedirect unit tests of all platforms.
+// Helpers shared by the IORedirect unit tests on all platforms.
 namespace ioredirect_test
 {
 
@@ -33,6 +33,12 @@ using StreamType = dncdbg::IORedirect::StreamType;
 constexpr std::chrono::milliseconds outputTimeout{10000};
 // Upper bound for Reset() when the worker threads are blocked: they must be interrupted, not waited for.
 constexpr std::chrono::milliseconds resetTimeout{5000};
+// Must match the size of the worker read buffer in IORedirect (readBufferSize).
+constexpr size_t maxReadChunkSize = 16384;
+// Input larger than the pipe buffer, so WriteStdin() blocks until the child process reads the data.
+constexpr size_t largeInputSize = 256 * 1024;
+// Output larger than the read buffer, so it arrives in several chunks.
+constexpr size_t largeOutputSize = 300000;
 
 // Identifies the objects behind stdin, stdout and stderr. Equal values mean that the streams refer to the
 // same objects (POSIX: device and inode; Windows: the standard handle value).
@@ -107,10 +113,23 @@ inline void WriteStderrBytes(std::string_view data)
 
 inline gsl::span<const char> AsBytes(std::string_view text) noexcept
 {
-    return gsl::span<const char>(text.data(), text.size());
+    return {text.data(), text.size()};
 }
 
-// Polls the predicate until it returns true or the timeout expires. Returns the last result of the predicate.
+// Returns text of the given size with the letters 'a'..'z' repeated, so the content is printable and easy to
+// verify.
+inline std::string MakePatternText(size_t size)
+{
+    constexpr size_t alphabetSize = 26;
+    std::string text(size, '\0');
+    for (size_t i = 0; i < text.size(); ++i)
+    {
+        text.at(i) = static_cast<char>('a' + (i % alphabetSize));
+    }
+    return text;
+}
+
+// Polls the predicate until it returns true or the timeout expires. Returns whether the predicate became true.
 template <typename Predicate>
 bool WaitUntil(Predicate predicate, std::chrono::milliseconds timeout)
 {
@@ -126,7 +145,16 @@ bool WaitUntil(Predicate predicate, std::chrono::milliseconds timeout)
     return true;
 }
 
-// Collects the output delivered by IORedirect. The callback runs on the worker threads, so the data is
+// Returns the elapsed time of the call, so that tests can check that a call does not block.
+template <typename Callable>
+std::chrono::milliseconds ElapsedTime(Callable callable)
+{
+    const auto start = std::chrono::steady_clock::now();
+    callable();
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
+}
+
+// Collects the output delivered by IORedirect. The callback runs on the worker threads, so its data is
 // protected by a mutex. Tests wait for the expected amount of data instead of relying on timing.
 class OutputRecorder
 {
@@ -145,25 +173,25 @@ class OutputRecorder
         m_condition.notify_all();
     }
 
-    std::string Stdout() const
+    [[nodiscard]] std::string Stdout() const
     {
         const std::scoped_lock guard(m_mutex);
         return m_stdout;
     }
 
-    std::string Stderr() const
+    [[nodiscard]] std::string Stderr() const
     {
         const std::scoped_lock guard(m_mutex);
         return m_stderr;
     }
 
-    size_t CallbackCount() const
+    [[nodiscard]] size_t CallbackCount() const
     {
         const std::scoped_lock guard(m_mutex);
         return m_callbackCount;
     }
 
-    size_t MaxChunkSize() const
+    [[nodiscard]] size_t MaxChunkSize() const
     {
         const std::scoped_lock guard(m_mutex);
         return m_maxChunkSize;
@@ -182,7 +210,7 @@ class OutputRecorder
   private:
 
     // The caller must hold m_mutex.
-    const std::string &Buffer(StreamType type) const
+    [[nodiscard]] const std::string &Buffer(StreamType type) const
     {
         return (type == StreamType::Stdout) ? m_stdout : m_stderr;
     }

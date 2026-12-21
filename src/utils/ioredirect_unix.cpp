@@ -330,7 +330,7 @@ IORedirect::SavedStdFiles IORedirect::RedirectStdFiles(PipeHandle stdinHandle, P
 
     if (saved.origStdinFd == -1 || saved.origStdoutFd == -1 || saved.origStderrFd == -1)
     {
-        LOGE(log << "IORedirect::RedirectStdFiles: dup() failed, errno=" << errno);
+        LOGE(log << "IORedirect::RedirectStdFiles: fcntl(F_DUPFD_CLOEXEC) failed, errno=" << errno);
         RestoreStdFiles(saved); // Release whatever was duplicated.
         return saved;
     }

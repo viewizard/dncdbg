@@ -7,19 +7,14 @@
 
 #include "ioredirect_test_util.h"
 #include "utils/ioredirect.h"
-#include <atomic>
-#include <chrono>
-#include <gsl/span>
-#include <gtest/gtest.h>
-#include <memory>
 #include <stdexcept>
-#include <string>
 
 namespace
 {
 
 using dncdbg::IORedirect;
 using ioredirect_test::AsBytes;
+using ioredirect_test::ElapsedTime;
 using ioredirect_test::GetStdStreamIdentity;
 using ioredirect_test::OutputRecorder;
 using ioredirect_test::outputTimeout;
@@ -31,29 +26,27 @@ using ioredirect_test::WaitUntil;
 using ioredirect_test::WriteStderrBytes;
 using ioredirect_test::WriteStdoutBytes;
 
-// Returns the elapsed time of the call, so that tests can check that a call does not block.
-template <typename Callable>
-std::chrono::milliseconds ElapsedTime(Callable callable)
-{
-    const auto start = std::chrono::steady_clock::now();
-    callable();
-    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
-}
-
 class IORedirectTest : public ::testing::Test
 {
   protected:
 
     void SetUp() override
     {
-        recorder_ = std::make_shared<OutputRecorder>();
+        m_recorder = std::make_shared<OutputRecorder>();
     }
 
-    std::shared_ptr<OutputRecorder> recorder_;
+    [[nodiscard]] const std::shared_ptr<OutputRecorder> &Recorder() const
+    {
+        return m_recorder;
+    }
+
+  private:
+
+    std::shared_ptr<OutputRecorder> m_recorder;
 };
 
 // ---------------------------------------------------------------------------
-// Session-less use: every call must be safe before the first Exec().
+// Use without a session: every call must be safe before the first Exec().
 // ---------------------------------------------------------------------------
 
 TEST(IORedirectApiTest, ConstructAndDestroyWithoutSession)
@@ -96,7 +89,7 @@ TEST(IORedirectApiTest, ResetWithoutSessionIsNoOp)
 
 TEST_F(IORedirectTest, ExecWithoutOutputDeliversNothing)
 {
-    IORedirect redirect(RecordOutput(recorder_));
+    IORedirect redirect(RecordOutput(Recorder()));
     bool called = false;
 
     redirect.Exec([&called]
@@ -106,14 +99,14 @@ TEST_F(IORedirectTest, ExecWithoutOutputDeliversNothing)
 
     EXPECT_TRUE(called);
     redirect.Reset();
-    EXPECT_EQ(recorder_->CallbackCount(), 0U);
-    EXPECT_TRUE(recorder_->Stdout().empty());
-    EXPECT_TRUE(recorder_->Stderr().empty());
+    EXPECT_EQ(Recorder()->CallbackCount(), 0U);
+    EXPECT_TRUE(Recorder()->Stdout().empty());
+    EXPECT_TRUE(Recorder()->Stderr().empty());
 }
 
 TEST_F(IORedirectTest, ExecCallsFunctionExactlyOnce)
 {
-    IORedirect redirect(RecordOutput(recorder_));
+    IORedirect redirect(RecordOutput(Recorder()));
     int calls = 0;
 
     redirect.Exec([&calls]
@@ -127,7 +120,7 @@ TEST_F(IORedirectTest, ExecCallsFunctionExactlyOnce)
 TEST_F(IORedirectTest, WriteStdinWithoutReaderReturnsError)
 {
     // Exec() closes the child-side read end of stdin, so nobody reads the data.
-    IORedirect redirect(RecordOutput(recorder_));
+    IORedirect redirect(RecordOutput(Recorder()));
     redirect.Exec([]
     {
     });
@@ -137,7 +130,7 @@ TEST_F(IORedirectTest, WriteStdinWithoutReaderReturnsError)
 
 TEST_F(IORedirectTest, WriteStdinAfterCloseStdinReturnsZero)
 {
-    IORedirect redirect(RecordOutput(recorder_));
+    IORedirect redirect(RecordOutput(Recorder()));
     redirect.Exec([]
     {
     });
@@ -150,7 +143,7 @@ TEST_F(IORedirectTest, WriteStdinAfterCloseStdinReturnsZero)
 
 TEST_F(IORedirectTest, WriteStdinAfterResetReturnsZero)
 {
-    IORedirect redirect(RecordOutput(recorder_));
+    IORedirect redirect(RecordOutput(Recorder()));
     redirect.Exec([]
     {
     });
@@ -162,61 +155,61 @@ TEST_F(IORedirectTest, WriteStdinAfterResetReturnsZero)
 
 TEST_F(IORedirectTest, ResetIsIdempotentAfterSession)
 {
-    IORedirect redirect(RecordOutput(recorder_));
+    IORedirect redirect(RecordOutput(Recorder()));
     redirect.Exec([]
     {
         WriteStdoutBytes("done");
     });
-    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 4, outputTimeout));
+    ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 4, outputTimeout));
 
     redirect.Reset();
     redirect.Reset();
 
-    EXPECT_EQ(recorder_->Stdout(), "done");
+    EXPECT_EQ(Recorder()->Stdout(), "done");
 }
 
 TEST_F(IORedirectTest, ExecAfterResetStartsFreshSession)
 {
-    IORedirect redirect(RecordOutput(recorder_));
+    IORedirect redirect(RecordOutput(Recorder()));
     redirect.Exec([]
     {
         WriteStdoutBytes("first");
     });
-    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 5, outputTimeout));
+    ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 5, outputTimeout));
     redirect.Reset();
 
     redirect.Exec([]
     {
         WriteStdoutBytes("second");
     });
-    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 11, outputTimeout));
+    ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 11, outputTimeout));
 
-    EXPECT_EQ(recorder_->Stdout(), "firstsecond");
+    EXPECT_EQ(Recorder()->Stdout(), "firstsecond");
 }
 
 TEST_F(IORedirectTest, ExecReplacesPreviousSession)
 {
-    IORedirect redirect(RecordOutput(recorder_));
+    IORedirect redirect(RecordOutput(Recorder()));
     redirect.Exec([]
     {
         WriteStdoutBytes("old");
     });
     // Wait until the first session has delivered its data, so the test does not depend on the race
-    // between the worker thread and the session being finished.
-    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 3, outputTimeout));
+    // between the worker thread and the session being replaced.
+    ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 3, outputTimeout));
 
     redirect.Exec([]
     {
         WriteStdoutBytes("new");
     });
-    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 6, outputTimeout));
+    ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 6, outputTimeout));
 
-    EXPECT_EQ(recorder_->Stdout(), "oldnew");
+    EXPECT_EQ(Recorder()->Stdout(), "oldnew");
 }
 
 TEST_F(IORedirectTest, ExecCreatesFreshStdinPipeForEachSession)
 {
-    IORedirect redirect(RecordOutput(recorder_));
+    IORedirect redirect(RecordOutput(Recorder()));
     redirect.Exec([]
     {
     });
@@ -235,16 +228,16 @@ TEST_F(IORedirectTest, ExecCreatesFreshStdinPipeForEachSession)
 TEST_F(IORedirectTest, DestructorAfterSessionIsSafe)
 {
     // Destruction stops the workers, so data still unread at that moment may be dropped. The output is
-    // awaited before the object is destroyed, which checks that teardown after output is clean.
+    // awaited before the object is destroyed, which checks that the teardown after output delivery is clean.
     {
-        IORedirect redirect(RecordOutput(recorder_));
+        IORedirect redirect(RecordOutput(Recorder()));
         redirect.Exec([]
         {
             WriteStdoutBytes("bye");
         });
-        ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 3, outputTimeout));
+        ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 3, outputTimeout));
     }
-    EXPECT_EQ(recorder_->Stdout(), "bye");
+    EXPECT_EQ(Recorder()->Stdout(), "bye");
 }
 
 // ---------------------------------------------------------------------------
@@ -253,35 +246,35 @@ TEST_F(IORedirectTest, DestructorAfterSessionIsSafe)
 
 TEST_F(IORedirectTest, StdoutWrittenInsideExecIsDeliveredToStdoutCallback)
 {
-    IORedirect redirect(RecordOutput(recorder_));
+    IORedirect redirect(RecordOutput(Recorder()));
 
     redirect.Exec([]
     {
         WriteStdoutBytes("stdout-data");
     });
 
-    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 11, outputTimeout));
-    EXPECT_EQ(recorder_->Stdout(), "stdout-data");
-    EXPECT_TRUE(recorder_->Stderr().empty());
+    ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 11, outputTimeout));
+    EXPECT_EQ(Recorder()->Stdout(), "stdout-data");
+    EXPECT_TRUE(Recorder()->Stderr().empty());
 }
 
 TEST_F(IORedirectTest, StderrWrittenInsideExecIsDeliveredToStderrCallback)
 {
-    IORedirect redirect(RecordOutput(recorder_));
+    IORedirect redirect(RecordOutput(Recorder()));
 
     redirect.Exec([]
     {
         WriteStderrBytes("stderr-data");
     });
 
-    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stderr, 11, outputTimeout));
-    EXPECT_EQ(recorder_->Stderr(), "stderr-data");
-    EXPECT_TRUE(recorder_->Stdout().empty());
+    ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stderr, 11, outputTimeout));
+    EXPECT_EQ(Recorder()->Stderr(), "stderr-data");
+    EXPECT_TRUE(Recorder()->Stdout().empty());
 }
 
 TEST_F(IORedirectTest, StdoutAndStderrAreKeptSeparate)
 {
-    IORedirect redirect(RecordOutput(recorder_));
+    IORedirect redirect(RecordOutput(Recorder()));
 
     redirect.Exec([]
     {
@@ -290,17 +283,17 @@ TEST_F(IORedirectTest, StdoutAndStderrAreKeptSeparate)
         WriteStdoutBytes("out2");
     });
 
-    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 8, outputTimeout));
-    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stderr, 4, outputTimeout));
-    EXPECT_EQ(recorder_->Stdout(), "out1out2");
-    EXPECT_EQ(recorder_->Stderr(), "err1");
+    ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 8, outputTimeout));
+    ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stderr, 4, outputTimeout));
+    EXPECT_EQ(Recorder()->Stdout(), "out1out2");
+    EXPECT_EQ(Recorder()->Stderr(), "err1");
 }
 
 TEST_F(IORedirectTest, StandardStreamsPointToPipesInsideExec)
 {
     const StdStreamIdentity before = GetStdStreamIdentity();
     StdStreamIdentity inside{};
-    IORedirect redirect(RecordOutput(recorder_));
+    IORedirect redirect(RecordOutput(Recorder()));
 
     redirect.Exec([&inside]
     {
@@ -313,13 +306,13 @@ TEST_F(IORedirectTest, StandardStreamsPointToPipesInsideExec)
 TEST_F(IORedirectTest, ExecRestoresStandardStreams)
 {
     const StdStreamIdentity before = GetStdStreamIdentity();
-    IORedirect redirect(RecordOutput(recorder_));
+    IORedirect redirect(RecordOutput(Recorder()));
 
     redirect.Exec([]
     {
         WriteStdoutBytes("x");
     });
-    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 1, outputTimeout));
+    ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 1, outputTimeout));
 
     EXPECT_EQ(GetStdStreamIdentity(), before);
 }
@@ -341,7 +334,7 @@ TEST(IORedirectApiTest, ExecWithoutCallbackDoesNotCrash)
 
 TEST_F(IORedirectTest, ExceptionFromFunctionIsPropagated)
 {
-    IORedirect redirect(RecordOutput(recorder_));
+    IORedirect redirect(RecordOutput(Recorder()));
 
     EXPECT_THROW(redirect.Exec(
                      []
@@ -354,7 +347,7 @@ TEST_F(IORedirectTest, ExceptionFromFunctionIsPropagated)
 TEST_F(IORedirectTest, ExceptionFromFunctionRestoresStandardStreams)
 {
     const StdStreamIdentity before = GetStdStreamIdentity();
-    IORedirect redirect(RecordOutput(recorder_));
+    IORedirect redirect(RecordOutput(Recorder()));
 
     EXPECT_THROW(redirect.Exec(
                      []
@@ -368,7 +361,7 @@ TEST_F(IORedirectTest, ExceptionFromFunctionRestoresStandardStreams)
 
 TEST_F(IORedirectTest, ExceptionFromFunctionReleasesSession)
 {
-    IORedirect redirect(RecordOutput(recorder_));
+    IORedirect redirect(RecordOutput(Recorder()));
     EXPECT_THROW(redirect.Exec(
                      []
     {
@@ -383,8 +376,8 @@ TEST_F(IORedirectTest, ExceptionFromFunctionReleasesSession)
     {
         WriteStdoutBytes("again");
     });
-    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 5, outputTimeout));
-    EXPECT_EQ(recorder_->Stdout(), "again");
+    ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 5, outputTimeout));
+    EXPECT_EQ(Recorder()->Stdout(), "again");
 }
 
 TEST_F(IORedirectTest, ExceptionFromCallbackDoesNotEscapeWorkerThread)
@@ -417,12 +410,12 @@ TEST_F(IORedirectTest, ExceptionFromCallbackDoesNotEscapeWorkerThread)
 
 TEST_F(IORedirectTest, ResetReturnsPromptlyAfterSession)
 {
-    IORedirect redirect(RecordOutput(recorder_));
+    IORedirect redirect(RecordOutput(Recorder()));
     redirect.Exec([]
     {
         WriteStdoutBytes("x");
     });
-    ASSERT_TRUE(recorder_->WaitForSize(StreamType::Stdout, 1, outputTimeout));
+    ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 1, outputTimeout));
 
     const auto elapsed = ElapsedTime([&redirect]
     {
