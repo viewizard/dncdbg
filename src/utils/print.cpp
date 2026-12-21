@@ -110,6 +110,12 @@ std::string PrintFloatingPointValue(const T value)
     digits.erase(0, firstSignificant);
     scale -= static_cast<int>(firstSignificant);
 
+    // Trailing zeros are not significant and must not reach the mantissa when the notation
+    // changes: the fixed-point "1234560000" yields "1.23456E+09", not "1.234560000E+09".
+    // The scale keeps the position of the decimal point, so it stays the same.
+    const size_t lastSignificant = digits.find_last_not_of('0');
+    digits.resize(lastSignificant + 1);
+
     // The decimal exponent of the first significant digit: value = d.ddd * 10^exponent.
     const int exponent = scale - 1;
 

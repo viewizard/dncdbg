@@ -9,6 +9,7 @@ Upcoming changes compared to the previous version.
 - Fixed `MemoryBuffer::Release()` not clearing the file size when no view is mapped.
 - Fixed `USleep()`: on macOS and Linux the sleep now resumes for the remaining time when interrupted by a signal; on Windows a long duration no longer overflows the waitable timer due time, and the implementation falls back to `Sleep()` when the waitable timer cannot be created.
 - Fixed `TerminateChildProcess()`: on Windows an already-exited process is no longer passed to `TerminateProcess()` and keeps its exit code; on macOS and Linux `kill()` failures are now logged with the saved `errno` and a thread-safe message.
+- Fixed `PrintFloat()` and `PrintDouble()` keeping trailing zeros in the mantissa when a value switches to scientific notation (e.g. `1.234560000E+09` instead of `1.23456E+09`).
 
 <br>
 <br>
