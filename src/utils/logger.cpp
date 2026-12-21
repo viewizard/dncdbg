@@ -31,38 +31,38 @@ std::atomic<LogLevel> Logger::m_logLevel{LogLevel::INF};
 namespace
 {
 
-// Function returns thread identifier.
-unsigned get_tid()
+// Returns the identifier of the calling thread.
+unsigned GetThreadId()
 {
 #if (defined(__APPLE__) && defined(__MACH__))
-    const auto getTID = []() -> unsigned
+    const auto readThreadId = []() -> unsigned
     {
         uint64_t tid = 0;
         pthread_threadid_np(nullptr, &tid);
         return static_cast<unsigned>(tid);
     };
-    static const thread_local unsigned thread_id = getTID();
+    static const thread_local unsigned threadId = readThreadId();
 #elif defined(__linux__)
-    static const thread_local unsigned thread_id = ::gettid();
+    static const thread_local auto threadId = static_cast<unsigned>(::gettid());
 #elif defined(_WIN32)
-    static const thread_local unsigned thread_id = static_cast<unsigned>(GetCurrentThreadId());
+    static const thread_local auto threadId = static_cast<unsigned>(GetCurrentThreadId());
 #else
 #error "Unsupported platform"
 #endif
 
-    return thread_id;
+    return threadId;
 }
 
-// Function returns process identifier.
-unsigned get_pid()
+// Returns the identifier of the current process.
+unsigned GetProcessId()
 {
 #ifdef _WIN32
-    static const unsigned process_id = static_cast<unsigned>(GetCurrentProcessId());
+    static const auto processId = static_cast<unsigned>(GetCurrentProcessId());
 #else
-    static const unsigned process_id = ::getpid();
+    static const auto processId = static_cast<unsigned>(::getpid());
 #endif
 
-    return process_id;
+    return processId;
 }
 
 // Converts an uppercase ASCII letter to lowercase. Any other character is returned unchanged.
@@ -163,12 +163,17 @@ void Logger::SetLogLevel(const char *level)
     }
 }
 
-// The function forms an output line like this:
+// The function forms an output line like this (the seconds are masked to 23 bits, so there are at most
+// seven digits before the '.'):
 //
-// 1500636976.777 I(P 2293, T 2293): udev.c:64 uevent_control_cb() > Set udev monitor buffer size 131072
-// ^              ^    ^       ^      ^     ^              ^          ^
-// |              |    ` pid   ` tid  |     ` line number  |          ` user provided message
-// |              ` log level         ` file name          ` function name
+// 7464752.777 I(P2293, T2293): udev.c:64 uevent_control_cb() > Set udev monitor buffer size 131072
+// ^           ^  ^      ^      ^      ^  ^                     ^
+// |           |  |      |      |      |  |                     ` user-provided message
+// |           |  |      |      |      |  ` function name
+// |           |  |      |      |      ` line number
+// |           |  |      |      ` file name
+// |           |  ` pid  ` tid
+// |           ` log level
 // `--- time sec.msec
 //
 void Logger::LogPrint(LogLevel level, const char *file, int line, const char *func, const LoggerCallback &cb)
@@ -245,11 +250,11 @@ void Logger::LogPrint(LogLevel level, const char *file, int line, const char *fu
     *cursor++ = levelSymb;
     *cursor++ = '(';
     *cursor++ = 'P';
-    appendNumber(get_pid(), minIdDigits);
+    appendNumber(GetProcessId(), minIdDigits);
     *cursor++ = ',';
     *cursor++ = ' ';
     *cursor++ = 'T';
-    appendNumber(get_tid(), minIdDigits);
+    appendNumber(GetThreadId(), minIdDigits);
     *cursor++ = ')';
     *cursor++ = ':';
     *cursor++ = ' ';

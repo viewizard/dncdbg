@@ -55,7 +55,9 @@ class Logger
     }
 };
 
-// This function computes file path (directory component) length at compile time.
+// Returns the length of the directory part of the path, including the trailing separator
+// (0 if the path has no separator). It is constexpr, so the compiler can evaluate it at
+// compile time for a string literal, such as the __FILE__ value passed by the LOG* macros.
 constexpr size_t PathLen(std::string_view path)
 {
     for (size_t pos = path.size(); pos > 0; --pos)
