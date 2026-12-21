@@ -181,8 +181,8 @@ bool ReadHeaderLine(std::istream &stream, std::string &line, size_t &headerSize)
 {
     // The header consists of a single "Content-Length: <size>" field terminated by TWO_CRLF. The <size> is a 32-bit
     // unsigned value (at most 4294967295, 10 decimal digits), so a longer header is a protocol violation.
-    static constexpr size_t maxContentLengthDigits = 10;
-    static constexpr size_t maxHeaderSize = CONTENT_LENGTH.size() + maxContentLengthDigits + TWO_CRLF.size();
+    constexpr size_t maxContentLengthDigits = 10;
+    constexpr size_t maxHeaderSize = CONTENT_LENGTH.size() + maxContentLengthDigits + TWO_CRLF.size();
 
     line.clear();
     char ch = 0;
@@ -290,7 +290,7 @@ std::string ReadData(std::istream &stream)
     // The content is read in bounded chunks, so the buffer grows only as data actually arrives. A hostile
     // or malformed client may announce an absurd 'Content-Length' and then send less data (or close the
     // stream): no memory is allocated or zero-filled for the announced size, and the read fails cleanly.
-    static constexpr size_t readChunkSize = 64 * 1024;
+    constexpr size_t readChunkSize = 64 * 1024;
     std::string result;
     size_t receivedLen = 0;
     try

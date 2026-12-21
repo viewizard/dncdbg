@@ -189,7 +189,7 @@ HRESULT TrySetupAsyncEntryBreakpoint(ICorDebugModule *pModule, IMetaDataImport *
         std::string className;
         IfFailRet(MetadataName::ReadUtf8(readTypeName, className));
         // The compiler-generated state machine type name starts with "<Main>d__".
-        static constexpr std::string_view stateMachinePrefix = "<Main>d__";
+        constexpr std::string_view stateMachinePrefix = "<Main>d__";
         if (std::string_view(className).substr(0, stateMachinePrefix.size()) != stateMachinePrefix)
         {
             return S_OK;

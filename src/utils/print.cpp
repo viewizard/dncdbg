@@ -36,7 +36,7 @@ std::string PrintFloatingPointValue(const T value)
         return ((value > 0) ? "Infinity" : "-Infinity");
     }
 
-    static constexpr size_t bufferSize = 64;
+    constexpr size_t bufferSize = 64;
     std::array<char, bufferSize> buffer{};
 
     // The std::to_chars overload without a format parameter produces the shortest
@@ -76,7 +76,7 @@ std::string PrintFloatingPointValue(const T value)
     }
 
     // Exponent part, e.g. "+14" in "1e+14".
-    static constexpr int decimalBase = 10;
+    constexpr int decimalBase = 10;
     int explicitExponent = 0;
     if (expPos != std::string_view::npos)
     {
@@ -117,7 +117,7 @@ std::string PrintFloatingPointValue(const T value)
     // fixed-point notation for decimal exponents within [-4, max_digits10 - 1]
     // (e.g. "100000000" for float, "10000000000000000" for double), scientific
     // notation otherwise (e.g. "1E+09" for float, "1E+17" for double, "9E-05").
-    static constexpr int minFixedExponent = -4;
+    constexpr int minFixedExponent = -4;
     const int maxFixedExponent = std::numeric_limits<T>::max_digits10 - 1;
 
     std::string result;
@@ -139,7 +139,7 @@ std::string PrintFloatingPointValue(const T value)
         result.push_back((exponent < 0) ? '-' : '+');
 
         std::string exponentText = IntegerToString((exponent < 0) ? -exponent : exponent);
-        static constexpr size_t minExponentDigits = 2;
+        constexpr size_t minExponentDigits = 2;
         if (exponentText.size() < minExponentDigits)
         {
             exponentText.insert(0, minExponentDigits - exponentText.size(), '0');
@@ -175,9 +175,9 @@ std::string PrintFloatingPointValue(const T value)
 std::string PrintGUID(const GUID &guid)
 {
     std::ostringstream ss;
-    static constexpr uint32_t widthGuid8 = 8;
-    static constexpr uint32_t widthGuid4 = 4;
-    static constexpr uint32_t widthGuid2 = 2;
+    constexpr uint32_t widthGuid8 = 8;
+    constexpr uint32_t widthGuid4 = 4;
+    constexpr uint32_t widthGuid2 = 2;
     // clang-format off
     ss << std::hex << std::setfill('0')
         << std::setw(widthGuid8) << guid.Data1 << '-'
@@ -186,8 +186,8 @@ std::string PrintGUID(const GUID &guid)
         << std::setw(widthGuid2) << static_cast<int>(guid.Data4[0])
         << std::setw(widthGuid2) << static_cast<int>(guid.Data4[1]) << '-';
     // clang-format on
-    static constexpr size_t startIndex = 2;
-    static constexpr size_t endIndex = 8;
+    constexpr size_t startIndex = 2;
+    constexpr size_t endIndex = 8;
     for (size_t i = startIndex; i < endIndex; ++i)
     {
         // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-constant-array-index)
@@ -210,11 +210,11 @@ std::string PrintDouble(double value)
 std::string FormatHexErrorCode(HRESULT status)
 {
     // An HRESULT is 32 bits wide, so it is always printed as 8 lowercase hexadecimal digits.
-    static constexpr std::string_view hexDigits = "0123456789abcdef";
-    static constexpr size_t hexDigitCount = 8;
-    static constexpr size_t prefixSize = 2;
-    static constexpr uint32_t bitsPerDigit = 4;
-    static constexpr uint32_t digitMask = 0xF;
+    constexpr std::string_view hexDigits = "0123456789abcdef";
+    constexpr size_t hexDigitCount = 8;
+    constexpr size_t prefixSize = 2;
+    constexpr uint32_t bitsPerDigit = 4;
+    constexpr uint32_t digitMask = 0xF;
 
     // Build the string in a stack buffer. The result is short enough for the small string
     // optimization, so the returned std::string does not allocate.

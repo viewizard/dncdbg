@@ -27,7 +27,7 @@ namespace dncdbg::MetadataName
 template <typename ReadFn, typename ConsumeFn>
 HRESULT ReadName(const ReadFn &readFn, const ConsumeFn &consume)
 {
-    static constexpr ULONG stackNameChars = 128;
+    constexpr ULONG stackNameChars = 128;
 
     std::array<WCHAR, stackNameChars> stackName{};
     ULONG nameLen = 0; // Length including the null terminator.

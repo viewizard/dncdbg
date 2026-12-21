@@ -156,21 +156,21 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
     HRESULT hr = S_OK;
 
     // PE/CLR format constants used only by this function.
-    static constexpr uint16_t dosMagic = 0x5A4D;
-    static constexpr uint32_t ntSigMagic = 0x00004550;
-    static constexpr uint16_t optHeader32Magic = 0x10B;
-    static constexpr uint16_t optHeader64Magic = 0x20B;
-    static constexpr uint8_t maxSectionsCount = 96;
+    constexpr uint16_t dosMagic = 0x5A4D;
+    constexpr uint32_t ntSigMagic = 0x00004550;
+    constexpr uint16_t optHeader32Magic = 0x10B;
+    constexpr uint16_t optHeader64Magic = 0x20B;
+    constexpr uint8_t maxSectionsCount = 96;
     // 'RTR' signature of the ReadyToRun header (READYTORUN_SIGNATURE).
-    static constexpr uint32_t rtrMagic = 0x00525452;
+    constexpr uint32_t rtrMagic = 0x00525452;
     // PE layout: the PE signature size, the IMAGE_FILE_HEADER size and the offsets of the fields read below.
-    static constexpr uint32_t peSignatureSize = 4;
-    static constexpr uint32_t fileHeaderSize = 20;
-    static constexpr uint32_t numberOfSectionsOffset = 2;
-    static constexpr uint32_t sizeOfOptionalHeaderOffset = 16;
+    constexpr uint32_t peSignatureSize = 4;
+    constexpr uint32_t fileHeaderSize = 20;
+    constexpr uint32_t numberOfSectionsOffset = 2;
+    constexpr uint32_t sizeOfOptionalHeaderOffset = 16;
     // Offsets of the COM header data directory entry within the optional header (PE32 and PE32+).
-    static constexpr uint32_t comDirEntryOffset32 = 208;
-    static constexpr uint32_t comDirEntryOffset64 = 224;
+    constexpr uint32_t comDirEntryOffset32 = 208;
+    constexpr uint32_t comDirEntryOffset64 = 224;
 
     CORDB_ADDRESS moduleBaseAddress = 0;
     IfFailRet(pModule->GetBaseAddress(&moduleBaseAddress));
@@ -371,7 +371,7 @@ HRESULT InitializeStaticFields(ICorDebugThread *pThread, ICorDebugType *pType, F
     // MethodTable address. MethodTable contains the m_pAuxiliaryData pointer, and
     // MethodTableAuxiliaryData has m_dwFlags, where bit 0 (enum_flag_Initialized = 0x0001)
     // indicates whether the class constructor has run.
-    static constexpr DWORD enumFlagInitialized = 0x0001;
+    constexpr DWORD enumFlagInitialized = 0x0001;
 
     bool isClassInitialized = false; // Assume not initialized by default.
 
@@ -461,8 +461,8 @@ HRESULT InitializeStaticFields(ICorDebugThread *pThread, ICorDebugType *pType, F
             // - m_pParentMethodTable (pointer) at offset 16
             // - m_pModule (pointer) at offset 16 + sizeof(pointer)
             // - m_pAuxiliaryData (pointer) at offset 16 + 2 * sizeof(pointer)
-            static constexpr size_t auxDataOffset = (sizeof(DWORD) * 3) + (sizeof(WORD) * 2) + (sizeof(void *) * 2);
-            static constexpr size_t readSize = auxDataOffset + sizeof(void *);
+            constexpr size_t auxDataOffset = (sizeof(DWORD) * 3) + (sizeof(WORD) * 2) + (sizeof(void *) * 2);
+            constexpr size_t readSize = auxDataOffset + sizeof(void *);
             std::array<uint8_t, readSize> buffer{0};
             SIZE_T bytesRead = 0;
 

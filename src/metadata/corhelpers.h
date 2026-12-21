@@ -61,7 +61,7 @@ inline HRESULT CorSigUncompressData_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATUR
 
     // Fast path: any compressed value below 0x80 is stored as a single byte, which is the most
     // common case in signatures (generic parameter numbers, counts, ranks and so on).
-    static constexpr DWORD oneByteValueLimit = 0x80U;
+    constexpr DWORD oneByteValueLimit = 0x80U;
     const auto firstByte = static_cast<DWORD>(*pSig);
     if (firstByte < oneByteValueLimit)
     {
@@ -119,7 +119,7 @@ inline HRESULT CorSigUncompressSignedInt_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIG
     ULONG iData = 0;
 
     // Fast path: any compressed value below 0x80 is stored as a single byte.
-    static constexpr ULONG oneByteValueLimit = 0x80U;
+    constexpr ULONG oneByteValueLimit = 0x80U;
     const auto firstByte = static_cast<ULONG>(*pSig);
     if (firstByte < oneByteValueLimit)
     {

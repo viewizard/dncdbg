@@ -403,7 +403,7 @@ HRESULT SetValue(ICorDebugThread *pThread, FrameLevel frameLevel, ToRelease<ICor
             if (SUCCEEDED(trPrevValue->QueryInterface(IID_ICorDebugReferenceValue,
                                                       reinterpret_cast<void **>(&trReferenceValue))))
             {
-                static constexpr CORDB_ADDRESS addr = 0;
+                constexpr CORDB_ADDRESS addr = 0;
                 return trReferenceValue->SetValue(addr);
             }
         }
@@ -421,7 +421,7 @@ HRESULT SetValue(ICorDebugThread *pThread, FrameLevel frameLevel, ToRelease<ICor
         SUCCEEDED(trValue->QueryInterface(IID_ICorDebugReferenceValue, reinterpret_cast<void **>(&trReferenceValue))))
     {
         // For reference types, set the reference to null directly instead of evaluating an expression.
-        static constexpr CORDB_ADDRESS addr = 0;
+        constexpr CORDB_ADDRESS addr = 0;
         IfFailRet(trReferenceValue->SetValue(addr));
     }
     else if (elemType == ELEMENT_TYPE_STRING)

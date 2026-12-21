@@ -251,15 +251,15 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
                 //   bytes 1-4:  lo  (uint32 LE)
                 //   bytes 5-8:  mid (uint32 LE)
                 //   bytes 9-12: hi  (uint32 LE)
-                static constexpr uint32_t scaleValueMask = 0x7F;
-                static constexpr uint32_t scaleSignMask = 0x80;
+                constexpr uint32_t scaleValueMask = 0x7F;
+                constexpr uint32_t scaleSignMask = 0x80;
                 // Flags uint32 encoding (scale in bits 16-23, sign in bit 31).
-                static constexpr uint32_t flagsScaleShift = 16;
-                static constexpr uint32_t flagsSignBit = 0x80000000U;
+                constexpr uint32_t flagsScaleShift = 16;
+                constexpr uint32_t flagsSignBit = 0x80000000U;
                 // DecimalConstantAttribute blob byte offsets (LE uint32 after the scale byte).
-                static constexpr size_t blobOffLo = 1;
-                static constexpr size_t blobOffMid = 5;
-                static constexpr size_t blobOffHi = 9;
+                constexpr size_t blobOffLo = 1;
+                constexpr size_t blobOffMid = 5;
+                constexpr size_t blobOffHi = 9;
 
                 const auto *blob = static_cast<const uint8_t *>(pRawValue);
                 const uint8_t scaleByte = blob[0];
@@ -406,8 +406,8 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
                     // 4-byte blob for a value that fits in 32 bits), so read that prefix byte as
                     // the blob size. If the prefix does not look like a numeric constant blob
                     // size, do not read the blob at all to avoid reading memory past it.
-                    static constexpr size_t intConstantBlobSize32 = 4;
-                    static constexpr size_t intConstantBlobSize64 = 8;
+                    constexpr size_t intConstantBlobSize32 = 4;
+                    constexpr size_t intConstantBlobSize64 = 8;
 
                     const size_t blobSize = static_cast<const uint8_t *>(pRawValue)[-1];
                     if (blobSize == intConstantBlobSize32 || blobSize == intConstantBlobSize64)

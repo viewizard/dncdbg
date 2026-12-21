@@ -193,7 +193,7 @@ HRESULT ApplyTypeWrappers(const std::vector<CorElementType> &wrappers, PCCOR_SIG
     // The CLR supports up to 32 array dimensions. Clamping the rank keeps a corrupted signature
     // from producing an oversized name.
     // https://learn.microsoft.com/en-us/cpp/extensions/arrays-cpp-component-extensions
-    static constexpr ULONG maxArrayRank = 32;
+    constexpr ULONG maxArrayRank = 32;
 
     for (auto it = wrappers.rbegin(); it != wrappers.rend(); ++it)
     {
@@ -840,7 +840,7 @@ HRESULT ParseLiteralLocalSig(IMetaDataImport *pMDImport, PCCOR_SIGNATURE pSig, P
     sigConstant.rawValueLength = static_cast<ULONG>(pSigEnd - pSig);
 
     // A null string constant is encoded as a single 0xFF byte.
-    static constexpr uint8_t nullStringMarker = 0xFF;
+    constexpr uint8_t nullStringMarker = 0xFF;
     if (sigConstant.elementType.elemType == ELEMENT_TYPE_STRING &&
         sigConstant.rawValueLength == 1 &&
         *sigConstant.pRawValue == nullStringMarker)

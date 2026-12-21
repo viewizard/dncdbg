@@ -25,7 +25,7 @@ std::string ToUppercase(std::string_view input)
     // Locate the first non-ASCII byte in a single pass. The leading ASCII
     // prefix (the common case for source file paths) is uppercased directly,
     // without invoking the locale-dependent multibyte conversion functions.
-    static constexpr unsigned char asciiLimit = 0x80;
+    constexpr unsigned char asciiLimit = 0x80;
     const auto firstNonAscii = std::find_if(input.cbegin(), input.cend(), [](char ch)
     {
         return static_cast<unsigned char>(ch) >= asciiLimit;
@@ -45,8 +45,8 @@ std::string ToUppercase(std::string_view input)
         return output;
     }
 
-    static constexpr auto retError = static_cast<size_t>(-1);
-    static constexpr auto retIncomplete = static_cast<size_t>(-2);
+    constexpr auto retError = static_cast<size_t>(-1);
+    constexpr auto retIncomplete = static_cast<size_t>(-2);
 
     // Convert one multibyte character at a time, so no intermediate
     // wide-character buffer is needed. Using explicit std::mbstate_t objects

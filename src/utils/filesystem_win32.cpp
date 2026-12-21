@@ -19,7 +19,7 @@ std::string GetExeAbsPath()
     // GetModuleFileNameA() truncates the path and returns nSize when the buffer is too small, without
     // reporting an error, so the buffer grows until the whole path fits.
     // 32767 is the maximum length of an extended-length path on Windows.
-    static constexpr size_t maxLongPath = 32767;
+    static constexpr size_t maxLongPath = 32767; // `static constexpr`, workaround for MSVC error C3493
     static const std::string result = []
     {
         std::string path(MAX_PATH, '\0');

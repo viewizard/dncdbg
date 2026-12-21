@@ -183,7 +183,7 @@ HRESULT GetILOffsetFromNativeAddress(ICorDebugModule *pModule, mdMethodDef metho
     // The JIT map of most methods is compact, so the stack buffer covers them without a heap allocation.
     // The buffer is kept small (384 bytes) to limit the stack usage. It is not zero-initialized,
     // since GetILToNativeMapping() fills exactly the returned number of entries, which are the only ones read.
-    static constexpr uint32_t stackMappingElements = 32;
+    constexpr uint32_t stackMappingElements = 32;
     std::array<COR_DEBUG_IL_TO_NATIVE_MAP, stackMappingElements> stackMapping{};
     std::vector<COR_DEBUG_IL_TO_NATIVE_MAP> heapMapping;
 
@@ -339,7 +339,7 @@ bool IsUserCodeFrame(ICorDebugFrame *pFrame)
 std::string GetExceptionFrameName(const std::string &methodName)
 {
     // Prefix for foreign exception stack frames.
-    static constexpr std::string_view ExceptionFramePrefix = "[Exception] ";
+    constexpr std::string_view ExceptionFramePrefix = "[Exception] ";
 
     std::string frameName;
     frameName.reserve(ExceptionFramePrefix.size() + methodName.size());
@@ -831,13 +831,13 @@ HRESULT GetStackFrames(ICorDebugThread *pThread, ThreadId threadId, FrameLevel s
                        std::vector<StackFrame> &stackFrames)
 {
     // CoreCLR native frame, which could be part of a transition to at least one user native frame.
-    static constexpr std::string_view FrameCLRNativeText = "[CLR Native Frame]";
+    constexpr std::string_view FrameCLRNativeText = "[CLR Native Frame]";
     // This frame usually indicates some failure during managed unwinding.
-    static constexpr std::string_view FrameUnknownText = "[Unknown Frame]";
+    constexpr std::string_view FrameUnknownText = "[Unknown Frame]";
     // Non-user code frame when Just My Code is enabled.
-    static constexpr std::string_view ExternalCodeText = "[External Code]";
+    constexpr std::string_view ExternalCodeText = "[External Code]";
     // Marks that the stack trace was truncated.
-    static constexpr std::string_view TruncatedStackTrace = "[Truncated Stack Trace]";
+    constexpr std::string_view TruncatedStackTrace = "[Truncated Stack Trace]";
 
     const int stackTraceLimit = static_cast<int>(Config::GetStackTraceLimit());
     const int startFrameLevel = static_cast<int>(startFrame);

@@ -65,7 +65,7 @@ std::string GetModuleFilePath(ICorDebugModule *pModule)
     }
 
     // Most module paths fit into the stack buffer, so the common case avoids a heap allocation.
-    static constexpr uint32_t stackNameChars = 256;
+    constexpr uint32_t stackNameChars = 256;
     std::array<WCHAR, stackNameChars> stackName{};
     std::vector<WCHAR> heapName;
     WCHAR *wModName = stackName.data();
@@ -84,8 +84,8 @@ std::string GetModuleFilePath(ICorDebugModule *pModule)
 
     // On Tizen platform module path may look like /proc/self/fd/8/bin/Xamarin.Forms.Platform.dll
     // This path is invalid in debugger process, we should change `self` to `<debugee process id>`
-    static constexpr std::string_view selfPrefix("/proc/self/");
-    static constexpr std::string_view pidPrefix("/proc/");
+    constexpr std::string_view selfPrefix("/proc/self/");
+    constexpr std::string_view pidPrefix("/proc/");
 
     if (moduleName.compare(0, selfPrefix.size(), selfPrefix) != 0)
     {
@@ -106,7 +106,7 @@ std::string GetModuleFilePath(ICorDebugModule *pModule)
     }
 
     // A 32-bit value has at most 10 decimal digits.
-    static constexpr size_t maxPidDigits = 10;
+    constexpr size_t maxPidDigits = 10;
 
     // Reserve the worst-case size upfront so the path is built with a single allocation.
     std::string path;
@@ -194,7 +194,7 @@ void LoadModuleMetadata(ICorDebugModule *pModule, Module &module)
     {
         // "0x" + CORDB_ADDRESS (16 hex digits) + "-" + "0x" + CORDB_ADDRESS (16 hex digits).
         // AddrToString already includes the "0x" prefix, so the total length is 37 characters.
-        static constexpr size_t addressRangeLength = 37;
+        constexpr size_t addressRangeLength = 37;
         module.addressRange.clear();
         module.addressRange.reserve(addressRangeLength);
         module.addressRange += MetadataHelpers::AddrToString(moduleBaseAddress);

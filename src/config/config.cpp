@@ -91,13 +91,13 @@ struct SessionValue
     void SetFromEnv(std::string_view envVal, std::string_view envName, uint32_t defaultValue, uint32_t minAllowed,
                     uint32_t maxAllowed)
     {
-        static constexpr std::string_view envVarNameMessagePrefix = "Environment variable ";
-        static constexpr std::string_view exceedsMaxValueMessageSuffix =
+        constexpr std::string_view envVarNameMessagePrefix = "Environment variable ";
+        constexpr std::string_view exceedsMaxValueMessageSuffix =
             " exceeds the maximum allowed value, using the default value.";
-        static constexpr std::string_view belowMinValueMessageSuffix =
+        constexpr std::string_view belowMinValueMessageSuffix =
             " is below the minimum allowed value, using the default value.";
-        static constexpr std::string_view parseFailureMessagePrefix = "Failed to parse environment variable ";
-        static constexpr std::string_view parseFailureMessageSuffix = " as a number, using the default value.";
+        constexpr std::string_view parseFailureMessagePrefix = "Failed to parse environment variable ";
+        constexpr std::string_view parseFailureMessageSuffix = " as a number, using the default value.";
 
         const auto parsed = ParseEnvNumber(envVal);
         if (parsed.has_value() && *parsed >= minAllowed && *parsed <= maxAllowed)

@@ -22,7 +22,7 @@ std::string ToUppercase(std::string_view input)
 
     // Fast path: pure-ASCII input (the common case for source file paths) is
     // uppercased directly, without any MultiByteToWideChar()/LCMapStringEx() calls.
-    static constexpr unsigned char asciiLimit = 0x80;
+    static constexpr unsigned char asciiLimit = 0x80; // `static constexpr`, workaround for MSVC error C3493
     const bool isAscii = std::all_of(input.cbegin(), input.cend(), [](char ch)
     {
         return static_cast<unsigned char>(ch) < asciiLimit;

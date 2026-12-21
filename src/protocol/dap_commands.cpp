@@ -498,8 +498,8 @@ HRESULT ParseAndApplyLaunchSettings(const json &arguments, std::string &program,
         // Use the default `{cwd}/Properties/launchSettings.json` search location. When `cwd` is not
         // set, the path is relative to the current working directory of the debugger. The path is
         // assembled in a single reserved buffer.
-        static constexpr std::string_view propertiesDirName = "Properties";
-        static constexpr std::string_view launchSettingsFileName = "launchSettings.json";
+        constexpr std::string_view propertiesDirName = "Properties";
+        constexpr std::string_view launchSettingsFileName = "launchSettings.json";
         filePath.reserve(
             cwd.size() + (cwd.empty() ? 0U : 1U) + propertiesDirName.size() + 1U + launchSettingsFileName.size());
         filePath.append(cwd);
@@ -826,7 +826,7 @@ HRESULT ParseAndApplyLaunchOptions(const json &arguments, std::map<std::string, 
 #endif // _WIN32
     }
 
-    static constexpr std::string_view dllSuffix = ".dll";
+    constexpr std::string_view dllSuffix = ".dll";
     if (program.size() >= dllSuffix.size() &&
         program.compare(program.size() - dllSuffix.size(), dllSuffix.size(), dllSuffix) == 0)
     {

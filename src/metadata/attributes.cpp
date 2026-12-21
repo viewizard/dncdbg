@@ -21,7 +21,7 @@ template <typename Callback>
 bool ForEachAttribute(IMetaDataImport *pMDImport, mdToken tok, const Callback &cb)
 {
     // Number of custom attribute tokens fetched per enumeration call.
-    static constexpr ULONG enumBatchSize = 8;
+    constexpr ULONG enumBatchSize = 8;
 
     HCORENUM hEnum = nullptr;
     std::array<mdCustomAttribute, enumBatchSize> customAttrs{};
@@ -63,18 +63,18 @@ inline size_t RemainingBytes(const uint8_t *pCursor, const uint8_t *pEnd)
 bool UncompressUint(const uint8_t *&pBlob, const uint8_t *pEnd, uint32_t &length)
 {
     // ECMA-335 compressed unsigned integer encoding constants
-    static constexpr uint8_t compressedUintSentinelMarker = 0xFF;
-    static constexpr uint32_t compressedUintSentinelValue = 0xFFFFFFFF;
-    static constexpr uint8_t compressedUint1ByteMask = 0x80;
-    static constexpr uint8_t compressedUint2ByteMask = 0xC0;
-    static constexpr uint8_t compressedUint2ByteMarker = 0x80;
-    static constexpr uint8_t compressedUint2ByteBitsMask = 0x3F;
-    static constexpr uint8_t compressedUint4ByteMask = 0xE0;
-    static constexpr uint8_t compressedUint4ByteMarker = 0xC0;
-    static constexpr uint8_t compressedUint4ByteBitsMask = 0x1F;
-    static constexpr uint8_t bitShift1Byte = 8;
-    static constexpr uint8_t bitShift2Bytes = 16;
-    static constexpr uint8_t bitShift3Bytes = 24;
+    constexpr uint8_t compressedUintSentinelMarker = 0xFF;
+    constexpr uint32_t compressedUintSentinelValue = 0xFFFFFFFF;
+    constexpr uint8_t compressedUint1ByteMask = 0x80;
+    constexpr uint8_t compressedUint2ByteMask = 0xC0;
+    constexpr uint8_t compressedUint2ByteMarker = 0x80;
+    constexpr uint8_t compressedUint2ByteBitsMask = 0x3F;
+    constexpr uint8_t compressedUint4ByteMask = 0xE0;
+    constexpr uint8_t compressedUint4ByteMarker = 0xC0;
+    constexpr uint8_t compressedUint4ByteBitsMask = 0x1F;
+    constexpr uint8_t bitShift1Byte = 8;
+    constexpr uint8_t bitShift2Bytes = 16;
+    constexpr uint8_t bitShift3Bytes = 24;
 
     if (pBlob >= pEnd)
     {
@@ -170,7 +170,7 @@ bool SkipBlobProlog(const uint8_t **ppbBlob, const uint8_t *pbBlobEnd)
 bool ReadUInt16LE(const uint8_t **ppbBlob, const uint8_t *pbBlobEnd, uint16_t &value)
 {
     // Metadata blobs are always little-endian, so the low byte comes first.
-    static constexpr uint8_t bitShift1Byte = 8;
+    constexpr uint8_t bitShift1Byte = 8;
 
     const uint8_t *pbBlob = *ppbBlob;
     // Ensure there are enough bytes remaining before accessing them.
@@ -251,7 +251,7 @@ DebuggerBrowsableState GetDebuggerBrowsableAttributeState(IMetaDataImport *pMDIm
     // 2 bytes - blob prolog 0x0001
     // 4 bytes - data (DebuggerBrowsableAttribute::State), default enum type in C# (int)
     // 2 bytes - alignment
-    static constexpr ULONG debuggerBrowsableAttributeBlobSize = 8;
+    constexpr ULONG debuggerBrowsableAttributeBlobSize = 8;
     if (cbBlob != debuggerBrowsableAttributeBlobSize)
     {
         return DebuggerBrowsableState::Collapsed;

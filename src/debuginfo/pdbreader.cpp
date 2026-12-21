@@ -405,10 +405,10 @@ HRESULT GetSourceFile(mdhandle_t pdbHandle, uint32_t sourceFileIndex, std::strin
                 hashBlob != nullptr &&
                 hashBlobLen > 0)
             {
-                static constexpr std::array<char, 16> hexChars{'0', '1', '2', '3', '4', '5', '6', '7',
-                                                               '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'};
-                static constexpr uint8_t highNibbleShift = 4;
-                static constexpr uint8_t lowNibbleMask = 0x0F;
+                constexpr std::array<char, 16> hexChars{'0', '1', '2', '3', '4', '5', '6', '7',
+                                                        '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'};
+                constexpr uint8_t highNibbleShift = 4;
+                constexpr uint8_t lowNibbleMask = 0x0F;
                 checksum.reserve(static_cast<size_t>(hashBlobLen) * 2);
                 for (uint32_t b = 0; b < hashBlobLen; ++b)
                 {
@@ -857,7 +857,7 @@ HRESULT GetLocalVariableName(mdhandle_t pdbHandle, mdMethodDef methodToken, uint
 
             // Check local variable attributes
             uint32_t attributes = 0;
-            static constexpr uint32_t debuggerHidden = 0x0001;
+            constexpr uint32_t debuggerHidden = 0x0001;
             if (!md_get_column_value_as_constant(varCursor, mdtLocalVariable_Attributes, &attributes) ||
                 (attributes & debuggerHidden) == debuggerHidden)
             {
@@ -1006,7 +1006,7 @@ HRESULT GetAsyncMethodSteppingInfo(mdhandle_t pdbHandle, mdMethodDef methodToken
         asyncBlobSize -= uint32Size;
 
         // Parse await info blocks: each entry has yield/resume offsets (8 bytes) + compressed RID
-        static constexpr uint32_t awaitEntryFixedSize = uint32Size * 2; // yieldOffset + resumeOffset
+        constexpr uint32_t awaitEntryFixedSize = uint32Size * 2; // yieldOffset + resumeOffset
 
         awaitInfos.reserve(asyncBlobSize / (awaitEntryFixedSize + 1));
 
@@ -2095,7 +2095,7 @@ HRESULT GetEmbeddedSource(mdhandle_t pdbHandle, uint32_t sourceFileIndex, std::s
 
     // Build the Document token for the requested source file index.
     // Document table token type is 0x30 (mdtid_Document), rows are 1-based.
-    static constexpr uint32_t documentTokenType = 0x30000000;
+    constexpr uint32_t documentTokenType = 0x30000000;
     const mdToken documentToken = TokenFromRid(sourceFileIndex + 1, documentTokenType);
 
     // Create cursor to the CustomDebugInformation table
@@ -2205,7 +2205,7 @@ HRESULT ListEmbeddedSources(mdhandle_t pdbHandle, SourceFileIndexWithName &sourc
     }
 
     // Document table token type is 0x30 (mdtid_Document), rows are 1-based
-    static constexpr uint32_t documentTokenType = 0x30000000;
+    constexpr uint32_t documentTokenType = 0x30000000;
 
     // The document name buffer is reused between iterations, so parsing the next name reuses
     // the existing string capacity instead of allocating a new string for every document.
@@ -2318,8 +2318,8 @@ HRESULT ListSourceLinkSources(mdhandle_t pdbHandle, SourceFileIndexWithNameAndUR
     std::string sourceLinkJson;
 
     // Module table token type is 0x00 (mdtid_Module); the module is always row 1
-    static constexpr uint32_t moduleTokenType = 0x00000000;
-    static constexpr mdToken moduleToken = TokenFromRid(1U, moduleTokenType);
+    constexpr uint32_t moduleTokenType = 0x00000000;
+    constexpr mdToken moduleToken = TokenFromRid(1U, moduleTokenType);
     for (uint32_t i = 0; i < cdiCount; ++i)
     {
         mdToken parentToken = mdTokenNil;

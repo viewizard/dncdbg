@@ -120,10 +120,10 @@ bool HasSystemEnvVariable(char *const *const pEnv, std::string_view key)
 // "/diag/port.sock,nosuspend" -> keep as is
 std::string AdjustDiagnosticPortsValue(std::string_view value)
 {
-    static constexpr char portsSeparator{';'};
-    static constexpr char fieldsSeparator{','};
-    static constexpr std::string_view suspend{"suspend"};
-    static constexpr std::string_view nosuspend{"nosuspend"};
+    constexpr char portsSeparator{';'};
+    constexpr char fieldsSeparator{','};
+    constexpr std::string_view suspend{"suspend"};
+    constexpr std::string_view nosuspend{"nosuspend"};
 
     // Reserve the worst case size up front, so the result is built without reallocations: every port spec
     // may get the suspend policy appended, and every "suspend" field may grow to "nosuspend".
@@ -195,10 +195,10 @@ void PrepareSystemEnvironmentArg(const std::map<std::string, std::string> &env, 
     // the debuggee process at an early launch stage and causes a `configurationDone` command timeout.
     // The names are string literals, so data() is null-terminated and can be passed to the C environment
     // functions directly, without a temporary std::string.
-    static constexpr std::string_view diagnosticPortSuspendEnv{"DOTNET_DefaultDiagnosticPortSuspend"};
-    static constexpr std::string_view diagnosticPortsEnv{"DOTNET_DiagnosticPorts"};
+    constexpr std::string_view diagnosticPortSuspendEnv{"DOTNET_DefaultDiagnosticPortSuspend"};
+    constexpr std::string_view diagnosticPortsEnv{"DOTNET_DiagnosticPorts"};
     // The '=' separator and the terminating null character of each environment entry.
-    static constexpr size_t entryOverheadSize{2};
+    constexpr size_t entryOverheadSize{2};
 
     // We need to append the environment values while keeping the current process environment block.
     char *const *const pEnv = GetSystemEnvironment();
@@ -337,9 +337,9 @@ void ResumeRuntime(uint32_t processId)
 {
     // The runtime may not be ready to accept diagnostic commands yet,
     // so retry the resume a few times before giving up.
-    static constexpr unsigned long initialSleepTime = 50000UL; // 0.05 sec
+    constexpr unsigned long initialSleepTime = 50000UL; // 0.05 sec
     unsigned long sleepTime = initialSleepTime;
-    static constexpr uint8_t retriesLimit = 5;
+    constexpr uint8_t retriesLimit = 5;
     uint8_t retriesLeft = retriesLimit;
     while (FAILED(DiagnosticClient::ResumeRuntime(processId)) && retriesLeft > 0)
     {
@@ -683,8 +683,8 @@ HRESULT LaunchProcess(const std::string &fileExec, const std::vector<std::string
     // The command line is built in a single allocation, so its worst case size is counted up front. The executable
     // path is wrapped in quotes, and every argument adds at most maxArgExtraSize characters: a separating space,
     // an opening quote and the `\"` suffix of an argument with a trailing backslash.
-    static constexpr size_t quotePairSize{2};
-    static constexpr size_t maxArgExtraSize{6};
+    constexpr size_t quotePairSize{2};
+    constexpr size_t maxArgExtraSize{6};
     size_t cmdLineSize = fileExec.size() + quotePairSize;
     for (const std::string &arg : execArgs)
     {

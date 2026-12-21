@@ -101,12 +101,12 @@ size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcep
 void GetExceptionShortDescription(ExceptionBreakMode breakMode, const std::string &excType,
                                   const std::string &excModule, std::string &result)
 {
-    static constexpr std::string_view thrownPrefix = "Exception thrown: '";
-    static constexpr std::string_view thrownInfix = "' in ";
-    static constexpr std::string_view userUnhandledPrefix = "An exception of type '";
-    static constexpr std::string_view occurredInfix = "' occurred in ";
-    static constexpr std::string_view userUnhandledSuffix = " but was not handled in user code";
-    static constexpr std::string_view unhandledPrefix = "An unhandled exception of type '";
+    constexpr std::string_view thrownPrefix = "Exception thrown: '";
+    constexpr std::string_view thrownInfix = "' in ";
+    constexpr std::string_view userUnhandledPrefix = "An exception of type '";
+    constexpr std::string_view occurredInfix = "' occurred in ";
+    constexpr std::string_view userUnhandledSuffix = " but was not handled in user code";
+    constexpr std::string_view unhandledPrefix = "An unhandled exception of type '";
 
     result.clear();
 
@@ -194,9 +194,9 @@ HRESULT FindExceptionDispatchInfoThrow(ICorDebugThread *pThread, CORDB_ADDRESS &
 
 HRESULT GetExceptionDetails(ICorDebugThread *pThread, ICorDebugValue *pExceptionValue, ExceptionDetails *pDetails)
 {
-    static constexpr std::string_view descriptionMark = "**";
-    static constexpr std::string_view formattedMessageOpen = " '";
-    static constexpr std::string_view messageClose = "'";
+    constexpr std::string_view descriptionMark = "**";
+    constexpr std::string_view formattedMessageOpen = " '";
+    constexpr std::string_view messageClose = "'";
 
     ToRelease<ICorDebugValue> trInnerExceptionValue;
     pExceptionValue->AddRef();
@@ -636,7 +636,7 @@ HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
     }
     else
     {
-        static constexpr std::string_view moduleExtension = ".dll";
+        constexpr std::string_view moduleExtension = ".dll";
         excModule.reserve(exceptionInfo.details.source.size() + moduleExtension.size());
         excModule = exceptionInfo.details.source;
         excModule.append(moduleExtension);
@@ -646,8 +646,8 @@ HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
 
     if (!exceptionInfo.details.message.empty())
     {
-        static constexpr std::string_view messagePrefix = ": '";
-        static constexpr std::string_view messageClose = "'";
+        constexpr std::string_view messagePrefix = ": '";
+        constexpr std::string_view messageClose = "'";
         exceptionInfo.description.reserve(exceptionInfo.description.size() +
                                           messagePrefix.size() +
                                           exceptionInfo.details.message.size() +
@@ -666,9 +666,9 @@ HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
             innermost = innermost->innerException.get();
         }
 
-        static constexpr std::string_view innerFound =
+        constexpr std::string_view innerFound =
             "\n Inner exceptions found, see $exception in variables window for more details.";
-        static constexpr std::string_view innermostPrefix = "\n Innermost exception: ";
+        constexpr std::string_view innermostPrefix = "\n Innermost exception: ";
         exceptionInfo.description.reserve(exceptionInfo.description.size() +
                                           innerFound.size() +
                                           innermostPrefix.size() +
@@ -682,7 +682,7 @@ HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
     // CLR only for now, MDA not implemented
     // TODO: need to store info about the category too (not only BreakMode) during Exception() (CLR) and
     // MDANotification() (MDA) callbacks.
-    static constexpr std::string_view idClrPrefix = "CLR/";
+    constexpr std::string_view idClrPrefix = "CLR/";
     exceptionInfo.exceptionId.reserve(idClrPrefix.size() + exceptionInfo.details.fullTypeName.size());
     exceptionInfo.exceptionId = idClrPrefix;
     exceptionInfo.exceptionId.append(exceptionInfo.details.fullTypeName);

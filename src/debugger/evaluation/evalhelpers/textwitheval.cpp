@@ -160,9 +160,9 @@ void ApplyInterpolationFormats(std::vector<std::pair<std::string, bool>> &textWi
         }
 
         // Build the replacement in a single pre-reserved buffer (no substr or concatenation temporaries).
-        static constexpr std::string_view valueOpenParen = "(";
-        static constexpr std::string_view toStringPrefix = ").ToString(\"";
-        static constexpr std::string_view toStringSuffix = "\"),nq";
+        constexpr std::string_view valueOpenParen = "(";
+        constexpr std::string_view toStringPrefix = ").ToString(\"";
+        constexpr std::string_view toStringSuffix = "\"),nq";
         result.clear();
         result.reserve(valueOpenParen.size() + colon + toStringPrefix.size() + formatSize + toStringSuffix.size());
         result += valueOpenParen;

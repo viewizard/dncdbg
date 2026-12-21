@@ -203,7 +203,7 @@ HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *enumValue, std::
         }
 
         // NOLINTNEXTLINE(bugprone-signed-bitwise)
-        static constexpr DWORD enumValueRequiredAttributes = fdPublic | fdStatic | fdLiteral | fdHasDefault;
+        constexpr DWORD enumValueRequiredAttributes = fdPublic | fdStatic | fdLiteral | fdHasDefault;
         if ((fieldAttr & enumValueRequiredAttributes) != enumValueRequiredAttributes || pRawValue == nullptr)
         {
             return S_OK; // Return success to continue walking.
@@ -299,8 +299,8 @@ constexpr size_t maxDecimalDigits = 29;
 // Writes the decimal digits of the value right-aligned into `digits`. Returns the index of the first digit.
 size_t Uint96ToDigits(std::array<uint32_t, 3> &magnitude, std::array<char, maxDecimalDigits> &digits)
 {
-    static constexpr uint32_t divisor = 10;
-    static constexpr std::array digitChars{'0', '1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    constexpr uint32_t divisor = 10;
+    constexpr std::array digitChars{'0', '1', '2', '3', '4', '5', '6', '7', '8', '9'};
 
     size_t pos = digits.size();
     while (true)
@@ -336,16 +336,16 @@ void PrintDecimalValue(const void *data, std::string &output)
     // Maximum length of a decimal string representation.
     // Calculated as: 1 (minus sign) + 1 (leading zero) + 1 (decimal separator) + 28 (max fractional digits).
     // Example of worst-case scenario: "-0.0000000000000000000000000001" (exactly 31 characters).
-    static constexpr size_t decimalMaxLength = 31;
+    constexpr size_t decimalMaxLength = 31;
 
     // The digits are generated from the least significant one, so they are right-aligned in the buffer.
     std::array<char, maxDecimalDigits> digits{};
     const size_t digitsBegin = Uint96ToDigits(magnitude, digits);
     const size_t digitsCount = digits.size() - digitsBegin;
 
-    static constexpr uint32_t scaleMask = 0x00FF0000U;
-    static constexpr uint32_t scaleShift = 16;
-    static constexpr uint32_t signMask = 1U << 31U;
+    constexpr uint32_t scaleMask = 0x00FF0000U;
+    constexpr uint32_t scaleShift = 16;
+    constexpr uint32_t signMask = 1U << 31U;
 
     const auto scale = static_cast<size_t>((decimal.flags & scaleMask) >> scaleShift);
     const bool isNegative = ((decimal.flags & signMask) != 0U);
@@ -498,8 +498,8 @@ void AppendEscapedString(std::string &output, std::string_view text, char quote)
 
 void AppendHexInteger(std::string &output, uint64_t value, size_t minDigits)
 {
-    static constexpr int hexBase = 16;
-    static constexpr size_t maxHexDigits = sizeof(uint64_t) * 2;
+    constexpr int hexBase = 16;
+    constexpr size_t maxHexDigits = sizeof(uint64_t) * 2;
 
     assert(minDigits <= maxHexDigits);
 
@@ -614,7 +614,7 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
 
         // Values of primitive types, System.Decimal and System.Guid fit into the stack buffer, so the common case needs
         // no heap allocation. Bigger values (structs) are read into a heap buffer of the exact size.
-        static constexpr uint32_t inlineValueSize = 16;
+        constexpr uint32_t inlineValueSize = 16;
         std::array<uint8_t, inlineValueSize> inlineValue{};
         std::vector<uint8_t> heapValue;
         uint8_t *valueData = inlineValue.data();
@@ -807,7 +807,7 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
                 // Same behavior as MS vsdbg and the MSVS C# debugger - add character escaping for chars.
                 if ((specifier & FormatSpecifier::HexadecimalInteger) == FormatSpecifier::HexadecimalInteger)
                 {
-                    static constexpr size_t displayWcharCount = sizeof(WCHAR) * 2;
+                    constexpr size_t displayWcharCount = sizeof(WCHAR) * 2;
                     output = "0x";
                     AppendHexInteger(output, static_cast<uint64_t>(wcharValue), displayWcharCount);
                 }

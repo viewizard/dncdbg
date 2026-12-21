@@ -98,9 +98,9 @@ class IconvDescriptor
 std::u16string Utf8ToUtf16(const char *utf8Str, size_t utf8Len)
 {
 #if BIGENDIAN
-    static constexpr const char *toCode = "UTF-16BE";
+    constexpr const char *toCode = "UTF-16BE";
 #else
-    static constexpr const char *toCode = "UTF-16LE";
+    constexpr const char *toCode = "UTF-16LE";
 #endif
     // Convert from UTF-8 to UTF-16; the descriptor is opened once per thread.
     static thread_local IconvDescriptor conv(toCode, "UTF-8");
@@ -141,9 +141,9 @@ constexpr size_t maxUtf8BytesPerUtf16Unit = 3;
 std::string Utf16ToUtf8(const char16_t *utf16Str, size_t utf16Len)
 {
 #if BIGENDIAN
-    static constexpr const char *fromCode = "UTF-16BE";
+    constexpr const char *fromCode = "UTF-16BE";
 #else
-    static constexpr const char *fromCode = "UTF-16LE";
+    constexpr const char *fromCode = "UTF-16LE";
 #endif
     // Convert from UTF-16 to UTF-8; the descriptor is opened once per thread.
     static thread_local IconvDescriptor conv("UTF-8", fromCode);

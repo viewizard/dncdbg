@@ -180,30 +180,30 @@ void Logger::LogPrint(LogLevel level, const char *file, int line, const char *fu
 {
     // Timestamp seconds are masked to 23 bits (0x7fffff), which keeps the seconds part of the header
     // within seven decimal digits.
-    static constexpr uint32_t maxTimestampSeconds = 0x7fffff;
+    constexpr uint32_t maxTimestampSeconds = 0x7fffff;
 
     // Milliseconds are always written with three digits, and process and thread identifiers with at least four
     // digits. Seconds have no minimum width.
-    static constexpr size_t secondsMinDigits = 1;
-    static constexpr size_t msecDigits = 3;
-    static constexpr size_t minIdDigits = 4;
+    constexpr size_t secondsMinDigits = 1;
+    constexpr size_t msecDigits = 3;
+    constexpr size_t minIdDigits = 4;
 
     // Buffer sizes for the decimal representation of a 32-bit unsigned value and of an int (including the sign).
+    // `static constexpr`, workaround for MSVC error C3493
     static constexpr size_t maxDecimalDigits = static_cast<size_t>(std::numeric_limits<uint32_t>::digits10) + 1;
-    static constexpr size_t maxLineNumberDigits = static_cast<size_t>(std::numeric_limits<int>::digits10) + 2;
+    constexpr size_t maxLineNumberDigits = static_cast<size_t>(std::numeric_limits<int>::digits10) + 2;
 
     // The "<sec>.<msec> <L>(P<pid>, T<tid>): " header prefix consists of four decimal numbers and 11 fixed
     // characters ('.', ' ', the level symbol, '(', 'P', ',', ' ', 'T', ')', ':', ' ').
-    static constexpr size_t headerPrefixNumberCount = 4;
-    static constexpr size_t headerPrefixSeparatorCount = 11;
-    static constexpr size_t maxHeaderPrefixLength =
-        (maxDecimalDigits * headerPrefixNumberCount) + headerPrefixSeparatorCount;
+    constexpr size_t headerPrefixNumberCount = 4;
+    constexpr size_t headerPrefixSeparatorCount = 11;
+    constexpr size_t maxHeaderPrefixLength = (maxDecimalDigits * headerPrefixNumberCount) + headerPrefixSeparatorCount;
 
     // Suffix written after the function name and before the user-provided message.
-    static constexpr std::string_view funcSuffix("() > ");
+    constexpr std::string_view funcSuffix("() > ");
 
     // Default precision of a newly opened std::ofstream, restored before each message.
-    static constexpr std::streamsize defaultPrecision = 6;
+    constexpr std::streamsize defaultPrecision = 6;
 
     if (!IsEnabled(level))
     {
@@ -241,7 +241,7 @@ void Logger::LogPrint(LogLevel level, const char *file, int line, const char *fu
     *cursor++ = ' ';
 
     char levelSymb = 'I';
-    static constexpr std::string_view levelSymbol("DIWE");
+    constexpr std::string_view levelSymbol("DIWE");
     if (level >= LogLevel::DBG && level <= LogLevel::ERR)
     {
         levelSymb = levelSymbol.at(static_cast<uint8_t>(level));

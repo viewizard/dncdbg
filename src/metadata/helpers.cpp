@@ -27,10 +27,10 @@ namespace
 
 std::string MakeUnhandledElementTypeName(CorElementType elemType)
 {
-    static constexpr std::string_view prefix = "(Unhandled CorElementType: 0x";
-    static constexpr int hexBase = 16;
+    constexpr std::string_view prefix = "(Unhandled CorElementType: 0x";
+    constexpr int hexBase = 16;
     // A 32-bit value has at most 8 hexadecimal digits.
-    static constexpr size_t maxHexDigits = 2 * sizeof(uint32_t);
+    constexpr size_t maxHexDigits = 2 * sizeof(uint32_t);
     std::array<char, maxHexDigits> digits{};
     const auto conv =
         std::to_chars(digits.data(), digits.data() + digits.size(), static_cast<uint32_t>(elemType), hexBase);
@@ -68,7 +68,7 @@ void AppendConsumedGenericArgs(std::string &out, std::string_view name, gsl::spa
 {
     // Valid metadata never has such a large generic arity, so a bigger number in a malformed name is not
     // treated as arity. This also bounds the size of the placeholder output below.
-    static constexpr unsigned long maxGenericArity = 0xFFFFU;
+    constexpr unsigned long maxGenericArity = 0xFFFFU;
 
     const size_t offset = name.find_last_not_of("0123456789");
     if (offset == std::string_view::npos || offset == name.size() - 1 || name.at(offset) != '`')
@@ -125,7 +125,7 @@ HRESULT GetFQMDNameForTypeRef(mdTypeRef tkTypeRef, IMetaDataImport *pMDImport, s
 void AppendArrayRankSuffix(std::string &out, uint32_t rank)
 {
     // The CLR supports up to 32 array dimensions, so a corrupted rank cannot cause a huge allocation.
-    static constexpr uint32_t maxArrayRank = 32;
+    constexpr uint32_t maxArrayRank = 32;
     const size_t commaCount = (rank > 1) ? static_cast<size_t>(std::min(rank - 1, maxArrayRank)) : 0;
     out += '[';
     out.append(commaCount, ',');
@@ -240,7 +240,7 @@ HRESULT ResolveSingleType(ICorDebugType *pType, std::string &elementTypeName, st
                     gsl::span<std::string> placeholderView(placeholderArgs);
                     if (SUCCEEDED(GetFQDisplayNameForToken(typeDef, trMDImport, displayTypeName, &placeholderView)))
                     {
-                        static constexpr std::string_view nullablePattern = "System.Nullable<";
+                        constexpr std::string_view nullablePattern = "System.Nullable<";
                         const size_t closePos = displayTypeName.rfind('>');
                         if (displayTypeName.rfind(nullablePattern, 0) == 0 && closePos != std::string::npos)
                         {
@@ -432,7 +432,7 @@ HRESULT ResolveMDSingleType(ICorDebugType *pType, std::string &elementTypeName, 
 // resolved type string from `resolvedParams`.
 void ReplacePlaceholders(std::string &str, const std::vector<std::string> &resolvedParams)
 {
-    static constexpr std::string_view placeholderPrefix("\x01{", 2);
+    constexpr std::string_view placeholderPrefix("\x01{", 2);
 
     size_t pos = str.find(placeholderPrefix);
     if (pos == std::string::npos || resolvedParams.empty())
@@ -1338,8 +1338,8 @@ std::string ConvertMetadataToDisplayName(std::string_view metadataName, gsl::spa
         processName = processName.substr(0, startSuffix);
     }
 
-    static constexpr std::string_view mdDelimiters = ".+";
-    static constexpr char dispDelimiter = '.';
+    constexpr std::string_view mdDelimiters = ".+";
+    constexpr char dispDelimiter = '.';
 
     std::string result;
     result.reserve(metadataName.size());
@@ -1659,11 +1659,11 @@ HRESULT GetNativeAddress(ICorDebugFunction *pFunction, uint32_t ilOffset, CORDB_
 
 std::string AddrToString(CORDB_ADDRESS corAddr)
 {
-    static constexpr size_t addrDigits = 16;  // CORDB_ADDRESS is ULONG64 for all arches.
-    static constexpr size_t prefixLength = 2; // "0x"
-    static constexpr size_t bitsPerDigit = 4;
-    static constexpr CORDB_ADDRESS digitMask = 0xF;
-    static constexpr std::string_view hexDigits = "0123456789abcdef";
+    constexpr size_t addrDigits = 16;  // CORDB_ADDRESS is ULONG64 for all arches.
+    constexpr size_t prefixLength = 2; // "0x"
+    constexpr size_t bitsPerDigit = 4;
+    constexpr CORDB_ADDRESS digitMask = 0xF;
+    constexpr std::string_view hexDigits = "0123456789abcdef";
 
     std::string strAddr = "0x";
     strAddr.resize(prefixLength + addrDigits, '0');
@@ -1753,14 +1753,14 @@ HRESULT GetStateMachineKickoffMethod(ICorDebugModule *pModule, mdMethodDef moveN
 HRESULT TryParseSlotIndex(const WSTRING &mdName, int32_t &index)
 {
     // https://github.com/dotnet/roslyn/blob/d1e617ded188343ba43d24590802dd51e68e8e32/src/Compilers/CSharp/Portable/Symbols/Synthesized/GeneratedNameConstants.cs#L11
-    static constexpr WSTRING::size_type suffixSeparatorLength = 2; // Length of W("__").
+    constexpr WSTRING::size_type suffixSeparatorLength = 2; // Length of W("__").
     const WSTRING::size_type suffixSeparatorOffset = mdName.rfind(W("__"));
     if (suffixSeparatorOffset == WSTRING::npos)
     {
         return E_FAIL;
     }
 
-    static constexpr size_t intMaxSizeInChars = 10;
+    constexpr size_t intMaxSizeInChars = 10;
     const WSTRING::size_type digitsOffset = suffixSeparatorOffset + suffixSeparatorLength;
     const WSTRING::size_type digitsCount = mdName.size() - digitsOffset;
     // The slot index is a positive 4-byte int, which means the max is 10 characters (2147483647).
@@ -1769,7 +1769,7 @@ HRESULT TryParseSlotIndex(const WSTRING &mdName, int32_t &index)
         return E_FAIL;
     }
 
-    static constexpr int64_t decimalBase = 10;
+    constexpr int64_t decimalBase = 10;
     int64_t slotIndex = 0;
     for (WSTRING::size_type i = digitsOffset; i < mdName.size(); ++i)
     {

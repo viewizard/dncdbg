@@ -141,17 +141,17 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
 {
     HRESULT hr = S_OK;
 
-    static constexpr uint8_t stampSize = 4;
-    static constexpr uint16_t dosMagic = 0x5A4D;
-    static constexpr uint32_t ntSigMagic = 0x00004550;
-    static constexpr uint16_t optHeader32Magic = 0x10B;
-    static constexpr uint16_t optHeader64Magic = 0x20B;
-    static constexpr uint32_t rsdsMagic = 0x53445352;
-    static constexpr uint8_t debugTypeCodeView = 2;
-    static constexpr uint8_t debugTypeEmbeddedPdb = 17;
-    static constexpr uint32_t mpdbMagic = 0x4244504D;
-    static constexpr uint8_t maxSectionsCount = 96;
-    static constexpr uint16_t maxPathSize = 4096;
+    static constexpr uint8_t stampSize = 4; // `static constexpr`, workaround for MSVC error C2131
+    constexpr uint16_t dosMagic = 0x5A4D;
+    constexpr uint32_t ntSigMagic = 0x00004550;
+    constexpr uint16_t optHeader32Magic = 0x10B;
+    constexpr uint16_t optHeader64Magic = 0x20B;
+    constexpr uint32_t rsdsMagic = 0x53445352;
+    constexpr uint8_t debugTypeCodeView = 2;
+    constexpr uint8_t debugTypeEmbeddedPdb = 17;
+    constexpr uint32_t mpdbMagic = 0x4244504D;
+    constexpr uint8_t maxSectionsCount = 96;
+    constexpr uint16_t maxPathSize = 4096;
 
     BOOL isInMemory = FALSE;
     IfFailRet(pModule->IsInMemory(&isInMemory));
@@ -206,7 +206,7 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
         return E_FAIL;
     }
 
-    static constexpr uint32_t entriesCountLimit = 50;
+    constexpr uint32_t entriesCountLimit = 50;
     const uint32_t entriesCount = debugDataDir.size / sizeof(MemoryDebugDirectory);
     if (entriesCount == 0 || entriesCount > entriesCountLimit)
     {

@@ -68,7 +68,7 @@ bool IORedirect::CreatePipe(PipeHandle &readEnd, PipeHandle &writeEnd, bool over
     }
 
     // The debugger only reads from this pipe, so its output buffer is not used.
-    static constexpr DWORD outBufferSize = 0;
+    constexpr DWORD outBufferSize = 0;
 
     // Create the reading end of the pipe. FILE_FLAG_OVERLAPPED makes ReadFile()
     // asynchronous, so the worker thread can be woken up by the stop event.
@@ -374,8 +374,8 @@ IORedirect::SavedStdFiles IORedirect::RedirectStdFiles(PipeHandle stdinHandle, P
 
     // Redirect the C runtime file descriptors, so C stdio functions in this process
     // use the pipes as well while the child process is being created.
-    static constexpr int openFlagsIn = _O_RDONLY | _O_BINARY;
-    static constexpr int openFlagsOut = _O_BINARY;
+    constexpr int openFlagsIn = _O_RDONLY | _O_BINARY;
+    constexpr int openFlagsOut = _O_BINARY;
 
     if (stdinFd >= 0)
     {

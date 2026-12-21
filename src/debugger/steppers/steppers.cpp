@@ -114,7 +114,7 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugAppDomain *pAppDomain, ICorDebugThrea
 HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason reason)
 {
     // From ECMA-335. Stored as non-owning views, so lookups do not allocate on the stepping hot path.
-    static constexpr std::array operatorMethodNames{
+    constexpr std::array operatorMethodNames{
         // clang-format off
         // Cast operators
         WSTRING_VIEW{W("op_Implicit")},
@@ -171,7 +171,7 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
 
     // All operator method names start with this prefix, so a single comparison rejects any other method name
     // before the operator name lookup.
-    static constexpr WSTRING_VIEW operatorMethodPrefix(W("op_"));
+    constexpr WSTRING_VIEW operatorMethodPrefix(W("op_"));
 
     HRESULT hr = S_OK;
 
@@ -203,7 +203,7 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
     // Metadata is needed only for the step filtering and attribute checks, so the metadata interface and the method
     // name are not queried for any other step completion.
     // Includes the null terminator, fits the longest operator name (op_UnsignedRightShiftAssignment).
-    static constexpr ULONG nameBufferSize = 32;
+    constexpr ULONG nameBufferSize = 32;
     std::array<WCHAR, nameBufferSize> szMethodName{};
     ULONG methodNameLength = 0; // Excludes the null terminator, 0 if the name doesn't fit the buffer.
     mdTypeDef typeDef = mdTypeDefNil;
