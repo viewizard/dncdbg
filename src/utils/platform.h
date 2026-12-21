@@ -6,8 +6,6 @@
 #ifndef UTILS_PLATFORM_H
 #define UTILS_PLATFORM_H
 
-#include <string>
-
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -17,12 +15,13 @@
 namespace dncdbg
 {
 
-// Function suspends process execution for specified amount of time (in microseconds)
+// Function suspends process execution for the specified amount of time (in microseconds).
 void USleep(unsigned long usec);
 
-// Function returns list of environment variables (like char **environ).
+// Function returns the list of environment variables (like char **environ).
 char **GetSystemEnvironment();
 
+// Function terminates the child process with the specified PID.
 #ifdef _WIN32
 void TerminateChildProcess(DWORD pid);
 #else

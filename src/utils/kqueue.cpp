@@ -151,7 +151,6 @@ void WaiterWorker()
 
         if (eventCount == -1)
         {
-            // std::system_category().message() is thread-safe, unlike strerror() which may return a shared buffer.
             LOGE(log << "kevent() failed: " << std::system_category().message(error));
             break;
         }

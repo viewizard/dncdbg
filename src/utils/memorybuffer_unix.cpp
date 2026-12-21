@@ -8,12 +8,12 @@
 #include "utils/memorybuffer.h"
 #include <cerrno>
 #include <cstdint>
-#include <cstring>
 #include <fcntl.h>
 #include <limits>
 #include <memory>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <system_error>
 #include <unistd.h>
 #include <utility>
 
@@ -46,7 +46,7 @@ bool MemoryBuffer::Open(const std::string &filePath)
     {
         const int statError = errno;
         static_cast<void>(close(fd));
-        LOGE(log << "Failed to stat file: " << filePath << ": " << strerror(statError));
+        LOGE(log << "Failed to stat file: " << filePath << ": " << std::system_category().message(statError));
         return false;
     }
 
@@ -70,7 +70,7 @@ bool MemoryBuffer::Open(const std::string &filePath)
     {
         const int mapError = errno;
         static_cast<void>(close(fd));
-        LOGE(log << "Failed to mmap file: " << filePath << ": " << strerror(mapError));
+        LOGE(log << "Failed to mmap file: " << filePath << ": " << std::system_category().message(mapError));
         return false;
     }
 
@@ -99,7 +99,8 @@ void MemoryBuffer::Flush()
     if (madvise(m_mappedData, m_fileSize, MADV_DONTNEED) == -1)
     {
         const int adviseError = errno;
-        LOGE(log << "Failed to release mapped memory back to the kernel: " << strerror(adviseError));
+        LOGE(log << "Failed to release mapped memory back to the kernel: "
+                 << std::system_category().message(adviseError));
     }
 }
 

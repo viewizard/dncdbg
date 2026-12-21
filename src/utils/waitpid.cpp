@@ -251,7 +251,6 @@ void WaiterWorker(pid_t pid)
                 LOGD(log << "waitpid(): the tracked process was already reaped.");
                 break;
             }
-            // std::system_category().message() is thread-safe, unlike strerror() which may return a shared buffer.
             LOGE(log << "waitpid() failed: " << std::system_category().message(error));
             break;
         }

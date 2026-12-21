@@ -7,28 +7,45 @@
 
 #include "utils/logger.h"
 #include "utils/platform.h"
-#include "utils/utf.h"
 #include <cstdlib> // char **environ, EXIT_FAILURE
 
 namespace dncdbg
 {
 
-// Function suspends process execution for specified amount of time (in microseconds)
+// Function suspends process execution for the specified amount of time (in microseconds).
 void USleep(unsigned long usec)
 {
-    HANDLE timer;
-    LARGE_INTEGER ft;
+    if (usec == 0)
+    {
+        return;
+    }
+
+    constexpr LONGLONG ticksPerMicrosecond = 10; // 100-nanosecond intervals
+    constexpr unsigned long microsecondsPerMillisecond = 1000UL;
 
     // Convert to 100-nanosecond intervals. A negative value indicates relative time.
-    ft.QuadPart = -(10 * static_cast<long>(usec));
+    LARGE_INTEGER dueTime{};
+    dueTime.QuadPart = -static_cast<LONGLONG>(usec) * ticksPerMicrosecond;
 
-    timer = CreateWaitableTimer(nullptr, TRUE, nullptr);
-    SetWaitableTimer(timer, &ft, 0, nullptr, nullptr, 0);
-    WaitForSingleObject(timer, INFINITE);
-    CloseHandle(timer);
+    HANDLE timer = CreateWaitableTimer(nullptr, TRUE, nullptr);
+    if (timer != nullptr)
+    {
+        if (SetWaitableTimer(timer, &dueTime, 0, nullptr, nullptr, 0) != FALSE)
+        {
+            static_cast<void>(WaitForSingleObject(timer, INFINITE));
+            static_cast<void>(CloseHandle(timer));
+            return;
+        }
+        static_cast<void>(CloseHandle(timer));
+    }
+
+    // The waitable timer is unavailable, so fall back to Sleep(), which rounds the time up to milliseconds.
+    const unsigned long milliseconds =
+        usec / microsecondsPerMillisecond + ((usec % microsecondsPerMillisecond) != 0UL ? 1UL : 0UL);
+    Sleep(static_cast<DWORD>(milliseconds));
 }
 
-// Function returns list of environment variables (like char **environ).
+// Function returns the list of environment variables (like char **environ).
 char **GetSystemEnvironment()
 {
     return environ;
@@ -55,11 +72,19 @@ void TerminateChildProcess(DWORD pid)
         return;
     }
 
+    // The process may have exited on its own, but its object still exists while someone holds
+    // a handle to it. TerminateProcess() must not change the exit code of an exited process.
+    if (WaitForSingleObject(processHandle, 0) == WAIT_OBJECT_0)
+    {
+        static_cast<void>(CloseHandle(processHandle));
+        return;
+    }
+
     if (TerminateProcess(processHandle, EXIT_FAILURE) == FALSE)
     {
         const DWORD error = GetLastError();
         LOGE(log << "TerminateProcess failed for PID " << pid << ", error=" << error);
-        CloseHandle(processHandle);
+        static_cast<void>(CloseHandle(processHandle));
         return;
     }
 
@@ -82,7 +107,7 @@ void TerminateChildProcess(DWORD pid)
         }
     }
 
-    CloseHandle(processHandle);
+    static_cast<void>(CloseHandle(processHandle));
 }
 
 } // namespace dncdbg

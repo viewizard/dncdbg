@@ -7,27 +7,39 @@
 
 #if (defined(__APPLE__) && defined(__MACH__))
 #include <crt_externs.h>
+#else
+#include <unistd.h> // extern char **environ; // unistd.h should have this line
 #endif
 
 #include "utils/logger.h"
 #include "utils/platform.h"
 #include <cerrno>
 #include <csignal>
-#include <cstring>
-#include <unistd.h>
-
-// extern char **environ; // unistd.h should have this line
+#include <ctime>
+#include <system_error>
 
 namespace dncdbg
 {
 
-// Function suspends process execution for specified amount of time (in microseconds)
+// Function suspends process execution for the specified amount of time (in microseconds).
 void USleep(unsigned long usec)
 {
-    usleep(usec);
+    constexpr unsigned long microsecondsPerSecond = 1000000UL;
+    constexpr unsigned long nanosecondsPerMicrosecond = 1000UL;
+
+    timespec request{};
+    request.tv_sec = static_cast<time_t>(usec / microsecondsPerSecond);
+    request.tv_nsec = static_cast<long>((usec % microsecondsPerSecond) * nanosecondsPerMicrosecond);
+
+    // A signal handler may interrupt nanosleep(), so the sleep is resumed for the remaining time.
+    timespec remaining{};
+    while (nanosleep(&request, &remaining) == -1 && errno == EINTR)
+    {
+        request = remaining;
+    }
 }
 
-// Function returns list of environment variables (like char **environ).
+// Function returns the list of environment variables (like char **environ).
 char **GetSystemEnvironment()
 {
 #if (defined(__APPLE__) && defined(__MACH__))
@@ -43,12 +55,13 @@ void TerminateChildProcess(pid_t pid)
 
     if (kill(pid, SIGTERM) == -1)
     {
-        // The process may have already exited on its own (errno == ESRCH); the process exit is
-        // detected and reported by the platform-specific watcher (see WaitpidHook/MacKqueue).
-        if (errno != ESRCH)
+        const int error = errno; // Save it before any other libc call can overwrite it.
+        // The process may have already exited on its own (ESRCH); the process exit is detected
+        // and reported by the platform-specific watcher (see WaitpidHook/MacKqueue).
+        if (error != ESRCH)
         {
-            LOGE(log << "kill(SIGTERM) failed for PID " << pid << ", errno=" << errno << " (" << strerror(errno)
-                     << ")");
+            LOGE(log << "kill(SIGTERM) failed for PID " << pid << ", errno=" << error << " ("
+                     << std::system_category().message(error) << ")");
         }
         return;
     }
@@ -61,9 +74,14 @@ void TerminateChildProcess(pid_t pid)
     // no effect on a zombie, so the escalation is safe in either case. Process exit detection
     // and reporting is done by the platform-specific watcher (see WaitpidHook/MacKqueue),
     // hence the child process is deliberately not reaped here.
-    if (kill(pid, 0) == 0 && kill(pid, SIGKILL) == -1 && errno != ESRCH)
+    if (kill(pid, 0) == 0 && kill(pid, SIGKILL) == -1)
     {
-        LOGE(log << "kill(SIGKILL) failed for PID " << pid << ", errno=" << errno << " (" << strerror(errno) << ")");
+        const int error = errno; // Save it before any other libc call can overwrite it.
+        if (error != ESRCH)
+        {
+            LOGE(log << "kill(SIGKILL) failed for PID " << pid << ", errno=" << error << " ("
+                     << std::system_category().message(error) << ")");
+        }
     }
 }
 
