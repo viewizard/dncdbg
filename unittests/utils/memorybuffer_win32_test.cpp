@@ -15,11 +15,10 @@ namespace
 {
 
 using dncdbg::MemoryBuffer;
+using memorybuffer_test::MemoryBufferFileTest;
 namespace fs = std::filesystem;
 namespace util = memorybuffer_test;
 
-// Spans several pages, so that the whole mapping is checked, not only its first page.
-constexpr size_t largeFileSize = 1024 * 1024 + 123;
 // The largest size accepted by MemoryBuffer::Open() (see maxFileSize in memorybuffer_win32.cpp).
 constexpr uint64_t maxFileSize = std::numeric_limits<uint32_t>::max();
 
@@ -67,33 +66,13 @@ bool CreateSparseFile(const fs::path &filePath, uint64_t size)
     return created;
 }
 
-class MemoryBufferWin32Test : public ::testing::Test
+class MemoryBufferWin32Test : public MemoryBufferFileTest
 {
-  protected:
-
-    void SetUp() override
-    {
-        m_dir = util::CreateTestDirectory();
-    }
-
-    void TearDown() override
-    {
-        util::RemoveTestDirectory(m_dir);
-    }
-
-    [[nodiscard]] const fs::path &TestDir() const
-    {
-        return m_dir;
-    }
-
-  private:
-
-    fs::path m_dir;
 };
 
 TEST_F(MemoryBufferWin32Test, OpenDoesNotKeepFileHandleOpen)
 {
-    const std::string content = util::MakeBinaryContent(largeFileSize);
+    const std::string content = util::MakeBinaryContent(util::largeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "file.bin", content);
 
     const DWORD before = CountProcessHandles();
@@ -145,7 +124,7 @@ TEST_F(MemoryBufferWin32Test, OpenSucceedsWhileFileIsOpenedByAnotherReader)
     const std::string content = "file is shared for reading";
     const fs::path filePath = util::WriteTestFile(TestDir() / "shared.bin", content);
 
-    // The buffer is opened with FILE_SHARE_READ, so another reader must not prevent mapping.
+    // Both handles share the file for read, write and delete, so another reader must not prevent mapping.
     const HANDLE reader =
         CreateFileW(filePath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                     OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -158,9 +137,27 @@ TEST_F(MemoryBufferWin32Test, OpenSucceedsWhileFileIsOpenedByAnotherReader)
     util::ExpectBufferContent(buffer, content);
 }
 
+// FILE_SHARE_WRITE keeps a build process able to rewrite the mapped file instead of failing with a sharing
+// violation.
+TEST_F(MemoryBufferWin32Test, WriterCanOpenFileWhileMapped)
+{
+    const std::string content = "mapped file is shared for writing";
+    const fs::path filePath = util::WriteTestFile(TestDir() / "shared.bin", content);
+
+    MemoryBuffer buffer;
+    ASSERT_TRUE(buffer.Open(filePath.u8string()));
+
+    const HANDLE writer =
+        CreateFileW(filePath.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    ASSERT_NE(writer, INVALID_HANDLE_VALUE) << "GetLastError=" << GetLastError();
+    static_cast<void>(CloseHandle(writer));
+    util::ExpectBufferContent(buffer, content);
+}
+
 TEST_F(MemoryBufferWin32Test, FlushKeepsContent)
 {
-    const std::string content = util::MakeBinaryContent(largeFileSize);
+    const std::string content = util::MakeBinaryContent(util::largeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "large.bin", content);
 
     MemoryBuffer buffer;
@@ -172,7 +169,7 @@ TEST_F(MemoryBufferWin32Test, FlushKeepsContent)
 
 TEST_F(MemoryBufferWin32Test, FlushDoesNotLeakHandles)
 {
-    const std::string content = util::MakeBinaryContent(largeFileSize);
+    const std::string content = util::MakeBinaryContent(util::largeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "large.bin", content);
 
     MemoryBuffer buffer;

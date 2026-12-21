@@ -2,17 +2,10 @@
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
-// Behavior of MemoryBuffer that must be the same on every platform. The implementation
-// details of each platform are covered in memorybuffer_unix_test.cpp and memorybuffer_win32_test.cpp.
+// Behavior of MemoryBuffer that must be the same on every platform. The implementation details of each
+// platform are covered in memorybuffer_unix_test.cpp (macOS, Linux) and memorybuffer_win32_test.cpp (Windows).
 
 #include "memorybuffer_test_util.h"
-#include "utils/memorybuffer.h"
-#include <cstddef>
-#include <filesystem>
-#include <gtest/gtest.h>
-#include <string>
-#include <string_view>
-#include <system_error>
 #include <type_traits>
 #include <utility>
 
@@ -20,37 +13,9 @@ namespace
 {
 
 using dncdbg::MemoryBuffer;
+using memorybuffer_test::MemoryBufferFileTest;
 namespace fs = std::filesystem;
 namespace util = memorybuffer_test;
-
-// Spans several pages, so that the whole mapping is checked, not only its first page.
-constexpr size_t largeFileSize = 1024 * 1024 + 123;
-// Number of distinct byte values, so that every value appears in the mapped content.
-constexpr int byteValueCount = 256;
-
-class MemoryBufferTest : public ::testing::Test
-{
-  protected:
-
-    void SetUp() override
-    {
-        m_dir = util::CreateTestDirectory();
-    }
-
-    void TearDown() override
-    {
-        util::RemoveTestDirectory(m_dir);
-    }
-
-    [[nodiscard]] const fs::path &TestDir() const
-    {
-        return m_dir;
-    }
-
-  private:
-
-    fs::path m_dir;
-};
 
 TEST(MemoryBufferTypeTraitsTest, IsMoveOnlyAndNothrowMovable)
 {
@@ -62,14 +27,14 @@ TEST(MemoryBufferTypeTraitsTest, IsMoveOnlyAndNothrowMovable)
     EXPECT_TRUE(std::is_nothrow_move_assignable_v<MemoryBuffer>);
 }
 
-TEST_F(MemoryBufferTest, DefaultConstructedBufferIsClosed)
+TEST_F(MemoryBufferFileTest, DefaultConstructedBufferIsClosed)
 {
     MemoryBuffer buffer;
     EXPECT_EQ(buffer.Data(), nullptr);
     EXPECT_EQ(buffer.Size(), 0U);
 }
 
-TEST_F(MemoryBufferTest, OpenNonexistentFileFails)
+TEST_F(MemoryBufferFileTest, OpenNonexistentFileFails)
 {
     MemoryBuffer buffer;
     EXPECT_FALSE(buffer.Open((TestDir() / "missing.bin").u8string()));
@@ -77,7 +42,7 @@ TEST_F(MemoryBufferTest, OpenNonexistentFileFails)
     EXPECT_EQ(buffer.Size(), 0U);
 }
 
-TEST_F(MemoryBufferTest, OpenEmptyPathFails)
+TEST_F(MemoryBufferFileTest, OpenEmptyPathFails)
 {
     MemoryBuffer buffer;
     EXPECT_FALSE(buffer.Open(std::string()));
@@ -85,7 +50,7 @@ TEST_F(MemoryBufferTest, OpenEmptyPathFails)
     EXPECT_EQ(buffer.Size(), 0U);
 }
 
-TEST_F(MemoryBufferTest, OpenDirectoryFails)
+TEST_F(MemoryBufferFileTest, OpenDirectoryFails)
 {
     MemoryBuffer buffer;
     EXPECT_FALSE(buffer.Open(TestDir().u8string()));
@@ -93,7 +58,7 @@ TEST_F(MemoryBufferTest, OpenDirectoryFails)
     EXPECT_EQ(buffer.Size(), 0U);
 }
 
-TEST_F(MemoryBufferTest, OpenEmptyFileFails)
+TEST_F(MemoryBufferFileTest, OpenEmptyFileFails)
 {
     const fs::path filePath = util::WriteTestFile(TestDir() / "empty.bin", "");
 
@@ -103,7 +68,7 @@ TEST_F(MemoryBufferTest, OpenEmptyFileFails)
     EXPECT_EQ(buffer.Size(), 0U);
 }
 
-TEST_F(MemoryBufferTest, OpenMapsWholeTextContent)
+TEST_F(MemoryBufferFileTest, OpenMapsWholeTextContent)
 {
     const std::string content = "Hello, world!\nSecond line.\n";
     const fs::path filePath = util::WriteTestFile(TestDir() / "text.txt", content);
@@ -113,13 +78,9 @@ TEST_F(MemoryBufferTest, OpenMapsWholeTextContent)
     util::ExpectBufferContent(buffer, content);
 }
 
-TEST_F(MemoryBufferTest, OpenMapsBinaryContentWithAllByteValues)
+TEST_F(MemoryBufferFileTest, OpenMapsBinaryContentWithAllByteValues)
 {
-    std::string content;
-    for (int value = 0; value < byteValueCount; ++value)
-    {
-        content.push_back(static_cast<char>(value));
-    }
+    const std::string content = util::MakeBinaryContent(util::byteValueCount);
     const fs::path filePath = util::WriteTestFile(TestDir() / "bytes.bin", content);
 
     MemoryBuffer buffer;
@@ -127,7 +88,7 @@ TEST_F(MemoryBufferTest, OpenMapsBinaryContentWithAllByteValues)
     util::ExpectBufferContent(buffer, content);
 }
 
-TEST_F(MemoryBufferTest, OpenMapsSingleByteFile)
+TEST_F(MemoryBufferFileTest, OpenMapsSingleByteFile)
 {
     const std::string content = "x";
     const fs::path filePath = util::WriteTestFile(TestDir() / "one.bin", content);
@@ -137,9 +98,9 @@ TEST_F(MemoryBufferTest, OpenMapsSingleByteFile)
     util::ExpectBufferContent(buffer, content);
 }
 
-TEST_F(MemoryBufferTest, OpenMapsLargeFile)
+TEST_F(MemoryBufferFileTest, OpenMapsLargeFile)
 {
-    const std::string content = util::MakeBinaryContent(largeFileSize);
+    const std::string content = util::MakeBinaryContent(util::largeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "large.bin", content);
 
     MemoryBuffer buffer;
@@ -147,7 +108,7 @@ TEST_F(MemoryBufferTest, OpenMapsLargeFile)
     util::ExpectBufferContent(buffer, content);
 }
 
-TEST_F(MemoryBufferTest, OpenFileWithNonAsciiPath)
+TEST_F(MemoryBufferFileTest, OpenFileWithNonAsciiPath)
 {
     const std::string content = "non-ASCII file name";
     const std::string name = u8"caf\u00e9 \u043f\u0440\u0438\u0432\u0435\u0442.bin";
@@ -158,7 +119,7 @@ TEST_F(MemoryBufferTest, OpenFileWithNonAsciiPath)
     util::ExpectBufferContent(buffer, content);
 }
 
-TEST_F(MemoryBufferTest, OpenSameFileTwiceKeepsContent)
+TEST_F(MemoryBufferFileTest, OpenSameFileTwiceKeepsContent)
 {
     const std::string content = "same file";
     const fs::path filePath = util::WriteTestFile(TestDir() / "same.bin", content);
@@ -169,7 +130,7 @@ TEST_F(MemoryBufferTest, OpenSameFileTwiceKeepsContent)
     util::ExpectBufferContent(buffer, content);
 }
 
-TEST_F(MemoryBufferTest, ReopenReplacesPreviouslyMappedFile)
+TEST_F(MemoryBufferFileTest, ReopenReplacesPreviouslyMappedFile)
 {
     const std::string firstContent = "first file";
     const std::string secondContent = "second file, which is longer";
@@ -180,9 +141,26 @@ TEST_F(MemoryBufferTest, ReopenReplacesPreviouslyMappedFile)
     ASSERT_TRUE(buffer.Open(firstPath.u8string()));
     ASSERT_TRUE(buffer.Open(secondPath.u8string()));
     util::ExpectBufferContent(buffer, secondContent);
+
+    // Reopening the smaller file must replace the size of the longer mapping as well.
+    ASSERT_TRUE(buffer.Open(firstPath.u8string()));
+    util::ExpectBufferContent(buffer, firstContent);
 }
 
-TEST_F(MemoryBufferTest, FailedOpenReleasesPreviouslyMappedFile)
+TEST_F(MemoryBufferFileTest, TwoBuffersCanMapSameFile)
+{
+    const std::string content = "shared file";
+    const fs::path filePath = util::WriteTestFile(TestDir() / "shared.bin", content);
+
+    MemoryBuffer first;
+    MemoryBuffer second;
+    ASSERT_TRUE(first.Open(filePath.u8string()));
+    ASSERT_TRUE(second.Open(filePath.u8string()));
+    util::ExpectBufferContent(first, content);
+    util::ExpectBufferContent(second, content);
+}
+
+TEST_F(MemoryBufferFileTest, FailedOpenReleasesPreviouslyMappedFile)
 {
     const fs::path filePath = util::WriteTestFile(TestDir() / "first.bin", "first file");
 
@@ -193,7 +171,7 @@ TEST_F(MemoryBufferTest, FailedOpenReleasesPreviouslyMappedFile)
     EXPECT_EQ(buffer.Size(), 0U);
 }
 
-TEST_F(MemoryBufferTest, BufferCanBeOpenedAgainAfterFailedOpen)
+TEST_F(MemoryBufferFileTest, BufferCanBeOpenedAgainAfterFailedOpen)
 {
     const std::string content = "opened after failure";
     const fs::path filePath = util::WriteTestFile(TestDir() / "file.bin", content);
@@ -204,7 +182,7 @@ TEST_F(MemoryBufferTest, BufferCanBeOpenedAgainAfterFailedOpen)
     util::ExpectBufferContent(buffer, content);
 }
 
-TEST_F(MemoryBufferTest, FlushOnClosedBufferDoesNothing)
+TEST_F(MemoryBufferFileTest, FlushOnClosedBufferDoesNothing)
 {
     MemoryBuffer buffer;
     buffer.Flush();
@@ -212,9 +190,9 @@ TEST_F(MemoryBufferTest, FlushOnClosedBufferDoesNothing)
     EXPECT_EQ(buffer.Size(), 0U);
 }
 
-TEST_F(MemoryBufferTest, FlushKeepsContentAvailable)
+TEST_F(MemoryBufferFileTest, FlushKeepsContentAvailable)
 {
-    const std::string content = util::MakeBinaryContent(largeFileSize);
+    const std::string content = util::MakeBinaryContent(util::largeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "large.bin", content);
 
     MemoryBuffer buffer;
@@ -224,9 +202,9 @@ TEST_F(MemoryBufferTest, FlushKeepsContentAvailable)
     util::ExpectBufferContent(buffer, content);
 }
 
-TEST_F(MemoryBufferTest, FlushDoesNotChangeSize)
+TEST_F(MemoryBufferFileTest, FlushDoesNotChangeSize)
 {
-    const std::string content = util::MakeBinaryContent(largeFileSize);
+    const std::string content = util::MakeBinaryContent(util::largeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "large.bin", content);
 
     MemoryBuffer buffer;
@@ -235,9 +213,9 @@ TEST_F(MemoryBufferTest, FlushDoesNotChangeSize)
     EXPECT_EQ(buffer.Size(), content.size());
 }
 
-TEST_F(MemoryBufferTest, FlushCanBeCalledRepeatedly)
+TEST_F(MemoryBufferFileTest, FlushCanBeCalledRepeatedly)
 {
-    const std::string content = util::MakeBinaryContent(largeFileSize);
+    const std::string content = util::MakeBinaryContent(util::largeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "large.bin", content);
 
     MemoryBuffer buffer;
@@ -249,7 +227,22 @@ TEST_F(MemoryBufferTest, FlushCanBeCalledRepeatedly)
     }
 }
 
-TEST_F(MemoryBufferTest, MoveConstructorTransfersMapping)
+TEST_F(MemoryBufferFileTest, FlushOnMovedFromBufferDoesNothing)
+{
+    const std::string content = util::MakeBinaryContent(util::largeFileSize);
+    const fs::path filePath = util::WriteTestFile(TestDir() / "large.bin", content);
+
+    MemoryBuffer source;
+    ASSERT_TRUE(source.Open(filePath.u8string()));
+    MemoryBuffer target(std::move(source));
+
+    source.Flush();                    // NOLINT(clang-analyzer-cplusplus.Move)
+    EXPECT_EQ(source.Data(), nullptr); // NOLINT(clang-analyzer-cplusplus.Move)
+    EXPECT_EQ(source.Size(), 0U);      // NOLINT(clang-analyzer-cplusplus.Move)
+    util::ExpectBufferContent(target, content);
+}
+
+TEST_F(MemoryBufferFileTest, MoveConstructorTransfersMapping)
 {
     const std::string content = "moved content";
     const fs::path filePath = util::WriteTestFile(TestDir() / "file.bin", content);
@@ -267,7 +260,7 @@ TEST_F(MemoryBufferTest, MoveConstructorTransfersMapping)
     EXPECT_EQ(source.Size(), 0U);      // NOLINT(clang-analyzer-cplusplus.Move)
 }
 
-TEST_F(MemoryBufferTest, MoveConstructorFromClosedBufferCreatesClosedBuffer)
+TEST_F(MemoryBufferFileTest, MoveConstructorFromClosedBufferCreatesClosedBuffer)
 {
     MemoryBuffer source;
     MemoryBuffer target(std::move(source));
@@ -275,7 +268,7 @@ TEST_F(MemoryBufferTest, MoveConstructorFromClosedBufferCreatesClosedBuffer)
     EXPECT_EQ(target.Size(), 0U);
 }
 
-TEST_F(MemoryBufferTest, MoveAssignmentReplacesMappingAndClosesSource)
+TEST_F(MemoryBufferFileTest, MoveAssignmentReplacesMappingAndClosesSource)
 {
     const std::string firstContent = "target content";
     const std::string secondContent = "source content";
@@ -298,7 +291,7 @@ TEST_F(MemoryBufferTest, MoveAssignmentReplacesMappingAndClosesSource)
     EXPECT_EQ(source.Size(), 0U);      // NOLINT(clang-analyzer-cplusplus.Move)
 }
 
-TEST_F(MemoryBufferTest, MoveAssignmentFromClosedBufferClosesTarget)
+TEST_F(MemoryBufferFileTest, MoveAssignmentFromClosedBufferClosesTarget)
 {
     const fs::path filePath = util::WriteTestFile(TestDir() / "file.bin", "target content");
 
@@ -311,7 +304,7 @@ TEST_F(MemoryBufferTest, MoveAssignmentFromClosedBufferClosesTarget)
     EXPECT_EQ(target.Size(), 0U);
 }
 
-TEST_F(MemoryBufferTest, SelfMoveAssignmentKeepsMapping)
+TEST_F(MemoryBufferFileTest, SelfMoveAssignmentKeepsMapping)
 {
     const std::string content = "self move";
     const fs::path filePath = util::WriteTestFile(TestDir() / "file.bin", content);
@@ -325,7 +318,7 @@ TEST_F(MemoryBufferTest, SelfMoveAssignmentKeepsMapping)
     util::ExpectBufferContent(buffer, content);
 }
 
-TEST_F(MemoryBufferTest, MovedFromBufferCanBeOpenedAgain)
+TEST_F(MemoryBufferFileTest, MovedFromBufferCanBeOpenedAgain)
 {
     const std::string content = "reopened after move";
     const fs::path firstPath = util::WriteTestFile(TestDir() / "first.bin", "first");
@@ -335,14 +328,14 @@ TEST_F(MemoryBufferTest, MovedFromBufferCanBeOpenedAgain)
     ASSERT_TRUE(source.Open(firstPath.u8string()));
     MemoryBuffer target(std::move(source));
 
-    // The moved-from object is reused, which is allowed after Open(). The reuse is the contract under test.
+    // A moved-from buffer can be reused: Open() sets it up for another file. The reuse is the contract under test.
     ASSERT_TRUE(source.Open(secondPath.u8string())); // NOLINT(clang-analyzer-cplusplus.Move)
     util::ExpectBufferContent(source, content);      // NOLINT(clang-analyzer-cplusplus.Move)
 }
 
-TEST_F(MemoryBufferTest, MovedToBufferCanBeFlushed)
+TEST_F(MemoryBufferFileTest, MovedToBufferCanBeFlushed)
 {
-    const std::string content = util::MakeBinaryContent(largeFileSize);
+    const std::string content = util::MakeBinaryContent(util::largeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "large.bin", content);
 
     MemoryBuffer source;
@@ -353,7 +346,7 @@ TEST_F(MemoryBufferTest, MovedToBufferCanBeFlushed)
     util::ExpectBufferContent(target, content);
 }
 
-TEST_F(MemoryBufferTest, MoveAssignmentReleasesPreviouslyMappedFile)
+TEST_F(MemoryBufferFileTest, MoveAssignmentReleasesPreviouslyMappedFile)
 {
     const fs::path firstPath = util::WriteTestFile(TestDir() / "first.bin", "target content");
     const fs::path secondPath = util::WriteTestFile(TestDir() / "second.bin", "source content");
@@ -367,13 +360,14 @@ TEST_F(MemoryBufferTest, MoveAssignmentReleasesPreviouslyMappedFile)
         target = std::move(source);
     }
 
-    // The previous mapping of the target must be released, otherwise the file stays in use (on Windows).
+    // The move assignment must release the previous mapping of the target. A leaked mapping would keep
+    // the file in use (on Windows), even after the buffers are destroyed.
     std::error_code ec;
     EXPECT_TRUE(fs::remove(firstPath, ec)) << ec.message();
     EXPECT_TRUE(fs::remove(secondPath, ec)) << ec.message();
 }
 
-TEST_F(MemoryBufferTest, DestroyedBufferReleasesFile)
+TEST_F(MemoryBufferFileTest, DestroyedBufferReleasesFile)
 {
     const fs::path filePath = util::WriteTestFile(TestDir() / "file.bin", "released on destruction");
 

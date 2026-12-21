@@ -14,11 +14,10 @@ namespace
 {
 
 using dncdbg::MemoryBuffer;
+using memorybuffer_test::MemoryBufferFileTest;
 namespace fs = std::filesystem;
 namespace util = memorybuffer_test;
 
-// Spans several pages, so that the whole mapping is checked, not only its first page.
-constexpr size_t largeFileSize = 1024 * 1024 + 123;
 // The largest size accepted by MemoryBuffer::Open() (see maxFileSize in memorybuffer_unix.cpp).
 constexpr uint64_t maxFileSize = std::numeric_limits<uint32_t>::max();
 
@@ -51,33 +50,13 @@ bool CreateSparseFile(const fs::path &filePath, uint64_t size)
     return !out.fail();
 }
 
-class MemoryBufferUnixTest : public ::testing::Test
+class MemoryBufferUnixTest : public MemoryBufferFileTest
 {
-  protected:
-
-    void SetUp() override
-    {
-        m_dir = util::CreateTestDirectory();
-    }
-
-    void TearDown() override
-    {
-        util::RemoveTestDirectory(m_dir);
-    }
-
-    [[nodiscard]] const fs::path &TestDir() const
-    {
-        return m_dir;
-    }
-
-  private:
-
-    fs::path m_dir;
 };
 
 TEST_F(MemoryBufferUnixTest, OpenDoesNotKeepDescriptorOpen)
 {
-    const std::string content = util::MakeBinaryContent(largeFileSize);
+    const std::string content = util::MakeBinaryContent(util::largeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "file.bin", content);
 
     const size_t before = CountOpenDescriptors();
@@ -125,7 +104,7 @@ TEST_F(MemoryBufferUnixTest, ReopenDoesNotLeakDescriptor)
 
 TEST_F(MemoryBufferUnixTest, FlushKeepsDataPointer)
 {
-    const std::string content = util::MakeBinaryContent(largeFileSize);
+    const std::string content = util::MakeBinaryContent(util::largeFileSize);
     const fs::path filePath = util::WriteTestFile(TestDir() / "large.bin", content);
 
     MemoryBuffer buffer;
@@ -167,8 +146,24 @@ TEST_F(MemoryBufferUnixTest, OpenFileWithoutReadPermissionFails)
     EXPECT_EQ(buffer.Data(), nullptr);
     EXPECT_EQ(buffer.Size(), 0U);
 
-    // Restore the permission, so that the directory can be removed by the fixture.
+    // Restore the permission, so that the file does not stay inaccessible after the test.
     fs::permissions(filePath, fs::perms::owner_read | fs::perms::owner_write, ec);
+    EXPECT_FALSE(ec) << ec.message();
+}
+
+// A symbolic link is resolved by open(), so the target file is mapped.
+TEST_F(MemoryBufferUnixTest, OpenSymbolicLinkMapsTargetContent)
+{
+    const std::string content = "symbolic link target";
+    const fs::path filePath = util::WriteTestFile(TestDir() / "target.bin", content);
+    const fs::path linkPath = TestDir() / "link.bin";
+    std::error_code ec;
+    fs::create_symlink(filePath, linkPath, ec);
+    ASSERT_FALSE(ec) << ec.message();
+
+    MemoryBuffer buffer;
+    ASSERT_TRUE(buffer.Open(linkPath.u8string()));
+    util::ExpectBufferContent(buffer, content);
 }
 
 TEST_F(MemoryBufferUnixTest, TooLargeFileIsRejected)
