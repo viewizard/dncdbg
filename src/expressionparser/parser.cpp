@@ -999,8 +999,10 @@ HRESULT GenerateProgram(std::string_view expression, std::list<Opcode> &program,
         return E_FAIL;
     }
 
+    // The wrapper turns the expression into a complete compilation unit. The newline before the
+    // semicolon keeps a trailing line comment from swallowing the semicolon and the closing braces.
     constexpr std::string_view prefix = "class W{void M(){_ = ";
-    constexpr std::string_view suffix = ";}}";
+    constexpr std::string_view suffix = "\n;}}";
 
     // Build the full compilation unit with a single allocation.
     std::string fullSource;
@@ -1028,8 +1030,22 @@ HRESULT GenerateProgram(std::string_view expression, std::list<Opcode> &program,
         return E_INVALIDARG; // Stop here and skip the generation steps
     }
 
-    // The tree is valid, so locate the expression node.
-    const TSNode exprNode = ts_node_descendant_for_byte_range(rootNode, startByte, endByte);
+    // The tree is valid, so locate the expression node. Comments are extra nodes, so a comment at the
+    // beginning or at the end of the expression extends beyond the expression node, making the wrapper
+    // statement or assignment the smallest node that covers the whole input range. Unwrap it to reach
+    // the expression itself.
+    TSNode exprNode = ts_node_descendant_for_byte_range(rootNode, startByte, endByte);
+    if (!ts_node_is_null(exprNode) && ts_node_start_byte(exprNode) < startByte)
+    {
+        if (std::string_view(ts_node_type(exprNode)) == "expression_statement")
+        {
+            exprNode = GetChild(exprNode, 0); // The assignment expression of the wrapper.
+        }
+        if (!ts_node_is_null(exprNode) && std::string_view(ts_node_type(exprNode)) == "assignment_expression")
+        {
+            exprNode = GetField(exprNode, rightField); // The expression assigned to the wrapper's `_` variable.
+        }
+    }
     if (ts_node_is_null(exprNode))
     {
         output = "Failed to locate the expression in the parsed source.";

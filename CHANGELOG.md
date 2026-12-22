@@ -14,6 +14,8 @@ Upcoming changes compared to the previous version.
 - Fixed `RemoteServer` reusing stream state from a previous session after `Close()`: buffered data and the stream state (such as EOF) are now reset by `Initialize()`.
 - Fixed macOS `ToUtf16()` returning `?` for a UTF-8 sequence that encodes a code point above U+10FFFF: the system `iconv()` accepts such input as an irreversible conversion instead of rejecting it, which is now reported as a failure.
 - Fixed `sourceFileMap` handling: a mapping location with a trailing delimiter (for example `C:\` or `C:\Dir1\`) now matches paths, and a new location with a trailing delimiter no longer produces a doubled delimiter in the mapped path.
+- Fixed the expression parser rejecting comments at the beginning or at the end of an expression, such as `/*c*/ a + b` or `a + b /*c*/`, by unwrapping the generated wrapper statement.
+- Fixed the expression parser rejecting a trailing line comment, such as `a + b // c`, by moving the semicolon and the closing braces to a new line so the comment cannot swallow them.
 
 <br>
 <br>

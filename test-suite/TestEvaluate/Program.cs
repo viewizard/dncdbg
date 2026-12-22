@@ -621,6 +621,9 @@ class Program
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "2", "int", " 1 + 1");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "2", "int", "1 /* comment */ + 1");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "2", "int", "1 /*comment*/ + 1");
+                Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "2", "int", "/*comment*/ 1 + 1");
+                Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "2", "int", "1 + 1 /*comment*/");
+                Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "2", "int", "1 + 1 // comment");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "2", "float", "1u + 1f");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "2", "long", "1u + 1");
                 Context.GetAndCheckValue(@"__FILE__:__LINE__", frameId, "2", "decimal", "1m + 1m");
