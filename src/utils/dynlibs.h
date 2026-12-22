@@ -17,11 +17,11 @@ using DLHandle = DLHandleRef *;
 // This function loads the specified library and returns a handle (which then
 // can be passed to DLSym and DLClose functions).
 // In case of error, the function returns nullptr.
-DLHandle DLOpen(const char *path);
+DLHandle DLOpen(const char *pPath);
 
 // This function resolves the symbol address within the library specified by handle,
 // and returns its address; in case of error, the function returns nullptr.
-void *DLSym(DLHandle handle, const char *symbol);
+void *DLSym(DLHandle handle, const char *pSymbolName);
 
 // This function unloads the previously loaded library specified by handle.
 // In case of error, this function returns `false`.

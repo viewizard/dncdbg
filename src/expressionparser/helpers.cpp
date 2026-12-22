@@ -77,8 +77,8 @@ bool add96(uint32_t &lo, uint32_t &mid, uint32_t &hi, uint32_t value)
 template <typename T>
 void storeValue(std::vector<uint8_t> &data, const T &value)
 {
-    const auto *bytes = reinterpret_cast<const uint8_t *>(&value);
-    data.assign(bytes, bytes + sizeof(T));
+    const auto *pBytes = reinterpret_cast<const uint8_t *>(&value);
+    data.assign(pBytes, pBytes + sizeof(T));
 }
 
 // Splits off an optional leading sign from the text.
@@ -204,15 +204,15 @@ HRESULT DetermineRealLiteralTypeAndData(std::string &text, CorElementType &elemT
         text.pop_back();
     }
 
-    const char *begin = text.c_str();
-    char *end = nullptr;
+    const char *pBegin = text.c_str();
+    char *pEnd = nullptr;
     errno = 0;
 
     if (isFloat)
     {
         elemType = ELEMENT_TYPE_R4;
-        const float value = std::strtof(begin, &end);
-        if (end == begin || *end != '\0')
+        const float value = std::strtof(pBegin, &pEnd);
+        if (pEnd == pBegin || *pEnd != '\0')
         {
             output = "Conversion error: invalid argument (not a number).";
             return E_INVALIDARG;
@@ -228,8 +228,8 @@ HRESULT DetermineRealLiteralTypeAndData(std::string &text, CorElementType &elemT
 
     // double (default for real literals)
     elemType = ELEMENT_TYPE_R8;
-    const double value = std::strtod(begin, &end);
-    if (end == begin || *end != '\0')
+    const double value = std::strtod(pBegin, &pEnd);
+    if (pEnd == pBegin || *pEnd != '\0')
     {
         output = "Conversion error: invalid argument (not a number).";
         return E_INVALIDARG;
@@ -283,15 +283,15 @@ HRESULT DetermineIntegerLiteralTypeAndData(std::string &text, CorElementType &el
     }
 
     uint64_t value = 0;
-    const char *first = digits.data();
-    const char *last = first + digits.size();
-    const auto [ptr, ec] = std::from_chars(first, last, value, base);
+    const char *pFirst = digits.data();
+    const char *pLast = pFirst + digits.size();
+    const auto [pParseEnd, ec] = std::from_chars(pFirst, pLast, value, base);
     if (ec == std::errc::result_out_of_range)
     {
         output = "Conversion error: value is too large.";
         return E_INVALIDARG;
     }
-    if (ec != std::errc{} || ptr != last)
+    if (ec != std::errc{} || pParseEnd != pLast)
     {
         output = "Conversion error: invalid integer literal.";
         return E_INVALIDARG;

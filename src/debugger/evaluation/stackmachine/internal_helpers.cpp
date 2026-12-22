@@ -222,7 +222,7 @@ HRESULT GetRealValueWithType(ICorDebugValue *pValue, ICorDebugValue **ppResultVa
 }
 
 HRESULT CallCastOperator(std::string_view opName, ICorDebugValue *pValue, CorElementType elemRetType,
-                         std::string_view typeRetName, ICorDebugValue *pTypeValue, ICorDebugValue **pResultValue,
+                         std::string_view typeRetName, ICorDebugValue *pTypeValue, ICorDebugValue **ppResultValue,
                          const EvalData &ed)
 {
     HRESULT hr = S_OK;
@@ -260,18 +260,18 @@ HRESULT CallCastOperator(std::string_view opName, ICorDebugValue *pValue, CorEle
         return E_FAIL;
     }
 
-    return EvalExec::CallFunction(ed.pThread, trFunc, nullptr, nullptr, &pTypeValue, 1, ed.specifier, pResultValue);
+    return EvalExec::CallFunction(ed.pThread, trFunc, nullptr, nullptr, &pTypeValue, 1, ed.specifier, ppResultValue);
 }
 
 HRESULT CallCastOperator(std::string_view opName, ICorDebugValue *pValue, ICorDebugValue *pTypeRetValue,
-                         ICorDebugValue *pTypeValue, ICorDebugValue **pResultValue, const EvalData &ed)
+                         ICorDebugValue *pTypeValue, ICorDebugValue **ppResultValue, const EvalData &ed)
 {
     HRESULT hr = S_OK;
     std::string typeRetName;
     CorElementType elemRetType = ELEMENT_TYPE_MAX;
     IfFailRet(GetArgData(pTypeRetValue, typeRetName, elemRetType));
 
-    return CallCastOperator(opName, pValue, elemRetType, typeRetName, pTypeValue, pResultValue, ed);
+    return CallCastOperator(opName, pValue, elemRetType, typeRetName, pTypeValue, ppResultValue, ed);
 }
 
 void ReplaceInternalNames(std::string &expression, bool restore)

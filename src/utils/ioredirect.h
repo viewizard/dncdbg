@@ -187,7 +187,7 @@ class IORedirect
     static void ClosePipe(PipeHandle &handle);
 
     // Write to a pipe. Returns number of bytes written, -1 on error.
-    int WritePipe(PipeHandle handle, const char *buffer, size_t size);
+    int WritePipe(PipeHandle handle, const char *pBuffer, size_t size);
 
     // Set whether a pipe handle is inheritable by child processes.
     static bool SetInheritable(PipeHandle handle, bool inheritable);
@@ -206,7 +206,7 @@ class IORedirect
     // Read from an overlapped pipe. Returns number of bytes read, 0 on EOF, -1 on
     // error or when the wakeup was signaled. `ioEvent` is the manual-reset event
     // associated with this read.
-    int ReadPipe(PipeHandle handle, PipeHandle ioEvent, char *buffer, size_t size);
+    int ReadPipe(PipeHandle handle, PipeHandle ioEvent, char *pBuffer, size_t size);
 #endif // _WIN32
 
 #ifdef FEATURE_PAL
@@ -222,7 +222,7 @@ class IORedirect
     static bool SetNonBlocking(PipeHandle handle);
 
     // Read from a pipe. Returns number of bytes read, 0 on EOF, -1 on error.
-    int ReadPipe(PipeHandle handle, char *buffer, size_t size);
+    int ReadPipe(PipeHandle handle, char *pBuffer, size_t size);
 #endif // FEATURE_PAL
 
     // Platform-specific saved state for standard file descriptor redirection.

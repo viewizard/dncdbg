@@ -19,7 +19,7 @@ constexpr size_t elementTypeCount = static_cast<size_t>(ELEMENT_TYPE_MAX);
 struct SystemTypeNameEntry
 {
     SystemType systemType;
-    const WCHAR *name;
+    const WCHAR *pName;
 };
 
 // Full type names as they are stored in the System.Private.CoreLib metadata. The table is indexed by
@@ -229,7 +229,7 @@ HRESULT ManagedCallbackLoadModule(ICorDebugModule *pModule)
     for (size_t i = 0; i < systemTypeNames.size(); i++)
     {
         mdTypeDef typeDef = mdTypeDefNil;
-        if (FAILED(trMDImport->FindTypeDefByName(systemTypeNames.at(i).name, mdTypeDefNil, &typeDef)))
+        if (FAILED(trMDImport->FindTypeDefByName(systemTypeNames.at(i).pName, mdTypeDefNil, &typeDef)))
         {
             // The type is not available in this CoreLib build; the cache slot stays null and
             // GetClass() reports CORDBG_E_CLASS_NOT_LOADED for it.

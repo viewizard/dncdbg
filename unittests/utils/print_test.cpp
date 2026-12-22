@@ -102,9 +102,9 @@ TEST(PrintGUIDTest, OutputIsAlways36CharactersWithDashesAtCanonicalPositions)
 template <typename T>
 struct FloatingCase
 {
-    const char *name;
+    const char *pName;
     T value;
-    const char *expected;
+    const char *pExpected;
 };
 
 using FloatCase = FloatingCase<float>;
@@ -117,7 +117,7 @@ class PrintFloatTest : public ::testing::TestWithParam<FloatCase>
 TEST_P(PrintFloatTest, FormatsValueLikeCSharp)
 {
     const FloatCase &testCase = GetParam();
-    EXPECT_EQ(PrintFloat(testCase.value), testCase.expected);
+    EXPECT_EQ(PrintFloat(testCase.value), testCase.pExpected);
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -156,7 +156,7 @@ INSTANTIATE_TEST_SUITE_P(
         FloatCase{"NegativeInfinity", -std::numeric_limits<float>::infinity(), "-Infinity"}),
     [](const ::testing::TestParamInfo<FloatCase> &info)
 {
-    return info.param.name;
+    return info.param.pName;
 });
 
 class PrintDoubleTest : public ::testing::TestWithParam<DoubleCase>
@@ -166,7 +166,7 @@ class PrintDoubleTest : public ::testing::TestWithParam<DoubleCase>
 TEST_P(PrintDoubleTest, FormatsValueLikeCSharp)
 {
     const DoubleCase &testCase = GetParam();
-    EXPECT_EQ(PrintDouble(testCase.value), testCase.expected);
+    EXPECT_EQ(PrintDouble(testCase.value), testCase.pExpected);
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -203,7 +203,7 @@ INSTANTIATE_TEST_SUITE_P(
                       DoubleCase{"NegativeInfinity", -std::numeric_limits<double>::infinity(), "-Infinity"}),
     [](const ::testing::TestParamInfo<DoubleCase> &info)
 {
-    return info.param.name;
+    return info.param.pName;
 });
 
 // The printed text is the shortest decimal representation that keeps the value, so parsing the
@@ -258,9 +258,9 @@ TEST(PrintFloatingPointTest, DoubleOutputRoundTrips)
 
 struct HResultCase
 {
-    const char *name;
+    const char *pName;
     uint32_t bits;
-    const char *expected;
+    const char *pExpected;
 };
 
 class FormatHexErrorCodeTest : public ::testing::TestWithParam<HResultCase>
@@ -270,7 +270,7 @@ class FormatHexErrorCodeTest : public ::testing::TestWithParam<HResultCase>
 TEST_P(FormatHexErrorCodeTest, FormatsAsEightDigitLowercaseHex)
 {
     const HResultCase &testCase = GetParam();
-    EXPECT_EQ(FormatHexErrorCode(MakeHResult(testCase.bits)), testCase.expected);
+    EXPECT_EQ(FormatHexErrorCode(MakeHResult(testCase.bits)), testCase.pExpected);
 }
 
 INSTANTIATE_TEST_SUITE_P(HResultCases, FormatHexErrorCodeTest,
@@ -286,7 +286,7 @@ INSTANTIATE_TEST_SUITE_P(HResultCases, FormatHexErrorCodeTest,
                                            HResultCase{"MixedDigitsAreLowercase", 0xDEADBEEF, "0xdeadbeef"}),
                          [](const ::testing::TestParamInfo<HResultCase> &info)
 {
-    return info.param.name;
+    return info.param.pName;
 });
 
 TEST(FormatHexErrorCodeTest, NegativeHResultMatchesItsBitPattern)

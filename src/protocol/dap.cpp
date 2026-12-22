@@ -43,8 +43,8 @@ namespace
 // An invalid DAP request structure (e.g. a wrong `type` field).
 struct BadFormat : public std::invalid_argument
 {
-    explicit BadFormat(const char *s)
-        : std::invalid_argument(s)
+    explicit BadFormat(const char *pText)
+        : std::invalid_argument(pText)
     {
     }
 };
@@ -251,19 +251,19 @@ std::string ReadData(std::istream &stream)
             // Parse the length with std::from_chars: it is locale-independent, does not touch the global
             // state (errno), and reports an overflow as an error instead of silently wrapping around.
             size_t parsedContentLen = 0;
-            const char *const parseBegin = line.data() + CONTENT_LENGTH.size();
-            const char *const parseEnd = line.data() + line.size();
-            const char *digitsBegin = parseBegin;
-            while (digitsBegin < parseEnd && IsBlank(*digitsBegin))
+            const char *const pParseBegin = line.data() + CONTENT_LENGTH.size();
+            const char *const pParseEnd = line.data() + line.size();
+            const char *pDigitsBegin = pParseBegin;
+            while (pDigitsBegin < pParseEnd && IsBlank(*pDigitsBegin))
             {
-                ++digitsBegin; // tolerate leading whitespace after the field name
+                ++pDigitsBegin; // tolerate leading whitespace after the field name
             }
 
-            const auto [numberEnd, parseErr] = std::from_chars(digitsBegin, parseEnd, parsedContentLen);
+            const auto [pNumberEnd, parseErr] = std::from_chars(pDigitsBegin, pParseEnd, parsedContentLen);
             // Trailing whitespace is tolerated, but any other character after the number is a
             // protocol violation. A negative length is rejected as well: from_chars() does not
             // accept a sign for an unsigned type, so it is reported as an error.
-            const bool hasNonBlankTail = std::any_of(numberEnd, parseEnd, [](char ch)
+            const bool hasNonBlankTail = std::any_of(pNumberEnd, pParseEnd, [](char ch)
             {
                 return !IsBlank(ch);
             });
@@ -431,14 +431,14 @@ class CommandExecutor
                 return; // stop requested and no command is pending
             }
 
-            const CommandQueueEntry *entry = std::exchange(m_pJob, nullptr);
+            const CommandQueueEntry *pEntry = std::exchange(m_pJob, nullptr);
             lock.unlock();
 
             std::pair<HRESULT, json> result{S_OK, json::object()};
             std::exception_ptr error;
             try
             {
-                result.first = HandleCommandJSON(entry->command, entry->arguments, result.second);
+                result.first = HandleCommandJSON(pEntry->command, pEntry->arguments, result.second);
             }
             catch (...)
             {

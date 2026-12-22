@@ -14,16 +14,16 @@ namespace DNCDbg
 // This function loads the specified library and returns a handle (which then
 // can be passed to DLSym and DLClose functions).
 // In case of error, the function returns nullptr.
-DLHandle DLOpen(const char *path)
+DLHandle DLOpen(const char *pPath)
 {
-    return reinterpret_cast<DLHandle>(::LoadLibraryExA(path, nullptr, 0));
+    return reinterpret_cast<DLHandle>(::LoadLibraryExA(pPath, nullptr, 0));
 }
 
 // This function resolves the symbol address within the library specified by handle,
 // and returns its address; in case of error, the function returns nullptr.
-void *DLSym(DLHandle handle, const char *symbol)
+void *DLSym(DLHandle handle, const char *pSymbolName)
 {
-    return reinterpret_cast<void *>(::GetProcAddress(reinterpret_cast<HMODULE>(handle), symbol));
+    return reinterpret_cast<void *>(::GetProcAddress(reinterpret_cast<HMODULE>(handle), pSymbolName));
 }
 
 // This function unloads the previously loaded library specified by handle.

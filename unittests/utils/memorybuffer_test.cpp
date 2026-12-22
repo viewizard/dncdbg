@@ -249,10 +249,10 @@ TEST_F(MemoryBufferFileTest, MoveConstructorTransfersMapping)
 
     MemoryBuffer source;
     ASSERT_TRUE(source.Open(filePath.u8string()));
-    const void *const data = source.Data();
+    const void *const pData = source.Data();
 
     MemoryBuffer target(std::move(source));
-    EXPECT_EQ(target.Data(), data);
+    EXPECT_EQ(target.Data(), pData);
     util::ExpectBufferContent(target, content);
 
     // The moved-from state is the contract under test, so the source is intentionally read here.
@@ -280,10 +280,10 @@ TEST_F(MemoryBufferFileTest, MoveAssignmentReplacesMappingAndClosesSource)
 
     MemoryBuffer source;
     ASSERT_TRUE(source.Open(secondPath.u8string()));
-    const void *const data = source.Data();
+    const void *const pData = source.Data();
 
     target = std::move(source);
-    EXPECT_EQ(target.Data(), data);
+    EXPECT_EQ(target.Data(), pData);
     util::ExpectBufferContent(target, secondContent);
 
     // The moved-from state is the contract under test, so the source is intentionally read here.

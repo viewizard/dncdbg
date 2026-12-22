@@ -443,25 +443,25 @@ std::string ExpandSpecialTokens(const std::string &text,
     size_t pos = view.find('$');
     while (pos != std::string_view::npos)
     {
-        const std::pair<std::string_view, std::string> *match = nullptr;
+        const std::pair<std::string_view, std::string> *pMatch = nullptr;
         for (const auto &tokenValue : tokenValues)
         {
             if (view.substr(pos, tokenValue.first.size()) == tokenValue.first)
             {
-                match = &tokenValue;
+                pMatch = &tokenValue;
                 break;
             }
         }
 
-        if (match == nullptr)
+        if (pMatch == nullptr)
         {
             pos = view.find('$', pos + 1);
             continue;
         }
 
         result.append(view.data() + copyFrom, pos - copyFrom);
-        result.append(match->second);
-        copyFrom = pos + match->first.size();
+        result.append(pMatch->second);
+        copyFrom = pos + pMatch->first.size();
         pos = view.find('$', copyFrom);
     }
 

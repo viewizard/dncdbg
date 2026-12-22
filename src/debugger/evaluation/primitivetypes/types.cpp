@@ -242,11 +242,11 @@ std::string ToString(const PrimitiveValue &primValue)
             constexpr size_t maxSymbols = 48;
             std::array<char, maxSymbols> buffer{};
 
-            const auto [ptr, ec] = std::to_chars(buffer.data(), buffer.data() + buffer.size(), arg);
+            const auto [pEnd, ec] = std::to_chars(buffer.data(), buffer.data() + buffer.size(), arg);
 
             if (ec == std::errc{})
             {
-                return std::string(buffer.data(), ptr);
+                return std::string(buffer.data(), pEnd);
             }
 
             return std::to_string(arg);
@@ -254,7 +254,7 @@ std::string ToString(const PrimitiveValue &primValue)
     }, primValue);
 }
 
-HRESULT CreateICorValue(ICorDebugThread *pThread, CorElementType elemType, void *ptr, ICorDebugValue **ppValue)
+HRESULT CreateICorValue(ICorDebugThread *pThread, CorElementType elemType, void *pValueData, ICorDebugValue **ppValue)
 {
     HRESULT hr = S_OK;
     ToRelease<ICorDebugEval> trEval;
@@ -263,11 +263,11 @@ HRESULT CreateICorValue(ICorDebugThread *pThread, CorElementType elemType, void 
     ToRelease<ICorDebugValue> trValue;
     IfFailRet(trEval->CreateValue(elemType, nullptr, &trValue));
 
-    if (ptr != nullptr)
+    if (pValueData != nullptr)
     {
         ToRelease<ICorDebugGenericValue> trGenValue;
         IfFailRet(trValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenValue)));
-        IfFailRet(trGenValue->SetValue(ptr));
+        IfFailRet(trGenValue->SetValue(pValueData));
     }
 
     *ppValue = trValue.Detach();

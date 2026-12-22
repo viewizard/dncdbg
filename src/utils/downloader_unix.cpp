@@ -48,7 +48,7 @@ constexpr uint32_t millisecondsPerSecond = 1000;
 // string-based variants, so the variant matching the build-time headers is
 // selected here.
 #if LIBCURL_VERSION_NUM >= 0x075500 // libcurl 7.85.0
-constexpr const char *allowedProtocolsStr = "http,https";
+constexpr const char *pAllowedProtocolsStr = "http,https";
 #else
 constexpr long allowedProtocols = CURLPROTO_HTTP | CURLPROTO_HTTPS;
 #endif
@@ -121,7 +121,7 @@ constexpr bool EqualsAsciiCaseInsensitive(std::string_view lhs, std::string_view
 // than `size * itemCount` aborts the transfer. The signature must match
 // curl_write_callback.
 // NOLINTNEXTLINE(misc-const-correctness,readability-non-const-parameter)
-size_t HeaderCallback(char *buffer, size_t size, size_t itemCount, void *userData)
+size_t HeaderCallback(char *pBuffer, size_t size, size_t itemCount, void *pUserData)
 {
     if (itemCount != 0 && size > std::numeric_limits<size_t>::max() / itemCount)
     {
@@ -129,8 +129,8 @@ size_t HeaderCallback(char *buffer, size_t size, size_t itemCount, void *userDat
     }
 
     const size_t byteCount = size * itemCount;
-    auto &response = *static_cast<ResponseBuffer *>(userData);
-    const std::string_view line(buffer, byteCount);
+    auto &response = *static_cast<ResponseBuffer *>(pUserData);
+    const std::string_view line(pBuffer, byteCount);
 
     if (EqualsAsciiCaseInsensitive(line.substr(0, statusLinePrefix.size()), statusLinePrefix))
     {
@@ -143,16 +143,16 @@ size_t HeaderCallback(char *buffer, size_t size, size_t itemCount, void *userDat
         return byteCount;
     }
 
-    const char *const end = buffer + byteCount;
-    const char *cursor = buffer + contentLengthHeader.size();
-    while (cursor != end && (*cursor == ' ' || *cursor == '\t'))
+    const char *const pEnd = pBuffer + byteCount;
+    const char *pCursor = pBuffer + contentLengthHeader.size();
+    while (pCursor != pEnd && (*pCursor == ' ' || *pCursor == '\t'))
     {
-        ++cursor;
+        ++pCursor;
     }
 
     uint64_t declaredSize = 0;
-    const auto result = std::from_chars(cursor, end, declaredSize);
-    if (result.ec == std::errc{} && result.ptr != cursor)
+    const auto result = std::from_chars(pCursor, pEnd, declaredSize);
+    if (result.ec == std::errc{} && result.ptr != pCursor)
     {
         // The value comes from the remote server, so it is capped.
         response.sizeHint = declaredSize < maxPreallocatedResponseSize ? static_cast<size_t>(declaredSize)
@@ -167,7 +167,7 @@ size_t HeaderCallback(char *buffer, size_t size, size_t itemCount, void *userDat
 // earlier response carried a body of its own. Returning a value other than the
 // chunk size aborts the transfer. The signature must match curl_write_callback.
 // NOLINTNEXTLINE(misc-const-correctness,readability-non-const-parameter)
-size_t WriteCallback(char *contents, size_t size, size_t itemCount, void *userData)
+size_t WriteCallback(char *pContents, size_t size, size_t itemCount, void *pUserData)
 {
     if (itemCount != 0 && size > std::numeric_limits<size_t>::max() / itemCount)
     {
@@ -177,34 +177,34 @@ size_t WriteCallback(char *contents, size_t size, size_t itemCount, void *userDa
     const size_t byteCount = size * itemCount;
     if (byteCount != 0)
     {
-        auto &response = *static_cast<ResponseBuffer *>(userData);
+        auto &response = *static_cast<ResponseBuffer *>(pUserData);
         if (response.data.empty() && response.sizeHint > response.data.capacity())
         {
             response.data.reserve(response.sizeHint);
         }
-        response.data.append(contents, byteCount);
+        response.data.append(pContents, byteCount);
     }
     return byteCount;
 }
 
 // dlsym() returns nullptr both on error and for a symbol with a null value,
 // so dlerror() is used to distinguish these cases.
-void *LoadSymbol(void *handle, const char *name)
+void *LoadSymbol(void *pHandle, const char *pName)
 {
     dlerror();
-    void *const symbol = dlsym(handle, name);
-    return dlerror() == nullptr ? symbol : nullptr;
+    void *const pSymbol = dlsym(pHandle, pName);
+    return dlerror() == nullptr ? pSymbol : nullptr;
 }
 
-bool LoadCurlApi(void *handle, CurlApi &api)
+bool LoadCurlApi(void *pHandle, CurlApi &api)
 {
-    api.globalInit = reinterpret_cast<CurlGlobalInit>(LoadSymbol(handle, "curl_global_init"));
-    api.easyInit = reinterpret_cast<CurlEasyInit>(LoadSymbol(handle, "curl_easy_init"));
-    api.easySetopt = reinterpret_cast<CurlEasySetopt>(LoadSymbol(handle, "curl_easy_setopt"));
-    api.easyPerform = reinterpret_cast<CurlEasyPerform>(LoadSymbol(handle, "curl_easy_perform"));
-    api.easyGetinfo = reinterpret_cast<CurlEasyGetinfo>(LoadSymbol(handle, "curl_easy_getinfo"));
-    api.easyStrerror = reinterpret_cast<CurlEasyStrerror>(LoadSymbol(handle, "curl_easy_strerror"));
-    api.easyCleanup = reinterpret_cast<CurlEasyCleanup>(LoadSymbol(handle, "curl_easy_cleanup"));
+    api.globalInit = reinterpret_cast<CurlGlobalInit>(LoadSymbol(pHandle, "curl_global_init"));
+    api.easyInit = reinterpret_cast<CurlEasyInit>(LoadSymbol(pHandle, "curl_easy_init"));
+    api.easySetopt = reinterpret_cast<CurlEasySetopt>(LoadSymbol(pHandle, "curl_easy_setopt"));
+    api.easyPerform = reinterpret_cast<CurlEasyPerform>(LoadSymbol(pHandle, "curl_easy_perform"));
+    api.easyGetinfo = reinterpret_cast<CurlEasyGetinfo>(LoadSymbol(pHandle, "curl_easy_getinfo"));
+    api.easyStrerror = reinterpret_cast<CurlEasyStrerror>(LoadSymbol(pHandle, "curl_easy_strerror"));
+    api.easyCleanup = reinterpret_cast<CurlEasyCleanup>(LoadSymbol(pHandle, "curl_easy_cleanup"));
 
     return api.globalInit != nullptr &&
            api.easyInit != nullptr &&
@@ -250,25 +250,25 @@ CurlRuntime LoadCurlRuntime()
     // first failure is remembered because it corresponds to the primary name.
     constexpr std::array libraryNames{"libcurl.so.4", "libcurl.so", "libcurl.so.3"};
     std::string loadError;
-    void *handle = nullptr;
-    for (const char *name : libraryNames)
+    void *pHandle = nullptr;
+    for (const char *pName : libraryNames)
     {
         dlerror(); // Clear any existing error
-        handle = dlopen(name, RTLD_LAZY | RTLD_LOCAL);
-        if (handle != nullptr)
+        pHandle = dlopen(pName, RTLD_LAZY | RTLD_LOCAL);
+        if (pHandle != nullptr)
         {
             break;
         }
         if (loadError.empty())
         {
-            const char *const error = dlerror();
-            if (error != nullptr)
+            const char *const pError = dlerror();
+            if (pError != nullptr)
             {
-                loadError = error;
+                loadError = pError;
             }
         }
     }
-    if (handle == nullptr)
+    if (pHandle == nullptr)
     {
         runtime.error = "Unable to load libcurl";
         if (!loadError.empty())
@@ -279,9 +279,9 @@ CurlRuntime LoadCurlRuntime()
         return runtime;
     }
 
-    if (!LoadCurlApi(handle, runtime.api))
+    if (!LoadCurlApi(pHandle, runtime.api))
     {
-        dlclose(handle);
+        dlclose(pHandle);
         runtime.error = "Unable to load the required libcurl functions";
         return runtime;
     }
@@ -332,8 +332,8 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
     }
     const CurlApi &api = runtime.api;
 
-    CURL *const curl = api.easyInit();
-    if (curl == nullptr)
+    CURL *const pCurl = api.easyInit();
+    if (pCurl == nullptr)
     {
         output = "Unable to create a libcurl request";
         return false;
@@ -341,9 +341,9 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
 
     const struct EasyCleanup
     {
-        EasyCleanup(CURL *handleValue, CurlEasyCleanup cleanupFunction)
-            : handle(handleValue),
-              cleanup(cleanupFunction)
+        EasyCleanup(CURL *pHandle, CurlEasyCleanup cleanupFunction)
+            : m_pHandle(pHandle),
+              m_cleanup(cleanupFunction)
         {
         }
 
@@ -354,17 +354,17 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
 
         ~EasyCleanup()
         {
-            cleanup(handle);
+            m_cleanup(m_pHandle);
         }
 
-        CURL *handle;
-        CurlEasyCleanup cleanup;
-    } easyCleanup(curl, api.easyCleanup);
+        CURL *m_pHandle;
+        CurlEasyCleanup m_cleanup;
+    } easyCleanup(pCurl, api.easyCleanup);
 
     ResponseBuffer response;
-    const auto setopt = [&api, curl](CURLoption option, auto value)
+    const auto setopt = [&api, pCurl](CURLoption option, auto value)
     {
-        return api.easySetopt(curl, option, value) == CURLE_OK;
+        return api.easySetopt(pCurl, option, value) == CURLE_OK;
     };
 
     const uint32_t requestTimeoutMs = Config::GetHttpRequestTimeoutMs();
@@ -386,8 +386,8 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
     // based on the Content-Length header.
     if (!setopt(CURLOPT_URL, urlStr.c_str()) ||
 #if LIBCURL_VERSION_NUM >= 0x075500 // libcurl 7.85.0
-        !setopt(CURLOPT_PROTOCOLS_STR, allowedProtocolsStr) ||
-        !setopt(CURLOPT_REDIR_PROTOCOLS_STR, allowedProtocolsStr) ||
+        !setopt(CURLOPT_PROTOCOLS_STR, pAllowedProtocolsStr) ||
+        !setopt(CURLOPT_REDIR_PROTOCOLS_STR, pAllowedProtocolsStr) ||
 #else
         !setopt(CURLOPT_PROTOCOLS, allowedProtocols) ||
         !setopt(CURLOPT_REDIR_PROTOCOLS, allowedProtocols) ||
@@ -407,7 +407,7 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
         return false;
     }
 
-    const CURLcode performResult = api.easyPerform(curl);
+    const CURLcode performResult = api.easyPerform(pCurl);
     if (performResult != CURLE_OK)
     {
         output = "HTTP request failed: ";
@@ -418,7 +418,7 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
     // With CURLOPT_FOLLOWLOCATION set, the response status corresponds to the
     // final response.
     long responseCode = 0;
-    if (api.easyGetinfo(curl, CURLINFO_RESPONSE_CODE, &responseCode) != CURLE_OK)
+    if (api.easyGetinfo(pCurl, CURLINFO_RESPONSE_CODE, &responseCode) != CURLE_OK)
     {
         output = "Unable to read the HTTP response status";
         return false;

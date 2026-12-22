@@ -134,24 +134,25 @@ SequencePointFields ReadSequencePointFields(const md_sequence_points_t::record_t
     static_assert(std::is_trivially_copyable_v<SequencePointFields>, "The payload mirror must be trivially copyable");
 
     SequencePointFields fields{};
-    const auto *recordBytes = reinterpret_cast<const uint8_t *>(&record);
-    std::memcpy(&fields, recordBytes + offsetof(md_sequence_points_t::record_t, sequence_point), sizeof(fields));
+    const auto *pRecordBytes = reinterpret_cast<const uint8_t *>(&record);
+    std::memcpy(&fields, pRecordBytes + offsetof(md_sequence_points_t::record_t, sequence_point), sizeof(fields));
     return fields;
 }
 
 uint32_t ReadHiddenSequencePointOffset(const md_sequence_points_t::record_t &record)
 {
     uint32_t offset = 0;
-    const auto *recordBytes = reinterpret_cast<const uint8_t *>(&record);
-    std::memcpy(&offset, recordBytes + offsetof(md_sequence_points_t::record_t, hidden_sequence_point), sizeof(offset));
+    const auto *pRecordBytes = reinterpret_cast<const uint8_t *>(&record);
+    std::memcpy(&offset, pRecordBytes + offsetof(md_sequence_points_t::record_t, hidden_sequence_point),
+                sizeof(offset));
     return offset;
 }
 
 mdcursor_t ReadDocumentRecordCursor(const md_sequence_points_t::record_t &record)
 {
     mdcursor_t document{};
-    const auto *recordBytes = reinterpret_cast<const uint8_t *>(&record);
-    std::memcpy(&document, recordBytes + offsetof(md_sequence_points_t::record_t, document), sizeof(document));
+    const auto *pRecordBytes = reinterpret_cast<const uint8_t *>(&record);
+    std::memcpy(&document, pRecordBytes + offsetof(md_sequence_points_t::record_t, document), sizeof(document));
     return document;
 }
 
@@ -523,16 +524,16 @@ TEST(DnmdImportsTest, ParsesAllImportKinds)
     EXPECT_EQ(smallLen, bufferLen);
 
     AlignedStorage storage(bufferLen);
-    auto *imports = storage.As<md_imports_t>();
+    auto *pImports = storage.As<md_imports_t>();
     size_t parseLen = bufferLen;
-    ASSERT_EQ(md_parse_imports(instance.Handle(), importBlob.data(), importBlob.size(), imports, &parseLen),
+    ASSERT_EQ(md_parse_imports(instance.Handle(), importBlob.data(), importBlob.size(), pImports, &parseLen),
               mdbpr_Success);
 
-    const auto expectText = [](char const *text, uint32_t length, std::string_view expected)
+    const auto expectText = [](char const *pText, uint32_t length, std::string_view expected)
     {
-        ASSERT_NE(text, nullptr);
+        ASSERT_NE(pText, nullptr);
         EXPECT_EQ(length, expected.size());
-        EXPECT_EQ(std::memcmp(text, expected.data(), expected.size()), 0);
+        EXPECT_EQ(std::memcmp(pText, expected.data(), expected.size()), 0);
     };
 
     // Expected values of each entry: the kind, the alias, the assembly token, the target namespace
@@ -540,9 +541,9 @@ TEST(DnmdImportsTest, ParsesAllImportKinds)
     struct ExpectedImport
     {
         ImportKind kind;
-        char const *alias;
+        char const *pAlias;
         mdToken assembly;
-        char const *targetNamespace;
+        char const *pTargetNamespace;
         mdToken targetType;
     };
 
@@ -560,31 +561,31 @@ TEST(DnmdImportsTest, ParsesAllImportKinds)
          util::MakeToken(mdtid_AssemblyRef, aliasAssemblyNamespaceRow), "System", 0},
         {ImportKind::mdidk_AliasType, "Alias", 0, nullptr, util::MakeToken(mdtid_TypeSpec, aliasTypeSpecRow)},
     };
-    ASSERT_EQ(imports->count, expected.size());
+    ASSERT_EQ(pImports->count, expected.size());
 
     for (size_t i = 0; i < expected.size(); ++i)
     {
-        const md_imports_t::imports_t &entry = imports->imports[i];
+        const md_imports_t::imports_t &entry = pImports->imports[i];
         const ExpectedImport &expect = expected.at(i);
         EXPECT_EQ(entry.kind, expect.kind) << "entry " << i;
-        if (expect.alias == nullptr)
+        if (expect.pAlias == nullptr)
         {
             EXPECT_EQ(entry.alias, nullptr) << "entry " << i;
             EXPECT_EQ(entry.alias_len, 0u) << "entry " << i;
         }
         else
         {
-            expectText(entry.alias, entry.alias_len, expect.alias);
+            expectText(entry.alias, entry.alias_len, expect.pAlias);
         }
         EXPECT_EQ(entry.assembly, expect.assembly) << "entry " << i;
-        if (expect.targetNamespace == nullptr)
+        if (expect.pTargetNamespace == nullptr)
         {
             EXPECT_EQ(entry.target_namespace, nullptr) << "entry " << i;
             EXPECT_EQ(entry.target_namespace_len, 0u) << "entry " << i;
         }
         else
         {
-            expectText(entry.target_namespace, entry.target_namespace_len, expect.targetNamespace);
+            expectText(entry.target_namespace, entry.target_namespace_len, expect.pTargetNamespace);
         }
         EXPECT_EQ(entry.target_type, expect.targetType) << "entry " << i;
     }
@@ -601,10 +602,10 @@ TEST(DnmdImportsTest, EmptyBlobProducesZeroImports)
     EXPECT_EQ(bufferLen, sizeof(md_imports_t));
 
     AlignedStorage storage(bufferLen);
-    auto *imports = storage.As<md_imports_t>();
+    auto *pImports = storage.As<md_imports_t>();
     size_t parseLen = bufferLen;
-    ASSERT_EQ(md_parse_imports(instance.Handle(), &dummy, 0, imports, &parseLen), mdbpr_Success);
-    EXPECT_EQ(imports->count, 0u);
+    ASSERT_EQ(md_parse_imports(instance.Handle(), &dummy, 0, pImports, &parseLen), mdbpr_Success);
+    EXPECT_EQ(pImports->count, 0u);
 }
 
 TEST(DnmdImportsTest, AcceptsEmptyAliasAndNamespaceBlobs)
@@ -620,13 +621,13 @@ TEST(DnmdImportsTest, AcceptsEmptyAliasAndNamespaceBlobs)
     ASSERT_EQ(md_parse_imports(instance.Handle(), importBlob.data(), importBlob.size(), nullptr, &bufferLen),
               mdbpr_InsufficientBuffer);
     AlignedStorage storage(bufferLen);
-    auto *imports = storage.As<md_imports_t>();
+    auto *pImports = storage.As<md_imports_t>();
     size_t parseLen = bufferLen;
-    ASSERT_EQ(md_parse_imports(instance.Handle(), importBlob.data(), importBlob.size(), imports, &parseLen),
+    ASSERT_EQ(md_parse_imports(instance.Handle(), importBlob.data(), importBlob.size(), pImports, &parseLen),
               mdbpr_Success);
-    ASSERT_EQ(imports->count, 1u);
+    ASSERT_EQ(pImports->count, 1u);
 
-    const auto &entry = imports->imports[0];
+    const auto &entry = pImports->imports[0];
     EXPECT_EQ(entry.kind, ImportKind::mdidk_ImportXmlNamespace);
     EXPECT_NE(entry.alias, nullptr);
     EXPECT_EQ(entry.alias_len, 0u);
@@ -881,18 +882,18 @@ TEST(DnmdSequencePointsTest, ParsesSingleSequencePointAndReportsRequiredSize)
     EXPECT_EQ(smallLen, expectedSize);
 
     AlignedStorage storage(bufferLen);
-    auto *sequencePoints = storage.As<md_sequence_points_t>();
+    auto *pSequencePoints = storage.As<md_sequence_points_t>();
     size_t parseLen = bufferLen;
-    ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), sequencePoints, &parseLen), mdbpr_Success);
+    ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), pSequencePoints, &parseLen), mdbpr_Success);
 
-    EXPECT_EQ(sequencePoints->signature, 0u);
-    EXPECT_EQ(sequencePoints->record_count, 1u);
+    EXPECT_EQ(pSequencePoints->signature, 0u);
+    EXPECT_EQ(pSequencePoints->record_count, 1u);
     mdToken documentToken = 0;
-    ASSERT_TRUE(md_cursor_to_token(sequencePoints->document, &documentToken));
+    ASSERT_TRUE(md_cursor_to_token(pSequencePoints->document, &documentToken));
     EXPECT_EQ(documentToken, util::MakeToken(mdtid_Document, 1));
 
-    ASSERT_EQ(sequencePoints->records[0].kind, md_sequence_points_t::record_t::mdsp_SequencePointRecord);
-    const SequencePointFields record = ReadSequencePointFields(sequencePoints->records[0]);
+    ASSERT_EQ(pSequencePoints->records[0].kind, md_sequence_points_t::record_t::mdsp_SequencePointRecord);
+    const SequencePointFields record = ReadSequencePointFields(pSequencePoints->records[0]);
     EXPECT_EQ(record.rollingIlOffset, 0u);
     EXPECT_EQ(record.deltaLines, deltaLines);
     EXPECT_EQ(record.deltaColumns, deltaColumns);
@@ -936,20 +937,20 @@ TEST(DnmdSequencePointsTest, ParsesMultipleSequencePointsWithSignedDeltas)
     ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), nullptr, &bufferLen),
               mdbpr_InsufficientBuffer);
     AlignedStorage storage(bufferLen);
-    auto *sequencePoints = storage.As<md_sequence_points_t>();
-    ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), sequencePoints, &bufferLen), mdbpr_Success);
+    auto *pSequencePoints = storage.As<md_sequence_points_t>();
+    ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), pSequencePoints, &bufferLen), mdbpr_Success);
 
-    ASSERT_EQ(sequencePoints->record_count, 2u);
-    ASSERT_EQ(sequencePoints->records[0].kind, md_sequence_points_t::record_t::mdsp_SequencePointRecord);
-    const SequencePointFields first = ReadSequencePointFields(sequencePoints->records[0]);
+    ASSERT_EQ(pSequencePoints->record_count, 2u);
+    ASSERT_EQ(pSequencePoints->records[0].kind, md_sequence_points_t::record_t::mdsp_SequencePointRecord);
+    const SequencePointFields first = ReadSequencePointFields(pSequencePoints->records[0]);
     EXPECT_EQ(first.rollingIlOffset, 0u);
     EXPECT_EQ(first.deltaLines, deltaLinesFirst);
     EXPECT_EQ(first.deltaColumns, deltaColumnsFirst);
     EXPECT_EQ(first.rollingStartLine, static_cast<int64_t>(startLineFirst));
     EXPECT_EQ(first.rollingStartColumn, static_cast<int64_t>(startColumnFirst));
 
-    ASSERT_EQ(sequencePoints->records[1].kind, md_sequence_points_t::record_t::mdsp_SequencePointRecord);
-    const SequencePointFields second = ReadSequencePointFields(sequencePoints->records[1]);
+    ASSERT_EQ(pSequencePoints->records[1].kind, md_sequence_points_t::record_t::mdsp_SequencePointRecord);
+    const SequencePointFields second = ReadSequencePointFields(pSequencePoints->records[1]);
     EXPECT_EQ(second.rollingIlOffset, ilOffsetDelta);
     EXPECT_EQ(second.deltaLines, deltaLinesSecond);
     EXPECT_EQ(second.deltaColumns, deltaColumnsSecond);
@@ -995,23 +996,23 @@ TEST(DnmdSequencePointsTest, ParsesHiddenSequencePointsAndFirstNonHiddenStart)
     ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), nullptr, &bufferLen),
               mdbpr_InsufficientBuffer);
     AlignedStorage storage(bufferLen);
-    auto *sequencePoints = storage.As<md_sequence_points_t>();
-    ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), sequencePoints, &bufferLen), mdbpr_Success);
+    auto *pSequencePoints = storage.As<md_sequence_points_t>();
+    ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), pSequencePoints, &bufferLen), mdbpr_Success);
 
-    ASSERT_EQ(sequencePoints->record_count, 3u);
-    ASSERT_EQ(sequencePoints->records[0].kind, md_sequence_points_t::record_t::mdsp_HiddenSequencePointRecord);
-    EXPECT_EQ(ReadHiddenSequencePointOffset(sequencePoints->records[0]), firstHiddenIlOffset);
+    ASSERT_EQ(pSequencePoints->record_count, 3u);
+    ASSERT_EQ(pSequencePoints->records[0].kind, md_sequence_points_t::record_t::mdsp_HiddenSequencePointRecord);
+    EXPECT_EQ(ReadHiddenSequencePointOffset(pSequencePoints->records[0]), firstHiddenIlOffset);
 
-    ASSERT_EQ(sequencePoints->records[1].kind, md_sequence_points_t::record_t::mdsp_SequencePointRecord);
-    const SequencePointFields visible = ReadSequencePointFields(sequencePoints->records[1]);
+    ASSERT_EQ(pSequencePoints->records[1].kind, md_sequence_points_t::record_t::mdsp_SequencePointRecord);
+    const SequencePointFields visible = ReadSequencePointFields(pSequencePoints->records[1]);
     EXPECT_EQ(visible.rollingIlOffset, firstHiddenIlOffset + ilOffsetToVisiblePoint);
     EXPECT_EQ(visible.deltaLines, deltaLines);
     EXPECT_EQ(visible.deltaColumns, deltaColumns);
     EXPECT_EQ(visible.rollingStartLine, static_cast<int64_t>(startLine));
     EXPECT_EQ(visible.rollingStartColumn, static_cast<int64_t>(startColumn));
 
-    ASSERT_EQ(sequencePoints->records[2].kind, md_sequence_points_t::record_t::mdsp_HiddenSequencePointRecord);
-    EXPECT_EQ(ReadHiddenSequencePointOffset(sequencePoints->records[2]), visible.rollingIlOffset + lastHiddenIlOffset);
+    ASSERT_EQ(pSequencePoints->records[2].kind, md_sequence_points_t::record_t::mdsp_HiddenSequencePointRecord);
+    EXPECT_EQ(ReadHiddenSequencePointOffset(pSequencePoints->records[2]), visible.rollingIlOffset + lastHiddenIlOffset);
 }
 
 TEST(DnmdSequencePointsTest, ParsesDocumentRecordBetweenSequencePoints)
@@ -1049,18 +1050,18 @@ TEST(DnmdSequencePointsTest, ParsesDocumentRecordBetweenSequencePoints)
     ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), nullptr, &bufferLen),
               mdbpr_InsufficientBuffer);
     AlignedStorage storage(bufferLen);
-    auto *sequencePoints = storage.As<md_sequence_points_t>();
-    ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), sequencePoints, &bufferLen), mdbpr_Success);
+    auto *pSequencePoints = storage.As<md_sequence_points_t>();
+    ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), pSequencePoints, &bufferLen), mdbpr_Success);
 
-    ASSERT_EQ(sequencePoints->record_count, 3u);
+    ASSERT_EQ(pSequencePoints->record_count, 3u);
 
-    ASSERT_EQ(sequencePoints->records[1].kind, md_sequence_points_t::record_t::mdsp_DocumentRecord);
+    ASSERT_EQ(pSequencePoints->records[1].kind, md_sequence_points_t::record_t::mdsp_DocumentRecord);
     mdToken documentToken = 0;
-    ASSERT_TRUE(md_cursor_to_token(ReadDocumentRecordCursor(sequencePoints->records[1]), &documentToken));
+    ASSERT_TRUE(md_cursor_to_token(ReadDocumentRecordCursor(pSequencePoints->records[1]), &documentToken));
     EXPECT_EQ(documentToken, util::MakeToken(mdtid_Document, documentRid));
 
-    ASSERT_EQ(sequencePoints->records[2].kind, md_sequence_points_t::record_t::mdsp_SequencePointRecord);
-    const SequencePointFields last = ReadSequencePointFields(sequencePoints->records[2]);
+    ASSERT_EQ(pSequencePoints->records[2].kind, md_sequence_points_t::record_t::mdsp_SequencePointRecord);
+    const SequencePointFields last = ReadSequencePointFields(pSequencePoints->records[2]);
     EXPECT_EQ(last.rollingIlOffset, ilOffsetAfterDocument);
     EXPECT_EQ(last.deltaLines, deltaLines);
     EXPECT_EQ(last.deltaColumns, 0);
@@ -1095,15 +1096,15 @@ TEST(DnmdSequencePointsTest, ParsesInitialDocumentFromBlobWhenDocumentColumnIsNu
     ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), nullptr, &bufferLen),
               mdbpr_InsufficientBuffer);
     AlignedStorage storage(bufferLen);
-    auto *sequencePoints = storage.As<md_sequence_points_t>();
-    ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), sequencePoints, &bufferLen), mdbpr_Success);
+    auto *pSequencePoints = storage.As<md_sequence_points_t>();
+    ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), pSequencePoints, &bufferLen), mdbpr_Success);
 
     mdToken documentToken = 0;
-    ASSERT_TRUE(md_cursor_to_token(sequencePoints->document, &documentToken));
+    ASSERT_TRUE(md_cursor_to_token(pSequencePoints->document, &documentToken));
     EXPECT_EQ(documentToken, util::MakeToken(mdtid_Document, initialDocumentRid));
-    ASSERT_EQ(sequencePoints->record_count, 1u);
-    ASSERT_EQ(sequencePoints->records[0].kind, md_sequence_points_t::record_t::mdsp_SequencePointRecord);
-    const SequencePointFields record = ReadSequencePointFields(sequencePoints->records[0]);
+    ASSERT_EQ(pSequencePoints->record_count, 1u);
+    ASSERT_EQ(pSequencePoints->records[0].kind, md_sequence_points_t::record_t::mdsp_SequencePointRecord);
+    const SequencePointFields record = ReadSequencePointFields(pSequencePoints->records[0]);
     EXPECT_EQ(record.rollingStartLine, static_cast<int64_t>(startLine));
     EXPECT_EQ(record.rollingStartColumn, static_cast<int64_t>(startColumn));
 }
@@ -1135,11 +1136,11 @@ TEST(DnmdSequencePointsTest, NullInitialDocumentProducesNullDocumentCursor)
     ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), nullptr, &bufferLen),
               mdbpr_InsufficientBuffer);
     AlignedStorage storage(bufferLen);
-    auto *sequencePoints = storage.As<md_sequence_points_t>();
-    ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), sequencePoints, &bufferLen), mdbpr_Success);
+    auto *pSequencePoints = storage.As<md_sequence_points_t>();
+    ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), pSequencePoints, &bufferLen), mdbpr_Success);
 
     mdToken documentToken = 1;
-    ASSERT_TRUE(md_cursor_to_token(sequencePoints->document, &documentToken));
+    ASSERT_TRUE(md_cursor_to_token(pSequencePoints->document, &documentToken));
     EXPECT_EQ(documentToken, util::MakeToken(mdtid_Document, 0));
 }
 
@@ -1170,12 +1171,12 @@ TEST(DnmdSequencePointsTest, ParsesSequencePointWithZeroLineDelta)
     ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), nullptr, &bufferLen),
               mdbpr_InsufficientBuffer);
     AlignedStorage storage(bufferLen);
-    auto *sequencePoints = storage.As<md_sequence_points_t>();
-    ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), sequencePoints, &bufferLen), mdbpr_Success);
+    auto *pSequencePoints = storage.As<md_sequence_points_t>();
+    ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), pSequencePoints, &bufferLen), mdbpr_Success);
 
-    ASSERT_EQ(sequencePoints->record_count, 1u);
-    ASSERT_EQ(sequencePoints->records[0].kind, md_sequence_points_t::record_t::mdsp_SequencePointRecord);
-    const SequencePointFields record = ReadSequencePointFields(sequencePoints->records[0]);
+    ASSERT_EQ(pSequencePoints->record_count, 1u);
+    ASSERT_EQ(pSequencePoints->records[0].kind, md_sequence_points_t::record_t::mdsp_SequencePointRecord);
+    const SequencePointFields record = ReadSequencePointFields(pSequencePoints->records[0]);
     EXPECT_EQ(record.rollingIlOffset, 0u);
     EXPECT_EQ(record.deltaLines, 0u);
     EXPECT_EQ(record.deltaColumns, deltaColumns);
@@ -1391,13 +1392,14 @@ TEST(DnmdSequencePointsTest, SignedDeltaBoundariesAreDecoded)
                   mdbpr_InsufficientBuffer)
             << "value " << value;
         AlignedStorage storage(bufferLen);
-        auto *sequencePoints = storage.As<md_sequence_points_t>();
-        ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), sequencePoints, &bufferLen), mdbpr_Success)
+        auto *pSequencePoints = storage.As<md_sequence_points_t>();
+        ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), pSequencePoints, &bufferLen),
+                  mdbpr_Success)
             << "value " << value;
 
-        ASSERT_EQ(sequencePoints->record_count, 2u);
-        ASSERT_EQ(sequencePoints->records[1].kind, md_sequence_points_t::record_t::mdsp_SequencePointRecord);
-        const SequencePointFields second = ReadSequencePointFields(sequencePoints->records[1]);
+        ASSERT_EQ(pSequencePoints->record_count, 2u);
+        ASSERT_EQ(pSequencePoints->records[1].kind, md_sequence_points_t::record_t::mdsp_SequencePointRecord);
+        const SequencePointFields second = ReadSequencePointFields(pSequencePoints->records[1]);
         EXPECT_EQ(second.rollingIlOffset, ilOffsetDelta);
         EXPECT_EQ(second.deltaLines, deltaLines);
         EXPECT_EQ(second.deltaColumns, value);
@@ -1422,11 +1424,11 @@ TEST(DnmdSequencePointsTest, ParsesBlobWithoutSequencePointRecords)
     EXPECT_EQ(bufferLen, sizeof(md_sequence_points_t));
 
     AlignedStorage storage(bufferLen);
-    auto *sequencePoints = storage.As<md_sequence_points_t>();
-    ASSERT_EQ(md_parse_sequence_points(cursor, &headerOnly, 1, sequencePoints, &bufferLen), mdbpr_Success);
-    EXPECT_EQ(sequencePoints->record_count, 0u);
+    auto *pSequencePoints = storage.As<md_sequence_points_t>();
+    ASSERT_EQ(md_parse_sequence_points(cursor, &headerOnly, 1, pSequencePoints, &bufferLen), mdbpr_Success);
+    EXPECT_EQ(pSequencePoints->record_count, 0u);
     mdToken documentToken = 0;
-    ASSERT_TRUE(md_cursor_to_token(sequencePoints->document, &documentToken));
+    ASSERT_TRUE(md_cursor_to_token(pSequencePoints->document, &documentToken));
     EXPECT_EQ(documentToken, util::MakeToken(mdtid_Document, 1));
 }
 
@@ -1449,11 +1451,11 @@ TEST(DnmdSequencePointsTest, NullInitialDocumentWithoutDocumentTableUsesDocument
     ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), nullptr, &bufferLen),
               mdbpr_InsufficientBuffer);
     AlignedStorage storage(bufferLen);
-    auto *sequencePoints = storage.As<md_sequence_points_t>();
-    ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), sequencePoints, &bufferLen), mdbpr_Success);
+    auto *pSequencePoints = storage.As<md_sequence_points_t>();
+    ASSERT_EQ(md_parse_sequence_points(cursor, blob.data(), blob.size(), pSequencePoints, &bufferLen), mdbpr_Success);
 
     mdToken documentToken = 1;
-    ASSERT_TRUE(md_cursor_to_token(sequencePoints->document, &documentToken));
+    ASSERT_TRUE(md_cursor_to_token(pSequencePoints->document, &documentToken));
     EXPECT_EQ(documentToken, util::MakeToken(mdtid_Document, 0));
 }
 

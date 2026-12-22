@@ -66,21 +66,21 @@ struct KernelHandleDeleter
 
 using KernelHandle = std::unique_ptr<void, KernelHandleDeleter>;
 
-// Formats `operation` together with the system message for `error`. When
+// Formats `pOperation` together with the system message for `error`. When
 // FormatMessageW() has no message, the numeric error code is used instead.
-std::string Win32ErrorMessage(const char *operation, DWORD error)
+std::string Win32ErrorMessage(const char *pOperation, DWORD error)
 {
-    LPWSTR messageBuffer = nullptr;
+    LPWSTR pMessageBuffer = nullptr;
     const DWORD messageLength =
         FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
-                       nullptr, error, 0, reinterpret_cast<LPWSTR>(&messageBuffer), 0, nullptr);
+                       nullptr, error, 0, reinterpret_cast<LPWSTR>(&pMessageBuffer), 0, nullptr);
 
-    std::string message(operation);
+    std::string message(pOperation);
     message += " failed";
-    if (messageLength != 0 && messageBuffer != nullptr)
+    if (messageLength != 0 && pMessageBuffer != nullptr)
     {
         message += ": ";
-        message += ToUtf8(messageBuffer);
+        message += ToUtf8(pMessageBuffer);
         // FormatMessageW() appends a trailing CRLF.
         while (!message.empty() && (message.back() == '\r' || message.back() == '\n'))
         {
@@ -92,9 +92,9 @@ std::string Win32ErrorMessage(const char *operation, DWORD error)
         message += " (error " + IntegerToString(error) + ")";
     }
 
-    if (messageBuffer != nullptr)
+    if (pMessageBuffer != nullptr)
     {
-        LocalFree(messageBuffer);
+        LocalFree(pMessageBuffer);
     }
     return message;
 }
@@ -153,21 +153,21 @@ const char *AsyncOperationName(DWORD_PTR apiId) noexcept
 // threads, and at most one callback is active for the request handle at a time. The last one,
 // WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING, is guaranteed to be the last notification of the handle
 // and never occurs while another notification for it is handled.
-void CALLBACK DownloadStatusCallback(HINTERNET request, DWORD_PTR context, DWORD status, void *info, DWORD infoLength)
+void CALLBACK DownloadStatusCallback(HINTERNET request, DWORD_PTR context, DWORD status, void *pInfo, DWORD infoLength)
 {
     if (context == 0)
     {
         return;
     }
-    auto *const statePtr = reinterpret_cast<DownloadState *>(context);
+    auto *const pState = reinterpret_cast<DownloadState *>(context);
     if (status == WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING)
     {
         // The last notification of the handle, so the state owned by the handle is released here.
-        std::unique_ptr<DownloadState> owner(statePtr);
+        std::unique_ptr<DownloadState> owner(pState);
         return;
     }
 
-    DownloadState &state = *statePtr;
+    DownloadState &state = *pState;
     if (state.canceled.load())
     {
         // DownloadSource() has already returned to its caller, so nothing is reported.
@@ -222,7 +222,7 @@ void CALLBACK DownloadStatusCallback(HINTERNET request, DWORD_PTR context, DWORD
 
         case WINHTTP_CALLBACK_STATUS_DATA_AVAILABLE:
         {
-            const DWORD available = info == nullptr ? 0 : *static_cast<const DWORD *>(info);
+            const DWORD available = pInfo == nullptr ? 0 : *static_cast<const DWORD *>(pInfo);
             if (available == 0)
             {
                 // The response body has been read completely.
@@ -250,7 +250,7 @@ void CALLBACK DownloadStatusCallback(HINTERNET request, DWORD_PTR context, DWORD
                 SignalFinished(state);
                 return;
             }
-            state.data.append(static_cast<const char *>(info), infoLength);
+            state.data.append(static_cast<const char *>(pInfo), infoLength);
             if (!WinHttpQueryDataAvailable(request, nullptr))
             {
                 SetError(state, Win32ErrorMessage("WinHttpQueryDataAvailable", GetLastError()));
@@ -259,8 +259,8 @@ void CALLBACK DownloadStatusCallback(HINTERNET request, DWORD_PTR context, DWORD
 
         case WINHTTP_CALLBACK_STATUS_REQUEST_ERROR:
         {
-            const auto *const result = static_cast<const WINHTTP_ASYNC_RESULT *>(info);
-            SetError(state, Win32ErrorMessage(AsyncOperationName(result->dwResult), result->dwError));
+            const auto *const pResult = static_cast<const WINHTTP_ASYNC_RESULT *>(pInfo);
+            SetError(state, Win32ErrorMessage(AsyncOperationName(pResult->dwResult), pResult->dwError));
             return;
         }
 

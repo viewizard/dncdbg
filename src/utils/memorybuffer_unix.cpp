@@ -65,8 +65,8 @@ bool MemoryBuffer::Open(const std::string &filePath)
         return false;
     }
 
-    void *const mappedData = mmap(nullptr, fileSize, PROT_READ, MAP_PRIVATE, fd, 0);
-    if (mappedData == MAP_FAILED)
+    void *const pMappedData = mmap(nullptr, fileSize, PROT_READ, MAP_PRIVATE, fd, 0);
+    if (pMappedData == MAP_FAILED)
     {
         const int mapError = errno;
         close(fd);
@@ -79,9 +79,9 @@ bool MemoryBuffer::Open(const std::string &filePath)
     close(fd);
 
     // Debug info is read in random order, so ask the kernel not to read ahead.
-    madvise(mappedData, fileSize, MADV_RANDOM);
+    madvise(pMappedData, fileSize, MADV_RANDOM);
 
-    m_pMappedData = mappedData;
+    m_pMappedData = pMappedData;
     m_fileSize = fileSize;
     return true;
 }

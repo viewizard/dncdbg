@@ -78,8 +78,8 @@ bool MemoryBuffer::Open(const std::string &filePath)
         return false;
     }
 
-    void *const mappedData = MapViewOfFile(mappingHandle, FILE_MAP_READ, 0, 0, 0);
-    if (mappedData == nullptr)
+    void *const pMappedData = MapViewOfFile(mappingHandle, FILE_MAP_READ, 0, 0, 0);
+    if (pMappedData == nullptr)
     {
         const DWORD mapError = GetLastError();
         CloseHandle(mappingHandle);
@@ -88,7 +88,7 @@ bool MemoryBuffer::Open(const std::string &filePath)
     }
 
     m_pMappingHandle = mappingHandle;
-    m_pMappedData = mappedData;
+    m_pMappedData = pMappedData;
     m_fileSize = fileSize;
     return true;
 }

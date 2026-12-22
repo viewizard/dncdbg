@@ -55,15 +55,15 @@ std::string ToUppercase(std::string_view input)
     std::mbstate_t inState{};
     std::mbstate_t outState{};
 
-    const char *src = input.data() + asciiLength;
-    const char *const srcEnd = input.data() + input.size();
+    const char *pSrc = input.data() + asciiLength;
+    const char *const pSrcEnd = input.data() + input.size();
 
     wchar_t wc = L'\0';
     std::array<char, MB_LEN_MAX> mb{};
 
-    while (src < srcEnd)
+    while (pSrc < pSrcEnd)
     {
-        const auto ch = static_cast<unsigned char>(*src);
+        const auto ch = static_cast<unsigned char>(*pSrc);
 
         // An ASCII byte is a complete single-byte character when both conversion
         // states are initial, so it can be uppercased and appended directly,
@@ -71,11 +71,11 @@ std::string ToUppercase(std::string_view input)
         if (ch < asciiLimit && std::mbsinit(&inState) != 0 && std::mbsinit(&outState) != 0)
         {
             output.push_back(static_cast<char>(ch >= 'a' && ch <= 'z' ? ch - ('a' - 'A') : ch));
-            ++src;
+            ++pSrc;
             continue;
         }
 
-        const size_t len = std::mbrtowc(&wc, src, static_cast<size_t>(srcEnd - src), &inState);
+        const size_t len = std::mbrtowc(&wc, pSrc, static_cast<size_t>(pSrcEnd - pSrc), &inState);
 
         if (len == retError || len == retIncomplete)
         {
@@ -85,7 +85,7 @@ std::string ToUppercase(std::string_view input)
 
         // A return value of 0 means that a null wide character was stored and
         // one input byte (the null byte) was consumed.
-        src += (len == 0) ? 1 : len;
+        pSrc += (len == 0) ? 1 : len;
 
         wc = static_cast<wchar_t>(std::towupper(static_cast<std::wint_t>(wc)));
 

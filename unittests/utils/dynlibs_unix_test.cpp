@@ -26,15 +26,15 @@ using DNCDbg::DLOpen;
 using DNCDbg::DLSym;
 
 #if defined(__APPLE__)
-constexpr const char *systemLibrary = "libSystem.B.dylib";
+constexpr const char *pSystemLibrary = "libSystem.B.dylib";
 #else
-constexpr const char *systemLibrary = "libc.so.6";
+constexpr const char *pSystemLibrary = "libc.so.6";
 #endif
 
 // The symbol is exported by the system library on both macOS and Linux.
-constexpr const char *systemSymbol = "getpid";
+constexpr const char *pSystemSymbol = "getpid";
 // The name of a symbol that no loaded library exports.
-constexpr const char *missingSymbol = "dncdbg_no_such_symbol";
+constexpr const char *pMissingSymbol = "dncdbg_no_such_symbol";
 // Permissions of the file that receives the captured messages: owner read and write only.
 constexpr mode_t captureFileMode = 0600;
 
@@ -152,7 +152,7 @@ class DynLibsUnixTest : public ::testing::Test
 
 TEST_F(DynLibsUnixTest, DLOpenSystemLibraryReturnsHandle)
 {
-    const DLHandle handle = DLOpen(systemLibrary);
+    const DLHandle handle = DLOpen(pSystemLibrary);
     ASSERT_NE(handle, nullptr);
     EXPECT_TRUE(DLClose(handle));
 }
@@ -164,16 +164,16 @@ TEST_F(DynLibsUnixTest, DLOpenByFullPathReturnsHandle)
 
     const DLHandle handle = DLOpen(path.c_str());
     ASSERT_NE(handle, nullptr);
-    EXPECT_NE(DLSym(handle, systemSymbol), nullptr);
+    EXPECT_NE(DLSym(handle, pSystemSymbol), nullptr);
     EXPECT_TRUE(DLClose(handle));
 }
 
 TEST_F(DynLibsUnixTest, DLSymResolvesFunctionFromLibrary)
 {
-    const DLHandle handle = DLOpen(systemLibrary);
+    const DLHandle handle = DLOpen(pSystemLibrary);
     ASSERT_NE(handle, nullptr);
 
-    void *const pSymbol = DLSym(handle, systemSymbol);
+    void *const pSymbol = DLSym(handle, pSystemSymbol);
     ASSERT_NE(pSymbol, nullptr);
     EXPECT_EQ(reinterpret_cast<GetPidFn>(pSymbol)(), ::getpid());
 
@@ -182,14 +182,14 @@ TEST_F(DynLibsUnixTest, DLSymResolvesFunctionFromLibrary)
 
 TEST_F(DynLibsUnixTest, DLOpenTwiceReturnsIndependentlyUsableHandles)
 {
-    const DLHandle first = DLOpen(systemLibrary);
+    const DLHandle first = DLOpen(pSystemLibrary);
     ASSERT_NE(first, nullptr);
-    const DLHandle second = DLOpen(systemLibrary);
+    const DLHandle second = DLOpen(pSystemLibrary);
     ASSERT_NE(second, nullptr);
 
     // Closing one reference must not invalidate the other one.
     EXPECT_TRUE(DLClose(first));
-    void *const pSymbol = DLSym(second, systemSymbol);
+    void *const pSymbol = DLSym(second, pSystemSymbol);
     ASSERT_NE(pSymbol, nullptr);
     EXPECT_EQ(reinterpret_cast<GetPidFn>(pSymbol)(), ::getpid());
 
@@ -198,10 +198,10 @@ TEST_F(DynLibsUnixTest, DLOpenTwiceReturnsIndependentlyUsableHandles)
 
 TEST_F(DynLibsUnixTest, DLSymMissingSymbolFails)
 {
-    const DLHandle handle = DLOpen(systemLibrary);
+    const DLHandle handle = DLOpen(pSystemLibrary);
     ASSERT_NE(handle, nullptr);
 
-    EXPECT_EQ(DLSym(handle, missingSymbol), nullptr);
+    EXPECT_EQ(DLSym(handle, pMissingSymbol), nullptr);
 
     EXPECT_TRUE(DLClose(handle));
 }
@@ -222,17 +222,17 @@ TEST_F(DynLibsUnixTest, DLOpenMissingFileReportsErrorToStderr)
 
 TEST_F(DynLibsUnixTest, DLSymMissingSymbolReportsErrorToStderr)
 {
-    const DLHandle handle = DLOpen(systemLibrary);
+    const DLHandle handle = DLOpen(pSystemLibrary);
     ASSERT_NE(handle, nullptr);
 
     StderrCapture capture(Dir() / "stderr.txt");
     ASSERT_TRUE(capture.Start());
-    const void *const pSymbol = DLSym(handle, missingSymbol);
+    const void *const pSymbol = DLSym(handle, pMissingSymbol);
     const std::string output = capture.Stop();
 
     EXPECT_EQ(pSymbol, nullptr);
     EXPECT_NE(output.find("dlsym() error: "), std::string::npos) << output;
-    EXPECT_NE(output.find(missingSymbol), std::string::npos) << output;
+    EXPECT_NE(output.find(pMissingSymbol), std::string::npos) << output;
 
     EXPECT_TRUE(DLClose(handle));
 }
@@ -241,13 +241,13 @@ TEST_F(DynLibsUnixTest, DLSymMissingSymbolReportsErrorToStderr)
 // must not print the stale error again.
 TEST_F(DynLibsUnixTest, DLSymSuccessAfterFailureDoesNotReportStaleError)
 {
-    const DLHandle handle = DLOpen(systemLibrary);
+    const DLHandle handle = DLOpen(pSystemLibrary);
     ASSERT_NE(handle, nullptr);
-    EXPECT_EQ(DLSym(handle, missingSymbol), nullptr);
+    EXPECT_EQ(DLSym(handle, pMissingSymbol), nullptr);
 
     StderrCapture capture(Dir() / "stderr.txt");
     ASSERT_TRUE(capture.Start());
-    const void *const pSymbol = DLSym(handle, systemSymbol);
+    const void *const pSymbol = DLSym(handle, pSystemSymbol);
     const std::string output = capture.Stop();
 
     EXPECT_NE(pSymbol, nullptr);

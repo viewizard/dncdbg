@@ -278,18 +278,18 @@ TSParser *GetThreadParser()
 
     if (!parser)
     {
-        TSParser *created = ts_parser_new();
-        if (created == nullptr)
+        TSParser *pCreated = ts_parser_new();
+        if (pCreated == nullptr)
         {
             return nullptr;
         }
 
-        if (!ts_parser_set_language(created, tree_sitter_c_sharp()))
+        if (!ts_parser_set_language(pCreated, tree_sitter_c_sharp()))
         {
-            ts_parser_delete(created);
+            ts_parser_delete(pCreated);
             return nullptr;
         }
-        parser.reset(created);
+        parser.reset(pCreated);
     }
 
     return parser.get();
@@ -992,8 +992,8 @@ HRESULT GenerateProgram(std::string_view expression, std::list<Opcode> &program,
     }
     const std::string_view trimmedExpression = expression.substr(begin, end - begin);
 
-    TSParser *parser = GetThreadParser();
-    if (parser == nullptr)
+    TSParser *pParser = GetThreadParser();
+    if (pParser == nullptr)
     {
         output = "Failed to initialize the C# expression parser.";
         return E_FAIL;
@@ -1013,7 +1013,7 @@ HRESULT GenerateProgram(std::string_view expression, std::list<Opcode> &program,
     const uint32_t endByte = startByte + static_cast<uint32_t>(trimmedExpression.size());
 
     const std::unique_ptr<TSTree, decltype(&ts_tree_delete)> tree(
-        ts_parser_parse_string(parser, nullptr, fullSource.data(), static_cast<uint32_t>(fullSource.size())),
+        ts_parser_parse_string(pParser, nullptr, fullSource.data(), static_cast<uint32_t>(fullSource.size())),
         &ts_tree_delete);
     if (!tree)
     {

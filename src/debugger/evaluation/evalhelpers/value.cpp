@@ -123,19 +123,19 @@ HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, 
 
     IfFailRet(MetadataEnumerations::ForEachField(trMDImport, currentTypeDef, [&](mdFieldDef fieldDef) -> HRESULT
     {
-        const auto readFieldName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+        const auto readFieldName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
         {
-            return trMDImport->GetFieldProps(fieldDef, nullptr, buf, size, pNeeded, nullptr, nullptr, nullptr, nullptr,
-                                             nullptr, nullptr);
+            return trMDImport->GetFieldProps(fieldDef, nullptr, pBuffer, size, pNeeded, nullptr, nullptr, nullptr,
+                                             nullptr, nullptr, nullptr);
         };
 
         // The field name is compared right after the metadata read, so the common case needs a single metadata
         // call and no heap allocation per field.
         bool isValueField = false;
         bool isHasValueField = false;
-        IfFailRet(MetadataName::ReadName(readFieldName, [&](const WCHAR *name, size_t length)
+        IfFailRet(MetadataName::ReadName(readFieldName, [&](const WCHAR *pName, size_t length)
         {
-            const WSTRING_VIEW fieldName(name, length);
+            const WSTRING_VIEW fieldName(pName, length);
             isValueField = (fieldName == nullableValueFieldName);
             isHasValueField = (fieldName == nullableHasValueFieldName);
         }));

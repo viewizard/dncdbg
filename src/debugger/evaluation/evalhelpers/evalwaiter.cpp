@@ -433,12 +433,12 @@ HRESULT SetupCrossThreadDependencyNotificationClass(ICorDebugModule *pModule)
     // In order to make the code simple and clear, we don't check enclosing classes with recursion here;
     // since we know the behavior for sure, just find "System.Diagnostics.Debugger" first.
     mdTypeDef typeDefParent = mdTypeDefNil;
-    constexpr auto *strParentTypeDef = W("System.Diagnostics.Debugger");
-    IfFailRet(trMDImport->FindTypeDefByName(strParentTypeDef, mdTypeDefNil, &typeDefParent));
+    constexpr auto *pParentTypeDefName = W("System.Diagnostics.Debugger");
+    IfFailRet(trMDImport->FindTypeDefByName(pParentTypeDefName, mdTypeDefNil, &typeDefParent));
 
     mdTypeDef typeDef = mdTypeDefNil;
-    constexpr auto *strTypeDef = W("CrossThreadDependencyNotification");
-    IfFailRet(trMDImport->FindTypeDefByName(strTypeDef, typeDefParent, &typeDef));
+    constexpr auto *pTypeDefName = W("CrossThreadDependencyNotification");
+    IfFailRet(trMDImport->FindTypeDefByName(pTypeDefName, typeDefParent, &typeDef));
 
     GetCrossThreadDependencyNotification().Free(); // allow re-setup if needed
     return pModule->GetClassFromToken(typeDef, &GetCrossThreadDependencyNotification());

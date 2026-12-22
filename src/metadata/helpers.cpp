@@ -113,9 +113,9 @@ void AppendConsumedGenericArgs(std::string &out, std::string_view name, gsl::spa
 // Get fully-qualified metadata (FQMD) name.
 HRESULT GetFQMDNameForTypeRef(mdTypeRef tkTypeRef, IMetaDataImport *pMDImport, std::string &metadataName)
 {
-    const auto readTypeRefName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+    const auto readTypeRefName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
     {
-        return pMDImport->GetTypeRefProps(tkTypeRef, nullptr, buf, size, pNeeded);
+        return pMDImport->GetTypeRefProps(tkTypeRef, nullptr, pBuffer, size, pNeeded);
     };
     return MetadataName::ReadUtf8(readTypeRefName, metadataName);
 }
@@ -453,9 +453,9 @@ void ReplacePlaceholders(std::string &str, const std::vector<std::string> &resol
         }
 
         size_t index = 0;
-        const char *indexEnd = str.data() + closePos;
-        const auto parsed = std::from_chars(str.data() + indexBegin, indexEnd, index);
-        if (parsed.ec == std::errc{} && parsed.ptr == indexEnd && index < resolvedParams.size())
+        const char *pIndexEnd = str.data() + closePos;
+        const auto parsed = std::from_chars(str.data() + indexBegin, pIndexEnd, index);
+        if (parsed.ec == std::errc{} && parsed.ptr == pIndexEnd && index < resolvedParams.size())
         {
             result.append(str, copyFrom, pos - copyFrom);
             result += resolvedParams.at(index);
@@ -526,7 +526,7 @@ HRESULT ResolveTypeToString(ICorDebugType *pType, std::string &output)
             const size_t paramIdx = current.nextParamIdx;
             current.nextParamIdx++;
 
-            ICorDebugType *paramType = current.typeParams.at(paramIdx).GetPtr();
+            ICorDebugType *pParamType = current.typeParams.at(paramIdx).GetPtr();
 
             StackFrame childFrame;
             childFrame.pResultSlot = &current.resolvedParams.at(paramIdx);
@@ -534,7 +534,7 @@ HRESULT ResolveTypeToString(ICorDebugType *pType, std::string &output)
             std::string elementType;
             std::string arrayType;
             HRESULT hr = S_OK;
-            IfFailRet(ResolveSingleType(paramType, elementType, arrayType, childFrame.typeParams));
+            IfFailRet(ResolveSingleType(pParamType, elementType, arrayType, childFrame.typeParams));
             elementType += arrayType;
             childFrame.baseString = std::move(elementType);
             childFrame.resolvedParams.resize(childFrame.typeParams.size());
@@ -667,9 +667,9 @@ HRESULT GetFQMDTypeNameByTypeDef(mdTypeDef tkTypeDef, IMetaDataImport *pMDImport
     HRESULT hr = S_OK;
     mdTypeDef currentType = tkTypeDef;
     DWORD flags = 0;
-    const auto readTypeName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+    const auto readTypeName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
     {
-        return pMDImport->GetTypeDefProps(currentType, buf, size, pNeeded, &flags, nullptr);
+        return pMDImport->GetTypeDefProps(currentType, pBuffer, size, pNeeded, &flags, nullptr);
     };
 
     // Most types are not nested, so the name is read directly into the result and no additional
@@ -729,9 +729,9 @@ HRESULT GetFQMDTypeNameByTypeDef(mdTypeDef tkTypeDef, IMetaDataImport *pMDImport
 HRESULT GetConstructorName(IMetaDataImport *pMDImport, mdTypeDef typeDef, std::string &constrName)
 {
     HRESULT hr = S_OK;
-    const auto readTypeName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+    const auto readTypeName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
     {
-        return pMDImport->GetTypeDefProps(typeDef, buf, size, pNeeded, nullptr, nullptr);
+        return pMDImport->GetTypeDefProps(typeDef, pBuffer, size, pNeeded, nullptr, nullptr);
     };
     std::string typeName;
     IfFailRet(MetadataName::ReadUtf8(readTypeName, typeName));
@@ -816,9 +816,10 @@ std::vector<std::string> GetGenericParamNames(IMetaDataImport2 *pMDImport2, mdTo
     {
         // Generic parameter names are short ("T", "TKey", ...), so the stack buffer of
         // MetadataName::ReadUtf8() is used and no scratch buffer is kept between iterations.
-        const auto readGenName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+        const auto readGenName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
         {
-            return pMDImport2->GetGenericParamProps(genParam, nullptr, nullptr, nullptr, nullptr, buf, size, pNeeded);
+            return pMDImport2->GetGenericParamProps(genParam, nullptr, nullptr, nullptr, nullptr, pBuffer, size,
+                                                    pNeeded);
         };
         std::string name;
         if (SUCCEEDED(MetadataName::ReadUtf8(readGenName, name)))
@@ -838,9 +839,9 @@ HRESULT GetFQDisplayNameForTypeDef(mdTypeDef tkTypeDef, IMetaDataImport *pMDImpo
     HRESULT hr = S_OK;
     mdTypeDef currentType = tkTypeDef;
     DWORD flags = 0;
-    const auto readTypeName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+    const auto readTypeName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
     {
-        return pMDImport->GetTypeDefProps(currentType, buf, size, pNeeded, &flags, nullptr);
+        return pMDImport->GetTypeDefProps(currentType, pBuffer, size, pNeeded, &flags, nullptr);
     };
 
     // Most types are not nested, so the display name is built directly from the single type name.
@@ -916,10 +917,10 @@ HRESULT GetDisplayTypeAndMethodName(ICorDebugFrame *pFrame, mdMethodDef methodDe
     IfFailRet(trMDImport->QueryInterface(IID_IMetaDataImport2, reinterpret_cast<void **>(&trMDImport2)));
 
     mdTypeDef typeDef = mdTypeDefNil;
-    const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+    const auto readMethodName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
     {
-        return trMDImport->GetMethodProps(methodDef, &typeDef, buf, size, pNeeded, nullptr, nullptr, nullptr, nullptr,
-                                          nullptr);
+        return trMDImport->GetMethodProps(methodDef, &typeDef, pBuffer, size, pNeeded, nullptr, nullptr, nullptr,
+                                          nullptr, nullptr);
     };
     std::string funcName;
     IfFailRet(MetadataName::ReadUtf8(readMethodName, funcName));
@@ -983,10 +984,10 @@ HRESULT GetDisplayTypeAndMethodName(ICorDebugModule *pModule, mdMethodDef method
     IfFailRet(trMDImport->QueryInterface(IID_IMetaDataImport2, reinterpret_cast<void **>(&trMDImport2)));
 
     mdTypeDef typeDef = mdTypeDefNil;
-    const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+    const auto readMethodName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
     {
-        return trMDImport->GetMethodProps(methodDef, &typeDef, buf, size, pNeeded, nullptr, nullptr, nullptr, nullptr,
-                                          nullptr);
+        return trMDImport->GetMethodProps(methodDef, &typeDef, pBuffer, size, pNeeded, nullptr, nullptr, nullptr,
+                                          nullptr, nullptr);
     };
     std::string funcName;
     IfFailRet(MetadataName::ReadUtf8(readMethodName, funcName));
@@ -1094,10 +1095,10 @@ HRESULT GetFQDisplayNameForToken(mdToken token, IMetaDataImport *pMDImport, std:
     else if (TypeFromToken(token) == mdtFieldDef)
     {
         mdTypeDef typeDef = mdTypeDefNil;
-        const auto readMemberName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+        const auto readMemberName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
         {
-            return pMDImport->GetMemberProps(token, &typeDef, buf, size, pNeeded, nullptr, nullptr, nullptr, nullptr,
-                                             nullptr, nullptr, nullptr, nullptr);
+            return pMDImport->GetMemberProps(token, &typeDef, pBuffer, size, pNeeded, nullptr, nullptr, nullptr,
+                                             nullptr, nullptr, nullptr, nullptr, nullptr);
         };
         std::string memberName;
         IfFailRet(MetadataName::ReadUtf8(readMemberName, memberName));
@@ -1111,10 +1112,10 @@ HRESULT GetFQDisplayNameForToken(mdToken token, IMetaDataImport *pMDImport, std:
     else if (TypeFromToken(token) == mdtMethodDef)
     {
         mdTypeDef typeDef = mdTypeDefNil;
-        const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+        const auto readMethodName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
         {
-            return pMDImport->GetMethodProps(token, &typeDef, buf, size, pNeeded, nullptr, nullptr, nullptr, nullptr,
-                                             nullptr);
+            return pMDImport->GetMethodProps(token, &typeDef, pBuffer, size, pNeeded, nullptr, nullptr, nullptr,
+                                             nullptr, nullptr);
         };
         std::string methodName;
         IfFailRet(MetadataName::ReadUtf8(readMethodName, methodName));
@@ -1128,9 +1129,9 @@ HRESULT GetFQDisplayNameForToken(mdToken token, IMetaDataImport *pMDImport, std:
     else if (TypeFromToken(token) == mdtMemberRef)
     {
         mdToken typeToken = mdTypeDefNil;
-        const auto readMemberRefName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+        const auto readMemberRefName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
         {
-            return pMDImport->GetMemberRefProps(token, &typeToken, buf, size, pNeeded, nullptr, nullptr);
+            return pMDImport->GetMemberRefProps(token, &typeToken, pBuffer, size, pNeeded, nullptr, nullptr);
         };
         std::string memberName;
         IfFailRet(MetadataName::ReadUtf8(readMemberRefName, memberName));
@@ -1714,10 +1715,10 @@ HRESULT GetStateMachineKickoffMethod(ICorDebugModule *pModule, mdMethodDef moveN
     // The method name is read into the stack buffer of MetadataName::ReadUtf8(); the expected name is
     // short, so neither the read nor the comparison allocates memory in the common case.
     mdTypeDef typeDef = mdTypeDefNil;
-    const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+    const auto readMethodName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
     {
-        return trMDImport->GetMethodProps(moveNextMethodToken, &typeDef, buf, size, pNeeded, nullptr, nullptr, nullptr,
-                                          nullptr, nullptr);
+        return trMDImport->GetMethodProps(moveNextMethodToken, &typeDef, pBuffer, size, pNeeded, nullptr, nullptr,
+                                          nullptr, nullptr, nullptr);
     };
     std::string funcName;
     IfFailRet(MetadataName::ReadUtf8(readMethodName, funcName));
@@ -1831,9 +1832,9 @@ HRESULT GetGeneratedCodeKind(IMetaDataImport *pMDImport, const WSTRING &methodNa
                              GeneratedCodeKind &result)
 {
     HRESULT hr = S_OK;
-    const auto readTypeName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+    const auto readTypeName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
     {
-        return pMDImport->GetTypeDefProps(typeDef, buf, size, pNeeded, nullptr, nullptr);
+        return pMDImport->GetTypeDefProps(typeDef, pBuffer, size, pNeeded, nullptr, nullptr);
     };
     // The generated name markers are ASCII characters, which are encoded identically in UTF-8, so
     // they are searched directly in the name returned by MetadataName::ReadUtf8().

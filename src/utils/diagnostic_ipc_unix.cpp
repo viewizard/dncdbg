@@ -32,7 +32,7 @@ namespace
 // directory. These are the constant parts of that name.
 constexpr std::string_view socketPrefix = "dotnet-diagnostic-";
 constexpr std::string_view socketSuffix = "-socket";
-constexpr const char *defaultTempDir = "/tmp";
+constexpr const char *pDefaultTempDir = "/tmp";
 
 // sockaddr_un::sun_path limit on Linux/macOS.
 constexpr size_t sunPathMax = sizeof(sockaddr_un::sun_path);
@@ -62,53 +62,53 @@ constexpr int sendFlags = 0;
 // to avoid locale / signedness pitfalls; `key` is the runtime's
 // disambiguation key (based on the process start time), which this client
 // does not need to interpret.
-bool ParseSocketName(const char *name, uint32_t targetPid)
+bool ParseSocketName(const char *pName, uint32_t targetPid)
 {
-    const size_t nameLen = std::strlen(name);
+    const size_t nameLen = std::strlen(pName);
     if (nameLen <= socketPrefix.size() + socketSuffix.size())
     {
         return false;
     }
 
-    if (std::string_view(name, socketPrefix.size()) != socketPrefix ||
-        std::string_view(name + nameLen - socketSuffix.size(), socketSuffix.size()) != socketSuffix)
+    if (std::string_view(pName, socketPrefix.size()) != socketPrefix ||
+        std::string_view(pName + nameLen - socketSuffix.size(), socketSuffix.size()) != socketSuffix)
     {
         return false;
     }
 
     // Parse PID: decimal digits, at most pidMaxDigits (a longer run is not a
     // valid PID), followed by '-'.
-    const char *cursor = name + socketPrefix.size();
-    const char *const pidStart = cursor;
+    const char *pCursor = pName + socketPrefix.size();
+    const char *const pPidStart = pCursor;
     uint64_t pid = 0;
     size_t digits = 0;
-    while (digits < pidMaxDigits && *cursor >= '0' && *cursor <= '9')
+    while (digits < pidMaxDigits && *pCursor >= '0' && *pCursor <= '9')
     {
-        pid = (pid * decimalBase) + static_cast<uint64_t>(*cursor - '0');
-        ++cursor;
+        pid = (pid * decimalBase) + static_cast<uint64_t>(*pCursor - '0');
+        ++pCursor;
         ++digits;
     }
     // The runtime writes the PID in plain decimal, so a leading zero never belongs to a valid name.
-    const bool hasLeadingZero = digits > 1 && *pidStart == '0';
-    if (digits == 0 || *cursor != '-' || hasLeadingZero || pid != static_cast<uint64_t>(targetPid))
+    const bool hasLeadingZero = digits > 1 && *pPidStart == '0';
+    if (digits == 0 || *pCursor != '-' || hasLeadingZero || pid != static_cast<uint64_t>(targetPid))
     {
         return false;
     }
-    ++cursor; // skip '-'
+    ++pCursor; // skip '-'
 
     // Parse disambiguation key: decimal digits, at least one, up to the suffix.
     digits = 0;
-    while (*cursor >= '0' && *cursor <= '9')
+    while (*pCursor >= '0' && *pCursor <= '9')
     {
-        ++cursor;
+        ++pCursor;
         ++digits;
     }
 
     // The remainder must be exactly the suffix. Its length follows from the
     // already known name length, so no second strlen() scan over the name is
     // needed and the length check is implied by the comparison itself.
-    const size_t keyLen = nameLen - static_cast<size_t>(cursor - name);
-    return digits > 0 && std::string_view(cursor, keyLen) == socketSuffix;
+    const size_t keyLen = nameLen - static_cast<size_t>(pCursor - pName);
+    return digits > 0 && std::string_view(pCursor, keyLen) == socketSuffix;
 }
 
 // Returns the temp directory to scan: $TMPDIR if defined and non-empty,
@@ -116,13 +116,13 @@ bool ParseSocketName(const char *name, uint32_t targetPid)
 // the pointer returned by getenv() may be invalidated by a concurrent setenv().
 std::string ResolveTempDir()
 {
-    const char *tmp = getenv("TMPDIR");
-    if (tmp != nullptr && tmp[0] != '\0')
+    const char *pTmp = getenv("TMPDIR");
+    if (pTmp != nullptr && pTmp[0] != '\0')
     {
-        return tmp;
+        return pTmp;
     }
 
-    return defaultTempDir;
+    return pDefaultTempDir;
 }
 
 // Returns the monotonic clock value in milliseconds (steady_clock never goes backwards).
@@ -194,8 +194,8 @@ HRESULT IpcEndpointResolve(uint32_t pid, std::string &outEndpoint)
 
     const std::string tempDir = ResolveTempDir();
 
-    DIR *dir = opendir(tempDir.c_str());
-    if (dir == nullptr)
+    DIR *pDir = opendir(tempDir.c_str());
+    if (pDir == nullptr)
     {
         LOGE(log << "DiagnosticIpc: failed to open temp directory '" << tempDir << "', errno=" << errno);
         return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
@@ -206,31 +206,31 @@ HRESULT IpcEndpointResolve(uint32_t pid, std::string &outEndpoint)
     // is unspecified.
     std::string matchName;
     bool multiple = false;
-    while (const dirent *entry = readdir(dir))
+    while (const dirent *pEntry = readdir(pDir))
     {
         // cppcoreguidelines-pro-bounds-array-to-pointer-decay: d_name is a
         // fixed-size char array by POSIX API definition.
-        const char *name = entry->d_name; // NOLINT(cppcoreguidelines-pro-bounds-array-to-pointer-decay)
-        if (!ParseSocketName(name, pid))
+        const char *pName = pEntry->d_name; // NOLINT(cppcoreguidelines-pro-bounds-array-to-pointer-decay)
+        if (!ParseSocketName(pName, pid))
         {
             continue;
         }
 
         if (matchName.empty())
         {
-            matchName.assign(name);
+            matchName.assign(pName);
             continue;
         }
 
         // Another matching socket exists: keep the lexically smallest name, so
         // the choice does not depend on the unspecified readdir() order.
         multiple = true;
-        if (matchName.compare(name) > 0)
+        if (matchName.compare(pName) > 0)
         {
-            matchName.assign(name);
+            matchName.assign(pName);
         }
     }
-    closedir(dir);
+    closedir(pDir);
 
     if (matchName.empty())
     {
@@ -374,12 +374,12 @@ void IpcStreamClose(IpcHandle handle)
 // read() loop until exactly `length` bytes are received: handles partial
 // reads, retries on EINTR, polls with an ioTimeoutMs budget on EAGAIN /
 // EWOULDBLOCK, treats EOF as an error.
-HRESULT IpcStreamReadAll(IpcHandle handle, uint8_t *buffer, size_t length)
+HRESULT IpcStreamReadAll(IpcHandle handle, uint8_t *pBuffer, size_t length)
 {
     size_t total = 0;
     while (total < length)
     {
-        const ssize_t bytesRead = ::read(handle, buffer + total, length - total);
+        const ssize_t bytesRead = ::read(handle, pBuffer + total, length - total);
         if (bytesRead > 0)
         {
             total += static_cast<size_t>(bytesRead);
@@ -417,12 +417,12 @@ HRESULT IpcStreamReadAll(IpcHandle handle, uint8_t *buffer, size_t length)
 // send() loop until exactly `length` bytes are sent: handles partial writes,
 // retries on EINTR, polls with an ioTimeoutMs budget on EAGAIN / EWOULDBLOCK.
 // send() is used instead of write() so SIGPIPE is never raised (see sendFlags).
-HRESULT IpcStreamWriteAll(IpcHandle handle, const uint8_t *buffer, size_t length)
+HRESULT IpcStreamWriteAll(IpcHandle handle, const uint8_t *pBuffer, size_t length)
 {
     size_t total = 0;
     while (total < length)
     {
-        const ssize_t bytesWritten = ::send(handle, buffer + total, length - total, sendFlags);
+        const ssize_t bytesWritten = ::send(handle, pBuffer + total, length - total, sendFlags);
         if (bytesWritten > 0)
         {
             total += static_cast<size_t>(bytesWritten);

@@ -122,23 +122,23 @@ bool UncompressUint(const uint8_t *&pBlob, const uint8_t *pEnd, uint32_t &length
     return false;
 }
 
-bool ReadString(const uint8_t **ppbBlob, const uint8_t *pbBlobEnd, std::string_view &result)
+bool ReadString(const uint8_t **ppCursor, const uint8_t *pEnd, std::string_view &result)
 {
     uint32_t size = 0;
-    if (!UncompressUint(*ppbBlob, pbBlobEnd, size))
+    if (!UncompressUint(*ppCursor, pEnd, size))
     {
         return false;
     }
 
     // Ensure there are enough bytes for the string. Compare distances instead of forming a pointer
     // past the end, which would be undefined behavior.
-    if (*ppbBlob > pbBlobEnd || RemainingBytes(*ppbBlob, pbBlobEnd) < size)
+    if (*ppCursor > pEnd || RemainingBytes(*ppCursor, pEnd) < size)
     {
         return false;
     }
 
-    result = std::string_view(reinterpret_cast<const char *>(*ppbBlob), size);
-    *ppbBlob += size;
+    result = std::string_view(reinterpret_cast<const char *>(*ppCursor), size);
+    *ppCursor += size;
 
     return true;
 }
@@ -147,40 +147,41 @@ bool ReadString(const uint8_t **ppbBlob, const uint8_t *pbBlobEnd, std::string_v
 // the cursor past it. Metadata blobs are always little-endian, so the prolog is stored
 // as the two bytes {0x01, 0x00}; checking the bytes directly avoids endianness and
 // alignment issues.
-bool SkipBlobProlog(const uint8_t **ppbBlob, const uint8_t *pbBlobEnd)
+bool SkipBlobProlog(const uint8_t **ppCursor, const uint8_t *pEnd)
 {
-    const uint8_t *pbBlob = *ppbBlob;
+    const uint8_t *pCursor = *ppCursor;
     // Ensure there are enough bytes for the prolog before accessing it.
-    if (RemainingBytes(pbBlob, pbBlobEnd) < sizeof(uint16_t))
+    if (RemainingBytes(pCursor, pEnd) < sizeof(uint16_t))
     {
         return false;
     }
 
-    if (pbBlob[0] != 0x01 || pbBlob[1] != 0x00)
+    if (pCursor[0] != 0x01 || pCursor[1] != 0x00)
     {
         return false;
     }
 
-    *ppbBlob = pbBlob + sizeof(uint16_t);
+    *ppCursor = pCursor + sizeof(uint16_t);
     return true;
 }
 
 // Reads a 2-byte little-endian value (for example, the named arguments count) and
 // advances the cursor past it.
-bool ReadUInt16LE(const uint8_t **ppbBlob, const uint8_t *pbBlobEnd, uint16_t &value)
+bool ReadUInt16LE(const uint8_t **ppCursor, const uint8_t *pEnd, uint16_t &value)
 {
     // Metadata blobs are always little-endian, so the low byte comes first.
     constexpr uint8_t bitShift1Byte = 8;
 
-    const uint8_t *pbBlob = *ppbBlob;
+    const uint8_t *pCursor = *ppCursor;
     // Ensure there are enough bytes remaining before accessing them.
-    if (RemainingBytes(pbBlob, pbBlobEnd) < sizeof(uint16_t))
+    if (RemainingBytes(pCursor, pEnd) < sizeof(uint16_t))
     {
         return false;
     }
 
-    value = static_cast<uint16_t>(pbBlob[0]) | static_cast<uint16_t>(static_cast<uint16_t>(pbBlob[1]) << bitShift1Byte);
-    *ppbBlob = pbBlob + sizeof(uint16_t);
+    value =
+        static_cast<uint16_t>(pCursor[0]) | static_cast<uint16_t>(static_cast<uint16_t>(pCursor[1]) << bitShift1Byte);
+    *ppCursor = pCursor + sizeof(uint16_t);
     return true;
 }
 
@@ -212,20 +213,20 @@ bool HasAttribute(IMetaDataImport *pMDImport, mdToken tok, const WSTRING &attrNa
         return false;
     }
 
-    const auto *pbBlob = static_cast<const uint8_t *>(pBlob);
-    PCCOR_SIGNATURE pbBlobEnd = pbBlob + cbBlob;
+    const auto *pCursor = static_cast<const uint8_t *>(pBlob);
+    PCCOR_SIGNATURE pEnd = pCursor + cbBlob;
 
     // For an attribute with a single string argument, the blob format is:
     // 2 bytes - blob prolog 0x0001
     // 1-4 bytes - text string length (compressed unsigned integer)
     // N bytes - text string data (UTF-8)
-    if (!SkipBlobProlog(&pbBlob, pbBlobEnd))
+    if (!SkipBlobProlog(&pCursor, pEnd))
     {
         return false;
     }
 
     std::string_view text;
-    if (!ReadString(&pbBlob, pbBlobEnd, text))
+    if (!ReadString(&pCursor, pEnd, text))
     {
         return false;
     }
@@ -257,19 +258,19 @@ DebuggerBrowsableState GetDebuggerBrowsableAttributeState(IMetaDataImport *pMDIm
         return DebuggerBrowsableState::Collapsed;
     }
 
-    const auto *pbBlob = static_cast<const uint8_t *>(pBlob);
-    const uint8_t *pbBlobEnd = pbBlob + cbBlob;
-    if (!SkipBlobProlog(&pbBlob, pbBlobEnd))
+    const auto *pCursor = static_cast<const uint8_t *>(pBlob);
+    const uint8_t *pEnd = pCursor + cbBlob;
+    if (!SkipBlobProlog(&pCursor, pEnd))
     {
         return DebuggerBrowsableState::Collapsed;
     }
 
     // Read the 4-byte data value in little-endian order, since metadata blobs are
     // always little-endian regardless of the host platform byte order.
-    const uint32_t data = static_cast<uint32_t>(pbBlob[0]) |
-                          static_cast<uint32_t>(pbBlob[1]) << 8U |
-                          static_cast<uint32_t>(pbBlob[2]) << 16U |
-                          static_cast<uint32_t>(pbBlob[3]) << 24U;
+    const uint32_t data = static_cast<uint32_t>(pCursor[0]) |
+                          static_cast<uint32_t>(pCursor[1]) << 8U |
+                          static_cast<uint32_t>(pCursor[2]) << 16U |
+                          static_cast<uint32_t>(pCursor[3]) << 24U;
 
     return static_cast<DebuggerBrowsableState>(data);
 }
@@ -288,8 +289,8 @@ bool HasDebuggerAttribute(IMetaDataImport *pMDImport, mdToken tok, std::string_v
             return false;
         }
 
-        const auto *pbBlob = static_cast<const uint8_t *>(pBlob);
-        PCCOR_SIGNATURE pbBlobEnd = pbBlob + cbBlob;
+        const auto *pCursor = static_cast<const uint8_t *>(pBlob);
+        PCCOR_SIGNATURE pEnd = pCursor + cbBlob;
 
         // In case of DebuggerTypeProxyAttribute and DebuggerDisplayAttribute, blob format is:
         // 2 bytes - blob prolog 0x0001
@@ -297,19 +298,19 @@ bool HasDebuggerAttribute(IMetaDataImport *pMDImport, mdToken tok, std::string_v
         // N bytes - text string data (UTF-8)
         // 2 bytes - named arguments count
         // ... named arguments are not provided in this case
-        if (!SkipBlobProlog(&pbBlob, pbBlobEnd))
+        if (!SkipBlobProlog(&pCursor, pEnd))
         {
             return false;
         }
 
         std::string_view text;
-        if (!ReadString(&pbBlob, pbBlobEnd, text))
+        if (!ReadString(&pCursor, pEnd, text))
         {
             return false;
         }
 
         uint16_t namedArguments = 0;
-        if (!ReadUInt16LE(&pbBlob, pbBlobEnd, namedArguments) || namedArguments != 0)
+        if (!ReadUInt16LE(&pCursor, pEnd, namedArguments) || namedArguments != 0)
         {
             return false;
         }
@@ -334,8 +335,8 @@ bool HasAssemblyDebuggerAttribute(IMetaDataImport *pMDImport, mdToken tok, std::
             return false;
         }
 
-        const auto *pbBlob = static_cast<const uint8_t *>(pBlob);
-        PCCOR_SIGNATURE pbBlobEnd = pbBlob + cbBlob;
+        const auto *pCursor = static_cast<const uint8_t *>(pBlob);
+        PCCOR_SIGNATURE pEnd = pCursor + cbBlob;
         // clang-format off
         // In case of DebuggerTypeProxyAttribute and DebuggerDisplayAttribute with named arguments, blob format is:
         // 2 bytes - blob prolog 0x0001
@@ -350,50 +351,50 @@ bool HasAssemblyDebuggerAttribute(IMetaDataImport *pMDImport, mdToken tok, std::
         //   1-4 bytes - argument value length (compressed unsigned integer)
         //   M bytes - argument value string data (UTF-8)
         // clang-format on
-        if (!SkipBlobProlog(&pbBlob, pbBlobEnd))
+        if (!SkipBlobProlog(&pCursor, pEnd))
         {
             return false;
         }
 
         std::string_view text;
-        if (!ReadString(&pbBlob, pbBlobEnd, text))
+        if (!ReadString(&pCursor, pEnd, text))
         {
             return false;
         }
 
         uint16_t namedArguments = 0;
-        if (!ReadUInt16LE(&pbBlob, pbBlobEnd, namedArguments) || namedArguments != 1)
+        if (!ReadUInt16LE(&pCursor, pEnd, namedArguments) || namedArguments != 1)
         {
             return false;
         }
 
         // Ensure there are enough bytes remaining.
-        if (RemainingBytes(pbBlob, pbBlobEnd) < sizeof(uint8_t))
+        if (RemainingBytes(pCursor, pEnd) < sizeof(uint8_t))
         {
             return false;
         }
 
-        if (pbBlob[0] != SERIALIZATION_TYPE_FIELD && pbBlob[0] != SERIALIZATION_TYPE_PROPERTY)
+        if (pCursor[0] != SERIALIZATION_TYPE_FIELD && pCursor[0] != SERIALIZATION_TYPE_PROPERTY)
         {
             return false;
         }
-        pbBlob += sizeof(uint8_t);
+        pCursor += sizeof(uint8_t);
 
         // Ensure there are enough bytes remaining.
-        if (RemainingBytes(pbBlob, pbBlobEnd) < sizeof(uint8_t))
+        if (RemainingBytes(pCursor, pEnd) < sizeof(uint8_t))
         {
             return false;
         }
 
-        const auto sType = static_cast<CorSerializationType>(pbBlob[0]);
+        const auto sType = static_cast<CorSerializationType>(pCursor[0]);
         if (sType != SERIALIZATION_TYPE_STRING && sType != SERIALIZATION_TYPE_TYPE)
         {
             return false;
         }
-        pbBlob += sizeof(uint8_t);
+        pCursor += sizeof(uint8_t);
 
         std::string_view argumentName;
-        if (!ReadString(&pbBlob, pbBlobEnd, argumentName))
+        if (!ReadString(&pCursor, pEnd, argumentName))
         {
             return false;
         }
@@ -405,7 +406,7 @@ bool HasAssemblyDebuggerAttribute(IMetaDataImport *pMDImport, mdToken tok, std::
         }
 
         std::string_view argumentValue;
-        if (!ReadString(&pbBlob, pbBlobEnd, argumentValue))
+        if (!ReadString(&pCursor, pEnd, argumentValue))
         {
             return false;
         }

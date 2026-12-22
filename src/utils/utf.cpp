@@ -41,8 +41,8 @@ class IconvDescriptor
 {
   public:
 
-    IconvDescriptor(const char *toCode, const char *fromCode) noexcept
-        : descriptor(iconv_open(toCode, fromCode))
+    IconvDescriptor(const char *pToCode, const char *pFromCode) noexcept
+        : descriptor(iconv_open(pToCode, pFromCode))
     {
     }
 
@@ -66,15 +66,15 @@ class IconvDescriptor
         return reinterpret_cast<intptr_t>(descriptor) != -1;
     }
 
-    // Converts input from `inBuf` (`inBytesLeft` bytes) into `outBuf` (`outBytesLeft` bytes).
+    // Converts input from `pInBuf` (`inBytesLeft` bytes) into `pOutBuf` (`outBytesLeft` bytes).
     // On return, the pointers and counters point to the first unconsumed input and the first
     // free output byte, so the conversion can be resumed after ConvResult::NoSpace.
-    [[nodiscard]] ConvResult Convert(const char *&inBuf, size_t &inBytesLeft, char *&outBuf, size_t &outBytesLeft)
+    [[nodiscard]] ConvResult Convert(const char *&pInBuf, size_t &inBytesLeft, char *&pOutBuf, size_t &outBytesLeft)
     {
-        char *inPtr = const_cast<char *>(inBuf); // NOLINT(cppcoreguidelines-pro-type-const-cast)
+        char *pInCursor = const_cast<char *>(pInBuf); // NOLINT(cppcoreguidelines-pro-type-const-cast)
 
-        const size_t rc = iconv(descriptor, &inPtr, &inBytesLeft, &outBuf, &outBytesLeft);
-        inBuf = inPtr;
+        const size_t rc = iconv(descriptor, &pInCursor, &inBytesLeft, &pOutBuf, &outBytesLeft);
+        pInBuf = pInCursor;
 
         if (rc == 0)
         {
@@ -98,15 +98,15 @@ class IconvDescriptor
     iconv_t descriptor;
 };
 
-std::u16string Utf8ToUtf16(const char *utf8Str, size_t utf8Len)
+std::u16string Utf8ToUtf16(const char *pUtf8Str, size_t utf8Len)
 {
 #if BIGENDIAN
-    constexpr const char *toCode = "UTF-16BE";
+    constexpr const char *pToCode = "UTF-16BE";
 #else
-    constexpr const char *toCode = "UTF-16LE";
+    constexpr const char *pToCode = "UTF-16LE";
 #endif
     // Convert from UTF-8 to UTF-16; the descriptor is opened once per thread.
-    static thread_local IconvDescriptor conv(toCode, "UTF-8");
+    static thread_local IconvDescriptor conv(pToCode, "UTF-8");
 
     if (utf8Len == 0 || !conv.IsOpen())
     {
@@ -123,12 +123,12 @@ std::u16string Utf8ToUtf16(const char *utf8Str, size_t utf8Len)
     // code unit, and a 4-byte sequence gives two code units. So an upper bound is allocated
     // once, and the conversion never needs more space than that.
     std::u16string out(utf8Len, u'\0');
-    char *outBuf = reinterpret_cast<char *>(out.data());
+    char *pOutBuf = reinterpret_cast<char *>(out.data());
     size_t outBytesLeft = utf8Len * sizeof(char16_t);
-    const char *inBuf = utf8Str;
+    const char *pInBuf = pUtf8Str;
     size_t inBytesLeft = utf8Len;
 
-    if (conv.Convert(inBuf, inBytesLeft, outBuf, outBytesLeft) != ConvResult::Ok)
+    if (conv.Convert(pInBuf, inBytesLeft, pOutBuf, outBytesLeft) != ConvResult::Ok)
     {
         return {};
     }
@@ -141,15 +141,15 @@ std::u16string Utf8ToUtf16(const char *utf8Str, size_t utf8Len)
 // The largest number of UTF-8 bytes produced by one UTF-16 code unit.
 constexpr size_t maxUtf8BytesPerUtf16Unit = 3;
 
-std::string Utf16ToUtf8(const char16_t *utf16Str, size_t utf16Len)
+std::string Utf16ToUtf8(const char16_t *pUtf16Str, size_t utf16Len)
 {
 #if BIGENDIAN
-    constexpr const char *fromCode = "UTF-16BE";
+    constexpr const char *pFromCode = "UTF-16BE";
 #else
-    constexpr const char *fromCode = "UTF-16LE";
+    constexpr const char *pFromCode = "UTF-16LE";
 #endif
     // Convert from UTF-16 to UTF-8; the descriptor is opened once per thread.
-    static thread_local IconvDescriptor conv("UTF-8", fromCode);
+    static thread_local IconvDescriptor conv("UTF-8", pFromCode);
 
     if (utf16Len == 0 || !conv.IsOpen())
     {
@@ -168,17 +168,17 @@ std::string Utf16ToUtf8(const char16_t *utf16Str, size_t utf16Len)
     // starts with that size and grows only when the conversion reports NoSpace, so typical data
     // does not reserve memory for the worst case.
     std::string out(utf16Len, '\0');
-    const char *inBuf = reinterpret_cast<const char *>(utf16Str);
+    const char *pInBuf = reinterpret_cast<const char *>(pUtf16Str);
     size_t inBytesLeft = utf16Len * sizeof(char16_t);
     size_t outUsed = 0;
 
     for (;;)
     {
-        char *outBuf = out.data() + outUsed;
+        char *pOutBuf = out.data() + outUsed;
         size_t outBytesLeft = out.size() - outUsed;
 
-        const ConvResult result = conv.Convert(inBuf, inBytesLeft, outBuf, outBytesLeft);
-        outUsed = static_cast<size_t>(outBuf - out.data());
+        const ConvResult result = conv.Convert(pInBuf, inBytesLeft, pOutBuf, outBytesLeft);
+        outUsed = static_cast<size_t>(pOutBuf - out.data());
 
         if (result == ConvResult::Ok)
         {
@@ -239,14 +239,14 @@ std::string Utf16ToUtf8(WSTRING_VIEW wstr)
 
 } // unnamed namespace
 
-std::string ToUtf8(const WCHAR *wstr)
+std::string ToUtf8(const WCHAR *pWstr)
 {
-    if (!wstr)
+    if (!pWstr)
     {
         return {};
     }
     // The view measures the null-terminated input in place; copying it into a temporary WSTRING is unnecessary.
-    return Utf16ToUtf8(WSTRING_VIEW(wstr));
+    return Utf16ToUtf8(WSTRING_VIEW(pWstr));
 }
 
 void AssignUtf8Name(WSTRING_VIEW wstr, std::string &nameUtf8)

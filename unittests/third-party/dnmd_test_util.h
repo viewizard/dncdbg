@@ -569,7 +569,7 @@ enum class CodedIndex : uint8_t
 
 struct CodedIndexSpec
 {
-    const mdtable_id_t *tables;
+    const mdtable_id_t *pTables;
     uint8_t count;
     uint8_t bits;
 };
@@ -1024,9 +1024,9 @@ class TableStreamBuilder
                 uint32_t maxRows = 0;
                 for (uint8_t i = 0; i < spec.count; ++i)
                 {
-                    if (spec.tables[i] != mdtid_Unused)
+                    if (spec.pTables[i] != mdtid_Unused)
                     {
-                        maxRows = std::max(maxRows, rowCounts[static_cast<size_t>(spec.tables[i])]);
+                        maxRows = std::max(maxRows, rowCounts[static_cast<size_t>(spec.pTables[i])]);
                     }
                 }
                 const uint32_t maxRows2b = uint32_t{1} << (16 - spec.bits);

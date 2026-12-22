@@ -41,13 +41,13 @@ std::string PrintFloatingPointValue(const T value)
 
     // The std::to_chars overload without a format parameter produces the shortest
     // string that round-trips to the same value, in fixed-point or scientific notation.
-    auto [ptr, ec] = std::to_chars(buffer.data(), buffer.data() + bufferSize, value);
+    auto [pEnd, ec] = std::to_chars(buffer.data(), buffer.data() + bufferSize, value);
     if (ec != std::errc{})
     {
         return "<error>";
     }
 
-    const std::string_view str(buffer.data(), static_cast<size_t>(ptr - buffer.data()));
+    const std::string_view str(buffer.data(), static_cast<size_t>(pEnd - buffer.data()));
 
     // Parse the to_chars output: [-]digits[.digits][e[-]digits].
     const bool isNegative = (str.front() == '-');

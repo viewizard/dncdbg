@@ -128,7 +128,7 @@ struct SessionValue
 struct EnvSetting
 {
     std::string_view name;
-    SessionValue *state;
+    SessionValue *pState;
     uint32_t defaultValue;
     uint32_t minAllowedValue;
     uint32_t maxAllowedValue;
@@ -324,12 +324,12 @@ void Initialize()
     for (const EnvSetting &envSetting : GetEnvSettings())
     {
         // The names are string literals, so data() is null-terminated and can be passed to std::getenv.
-        if (const char *envVal = std::getenv(envSetting.name.data()))
+        if (const char *pEnvVal = std::getenv(envSetting.name.data()))
         {
-            envSetting.state->SetFromEnv(envVal, envSetting.name, envSetting.defaultValue, envSetting.minAllowedValue,
-                                         envSetting.maxAllowedValue);
+            envSetting.pState->SetFromEnv(pEnvVal, envSetting.name, envSetting.defaultValue, envSetting.minAllowedValue,
+                                          envSetting.maxAllowedValue);
         }
-        envSetting.state->initial = envSetting.state->current;
+        envSetting.pState->initial = envSetting.pState->current;
     }
 }
 
@@ -341,7 +341,7 @@ void Initialize(const std::map<std::string, std::string> &env)
     // Without the reset, a value from a previous session would persist when this session does not set the variable.
     for (const EnvSetting &envSetting : envSettings)
     {
-        envSetting.state->current = envSetting.state->initial;
+        envSetting.pState->current = envSetting.pState->initial;
     }
 
     for (const auto &[envName, envVal] : env)
@@ -358,8 +358,8 @@ void Initialize(const std::map<std::string, std::string> &env)
             continue;
         }
 
-        findSetting->state->SetFromEnv(envVal, findSetting->name, findSetting->defaultValue,
-                                       findSetting->minAllowedValue, findSetting->maxAllowedValue);
+        findSetting->pState->SetFromEnv(envVal, findSetting->name, findSetting->defaultValue,
+                                        findSetting->minAllowedValue, findSetting->maxAllowedValue);
     }
 }
 

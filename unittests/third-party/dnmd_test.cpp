@@ -538,9 +538,9 @@ TEST(DnmdTablesTest, AcceptsExtraDataBeforeTableRows)
     ASSERT_TRUE(md_get_column_value_as_constant(cursor, mdtModule_Generation, &generation));
     EXPECT_EQ(generation, moduleGenerationValue);
 
-    char const *name = nullptr;
-    ASSERT_TRUE(md_get_column_value_as_utf8(cursor, mdtModule_Name, &name));
-    EXPECT_STREQ(name, "Extra");
+    char const *pName = nullptr;
+    ASSERT_TRUE(md_get_column_value_as_utf8(cursor, mdtModule_Name, &pName));
+    EXPECT_STREQ(pName, "Extra");
 }
 
 TEST(DnmdTablesTest, AcceptsSortedTablesMask)
@@ -589,9 +589,9 @@ TEST(DnmdTablesTest, AcceptsLargeHeapSizeFlags)
     mdcursor_t moduleCursor{};
     uint32_t count = 0;
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_Module, &moduleCursor, &count));
-    char const *name = nullptr;
-    ASSERT_TRUE(md_get_column_value_as_utf8(moduleCursor, mdtModule_Name, &name));
-    EXPECT_STREQ(name, "Large");
+    char const *pName = nullptr;
+    ASSERT_TRUE(md_get_column_value_as_utf8(moduleCursor, mdtModule_Name, &pName));
+    EXPECT_STREQ(pName, "Large");
 
     mdguid_t mvid{};
     ASSERT_TRUE(md_get_column_value_as_guid(moduleCursor, mdtModule_Mvid, &mvid));
@@ -609,11 +609,11 @@ TEST(DnmdTablesTest, AcceptsLargeHeapSizeFlags)
     ASSERT_TRUE(md_get_column_value_as_constant(fieldCursor, mdtField_Flags, &flags));
     EXPECT_EQ(flags, fieldFlags);
 
-    uint8_t const *blob = nullptr;
+    uint8_t const *pBlob = nullptr;
     uint32_t blobLen = 0;
-    ASSERT_TRUE(md_get_column_value_as_blob(fieldCursor, mdtField_Signature, &blob, &blobLen));
+    ASSERT_TRUE(md_get_column_value_as_blob(fieldCursor, mdtField_Signature, &pBlob, &blobLen));
     ASSERT_EQ(blobLen, static_cast<uint32_t>(signature.size()));
-    EXPECT_EQ(std::memcmp(blob, signature.data(), blobLen), 0);
+    EXPECT_EQ(std::memcmp(pBlob, signature.data(), blobLen), 0);
 }
 
 TEST(DnmdTablesTest, MinimalDeltaForcesFourByteTableAndCodedIndexes)
@@ -757,9 +757,9 @@ TEST(DnmdTablesTest, PdbReferencedRowCountsAffectCodedIndexWidth)
     ASSERT_TRUE(md_get_column_value_as_token(cursor, mdtCustomAttribute_Type, &typeToken));
     EXPECT_EQ(typeToken, util::MakeToken(mdtid_MethodDef, 1));
 
-    uint8_t const *blob = nullptr;
+    uint8_t const *pBlob = nullptr;
     uint32_t blobLen = 1;
-    ASSERT_TRUE(md_get_column_value_as_blob(cursor, mdtCustomAttribute_Value, &blob, &blobLen));
+    ASSERT_TRUE(md_get_column_value_as_blob(cursor, mdtCustomAttribute_Value, &pBlob, &blobLen));
     EXPECT_EQ(blobLen, 0u);
 }
 
@@ -889,10 +889,10 @@ TEST(DnmdTablesTest, EveryMetadataTableInitializesAndExposesItsColumns)
                 }
                 case util::ColumnKind::StringIndex:
                 {
-                    char const *str = nullptr;
-                    ASSERT_TRUE(md_get_column_value_as_utf8(cursor, col, &str));
-                    ASSERT_NE(str, nullptr);
-                    EXPECT_EQ(str[0], '\0');
+                    char const *pStr = nullptr;
+                    ASSERT_TRUE(md_get_column_value_as_utf8(cursor, col, &pStr));
+                    ASSERT_NE(pStr, nullptr);
+                    EXPECT_EQ(pStr[0], '\0');
                     break;
                 }
                 case util::ColumnKind::GuidIndex:
@@ -905,9 +905,9 @@ TEST(DnmdTablesTest, EveryMetadataTableInitializesAndExposesItsColumns)
                 }
                 case util::ColumnKind::BlobIndex:
                 {
-                    uint8_t const *blob = nullptr;
+                    uint8_t const *pBlob = nullptr;
                     uint32_t blobLen = 1;
-                    ASSERT_TRUE(md_get_column_value_as_blob(cursor, col, &blob, &blobLen));
+                    ASSERT_TRUE(md_get_column_value_as_blob(cursor, col, &pBlob, &blobLen));
                     EXPECT_EQ(blobLen, 0u);
                     break;
                 }
@@ -960,19 +960,19 @@ TEST(DnmdStreamsTest, StringsHeapTrailingNullPaddingIsTrimmed)
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_Module, &cursor, &count));
     ASSERT_EQ(count, 4u);
 
-    char const *name = nullptr;
-    ASSERT_TRUE(md_get_column_value_as_utf8(cursor, mdtModule_Name, &name));
-    EXPECT_STREQ(name, "");
+    char const *pName = nullptr;
+    ASSERT_TRUE(md_get_column_value_as_utf8(cursor, mdtModule_Name, &pName));
+    EXPECT_STREQ(pName, "");
 
     ASSERT_TRUE(md_cursor_move(&cursor, 1));
-    ASSERT_TRUE(md_get_column_value_as_utf8(cursor, mdtModule_Name, &name));
-    EXPECT_STREQ(name, "A");
+    ASSERT_TRUE(md_get_column_value_as_utf8(cursor, mdtModule_Name, &pName));
+    EXPECT_STREQ(pName, "A");
 
     ASSERT_TRUE(md_cursor_move(&cursor, 1));
-    EXPECT_FALSE(md_get_column_value_as_utf8(cursor, mdtModule_Name, &name));
+    EXPECT_FALSE(md_get_column_value_as_utf8(cursor, mdtModule_Name, &pName));
 
     ASSERT_TRUE(md_cursor_move(&cursor, 1));
-    EXPECT_FALSE(md_get_column_value_as_utf8(cursor, mdtModule_Name, &name));
+    EXPECT_FALSE(md_get_column_value_as_utf8(cursor, mdtModule_Name, &pName));
 }
 
 TEST(DnmdStreamsTest, AcceptsEmptyStringsHeapStream)
@@ -989,9 +989,9 @@ TEST(DnmdStreamsTest, AcceptsEmptyStringsHeapStream)
     mdcursor_t cursor{};
     uint32_t count = 0;
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_Module, &cursor, &count));
-    char const *name = nullptr;
-    ASSERT_TRUE(md_get_column_value_as_utf8(cursor, mdtModule_Name, &name));
-    EXPECT_STREQ(name, "");
+    char const *pName = nullptr;
+    ASSERT_TRUE(md_get_column_value_as_utf8(cursor, mdtModule_Name, &pName));
+    EXPECT_STREQ(pName, "");
 }
 
 TEST(DnmdStreamsTest, StringsHeapRequiresNullTerminator)
@@ -1011,8 +1011,8 @@ TEST(DnmdStreamsTest, StringsHeapRequiresNullTerminator)
     mdcursor_t cursor{};
     uint32_t count = 0;
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_Module, &cursor, &count));
-    char const *name = nullptr;
-    EXPECT_FALSE(md_get_column_value_as_utf8(cursor, mdtModule_Name, &name));
+    char const *pName = nullptr;
+    EXPECT_FALSE(md_get_column_value_as_utf8(cursor, mdtModule_Name, &pName));
 }
 
 TEST(DnmdStreamsTest, AcceptsMetadataWithoutOptionalHeaps)
@@ -1030,9 +1030,9 @@ TEST(DnmdStreamsTest, AcceptsMetadataWithoutOptionalHeaps)
     mdcursor_t moduleCursor{};
     uint32_t count = 0;
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_Module, &moduleCursor, &count));
-    char const *name = nullptr;
-    ASSERT_TRUE(md_get_column_value_as_utf8(moduleCursor, mdtModule_Name, &name));
-    EXPECT_STREQ(name, "");
+    char const *pName = nullptr;
+    ASSERT_TRUE(md_get_column_value_as_utf8(moduleCursor, mdtModule_Name, &pName));
+    EXPECT_STREQ(pName, "");
 
     mdguid_t guid{};
     ASSERT_TRUE(md_get_column_value_as_guid(moduleCursor, mdtModule_Mvid, &guid));
@@ -1041,9 +1041,9 @@ TEST(DnmdStreamsTest, AcceptsMetadataWithoutOptionalHeaps)
 
     mdcursor_t fieldCursor{};
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_Field, &fieldCursor, &count));
-    uint8_t const *blob = nullptr;
+    uint8_t const *pBlob = nullptr;
     uint32_t blobLen = 1;
-    ASSERT_TRUE(md_get_column_value_as_blob(fieldCursor, mdtField_Signature, &blob, &blobLen));
+    ASSERT_TRUE(md_get_column_value_as_blob(fieldCursor, mdtField_Signature, &pBlob, &blobLen));
     EXPECT_EQ(blobLen, 0u);
 }
 
@@ -1081,27 +1081,27 @@ TEST(DnmdStreamsTest, BlobHeapReturnsValidAndRejectsMalformedEntries)
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_Field, &cursor, &count));
     ASSERT_EQ(count, 6u);
 
-    uint8_t const *blob = nullptr;
+    uint8_t const *pBlob = nullptr;
     uint32_t blobLen = 0;
-    ASSERT_TRUE(md_get_column_value_as_blob(cursor, mdtField_Signature, &blob, &blobLen));
+    ASSERT_TRUE(md_get_column_value_as_blob(cursor, mdtField_Signature, &pBlob, &blobLen));
     EXPECT_EQ(blobLen, 0u);
 
     ASSERT_TRUE(md_cursor_move(&cursor, 1));
-    ASSERT_TRUE(md_get_column_value_as_blob(cursor, mdtField_Signature, &blob, &blobLen));
+    ASSERT_TRUE(md_get_column_value_as_blob(cursor, mdtField_Signature, &pBlob, &blobLen));
     ASSERT_EQ(blobLen, static_cast<uint32_t>(validBlob.size()));
-    EXPECT_EQ(std::memcmp(blob, validBlob.data(), blobLen), 0);
+    EXPECT_EQ(std::memcmp(pBlob, validBlob.data(), blobLen), 0);
 
     ASSERT_TRUE(md_cursor_move(&cursor, 1));
-    EXPECT_FALSE(md_get_column_value_as_blob(cursor, mdtField_Signature, &blob, &blobLen));
+    EXPECT_FALSE(md_get_column_value_as_blob(cursor, mdtField_Signature, &pBlob, &blobLen));
 
     ASSERT_TRUE(md_cursor_move(&cursor, 1));
-    EXPECT_FALSE(md_get_column_value_as_blob(cursor, mdtField_Signature, &blob, &blobLen));
+    EXPECT_FALSE(md_get_column_value_as_blob(cursor, mdtField_Signature, &pBlob, &blobLen));
 
     ASSERT_TRUE(md_cursor_move(&cursor, 1));
-    EXPECT_FALSE(md_get_column_value_as_blob(cursor, mdtField_Signature, &blob, &blobLen));
+    EXPECT_FALSE(md_get_column_value_as_blob(cursor, mdtField_Signature, &pBlob, &blobLen));
 
     ASSERT_TRUE(md_cursor_move(&cursor, 1));
-    EXPECT_FALSE(md_get_column_value_as_blob(cursor, mdtField_Signature, &blob, &blobLen));
+    EXPECT_FALSE(md_get_column_value_as_blob(cursor, mdtField_Signature, &pBlob, &blobLen));
 }
 
 TEST(DnmdStreamsTest, GuidHeapReturnsNullAndStoredGuids)
@@ -1195,9 +1195,9 @@ TEST(DnmdColumnAccessTest, ReadsStringBlobAndGuidColumns)
     uint32_t count = 0;
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_Module, &moduleCursor, &count));
 
-    char const *name = nullptr;
-    ASSERT_TRUE(md_get_column_value_as_utf8(moduleCursor, mdtModule_Name, &name));
-    EXPECT_STREQ(name, "Module");
+    char const *pName = nullptr;
+    ASSERT_TRUE(md_get_column_value_as_utf8(moduleCursor, mdtModule_Name, &pName));
+    EXPECT_STREQ(pName, "Module");
 
     mdguid_t mvid{};
     ASSERT_TRUE(md_get_column_value_as_guid(moduleCursor, mdtModule_Mvid, &mvid));
@@ -1212,19 +1212,19 @@ TEST(DnmdColumnAccessTest, ReadsStringBlobAndGuidColumns)
     mdcursor_t fieldCursor{};
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_Field, &fieldCursor, &count));
 
-    char const *fieldName = nullptr;
-    ASSERT_TRUE(md_get_column_value_as_utf8(fieldCursor, mdtField_Name, &fieldName));
-    EXPECT_STREQ(fieldName, "Field");
+    char const *pFieldName = nullptr;
+    ASSERT_TRUE(md_get_column_value_as_utf8(fieldCursor, mdtField_Name, &pFieldName));
+    EXPECT_STREQ(pFieldName, "Field");
 
-    uint8_t const *blob = nullptr;
+    uint8_t const *pBlob = nullptr;
     uint32_t blobLen = 0;
-    ASSERT_TRUE(md_get_column_value_as_blob(fieldCursor, mdtField_Signature, &blob, &blobLen));
+    ASSERT_TRUE(md_get_column_value_as_blob(fieldCursor, mdtField_Signature, &pBlob, &blobLen));
     const std::vector<uint8_t> expectedBlob{0x11, 0x22};
     ASSERT_EQ(blobLen, static_cast<uint32_t>(expectedBlob.size()));
-    EXPECT_EQ(std::memcmp(blob, expectedBlob.data(), blobLen), 0);
+    EXPECT_EQ(std::memcmp(pBlob, expectedBlob.data(), blobLen), 0);
 
     ASSERT_TRUE(md_cursor_move(&fieldCursor, 1));
-    ASSERT_TRUE(md_get_column_value_as_blob(fieldCursor, mdtField_Signature, &blob, &blobLen));
+    ASSERT_TRUE(md_get_column_value_as_blob(fieldCursor, mdtField_Signature, &pBlob, &blobLen));
     EXPECT_EQ(blobLen, 0u);
 }
 
@@ -1244,18 +1244,18 @@ TEST(DnmdColumnAccessTest, GettersRejectColumnsOfOtherKinds)
     EXPECT_FALSE(md_get_column_value_as_token(moduleCursor, mdtModule_Generation, &tk));
     mdcursor_t target{};
     EXPECT_FALSE(md_get_column_value_as_cursor(moduleCursor, mdtModule_Generation, &target));
-    uint8_t const *blob = nullptr;
+    uint8_t const *pBlob = nullptr;
     uint32_t blobLen = 0;
-    EXPECT_FALSE(md_get_column_value_as_blob(moduleCursor, mdtModule_Generation, &blob, &blobLen));
+    EXPECT_FALSE(md_get_column_value_as_blob(moduleCursor, mdtModule_Generation, &pBlob, &blobLen));
     mdguid_t guid{};
     EXPECT_FALSE(md_get_column_value_as_guid(moduleCursor, mdtModule_Generation, &guid));
-    char const *str = nullptr;
-    EXPECT_FALSE(md_get_column_value_as_utf8(moduleCursor, mdtModule_Generation, &str));
+    char const *pStr = nullptr;
+    EXPECT_FALSE(md_get_column_value_as_utf8(moduleCursor, mdtModule_Generation, &pStr));
 
     mdcursor_t fieldCursor{};
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_Field, &fieldCursor, &count));
-    EXPECT_FALSE(md_get_column_value_as_blob(fieldCursor, mdtField_Flags, &blob, &blobLen));
-    EXPECT_FALSE(md_get_column_value_as_utf8(fieldCursor, mdtField_Signature, &str));
+    EXPECT_FALSE(md_get_column_value_as_blob(fieldCursor, mdtField_Flags, &pBlob, &blobLen));
+    EXPECT_FALSE(md_get_column_value_as_utf8(fieldCursor, mdtField_Signature, &pStr));
 }
 
 TEST(DnmdColumnAccessTest, ReadsTableAndCodedIndexColumnsAsTokens)
@@ -1421,8 +1421,8 @@ TEST(DnmdColumnAccessTest, GetterOnNullTableCursorIsRejected)
     EXPECT_FALSE(md_get_column_value_as_token(nullCursor, mdtModule_Name, &token));
     mdcursor_t target{};
     EXPECT_FALSE(md_get_column_value_as_cursor(nullCursor, mdtModule_Name, &target));
-    char const *str = nullptr;
-    EXPECT_FALSE(md_get_column_value_as_utf8(nullCursor, mdtModule_Name, &str));
+    char const *pStr = nullptr;
+    EXPECT_FALSE(md_get_column_value_as_utf8(nullCursor, mdtModule_Name, &pStr));
 
     mdToken nilToken = 1;
     ASSERT_TRUE(md_cursor_to_token(nullCursor, &nilToken));
@@ -1489,13 +1489,13 @@ TEST(DnmdColumnAccessTest, RejectsColumnIndexPastTableColumns)
     EXPECT_FALSE(md_get_column_value_as_cursor(cursor, columnPastLastColumn, &target));
     uint32_t rangeCount = 0;
     EXPECT_FALSE(md_get_column_value_as_range(cursor, columnPastLastColumn, &target, &rangeCount));
-    uint8_t const *blob = nullptr;
+    uint8_t const *pBlob = nullptr;
     uint32_t blobLen = 0;
-    EXPECT_FALSE(md_get_column_value_as_blob(cursor, columnPastLastColumn, &blob, &blobLen));
+    EXPECT_FALSE(md_get_column_value_as_blob(cursor, columnPastLastColumn, &pBlob, &blobLen));
     mdguid_t guid{};
     EXPECT_FALSE(md_get_column_value_as_guid(cursor, columnPastLastColumn, &guid));
-    char const *str = nullptr;
-    EXPECT_FALSE(md_get_column_value_as_utf8(cursor, columnPastLastColumn, &str));
+    char const *pStr = nullptr;
+    EXPECT_FALSE(md_get_column_value_as_utf8(cursor, columnPastLastColumn, &pStr));
 }
 
 // -----------------------------------------------------------------------------

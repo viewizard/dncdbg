@@ -109,10 +109,10 @@ TEST_F(MemoryBufferUnixTest, FlushKeepsDataPointer)
 
     MemoryBuffer buffer;
     ASSERT_TRUE(buffer.Open(filePath.u8string()));
-    const void *const data = buffer.Data();
+    const void *const pData = buffer.Data();
     buffer.Flush();
     // madvise(MADV_DONTNEED) keeps the mapping in place, so the address does not change.
-    EXPECT_EQ(buffer.Data(), data);
+    EXPECT_EQ(buffer.Data(), pData);
     util::ExpectBufferContent(buffer, content);
 }
 
@@ -204,9 +204,9 @@ TEST_F(MemoryBufferUnixTest, MaxSizeFileIsAccepted)
     EXPECT_EQ(buffer.Size(), maxFileSize);
     ASSERT_NE(buffer.Data(), nullptr);
     // The file is sparse, so the first and the last bytes are zero.
-    const auto *const bytes = static_cast<const unsigned char *>(buffer.Data());
-    EXPECT_EQ(bytes[0], 0U);
-    EXPECT_EQ(bytes[buffer.Size() - 1], 0U);
+    const auto *const pBytes = static_cast<const unsigned char *>(buffer.Data());
+    EXPECT_EQ(pBytes[0], 0U);
+    EXPECT_EQ(pBytes[buffer.Size() - 1], 0U);
 }
 
 } // unnamed namespace

@@ -42,9 +42,9 @@ HRESULT WalkMethods(ICorDebugType *pInputType, bool walkBaseType, ICorDebugType 
     SigElementType returnElementType;
     std::vector<SigElementType> argElementTypes;
     std::string funcName;
-    const auto assignFuncName = [&funcName](const WCHAR *name, size_t length)
+    const auto assignFuncName = [&funcName](const WCHAR *pName, size_t length)
     {
-        AssignUtf8Name(WSTRING_VIEW(name, length), funcName);
+        AssignUtf8Name(WSTRING_VIEW(pName, length), funcName);
     };
 
     while (trInputType != nullptr)
@@ -66,10 +66,10 @@ HRESULT WalkMethods(ICorDebugType *pInputType, bool walkBaseType, ICorDebugType 
             DWORD methodAttr = 0;
             PCCOR_SIGNATURE pSig = nullptr;
             ULONG cbSig = 0;
-            const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+            const auto readMethodName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
             {
-                return trMDImport->GetMethodProps(methodDef, nullptr, buf, size, pNeeded, &methodAttr, &pSig, &cbSig,
-                                                  nullptr, nullptr);
+                return trMDImport->GetMethodProps(methodDef, nullptr, pBuffer, size, pNeeded, &methodAttr, &pSig,
+                                                  &cbSig, nullptr, nullptr);
             };
             if (FAILED(MetadataName::ReadName(readMethodName, assignFuncName)))
             {

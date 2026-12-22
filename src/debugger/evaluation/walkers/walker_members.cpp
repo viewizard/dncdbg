@@ -192,7 +192,7 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
     ToRelease<ICorDebugProcess> trProcess;
     IfFailRet(pModule->GetProcess(&trProcess));
 
-    const auto readProcessMemory = [&](CORDB_ADDRESS addr, void *buffer, uint32_t size) -> HRESULT
+    const auto readProcessMemory = [&](CORDB_ADDRESS addr, void *pBuffer, uint32_t size) -> HRESULT
     {
         // The callers may pass an unmapped address (e.g. an RVA that is not covered by any section
         // in the file layout), and reading at address 0 is never valid.
@@ -202,7 +202,7 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
         }
 
         SIZE_T bytesRead = 0;
-        IfFailRet(trProcess->ReadMemory(addr, size, static_cast<uint8_t *>(buffer), &bytesRead));
+        IfFailRet(trProcess->ReadMemory(addr, size, static_cast<uint8_t *>(pBuffer), &bytesRead));
         return (bytesRead == size) ? S_OK : E_FAIL;
     };
 
@@ -876,10 +876,10 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
                 ULONG rawValueLength = 0;
                 // The name, signature and raw value are read in one metadata call. Typical names
                 // are read into a stack buffer without a heap allocation.
-                const auto readFieldName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+                const auto readFieldName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
                 {
-                    return trMDImport->GetFieldProps(fieldDef, nullptr, buf, size, pNeeded, &fieldAttr, &pSig, &cbSig,
-                                                     nullptr, &pRawValue, &rawValueLength);
+                    return trMDImport->GetFieldProps(fieldDef, nullptr, pBuffer, size, pNeeded, &fieldAttr, &pSig,
+                                                     &cbSig, nullptr, &pRawValue, &rawValueLength);
                 };
                 if (FAILED(MetadataName::ReadWString(readFieldName, mdName)))
                 {
@@ -1024,9 +1024,9 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
             {
                 mdMethodDef mdGetter = mdMethodDefNil;
                 mdMethodDef mdSetter = mdMethodDefNil;
-                const auto readPropertyName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+                const auto readPropertyName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
                 {
-                    return trMDImport->GetPropertyProps(propertyDef, nullptr, buf, size, pNeeded, nullptr, nullptr,
+                    return trMDImport->GetPropertyProps(propertyDef, nullptr, pBuffer, size, pNeeded, nullptr, nullptr,
                                                         nullptr, nullptr, nullptr, nullptr, &mdSetter, &mdGetter,
                                                         nullptr, 0, nullptr);
                 };
@@ -1282,10 +1282,10 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
                 ULONG rawValueLength = 0;
                 // The name, signature and raw value are read in one metadata call. Typical names
                 // are read into a stack buffer without a heap allocation.
-                const auto readFieldName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+                const auto readFieldName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
                 {
-                    return trMDImport->GetFieldProps(fieldDef, nullptr, buf, size, pNeeded, &fieldAttr, &pSig, &cbSig,
-                                                     nullptr, &pRawValue, &rawValueLength);
+                    return trMDImport->GetFieldProps(fieldDef, nullptr, pBuffer, size, pNeeded, &fieldAttr, &pSig,
+                                                     &cbSig, nullptr, &pRawValue, &rawValueLength);
                 };
                 if (FAILED(MetadataName::ReadWString(readFieldName, mdName)))
                 {
@@ -1413,9 +1413,9 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
             {
                 mdMethodDef mdGetter = mdMethodDefNil;
                 mdMethodDef mdSetter = mdMethodDefNil;
-                const auto readPropertyName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+                const auto readPropertyName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
                 {
-                    return trMDImport->GetPropertyProps(propertyDef, nullptr, buf, size, pNeeded, nullptr, nullptr,
+                    return trMDImport->GetPropertyProps(propertyDef, nullptr, pBuffer, size, pNeeded, nullptr, nullptr,
                                                         nullptr, nullptr, nullptr, nullptr, &mdSetter, &mdGetter,
                                                         nullptr, 0, nullptr);
                 };

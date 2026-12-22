@@ -21,43 +21,43 @@ class ParserHandle
   public:
 
     ParserHandle()
-        : m_parser(ts_parser_new())
+        : m_pParser(ts_parser_new())
     {
     }
 
     ~ParserHandle()
     {
-        ts_parser_delete(m_parser);
+        ts_parser_delete(m_pParser);
     }
 
     ParserHandle(const ParserHandle &) = delete;
     ParserHandle &operator=(const ParserHandle &) = delete;
 
     ParserHandle(ParserHandle &&other) noexcept
-        : m_parser(other.m_parser)
+        : m_pParser(other.m_pParser)
     {
-        other.m_parser = nullptr;
+        other.m_pParser = nullptr;
     }
 
     ParserHandle &operator=(ParserHandle &&other) noexcept
     {
         if (this != &other)
         {
-            ts_parser_delete(m_parser);
-            m_parser = other.m_parser;
-            other.m_parser = nullptr;
+            ts_parser_delete(m_pParser);
+            m_pParser = other.m_pParser;
+            other.m_pParser = nullptr;
         }
         return *this;
     }
 
     TSParser *get() const noexcept
     {
-        return m_parser;
+        return m_pParser;
     }
 
   private:
 
-    TSParser *m_parser;
+    TSParser *m_pParser;
 };
 
 // Owns a TSTree and deletes it on destruction.
@@ -65,44 +65,44 @@ class TreeHandle
 {
   public:
 
-    explicit TreeHandle(TSTree *tree)
-        : m_tree(tree)
+    explicit TreeHandle(TSTree *pTree)
+        : m_pTree(pTree)
     {
     }
 
     ~TreeHandle()
     {
-        ts_tree_delete(m_tree);
+        ts_tree_delete(m_pTree);
     }
 
     TreeHandle(const TreeHandle &) = delete;
     TreeHandle &operator=(const TreeHandle &) = delete;
 
     TreeHandle(TreeHandle &&other) noexcept
-        : m_tree(other.m_tree)
+        : m_pTree(other.m_pTree)
     {
-        other.m_tree = nullptr;
+        other.m_pTree = nullptr;
     }
 
     TreeHandle &operator=(TreeHandle &&other) noexcept
     {
         if (this != &other)
         {
-            ts_tree_delete(m_tree);
-            m_tree = other.m_tree;
-            other.m_tree = nullptr;
+            ts_tree_delete(m_pTree);
+            m_pTree = other.m_pTree;
+            other.m_pTree = nullptr;
         }
         return *this;
     }
 
     TSTree *get() const noexcept
     {
-        return m_tree;
+        return m_pTree;
     }
 
   private:
 
-    TSTree *m_tree;
+    TSTree *m_pTree;
 };
 
 // Returns a parser configured for the C# grammar.
@@ -114,9 +114,9 @@ inline ParserHandle MakeCSharpParser()
 }
 
 // Parses `source` with the parser's current language. The returned tree is null if no language is set.
-inline TreeHandle ParseSource(TSParser *parser, const std::string &source)
+inline TreeHandle ParseSource(TSParser *pParser, const std::string &source)
 {
-    return TreeHandle(ts_parser_parse_string(parser, nullptr, source.data(), static_cast<uint32_t>(source.size())));
+    return TreeHandle(ts_parser_parse_string(pParser, nullptr, source.data(), static_cast<uint32_t>(source.size())));
 }
 
 // Returns the root node of a tree.

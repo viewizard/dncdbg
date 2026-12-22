@@ -36,8 +36,8 @@ class ToRelease
     {
     }
 
-    explicit ToRelease(T *ptr)
-        : m_pObject(ptr)
+    explicit ToRelease(T *pObject)
+        : m_pObject(pObject)
     {
     }
 
@@ -46,13 +46,13 @@ class ToRelease
         Free();
     }
 
-    ToRelease &operator=(T *ptr)
+    ToRelease &operator=(T *pObject)
     {
         // Assigning the pointer that is already held must not release the object: it is still owned here.
-        if (m_pObject != ptr)
+        if (m_pObject != pObject)
         {
             Free();
-            m_pObject = ptr;
+            m_pObject = pObject;
         }
         return *this;
     }

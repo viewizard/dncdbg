@@ -20,9 +20,9 @@ namespace DNCDbg
 // This function loads the specified library and returns a handle (which then
 // can be passed to DLSym and DLClose functions).
 // In case of error, the function returns nullptr.
-DLHandle DLOpen(const char *path)
+DLHandle DLOpen(const char *pPath)
 {
-    void *const pLibrary = ::dlopen(path, RTLD_GLOBAL | RTLD_NOW);
+    void *const pLibrary = ::dlopen(pPath, RTLD_GLOBAL | RTLD_NOW);
     if (pLibrary == nullptr)
     {
         const char *pError = ::dlerror();
@@ -34,11 +34,11 @@ DLHandle DLOpen(const char *path)
 
 // This function resolves the symbol address within the library specified by handle,
 // and returns its address; in case of error, the function returns nullptr.
-void *DLSym(DLHandle handle, const char *symbol)
+void *DLSym(DLHandle handle, const char *pSymbolName)
 {
     ::dlerror(); // Clear any existing error
 
-    void *const pSymbol = ::dlsym(handle, symbol);
+    void *const pSymbol = ::dlsym(handle, pSymbolName);
 
     const char *pError = ::dlerror();
     if (pError != nullptr)

@@ -90,11 +90,11 @@ HRESULT GetFrontStackEntryType(std::list<EvalStackEntry> &evalStack, const EvalD
 HRESULT GetArgData(ICorDebugValue *pTypeValue, std::string &metadataTypeName, CorElementType &elemType);
 
 HRESULT CallCastOperator(std::string_view opName, ICorDebugValue *pValue, CorElementType elemRetType,
-                         std::string_view typeRetName, ICorDebugValue *pTypeValue, ICorDebugValue **pResultValue,
+                         std::string_view typeRetName, ICorDebugValue *pTypeValue, ICorDebugValue **ppResultValue,
                          const EvalData &ed);
 
 HRESULT CallCastOperator(std::string_view opName, ICorDebugValue *pValue, ICorDebugValue *pTypeRetValue,
-                         ICorDebugValue *pTypeValue, ICorDebugValue **pResultValue, const EvalData &ed);
+                         ICorDebugValue *pTypeValue, ICorDebugValue **ppResultValue, const EvalData &ed);
 
 HRESULT GetRealValueWithType(ICorDebugValue *pValue, ICorDebugValue **ppResultValue,
                              CorElementType *pElemType = nullptr);

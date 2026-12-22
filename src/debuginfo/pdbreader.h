@@ -40,8 +40,8 @@ class AlignedBuffer
             // The old contents are not needed, so the new storage is allocated without copying.
             const size_t grownCapacity = m_capacity + m_capacity / 2;
             const size_t newCapacity = (grownCapacity > size) ? grownCapacity : size;
-            void *rawBuffer = ::operator new(newCapacity, static_cast<std::align_val_t>(alignof(T)));
-            m_storage.reset(static_cast<T *>(rawBuffer));
+            void *pRawBuffer = ::operator new(newCapacity, static_cast<std::align_val_t>(alignof(T)));
+            m_storage.reset(static_cast<T *>(pRawBuffer));
             m_capacity = newCapacity;
         }
         return m_storage.get();
@@ -51,9 +51,9 @@ class AlignedBuffer
 
     struct Deleter
     {
-        void operator()(T *p) const noexcept
+        void operator()(T *pObject) const noexcept
         {
-            ::operator delete(p, static_cast<std::align_val_t>(alignof(T)));
+            ::operator delete(pObject, static_cast<std::align_val_t>(alignof(T)));
         }
     };
 

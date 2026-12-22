@@ -264,10 +264,10 @@ class DiagnosticIpcUnixTest : public ::testing::Test
     void SetUp() override
     {
         m_dir = CreateTestDirectory();
-        if (const char *tmp = std::getenv("TMPDIR"); tmp != nullptr)
+        if (const char *pTmp = std::getenv("TMPDIR"); pTmp != nullptr)
         {
             m_hadTmpDir = true;
-            m_savedTmpDir = tmp;
+            m_savedTmpDir = pTmp;
         }
     }
 

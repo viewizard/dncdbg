@@ -181,10 +181,10 @@ HRESULT TrySetupAsyncEntryBreakpoint(ICorDebugModule *pModule, IMetaDataImport *
             return S_OK;
         }
 
-        const auto readTypeName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+        const auto readTypeName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
         {
             // The type flags are not needed, so they are not fetched.
-            return pMDImport->GetTypeDefProps(typeDef, buf, size, pNeeded, nullptr, nullptr);
+            return pMDImport->GetTypeDefProps(typeDef, pBuffer, size, pNeeded, nullptr, nullptr);
         };
         std::string className;
         IfFailRet(MetadataName::ReadUtf8(readTypeName, className));
@@ -246,9 +246,9 @@ HRESULT ManagedCallbackLoadModule(ICorDebugModule *pModule)
         ToRelease<IMetaDataImport> trMDImport;
         IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
         mdTypeDef mdMainClass = mdTypeDefNil;
-        const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+        const auto readMethodName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
         {
-            return trMDImport->GetMethodProps(entryPointToken, &mdMainClass, buf, size, pNeeded, nullptr, nullptr,
+            return trMDImport->GetMethodProps(entryPointToken, &mdMainClass, pBuffer, size, pNeeded, nullptr, nullptr,
                                               nullptr, nullptr, nullptr);
         };
         std::string funcName;

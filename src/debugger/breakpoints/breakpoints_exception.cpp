@@ -47,16 +47,16 @@ size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcep
         {
             sortedConditions.emplace_back(&condition);
         }
-        std::sort(sortedConditions.begin(), sortedConditions.end(), [](const std::string *lhs, const std::string *rhs)
+        std::sort(sortedConditions.begin(), sortedConditions.end(), [](const std::string *pLhs, const std::string *pRhs)
         {
-            return *lhs < *rhs;
+            return *pLhs < *pRhs;
         });
 
         const std::hash<std::string> stringHasher;
         hash = std::accumulate(sortedConditions.cbegin(), sortedConditions.cend(), hash,
-                               [&stringHasher](size_t h, const std::string *condition)
+                               [&stringHasher](size_t h, const std::string *pCondition)
         {
-            return BreakpointHelpers::HashCombine(h, stringHasher(*condition));
+            return BreakpointHelpers::HashCombine(h, stringHasher(*pCondition));
         });
 
         // Hash all wildcard conditions in a deterministic order
@@ -69,21 +69,21 @@ size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcep
         {
             sortedConditions.emplace_back(&wildcardCondition);
         }
-        std::sort(sortedConditions.begin(), sortedConditions.end(), [](const std::string *lhs, const std::string *rhs)
+        std::sort(sortedConditions.begin(), sortedConditions.end(), [](const std::string *pLhs, const std::string *pRhs)
         {
-            return *lhs < *rhs;
+            return *pLhs < *pRhs;
         });
         sortedConditions.erase(std::unique(sortedConditions.begin(), sortedConditions.end(),
-                                           [](const std::string *lhs, const std::string *rhs)
+                                           [](const std::string *pLhs, const std::string *pRhs)
         {
-            return *lhs == *rhs;
+            return *pLhs == *pRhs;
         }),
                                sortedConditions.end());
 
         hash = std::accumulate(sortedConditions.cbegin(), sortedConditions.cend(), hash,
-                               [&stringHasher](size_t h, const std::string *condition)
+                               [&stringHasher](size_t h, const std::string *pCondition)
         {
-            return BreakpointHelpers::HashCombine(h, stringHasher(*condition));
+            return BreakpointHelpers::HashCombine(h, stringHasher(*pCondition));
         });
 
         return hash;
@@ -660,10 +660,10 @@ HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
     if (exceptionInfo.details.innerException != nullptr)
     {
         // Walk the InnerException chain down to the innermost exception.
-        const ExceptionDetails *innermost = exceptionInfo.details.innerException.get();
-        while (innermost->innerException != nullptr)
+        const ExceptionDetails *pInnermost = exceptionInfo.details.innerException.get();
+        while (pInnermost->innerException != nullptr)
         {
-            innermost = innermost->innerException.get();
+            pInnermost = pInnermost->innerException.get();
         }
 
         constexpr std::string_view innerFound =
@@ -672,10 +672,10 @@ HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
         exceptionInfo.description.reserve(exceptionInfo.description.size() +
                                           innerFound.size() +
                                           innermostPrefix.size() +
-                                          innermost->fullTypeName.size());
+                                          pInnermost->fullTypeName.size());
         exceptionInfo.description.append(innerFound);
         exceptionInfo.description.append(innermostPrefix);
-        exceptionInfo.description.append(innermost->fullTypeName);
+        exceptionInfo.description.append(pInnermost->fullTypeName);
     }
 
     GetExceptionBreakModeName(breakMode, exceptionInfo.breakMode);

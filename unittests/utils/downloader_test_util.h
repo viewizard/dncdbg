@@ -82,16 +82,16 @@ inline bool SendAll(SocketHandle socket, std::string_view data)
     size_t offset = 0;
     while (offset < data.size())
     {
-        const char *const chunk = data.data() + offset;
+        const char *const pChunk = data.data() + offset;
         const size_t size = data.size() - offset;
 #if defined(_WIN32)
         const int sent = ::send(
-            socket, chunk, static_cast<int>(std::min(size, static_cast<size_t>(std::numeric_limits<int>::max()))), 0);
+            socket, pChunk, static_cast<int>(std::min(size, static_cast<size_t>(std::numeric_limits<int>::max()))), 0);
 #elif defined(__linux__)
         // MSG_NOSIGNAL prevents SIGPIPE when the client has already gone away.
-        const ssize_t sent = ::send(socket, chunk, size, MSG_NOSIGNAL);
+        const ssize_t sent = ::send(socket, pChunk, size, MSG_NOSIGNAL);
 #else
-        const ssize_t sent = ::send(socket, chunk, size, 0);
+        const ssize_t sent = ::send(socket, pChunk, size, 0);
 #endif
         if (sent <= 0)
         {
@@ -189,14 +189,14 @@ class HttpTestServer
         std::chrono::milliseconds delay{0};
     };
 
-    [[noreturn]] void Fail(const char *what)
+    [[noreturn]] void Fail(const char *pWhat)
     {
         CloseSocket(m_listen);
         m_listen = invalidSocket;
 #if defined(_WIN32)
         ::WSACleanup();
 #endif
-        throw std::runtime_error(std::string(what) + " failed");
+        throw std::runtime_error(std::string(pWhat) + " failed");
     }
 
     void OpenListeningSocket()

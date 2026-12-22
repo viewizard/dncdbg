@@ -147,9 +147,9 @@ class ChildProcess
     }
 
     // Waits for the child through the (hooked) waitpid(). Returns the same value as waitpid().
-    [[nodiscard]] pid_t Wait(int *status, int options) const
+    [[nodiscard]] pid_t Wait(int *pStatus, int options) const
     {
-        return ::waitpid(m_pid, status, options);
+        return ::waitpid(m_pid, pStatus, options);
     }
 
   private:

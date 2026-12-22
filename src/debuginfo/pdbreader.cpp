@@ -132,24 +132,24 @@ constexpr uint8_t compressedIntTwoByteMask = 0xC0;     // Mask for checking 2-by
 constexpr uint8_t compressedIntFourByteMask = 0xE0;    // Mask for checking 4-byte pattern
 
 // Read little-endian uint32 from blob at given offset
-uint32_t ReadLittleEndianUInt32(const uint8_t *blob, uint32_t offset)
+uint32_t ReadLittleEndianUInt32(const uint8_t *pBlob, uint32_t offset)
 {
-    return static_cast<uint32_t>(blob[offset]) |
-           (static_cast<uint32_t>(blob[offset + 1]) << bitShift8) |
-           (static_cast<uint32_t>(blob[offset + 2]) << bitShift16) |
-           (static_cast<uint32_t>(blob[offset + 3]) << bitShift24);
+    return static_cast<uint32_t>(pBlob[offset]) |
+           (static_cast<uint32_t>(pBlob[offset + 1]) << bitShift8) |
+           (static_cast<uint32_t>(pBlob[offset + 2]) << bitShift16) |
+           (static_cast<uint32_t>(pBlob[offset + 3]) << bitShift24);
 }
 
 // Returns the size in bytes of a compressed integer at the given offset, or 0 on error.
 // Note, this function only returns the byte count and does not decode the actual value.
-uint32_t SkipCompressedInteger(const uint8_t *blob, uint32_t offset)
+uint32_t SkipCompressedInteger(const uint8_t *pBlob, uint32_t offset)
 {
-    if (blob == nullptr)
+    if (pBlob == nullptr)
     {
         return 0;
     }
 
-    const uint8_t firstByte = blob[offset];
+    const uint8_t firstByte = pBlob[offset];
 
     // Top bit unset: 1-byte encoding (values 0x00-0x7F)
     if ((firstByte & compressedIntOneByteMask) == 0)
@@ -175,7 +175,7 @@ uint32_t SkipCompressedInteger(const uint8_t *blob, uint32_t offset)
 
 // Decompress a raw deflate (no zlib header/footer) buffer into outBuffer.
 // Returns true on success.
-bool InflateDeflateBuffer(const uint8_t *compressedData, uint32_t compressedSize, std::string &outBuffer,
+bool InflateDeflateBuffer(const uint8_t *pCompressedData, uint32_t compressedSize, std::string &outBuffer,
                           uint32_t uncompressedSize)
 {
     if (uncompressedSize == 0)
@@ -188,7 +188,7 @@ bool InflateDeflateBuffer(const uint8_t *compressedData, uint32_t compressedSize
 
     z_stream stream{};
     // miniz declares z_stream::next_in as const, so the compressed data can be used in place without a copy.
-    stream.next_in = compressedData;
+    stream.next_in = pCompressedData;
     stream.avail_in = static_cast<unsigned int>(compressedSize);
     stream.next_out = reinterpret_cast<Bytef *>(outBuffer.data());
     stream.avail_out = static_cast<unsigned int>(uncompressedSize);
@@ -251,10 +251,10 @@ bool ReadPdbFileIntoMemory(const std::string &pdbPath, std::vector<uint8_t> &dat
 
 // Creates a metadata handle over the PDB data and verifies that the PDB ID matches pdbId.
 // The data must outlive the handle. On success, a previous handle held by pdbHandle is destroyed and replaced.
-HRESULT CreateVerifiedPdbHandle(const void *pdbData, size_t pdbSize, const PDB::Identity &pdbId, mdhandle_t &pdbHandle)
+HRESULT CreateVerifiedPdbHandle(const void *pPDBData, size_t pdbSize, const PDB::Identity &pdbId, mdhandle_t &pdbHandle)
 {
     mdhandle_t tmpHandle = nullptr;
-    if (!md_create_handle(pdbData, pdbSize, &tmpHandle))
+    if (!md_create_handle(pPDBData, pdbSize, &tmpHandle))
     {
         return E_FAIL;
     }
@@ -342,21 +342,21 @@ HRESULT GetSourceFile(mdhandle_t pdbHandle, uint32_t sourceFileIndex, std::strin
     }
 
     // Get the Name blob from the Document table
-    uint8_t const *nameBlob = nullptr;
+    uint8_t const *pNameBlob = nullptr;
     uint32_t blobLen = 0;
-    if (!md_get_column_value_as_blob(docCursor, mdtDocument_Name, &nameBlob, &blobLen))
+    if (!md_get_column_value_as_blob(docCursor, mdtDocument_Name, &pNameBlob, &blobLen))
     {
         return E_FAIL;
     }
 
-    if (nameBlob == nullptr || blobLen == 0)
+    if (pNameBlob == nullptr || blobLen == 0)
     {
         return E_FAIL;
     }
 
     // First, query the required buffer size
     size_t nameLen = 0;
-    md_blob_parse_result_t result = md_parse_document_name(pdbHandle, nameBlob, blobLen, nullptr, &nameLen);
+    md_blob_parse_result_t result = md_parse_document_name(pdbHandle, pNameBlob, blobLen, nullptr, &nameLen);
     if (result != mdbpr_InsufficientBuffer || nameLen == 0)
     {
         return E_FAIL;
@@ -364,7 +364,7 @@ HRESULT GetSourceFile(mdhandle_t pdbHandle, uint32_t sourceFileIndex, std::strin
 
     // Parse the document name into the caller-provided buffer, which is usually reused between calls.
     sourceFilePath.assign(nameLen, '\0');
-    result = md_parse_document_name(pdbHandle, nameBlob, blobLen, sourceFilePath.data(), &nameLen);
+    result = md_parse_document_name(pdbHandle, pNameBlob, blobLen, sourceFilePath.data(), &nameLen);
     if (result != mdbpr_Success)
     {
         sourceFilePath.clear();
@@ -399,10 +399,10 @@ HRESULT GetSourceFile(mdhandle_t pdbHandle, uint32_t sourceFileIndex, std::strin
         if (!hashAlgo.empty())
         {
             // Get the hash blob
-            uint8_t const *hashBlob = nullptr;
+            uint8_t const *pHashBlob = nullptr;
             uint32_t hashBlobLen = 0;
-            if (md_get_column_value_as_blob(docCursor, mdtDocument_Hash, &hashBlob, &hashBlobLen) &&
-                hashBlob != nullptr &&
+            if (md_get_column_value_as_blob(docCursor, mdtDocument_Hash, &pHashBlob, &hashBlobLen) &&
+                pHashBlob != nullptr &&
                 hashBlobLen > 0)
             {
                 constexpr std::array<char, 16> hexChars{'0', '1', '2', '3', '4', '5', '6', '7',
@@ -414,8 +414,8 @@ HRESULT GetSourceFile(mdhandle_t pdbHandle, uint32_t sourceFileIndex, std::strin
                 {
                     // NOLINTBEGIN(cppcoreguidelines-pro-bounds-constant-array-index)
                     // NOLINTBEGIN(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-                    checksum.push_back(hexChars[static_cast<size_t>(hashBlob[b] >> highNibbleShift)]);
-                    checksum.push_back(hexChars[static_cast<size_t>(hashBlob[b] & lowNibbleMask)]);
+                    checksum.push_back(hexChars[static_cast<size_t>(pHashBlob[b] >> highNibbleShift)]);
+                    checksum.push_back(hexChars[static_cast<size_t>(pHashBlob[b] & lowNibbleMask)]);
                     // NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
                     // NOLINTEND(cppcoreguidelines-pro-bounds-constant-array-index)
                 }
@@ -463,15 +463,15 @@ HRESULT GetAllSourceFiles(mdhandle_t pdbHandle, PDB::SourceNameMap &sourceFileNa
     for (uint32_t i = 0; i < docCount; ++i)
     {
         // Get the Name blob from the Document table
-        uint8_t const *nameBlob = nullptr;
+        uint8_t const *pNameBlob = nullptr;
         uint32_t blobLen = 0;
-        if (!md_get_column_value_as_blob(docCursor, mdtDocument_Name, &nameBlob, &blobLen))
+        if (!md_get_column_value_as_blob(docCursor, mdtDocument_Name, &pNameBlob, &blobLen))
         {
             md_cursor_move(&docCursor, 1);
             continue;
         }
 
-        if (nameBlob == nullptr || blobLen == 0)
+        if (pNameBlob == nullptr || blobLen == 0)
         {
             md_cursor_move(&docCursor, 1);
             continue;
@@ -479,7 +479,7 @@ HRESULT GetAllSourceFiles(mdhandle_t pdbHandle, PDB::SourceNameMap &sourceFileNa
 
         // First, query the required buffer size
         size_t nameLen = 0;
-        md_blob_parse_result_t result = md_parse_document_name(pdbHandle, nameBlob, blobLen, nullptr, &nameLen);
+        md_blob_parse_result_t result = md_parse_document_name(pdbHandle, pNameBlob, blobLen, nullptr, &nameLen);
         if (result != mdbpr_InsufficientBuffer || nameLen == 0)
         {
             md_cursor_move(&docCursor, 1);
@@ -488,7 +488,7 @@ HRESULT GetAllSourceFiles(mdhandle_t pdbHandle, PDB::SourceNameMap &sourceFileNa
 
         // Parse the document name into the reused buffer
         docFilePath.assign(nameLen, '\0');
-        result = md_parse_document_name(pdbHandle, nameBlob, blobLen, docFilePath.data(), &nameLen);
+        result = md_parse_document_name(pdbHandle, pNameBlob, blobLen, docFilePath.data(), &nameLen);
         if (result != mdbpr_Success)
         {
             md_cursor_move(&docCursor, 1);
@@ -566,15 +566,16 @@ HRESULT GetMethodsRanges(mdhandle_t pdbHandle, const std::unordered_set<mdMethod
         const mdToken methodToken = TokenFromRid(i, mdtMethodDef);
 
         // Get the SequencePoints blob
-        uint8_t const *seqPointsBlob = nullptr;
+        uint8_t const *pSeqPointsBlob = nullptr;
         uint32_t blobLen = 0;
-        if (!md_get_column_value_as_blob(mdiCursor, mdtMethodDebugInformation_SequencePoints, &seqPointsBlob, &blobLen))
+        if (!md_get_column_value_as_blob(mdiCursor, mdtMethodDebugInformation_SequencePoints, &pSeqPointsBlob,
+                                         &blobLen))
         {
             md_cursor_move(&mdiCursor, 1);
             continue;
         }
 
-        if (seqPointsBlob == nullptr || blobLen == 0)
+        if (pSeqPointsBlob == nullptr || blobLen == 0)
         {
             md_cursor_move(&mdiCursor, 1);
             continue;
@@ -583,15 +584,15 @@ HRESULT GetMethodsRanges(mdhandle_t pdbHandle, const std::unordered_set<mdMethod
         // First, query the required buffer size
         size_t bufferLen = 0;
         md_blob_parse_result_t result =
-            md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, nullptr, &bufferLen);
+            md_parse_sequence_points(mdiCursor, pSeqPointsBlob, blobLen, nullptr, &bufferLen);
         if (result != mdbpr_InsufficientBuffer || bufferLen == 0)
         {
             md_cursor_move(&mdiCursor, 1);
             continue;
         }
 
-        md_sequence_points_t *seqPoints = seqPointsBuffer.Reserve(bufferLen);
-        result = md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, seqPoints, &bufferLen);
+        md_sequence_points_t *pSeqPoints = seqPointsBuffer.Reserve(bufferLen);
+        result = md_parse_sequence_points(mdiCursor, pSeqPointsBlob, blobLen, pSeqPoints, &bufferLen);
         if (result != mdbpr_Success)
         {
             md_cursor_move(&mdiCursor, 1);
@@ -608,7 +609,7 @@ HRESULT GetMethodsRanges(mdhandle_t pdbHandle, const std::unordered_set<mdMethod
         mdToken docToken{};
         uint32_t docIndex = 0;
 
-        if (!md_cursor_to_token(seqPoints->document, &docToken))
+        if (!md_cursor_to_token(pSeqPoints->document, &docToken))
         {
             // Document might be null for methods without source
             md_cursor_move(&mdiCursor, 1);
@@ -619,9 +620,9 @@ HRESULT GetMethodsRanges(mdhandle_t pdbHandle, const std::unordered_set<mdMethod
         // Check if this method is a constructor
         const bool isCtor = constrTokens.find(methodToken) != constrTokens.cend();
 
-        for (uint32_t j = 0; j < seqPoints->record_count; ++j)
+        for (uint32_t j = 0; j < pSeqPoints->record_count; ++j)
         {
-            const auto &record = seqPoints->records[j];
+            const auto &record = pSeqPoints->records[j];
 
             if (record.kind == md_sequence_points_t::record_t::mdsp_DocumentRecord)
             {
@@ -748,27 +749,27 @@ HRESULT GetLocalConstants(mdhandle_t pdbHandle, mdMethodDef methodToken, uint32_
         for (uint32_t j = 0; j < constCount; ++j)
         {
             // Get the constant name
-            char const *namePtr = nullptr;
-            if (!md_get_column_value_as_utf8(constCursor, mdtLocalConstant_Name, &namePtr))
+            char const *pName = nullptr;
+            if (!md_get_column_value_as_utf8(constCursor, mdtLocalConstant_Name, &pName))
             {
                 md_cursor_move(&constCursor, 1);
                 continue;
             }
 
             // Get the signature blob
-            uint8_t const *sigBlob = nullptr;
+            uint8_t const *pSigBlob = nullptr;
             uint32_t sigLen = 0;
-            if (!md_get_column_value_as_blob(constCursor, mdtLocalConstant_Signature, &sigBlob, &sigLen))
+            if (!md_get_column_value_as_blob(constCursor, mdtLocalConstant_Signature, &pSigBlob, &sigLen))
             {
                 md_cursor_move(&constCursor, 1);
                 continue;
             }
 
-            if (namePtr != nullptr && sigBlob != nullptr && sigLen > 0)
+            if (pName != nullptr && pSigBlob != nullptr && sigLen > 0)
             {
                 PDB::LocalConstant &localConst = localConsts.emplace_back();
-                localConst.name = ToUtf16(namePtr);
-                localConst.signature.assign(sigBlob, sigBlob + sigLen);
+                localConst.name = ToUtf16(pName);
+                localConst.signature.assign(pSigBlob, pSigBlob + sigLen);
             }
 
             md_cursor_move(&constCursor, 1);
@@ -865,13 +866,13 @@ HRESULT GetLocalVariableName(mdhandle_t pdbHandle, mdMethodDef methodToken, uint
             }
 
             // Get the variable name
-            char const *namePtr = nullptr;
-            if (!md_get_column_value_as_utf8(varCursor, mdtLocalVariable_Name, &namePtr) || namePtr == nullptr)
+            char const *pName = nullptr;
+            if (!md_get_column_value_as_utf8(varCursor, mdtLocalVariable_Name, &pName) || pName == nullptr)
             {
                 return E_FAIL;
             }
 
-            localVarName = ToUtf16(namePtr);
+            localVarName = ToUtf16(pName);
             return S_OK;
         }
 
@@ -919,9 +920,9 @@ bool IsHoistedLocalInScope(mdhandle_t pdbHandle, mdMethodDef methodToken, uint32
         }
 
         // Get the hoisted locals blob
-        uint8_t const *hlBlob = nullptr;
+        uint8_t const *pHlBlob = nullptr;
         uint32_t hlBlobSize = 0;
-        if (!md_get_column_value_as_blob(cdiCursor, mdtCustomDebugInformation_Value, &hlBlob, &hlBlobSize) ||
+        if (!md_get_column_value_as_blob(cdiCursor, mdtCustomDebugInformation_Value, &pHlBlob, &hlBlobSize) ||
             hlBlobSize == 0)
         {
             break;
@@ -938,8 +939,8 @@ bool IsHoistedLocalInScope(mdhandle_t pdbHandle, mdMethodDef methodToken, uint32
         const auto offset = static_cast<uint32_t>(entryOffset);
 
         // Note, startOffset and length are stored as uint32 in PDB and are always non-negative
-        const uint32_t startOffset = ReadLittleEndianUInt32(hlBlob, offset);
-        const uint32_t length = ReadLittleEndianUInt32(hlBlob, offset + uint32Size);
+        const uint32_t startOffset = ReadLittleEndianUInt32(pHlBlob, offset);
+        const uint32_t length = ReadLittleEndianUInt32(pHlBlob, offset + uint32Size);
 
         const uint32_t endOffset = startOffset + length;
 
@@ -993,16 +994,16 @@ HRESULT GetAsyncMethodSteppingInfo(mdhandle_t pdbHandle, mdMethodDef methodToken
         // Get the async method stepping blob
         // Format: catchHandlerOffset (4 bytes) followed by sequence of:
         //   yieldOffset (4 bytes) + resumeOffset (4 bytes) + kickoffMethodRid (compressed integer)
-        uint8_t const *asyncBlob = nullptr;
+        uint8_t const *pAsyncBlob = nullptr;
         uint32_t asyncBlobSize = 0;
-        if (!md_get_column_value_as_blob(cdiCursor, mdtCustomDebugInformation_Value, &asyncBlob, &asyncBlobSize) ||
+        if (!md_get_column_value_as_blob(cdiCursor, mdtCustomDebugInformation_Value, &pAsyncBlob, &asyncBlobSize) ||
             asyncBlobSize < uint32Size)
         {
             return E_FAIL;
         }
 
         // Skip catch handler offset (first 4 bytes)
-        asyncBlob += uint32Size;
+        pAsyncBlob += uint32Size;
         asyncBlobSize -= uint32Size;
 
         // Parse await info blocks: each entry has yield/resume offsets (8 bytes) + compressed RID
@@ -1012,17 +1013,17 @@ HRESULT GetAsyncMethodSteppingInfo(mdhandle_t pdbHandle, mdMethodDef methodToken
 
         while (asyncBlobSize > awaitEntryFixedSize) // Need fixed part (8 bytes) + at least 1 byte for compressed RID
         {
-            const uint32_t yieldOffset = ReadLittleEndianUInt32(asyncBlob, 0);
-            const uint32_t resumeOffset = ReadLittleEndianUInt32(asyncBlob, uint32Size);
+            const uint32_t yieldOffset = ReadLittleEndianUInt32(pAsyncBlob, 0);
+            const uint32_t resumeOffset = ReadLittleEndianUInt32(pAsyncBlob, uint32Size);
 
             // Skip the kickoff method MethodDef RID (compressed integer)
-            const uint32_t ridSize = SkipCompressedInteger(asyncBlob, awaitEntryFixedSize);
+            const uint32_t ridSize = SkipCompressedInteger(pAsyncBlob, awaitEntryFixedSize);
             if (ridSize == 0 || asyncBlobSize < awaitEntryFixedSize + ridSize)
             {
                 return E_FAIL;
             }
 
-            asyncBlob += awaitEntryFixedSize + ridSize;
+            pAsyncBlob += awaitEntryFixedSize + ridSize;
             asyncBlobSize -= awaitEntryFixedSize + ridSize;
 
             awaitInfos.emplace_back(yieldOffset, resumeOffset);
@@ -1064,38 +1065,38 @@ HRESULT GetLastIlOffset(mdhandle_t pdbHandle, mdMethodDef methodToken, uint32_t 
     }
 
     // Get the SequencePoints blob
-    uint8_t const *seqPointsBlob = nullptr;
+    uint8_t const *pSeqPointsBlob = nullptr;
     uint32_t blobLen = 0;
-    if (!md_get_column_value_as_blob(mdiCursor, mdtMethodDebugInformation_SequencePoints, &seqPointsBlob, &blobLen))
+    if (!md_get_column_value_as_blob(mdiCursor, mdtMethodDebugInformation_SequencePoints, &pSeqPointsBlob, &blobLen))
     {
         return E_FAIL;
     }
 
-    if (seqPointsBlob == nullptr || blobLen == 0)
+    if (pSeqPointsBlob == nullptr || blobLen == 0)
     {
         return E_FAIL;
     }
 
     // First, query the required buffer size
     size_t bufferLen = 0;
-    md_blob_parse_result_t result = md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, nullptr, &bufferLen);
+    md_blob_parse_result_t result = md_parse_sequence_points(mdiCursor, pSeqPointsBlob, blobLen, nullptr, &bufferLen);
     if (result != mdbpr_InsufficientBuffer || bufferLen == 0)
     {
         return E_FAIL;
     }
 
     SequencePointsBuffer seqPointsBuffer;
-    md_sequence_points_t *seqPoints = seqPointsBuffer.Reserve(bufferLen);
-    result = md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, seqPoints, &bufferLen);
+    md_sequence_points_t *pSeqPoints = seqPointsBuffer.Reserve(bufferLen);
+    result = md_parse_sequence_points(mdiCursor, pSeqPointsBlob, blobLen, pSeqPoints, &bufferLen);
     if (result != mdbpr_Success)
     {
         return E_FAIL;
     }
 
     bool foundLastIlOffset = false;
-    for (int32_t j = static_cast<int32_t>(seqPoints->record_count) - 1; j >= 0; --j)
+    for (int32_t j = static_cast<int32_t>(pSeqPoints->record_count) - 1; j >= 0; --j)
     {
-        const auto &record = seqPoints->records[j];
+        const auto &record = pSeqPoints->records[j];
 
         if (record.kind != md_sequence_points_t::record_t::mdsp_SequencePointRecord)
         {
@@ -1146,29 +1147,29 @@ HRESULT GetSequencePointByILOffset(mdhandle_t pdbHandle, mdMethodDef methodToken
     }
 
     // Get the SequencePoints blob
-    uint8_t const *seqPointsBlob = nullptr;
+    uint8_t const *pSeqPointsBlob = nullptr;
     uint32_t blobLen = 0;
-    if (!md_get_column_value_as_blob(mdiCursor, mdtMethodDebugInformation_SequencePoints, &seqPointsBlob, &blobLen))
+    if (!md_get_column_value_as_blob(mdiCursor, mdtMethodDebugInformation_SequencePoints, &pSeqPointsBlob, &blobLen))
     {
         return E_FAIL;
     }
 
-    if (seqPointsBlob == nullptr || blobLen == 0)
+    if (pSeqPointsBlob == nullptr || blobLen == 0)
     {
         return E_FAIL;
     }
 
     // First, query the required buffer size
     size_t bufferLen = 0;
-    md_blob_parse_result_t result = md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, nullptr, &bufferLen);
+    md_blob_parse_result_t result = md_parse_sequence_points(mdiCursor, pSeqPointsBlob, blobLen, nullptr, &bufferLen);
     if (result != mdbpr_InsufficientBuffer || bufferLen == 0)
     {
         return E_FAIL;
     }
 
     SequencePointsBuffer seqPointsBuffer;
-    md_sequence_points_t *seqPoints = seqPointsBuffer.Reserve(bufferLen);
-    result = md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, seqPoints, &bufferLen);
+    md_sequence_points_t *pSeqPoints = seqPointsBuffer.Reserve(bufferLen);
+    result = md_parse_sequence_points(mdiCursor, pSeqPointsBlob, blobLen, pSeqPoints, &bufferLen);
     if (result != mdbpr_Success)
     {
         return E_FAIL;
@@ -1178,7 +1179,7 @@ HRESULT GetSequencePointByILOffset(mdhandle_t pdbHandle, mdMethodDef methodToken
     mdToken docToken{};
     uint32_t docIndex = 0;
 
-    if (!md_cursor_to_token(seqPoints->document, &docToken))
+    if (!md_cursor_to_token(pSeqPoints->document, &docToken))
     {
         // Document might be null for methods without source
         return E_FAIL;
@@ -1186,9 +1187,9 @@ HRESULT GetSequencePointByILOffset(mdhandle_t pdbHandle, mdMethodDef methodToken
     docIndex = RidFromToken(docToken) - 1;
     bool found = false;
 
-    for (uint32_t j = 0; j < seqPoints->record_count; ++j)
+    for (uint32_t j = 0; j < pSeqPoints->record_count; ++j)
     {
-        const auto &record = seqPoints->records[j];
+        const auto &record = pSeqPoints->records[j];
 
         if (record.kind == md_sequence_points_t::record_t::mdsp_DocumentRecord)
         {
@@ -1262,37 +1263,37 @@ HRESULT GetNextUserCodeILOffset(mdhandle_t pdbHandle, mdMethodDef methodToken, u
     }
 
     // Get the SequencePoints blob
-    uint8_t const *seqPointsBlob = nullptr;
+    uint8_t const *pSeqPointsBlob = nullptr;
     uint32_t blobLen = 0;
-    if (!md_get_column_value_as_blob(mdiCursor, mdtMethodDebugInformation_SequencePoints, &seqPointsBlob, &blobLen))
+    if (!md_get_column_value_as_blob(mdiCursor, mdtMethodDebugInformation_SequencePoints, &pSeqPointsBlob, &blobLen))
     {
         return E_FAIL;
     }
 
-    if (seqPointsBlob == nullptr || blobLen == 0)
+    if (pSeqPointsBlob == nullptr || blobLen == 0)
     {
         return CORDBG_E_CODE_NOT_AVAILABLE; // No user code found
     }
 
     // First, query the required buffer size
     size_t bufferLen = 0;
-    md_blob_parse_result_t result = md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, nullptr, &bufferLen);
+    md_blob_parse_result_t result = md_parse_sequence_points(mdiCursor, pSeqPointsBlob, blobLen, nullptr, &bufferLen);
     if (result != mdbpr_InsufficientBuffer || bufferLen == 0)
     {
         return E_FAIL;
     }
 
     SequencePointsBuffer seqPointsBuffer;
-    md_sequence_points_t *seqPoints = seqPointsBuffer.Reserve(bufferLen);
-    result = md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, seqPoints, &bufferLen);
+    md_sequence_points_t *pSeqPoints = seqPointsBuffer.Reserve(bufferLen);
+    result = md_parse_sequence_points(mdiCursor, pSeqPointsBlob, blobLen, pSeqPoints, &bufferLen);
     if (result != mdbpr_Success)
     {
         return E_FAIL;
     }
 
-    for (uint32_t j = 0; j < seqPoints->record_count; ++j)
+    for (uint32_t j = 0; j < pSeqPoints->record_count; ++j)
     {
-        const auto &record = seqPoints->records[j];
+        const auto &record = pSeqPoints->records[j];
 
         if (record.kind != md_sequence_points_t::record_t::mdsp_SequencePointRecord)
         {
@@ -1345,38 +1346,38 @@ HRESULT GetStepRangeFromILOffset(mdhandle_t pdbHandle, mdMethodDef methodToken, 
     }
 
     // Get the SequencePoints blob
-    uint8_t const *seqPointsBlob = nullptr;
+    uint8_t const *pSeqPointsBlob = nullptr;
     uint32_t blobLen = 0;
-    if (!md_get_column_value_as_blob(mdiCursor, mdtMethodDebugInformation_SequencePoints, &seqPointsBlob, &blobLen))
+    if (!md_get_column_value_as_blob(mdiCursor, mdtMethodDebugInformation_SequencePoints, &pSeqPointsBlob, &blobLen))
     {
         return E_FAIL;
     }
 
-    if (seqPointsBlob == nullptr || blobLen == 0)
+    if (pSeqPointsBlob == nullptr || blobLen == 0)
     {
         return E_FAIL;
     }
 
     // First, query the required buffer size
     size_t bufferLen = 0;
-    md_blob_parse_result_t result = md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, nullptr, &bufferLen);
+    md_blob_parse_result_t result = md_parse_sequence_points(mdiCursor, pSeqPointsBlob, blobLen, nullptr, &bufferLen);
     if (result != mdbpr_InsufficientBuffer || bufferLen == 0)
     {
         return E_FAIL;
     }
 
     SequencePointsBuffer seqPointsBuffer;
-    md_sequence_points_t *seqPoints = seqPointsBuffer.Reserve(bufferLen);
-    result = md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, seqPoints, &bufferLen);
+    md_sequence_points_t *pSeqPoints = seqPointsBuffer.Reserve(bufferLen);
+    result = md_parse_sequence_points(mdiCursor, pSeqPointsBlob, blobLen, pSeqPoints, &bufferLen);
     if (result != mdbpr_Success)
     {
         return E_FAIL;
     }
 
     bool found = false;
-    for (uint32_t j = 0; j < seqPoints->record_count; ++j)
+    for (uint32_t j = 0; j < pSeqPoints->record_count; ++j)
     {
-        const auto &record = seqPoints->records[j];
+        const auto &record = pSeqPoints->records[j];
 
         if (record.kind != md_sequence_points_t::record_t::mdsp_SequencePointRecord)
         {
@@ -1452,14 +1453,15 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
         }
 
         // Get the SequencePoints blob
-        uint8_t const *seqPointsBlob = nullptr;
+        uint8_t const *pSeqPointsBlob = nullptr;
         uint32_t blobLen = 0;
-        if (!md_get_column_value_as_blob(mdiCursor, mdtMethodDebugInformation_SequencePoints, &seqPointsBlob, &blobLen))
+        if (!md_get_column_value_as_blob(mdiCursor, mdtMethodDebugInformation_SequencePoints, &pSeqPointsBlob,
+                                         &blobLen))
         {
             return E_FAIL;
         }
 
-        if (seqPointsBlob == nullptr || blobLen == 0)
+        if (pSeqPointsBlob == nullptr || blobLen == 0)
         {
             return E_FAIL;
         }
@@ -1467,14 +1469,14 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
         // First, query the required buffer size
         size_t bufferLen = 0;
         md_blob_parse_result_t result =
-            md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, nullptr, &bufferLen);
+            md_parse_sequence_points(mdiCursor, pSeqPointsBlob, blobLen, nullptr, &bufferLen);
         if (result != mdbpr_InsufficientBuffer || bufferLen == 0)
         {
             return E_FAIL;
         }
 
-        md_sequence_points_t *seqPoints = seqPointsBuffer.Reserve(bufferLen);
-        result = md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, seqPoints, &bufferLen);
+        md_sequence_points_t *pSeqPoints = seqPointsBuffer.Reserve(bufferLen);
+        result = md_parse_sequence_points(mdiCursor, pSeqPointsBlob, blobLen, pSeqPoints, &bufferLen);
         if (result != mdbpr_Success)
         {
             return E_FAIL;
@@ -1484,7 +1486,7 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
         mdToken docToken{};
         uint32_t docIndex = 0;
 
-        if (!md_cursor_to_token(seqPoints->document, &docToken))
+        if (!md_cursor_to_token(pSeqPoints->document, &docToken))
         {
             // Document might be null for methods without source
             return E_FAIL;
@@ -1509,9 +1511,9 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
 
         bool found = false;
 
-        for (uint32_t j = 0; j < seqPoints->record_count; ++j)
+        for (uint32_t j = 0; j < pSeqPoints->record_count; ++j)
         {
-            const auto &record = seqPoints->records[j];
+            const auto &record = pSeqPoints->records[j];
 
             if (record.kind == md_sequence_points_t::record_t::mdsp_DocumentRecord)
             {
@@ -1801,10 +1803,10 @@ HRESULT GetImportsAndAliases(mdhandle_t pdbHandle, mdMethodDef methodToken, uint
             }
 
             // Get the Imports blob for this ImportScope row
-            uint8_t const *importBlob = nullptr;
+            uint8_t const *pImportBlob = nullptr;
             uint32_t blobLen = 0;
-            if (!md_get_column_value_as_blob(importScopeCursor, mdtImportScope_Imports, &importBlob, &blobLen) ||
-                importBlob == nullptr ||
+            if (!md_get_column_value_as_blob(importScopeCursor, mdtImportScope_Imports, &pImportBlob, &blobLen) ||
+                pImportBlob == nullptr ||
                 blobLen == 0)
             {
                 // No imports blob on this row; try to follow the parent chain.
@@ -1817,7 +1819,7 @@ HRESULT GetImportsAndAliases(mdhandle_t pdbHandle, mdMethodDef methodToken, uint
 
             // First, query the required buffer size
             size_t bufferLen = 0;
-            md_blob_parse_result_t result = md_parse_imports(pdbHandle, importBlob, blobLen, nullptr, &bufferLen);
+            md_blob_parse_result_t result = md_parse_imports(pdbHandle, pImportBlob, blobLen, nullptr, &bufferLen);
             if (result != mdbpr_InsufficientBuffer || bufferLen == 0)
             {
                 if (!moveToParent())
@@ -1827,9 +1829,9 @@ HRESULT GetImportsAndAliases(mdhandle_t pdbHandle, mdMethodDef methodToken, uint
                 continue;
             }
 
-            auto *imports = importsStorage.Reserve(bufferLen);
+            auto *pImports = importsStorage.Reserve(bufferLen);
 
-            result = md_parse_imports(pdbHandle, importBlob, blobLen, imports, &bufferLen);
+            result = md_parse_imports(pdbHandle, pImportBlob, blobLen, pImports, &bufferLen);
             if (result != mdbpr_Success)
             {
                 if (!moveToParent())
@@ -1839,9 +1841,9 @@ HRESULT GetImportsAndAliases(mdhandle_t pdbHandle, mdMethodDef methodToken, uint
                 continue;
             }
 
-            for (uint32_t k = 0; k < imports->count; ++k)
+            for (uint32_t k = 0; k < pImports->count; ++k)
             {
-                const auto &entry = imports->imports[k];
+                const auto &entry = pImports->imports[k];
 
                 switch (entry.kind)
                 {
@@ -1970,29 +1972,29 @@ HRESULT GetGotoTarget(mdhandle_t pdbHandle, mdMethodDef methodToken, int32_t lin
     }
 
     // Get the SequencePoints blob
-    uint8_t const *seqPointsBlob = nullptr;
+    uint8_t const *pSeqPointsBlob = nullptr;
     uint32_t blobLen = 0;
-    if (!md_get_column_value_as_blob(mdiCursor, mdtMethodDebugInformation_SequencePoints, &seqPointsBlob, &blobLen))
+    if (!md_get_column_value_as_blob(mdiCursor, mdtMethodDebugInformation_SequencePoints, &pSeqPointsBlob, &blobLen))
     {
         return E_FAIL;
     }
 
-    if (seqPointsBlob == nullptr || blobLen == 0)
+    if (pSeqPointsBlob == nullptr || blobLen == 0)
     {
         return E_FAIL;
     }
 
     // First, query the required buffer size
     size_t bufferLen = 0;
-    md_blob_parse_result_t result = md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, nullptr, &bufferLen);
+    md_blob_parse_result_t result = md_parse_sequence_points(mdiCursor, pSeqPointsBlob, blobLen, nullptr, &bufferLen);
     if (result != mdbpr_InsufficientBuffer || bufferLen == 0)
     {
         return E_FAIL;
     }
 
     SequencePointsBuffer seqPointsBuffer;
-    md_sequence_points_t *seqPoints = seqPointsBuffer.Reserve(bufferLen);
-    result = md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, seqPoints, &bufferLen);
+    md_sequence_points_t *pSeqPoints = seqPointsBuffer.Reserve(bufferLen);
+    result = md_parse_sequence_points(mdiCursor, pSeqPointsBlob, blobLen, pSeqPoints, &bufferLen);
     if (result != mdbpr_Success)
     {
         return E_FAIL;
@@ -2002,16 +2004,16 @@ HRESULT GetGotoTarget(mdhandle_t pdbHandle, mdMethodDef methodToken, int32_t lin
     mdToken docToken{};
     uint32_t docIndex = 0;
 
-    if (!md_cursor_to_token(seqPoints->document, &docToken))
+    if (!md_cursor_to_token(pSeqPoints->document, &docToken))
     {
         // Document might be null for methods without source
         return E_FAIL;
     }
     docIndex = RidFromToken(docToken) - 1;
 
-    for (uint32_t j = 0; j < seqPoints->record_count; ++j)
+    for (uint32_t j = 0; j < pSeqPoints->record_count; ++j)
     {
-        const auto &record = seqPoints->records[j];
+        const auto &record = pSeqPoints->records[j];
 
         if (record.kind == md_sequence_points_t::record_t::mdsp_DocumentRecord)
         {
@@ -2133,10 +2135,10 @@ HRESULT GetEmbeddedSource(mdhandle_t pdbHandle, uint32_t sourceFileIndex, std::s
         //   Remaining bytes: source data
         //   If the uncompressed size is 0: data is stored uncompressed
         //   Otherwise: data is raw deflate-compressed
-        uint8_t const *srcBlob = nullptr;
+        uint8_t const *pSrcBlob = nullptr;
         uint32_t srcBlobSize = 0;
-        if (!md_get_column_value_as_blob(cdiCursor, mdtCustomDebugInformation_Value, &srcBlob, &srcBlobSize) ||
-            srcBlob == nullptr ||
+        if (!md_get_column_value_as_blob(cdiCursor, mdtCustomDebugInformation_Value, &pSrcBlob, &srcBlobSize) ||
+            pSrcBlob == nullptr ||
             srcBlobSize == 0)
         {
             return E_FAIL;
@@ -2148,10 +2150,10 @@ HRESULT GetEmbeddedSource(mdhandle_t pdbHandle, uint32_t sourceFileIndex, std::s
             return E_FAIL;
         }
 
-        const uint32_t uncompressedSize = ReadLittleEndianUInt32(srcBlob, 0);
+        const uint32_t uncompressedSize = ReadLittleEndianUInt32(pSrcBlob, 0);
         const uint32_t dataOffset = 4;
         const uint32_t dataSize = srcBlobSize - dataOffset;
-        const uint8_t *dataPtr = srcBlob + dataOffset;
+        const uint8_t *pSourceData = pSrcBlob + dataOffset;
 
         if (dataSize == 0)
         {
@@ -2162,12 +2164,12 @@ HRESULT GetEmbeddedSource(mdhandle_t pdbHandle, uint32_t sourceFileIndex, std::s
         if (uncompressedSize == 0)
         {
             // Data is stored uncompressed
-            sourceContent.assign(reinterpret_cast<const char *>(dataPtr), dataSize);
+            sourceContent.assign(reinterpret_cast<const char *>(pSourceData), dataSize);
             return S_OK;
         }
 
         // Data is stored compressed (raw deflate)
-        if (!InflateDeflateBuffer(dataPtr, dataSize, sourceContent, uncompressedSize))
+        if (!InflateDeflateBuffer(pSourceData, dataSize, sourceContent, uncompressedSize))
         {
             return E_FAIL;
         }
@@ -2250,15 +2252,15 @@ HRESULT ListEmbeddedSources(mdhandle_t pdbHandle, SourceFileIndexWithName &sourc
         }
 
         // Get the Name blob from the Document table
-        uint8_t const *nameBlob = nullptr;
+        uint8_t const *pNameBlob = nullptr;
         uint32_t blobLen = 0;
-        if (!md_get_column_value_as_blob(docCursor, mdtDocument_Name, &nameBlob, &blobLen))
+        if (!md_get_column_value_as_blob(docCursor, mdtDocument_Name, &pNameBlob, &blobLen))
         {
             md_cursor_move(&cdiCursor, 1);
             continue;
         }
 
-        if (nameBlob == nullptr || blobLen == 0)
+        if (pNameBlob == nullptr || blobLen == 0)
         {
             md_cursor_move(&cdiCursor, 1);
             continue;
@@ -2266,7 +2268,7 @@ HRESULT ListEmbeddedSources(mdhandle_t pdbHandle, SourceFileIndexWithName &sourc
 
         // First, query the required buffer size
         size_t nameLen = 0;
-        md_blob_parse_result_t result = md_parse_document_name(pdbHandle, nameBlob, blobLen, nullptr, &nameLen);
+        md_blob_parse_result_t result = md_parse_document_name(pdbHandle, pNameBlob, blobLen, nullptr, &nameLen);
         if (result != mdbpr_InsufficientBuffer || nameLen == 0)
         {
             md_cursor_move(&cdiCursor, 1);
@@ -2275,7 +2277,7 @@ HRESULT ListEmbeddedSources(mdhandle_t pdbHandle, SourceFileIndexWithName &sourc
 
         // Parse the document name into the reused buffer
         docFilePath.assign(nameLen, '\0');
-        result = md_parse_document_name(pdbHandle, nameBlob, blobLen, docFilePath.data(), &nameLen);
+        result = md_parse_document_name(pdbHandle, pNameBlob, blobLen, docFilePath.data(), &nameLen);
         if (result != mdbpr_Success)
         {
             md_cursor_move(&cdiCursor, 1);
@@ -2324,17 +2326,17 @@ HRESULT ListSourceLinkSources(mdhandle_t pdbHandle, SourceFileIndexWithNameAndUR
     {
         mdToken parentToken = mdTokenNil;
         mdguid_t kind{};
-        uint8_t const *value = nullptr;
+        uint8_t const *pValue = nullptr;
         uint32_t valueLength = 0;
         if (md_get_column_value_as_token(cdiCursor, mdtCustomDebugInformation_Parent, &parentToken) &&
             parentToken == moduleToken &&
             md_get_column_value_as_guid(cdiCursor, mdtCustomDebugInformation_Kind, &kind) &&
             std::memcmp(&kind, guidSourceLink.data(), sizeof(mdguid_t)) == 0 &&
-            md_get_column_value_as_blob(cdiCursor, mdtCustomDebugInformation_Value, &value, &valueLength) &&
-            value != nullptr &&
+            md_get_column_value_as_blob(cdiCursor, mdtCustomDebugInformation_Value, &pValue, &valueLength) &&
+            pValue != nullptr &&
             valueLength != 0)
         {
-            sourceLinkJson.assign(reinterpret_cast<const char *>(value), valueLength);
+            sourceLinkJson.assign(reinterpret_cast<const char *>(pValue), valueLength);
             break;
         }
 
@@ -2405,10 +2407,10 @@ HRESULT ListSourceLinkSources(mdhandle_t pdbHandle, SourceFileIndexWithNameAndUR
     for (uint32_t docIndex = 0; docIndex < docCount; ++docIndex)
     {
         // Get the Name blob from the Document table
-        uint8_t const *nameBlob = nullptr;
+        uint8_t const *pNameBlob = nullptr;
         uint32_t blobLength = 0;
-        if (!md_get_column_value_as_blob(docCursor, mdtDocument_Name, &nameBlob, &blobLength) ||
-            nameBlob == nullptr ||
+        if (!md_get_column_value_as_blob(docCursor, mdtDocument_Name, &pNameBlob, &blobLength) ||
+            pNameBlob == nullptr ||
             blobLength == 0)
         {
             md_cursor_move(&docCursor, 1);
@@ -2418,7 +2420,7 @@ HRESULT ListSourceLinkSources(mdhandle_t pdbHandle, SourceFileIndexWithNameAndUR
         // First, query the required buffer size
         size_t nameLength = 0;
         md_blob_parse_result_t parseResult =
-            md_parse_document_name(pdbHandle, nameBlob, blobLength, nullptr, &nameLength);
+            md_parse_document_name(pdbHandle, pNameBlob, blobLength, nullptr, &nameLength);
         if (parseResult != mdbpr_InsufficientBuffer || nameLength == 0)
         {
             md_cursor_move(&docCursor, 1);
@@ -2427,7 +2429,7 @@ HRESULT ListSourceLinkSources(mdhandle_t pdbHandle, SourceFileIndexWithNameAndUR
 
         // Parse the document name into the reused buffer
         documentPath.assign(nameLength, '\0');
-        parseResult = md_parse_document_name(pdbHandle, nameBlob, blobLength, documentPath.data(), &nameLength);
+        parseResult = md_parse_document_name(pdbHandle, pNameBlob, blobLength, documentPath.data(), &nameLength);
         if (parseResult != mdbpr_Success)
         {
             md_cursor_move(&docCursor, 1);
@@ -2543,14 +2545,15 @@ HRESULT GetBreakpointLocations(mdhandle_t pdbHandle, const std::vector<mdMethodD
         }
 
         // Get the SequencePoints blob
-        uint8_t const *seqPointsBlob = nullptr;
+        uint8_t const *pSeqPointsBlob = nullptr;
         uint32_t blobLen = 0;
-        if (!md_get_column_value_as_blob(mdiCursor, mdtMethodDebugInformation_SequencePoints, &seqPointsBlob, &blobLen))
+        if (!md_get_column_value_as_blob(mdiCursor, mdtMethodDebugInformation_SequencePoints, &pSeqPointsBlob,
+                                         &blobLen))
         {
             continue;
         }
 
-        if (seqPointsBlob == nullptr || blobLen == 0)
+        if (pSeqPointsBlob == nullptr || blobLen == 0)
         {
             continue;
         }
@@ -2558,14 +2561,14 @@ HRESULT GetBreakpointLocations(mdhandle_t pdbHandle, const std::vector<mdMethodD
         // First, query the required buffer size
         size_t bufferLen = 0;
         md_blob_parse_result_t result =
-            md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, nullptr, &bufferLen);
+            md_parse_sequence_points(mdiCursor, pSeqPointsBlob, blobLen, nullptr, &bufferLen);
         if (result != mdbpr_InsufficientBuffer || bufferLen == 0)
         {
             continue;
         }
 
-        md_sequence_points_t *seqPoints = seqPointsBuffer.Reserve(bufferLen);
-        result = md_parse_sequence_points(mdiCursor, seqPointsBlob, blobLen, seqPoints, &bufferLen);
+        md_sequence_points_t *pSeqPoints = seqPointsBuffer.Reserve(bufferLen);
+        result = md_parse_sequence_points(mdiCursor, pSeqPointsBlob, blobLen, pSeqPoints, &bufferLen);
         if (result != mdbpr_Success)
         {
             continue;
@@ -2575,16 +2578,16 @@ HRESULT GetBreakpointLocations(mdhandle_t pdbHandle, const std::vector<mdMethodD
         mdToken docToken{};
         uint32_t docIndex = 0;
 
-        if (!md_cursor_to_token(seqPoints->document, &docToken))
+        if (!md_cursor_to_token(pSeqPoints->document, &docToken))
         {
             // Document might be null for methods without source
             continue;
         }
         docIndex = RidFromToken(docToken) - 1;
 
-        for (uint32_t j = 0; j < seqPoints->record_count; ++j)
+        for (uint32_t j = 0; j < pSeqPoints->record_count; ++j)
         {
-            const auto &record = seqPoints->records[j];
+            const auto &record = pSeqPoints->records[j];
 
             if (record.kind == md_sequence_points_t::record_t::mdsp_DocumentRecord)
             {

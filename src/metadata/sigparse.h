@@ -81,7 +81,7 @@ struct SigConstant
 };
 
 HRESULT ParseElementType(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd, DWORD flags,
-                         SigElementType &sigElementType, std::vector<std::string> *args = nullptr,
+                         SigElementType &sigElementType, std::vector<std::string> *pArgs = nullptr,
                          bool addElementTypeName = false);
 
 HRESULT ParseMethodSig(IMetaDataImport *pMDImport, mdMethodDef methodDef, PCCOR_SIGNATURE pSig, PCCOR_SIGNATURE pSigEnd,
@@ -90,7 +90,7 @@ HRESULT ParseMethodSig(IMetaDataImport *pMDImport, mdMethodDef methodDef, PCCOR_
 
 HRESULT ParseFieldSig(IMetaDataImport *pMDImport, PCCOR_SIGNATURE pSig, PCCOR_SIGNATURE pSigEnd,
                       SigElementType &sigElementType, bool addElementTypeName = false,
-                      std::vector<std::string> *args = nullptr);
+                      std::vector<std::string> *pArgs = nullptr);
 
 HRESULT ParseLiteralFieldSig(IMetaDataImport *pMDImport, PCCOR_SIGNATURE pSig, PCCOR_SIGNATURE pSigEnd,
                              SigConstant &sigConstant);

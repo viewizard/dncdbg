@@ -548,7 +548,7 @@ bool SigElementType::areEqual(const SigElementType &arg) const
 // Number ::= 29-bit-encoded-integer
 
 HRESULT ParseElementType(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd, DWORD flags,
-                         SigElementType &sigElementType, std::vector<std::string> *args, bool addElementTypeName)
+                         SigElementType &sigElementType, std::vector<std::string> *pArgs, bool addElementTypeName)
 {
     HRESULT hr = S_OK;
 
@@ -671,7 +671,7 @@ HRESULT ParseElementType(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSig, PCCO
                 IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, number));
                 for (ULONG i = 0; i < number; ++i)
                 {
-                    if (args == nullptr)
+                    if (pArgs == nullptr)
                     {
                         IfFailRet(SkipElementType(skipWork, pSig, pSigEnd));
                     }
@@ -681,7 +681,7 @@ HRESULT ParseElementType(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSig, PCCO
                         // (for example, List<List<List<int>>>) and provides a ready-to-use "display" name.
                         std::string displayName;
                         IfFailRet(ParseGenTypeDisplayName(pMDImport, pSig, pSigEnd, displayName));
-                        args->emplace_back(std::move(displayName));
+                        pArgs->emplace_back(std::move(displayName));
                     }
                 }
                 break;
@@ -789,7 +789,7 @@ HRESULT ParseMethodSig(IMetaDataImport *pMDImport, mdMethodDef methodDef, PCCOR_
 }
 
 HRESULT ParseFieldSig(IMetaDataImport *pMDImport, PCCOR_SIGNATURE pSig, PCCOR_SIGNATURE pSigEnd,
-                      SigElementType &sigElementType, bool addElementTypeName, std::vector<std::string> *args)
+                      SigElementType &sigElementType, bool addElementTypeName, std::vector<std::string> *pArgs)
 {
     HRESULT hr = S_OK;
 
@@ -802,7 +802,7 @@ HRESULT ParseFieldSig(IMetaDataImport *pMDImport, PCCOR_SIGNATURE pSig, PCCOR_SI
     }
 
     // 2. CustomMod* Type
-    return ParseElementType(pMDImport, pSig, pSigEnd, 0, sigElementType, args, addElementTypeName);
+    return ParseElementType(pMDImport, pSig, pSigEnd, 0, sigElementType, pArgs, addElementTypeName);
 }
 
 HRESULT ParseLiteralFieldSig(IMetaDataImport *pMDImport, PCCOR_SIGNATURE pSig, PCCOR_SIGNATURE pSigEnd,

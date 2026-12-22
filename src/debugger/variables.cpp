@@ -193,7 +193,7 @@ HRESULT FetchFieldsAndProperties(ICorDebugThread *pThread, const VariableReferen
     IfFailRet(Walkers::WalkMembers(ref.trValue, pThread, ref.frameId.GetLevel(), false, ref.specifier,
                                    [&](ICorDebugType *pType, bool isStatic, const std::string &name,
                                        const Walkers::GetValueCallback &getValue, Walkers::SetterData *,
-                                       std::string *customDisplayTextWithEval) -> HRESULT
+                                       std::string *pCustomDisplayTextWithEval) -> HRESULT
     {
         if (isStatic)
         {
@@ -236,7 +236,7 @@ HRESULT FetchFieldsAndProperties(ICorDebugThread *pThread, const VariableReferen
         }
 
         members.emplace_back(name, std::move(realDisplayTypeName),
-                             customDisplayTextWithEval != nullptr ? *customDisplayTextWithEval : std::string{},
+                             pCustomDisplayTextWithEval != nullptr ? *pCustomDisplayTextWithEval : std::string{},
                              trResultValue.Detach(), pType);
         return S_OK; // Return success to continue walking.
     }));
@@ -333,7 +333,7 @@ HRESULT GetMemoryReference(ICorDebugValue *pInputValue, std::string &memoryRefer
 }
 
 HRESULT SetValue(ICorDebugThread *pThread, FrameLevel frameLevel, ToRelease<ICorDebugValue> &trPrevValue,
-                 const Walkers::GetValueCallback *getValue, const Walkers::SetterData *setterData,
+                 const Walkers::GetValueCallback *pGetValue, const Walkers::SetterData *pSetterData,
                  const std::string &value, std::string &output)
 {
     if (pThread == nullptr)
@@ -385,16 +385,16 @@ HRESULT SetValue(ICorDebugThread *pThread, FrameLevel frameLevel, ToRelease<ICor
             IfFailRet(EvalStackMachine::SetValueByExpression(pThread, frameLevel, trValueValue, value, output));
             IfFailRet(EvalStackMachine::SetValueByExpression(pThread, frameLevel, trHasValueValue, "true", output));
         }
-        if (getValue != nullptr)
+        if (pGetValue != nullptr)
         {
             trPrevValue.Free();
-            IfFailRet((*getValue)(&trPrevValue, nullptr));
+            IfFailRet((*pGetValue)(&trPrevValue, nullptr));
         }
         return S_OK;
     }
 
     // If this is not a property, just change the value itself.
-    if (setterData == nullptr)
+    if (pSetterData == nullptr)
     {
         if (value == "null")
         {
@@ -443,15 +443,15 @@ HRESULT SetValue(ICorDebugThread *pThread, FrameLevel frameLevel, ToRelease<ICor
     }
 
     // Call setter.
-    if (setterData->trThisValue == nullptr)
+    if (pSetterData->trThisValue == nullptr)
     {
-        return EvalExec::CallFunction(pThread, setterData->trSetterFunction, setterData->trPropertyType.GetPtr(),
+        return EvalExec::CallFunction(pThread, pSetterData->trSetterFunction, pSetterData->trPropertyType.GetPtr(),
                                       nullptr, trValue.GetRef(), 1, FormatSpecifier::None, nullptr);
     }
     else
     {
-        std::array<ICorDebugValue *, 2> argsValue{setterData->trThisValue, trValue};
-        return EvalExec::CallFunction(pThread, setterData->trSetterFunction, setterData->trPropertyType.GetPtr(),
+        std::array<ICorDebugValue *, 2> argsValue{pSetterData->trThisValue, trValue};
+        return EvalExec::CallFunction(pThread, pSetterData->trSetterFunction, pSetterData->trPropertyType.GetPtr(),
                                       nullptr, argsValue.data(), 2, FormatSpecifier::None, nullptr);
     }
 }
@@ -503,7 +503,7 @@ HRESULT SetChild(const VariableReference &ref, ICorDebugThread *pThread, const s
     bool found = false;
     IfFailRet(Walkers::WalkMembers(ref.trValue, pThread, ref.frameId.GetLevel(), true, ref.specifier,
                                    [&](ICorDebugType *, bool /*isStatic*/, const std::string &varName,
-                                       const Walkers::GetValueCallback &getValue, Walkers::SetterData *setterData,
+                                       const Walkers::GetValueCallback &getValue, Walkers::SetterData *pSetterData,
                                        std::string *) -> HRESULT
     {
         if (varName != name)
@@ -511,7 +511,7 @@ HRESULT SetChild(const VariableReference &ref, ICorDebugThread *pThread, const s
             return S_OK; // Return success to continue walking.
         }
 
-        if (setterData != nullptr && !setterData->trSetterFunction)
+        if (pSetterData != nullptr && !pSetterData->trSetterFunction)
         {
             return E_FAIL;
         }
@@ -519,7 +519,7 @@ HRESULT SetChild(const VariableReference &ref, ICorDebugThread *pThread, const s
         found = true;
         ToRelease<ICorDebugValue> trValue;
         IfFailRet(getValue(&trValue, nullptr));
-        IfFailRet(SetValue(pThread, ref.frameId.GetLevel(), trValue, &getValue, setterData, value, output));
+        IfFailRet(SetValue(pThread, ref.frameId.GetLevel(), trValue, &getValue, pSetterData, value, output));
         IfFailRet(PrintValue(pThread, trValue, ref.specifier, output));
         return S_CAN_EXIT; // Fast exit from the loop.
     }));

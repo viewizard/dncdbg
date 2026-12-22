@@ -261,8 +261,8 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
                 constexpr size_t blobOffMid = 5;
                 constexpr size_t blobOffHi = 9;
 
-                const auto *blob = static_cast<const uint8_t *>(pRawValue);
-                const uint8_t scaleByte = blob[0];
+                const auto *pBlob = static_cast<const uint8_t *>(pRawValue);
+                const uint8_t scaleByte = pBlob[0];
                 const uint32_t scale = scaleByte & scaleValueMask;
                 const bool isNegative = (scaleByte & scaleSignMask) != 0;
                 // Fill in the in-memory layout directly: flags, hi, lo, mid.
@@ -271,9 +271,9 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
                 {
                     decimalValue.flags |= flagsSignBit;
                 }
-                std::memcpy(&decimalValue.lo, blob + blobOffLo, sizeof(uint32_t));
-                std::memcpy(&decimalValue.mid, blob + blobOffMid, sizeof(uint32_t));
-                std::memcpy(&decimalValue.hi, blob + blobOffHi, sizeof(uint32_t));
+                std::memcpy(&decimalValue.lo, pBlob + blobOffLo, sizeof(uint32_t));
+                std::memcpy(&decimalValue.mid, pBlob + blobOffMid, sizeof(uint32_t));
+                std::memcpy(&decimalValue.hi, pBlob + blobOffHi, sizeof(uint32_t));
                 pSetValueData = &decimalValue;
             }
 
@@ -347,14 +347,14 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
             }
             else
             {
-                const auto *strValue = reinterpret_cast<const WCHAR *>(pRawValue);
+                const auto *pStrValue = reinterpret_cast<const WCHAR *>(pRawValue);
                 const auto strLen = static_cast<ULONG>(rawValueLength / sizeof(WCHAR));
                 IfFailRet(EvalWaiter::WaitEvalResult(pThread, ppLiteralValue, [&](ICorDebugEval *pEval) -> HRESULT
                 {
                     // Note, this code execution is protected by the EvalWaiter mutex.
                     ToRelease<ICorDebugEval2> trEval2;
                     IfFailRet(pEval->QueryInterface(IID_ICorDebugEval2, reinterpret_cast<void **>(&trEval2)));
-                    IfFailRet(trEval2->NewStringWithLength(strValue, strLen));
+                    IfFailRet(trEval2->NewStringWithLength(pStrValue, strLen));
                     return S_OK;
                 }));
             }
@@ -596,10 +596,10 @@ HRESULT CallConstructor(ICorDebugThread *pThread, ICorDebugFunction *pConstrFunc
         // unconditionally (unlike CallParameterizedFunction, which guards it with `if (nArgs > 0)`),
         // so rgpArgs must be non-null even when nArgs == 0, otherwise it returns E_INVALIDARG (0x80070057).
         // To satisfy this requirement when there are no arguments, pass a pointer to a local null value.
-        ICorDebugValue *emptyArgs = nullptr;
+        ICorDebugValue *pEmptyArgs = nullptr;
         IfFailRet(trEval2->NewParameterizedObject(pConstrFunc, static_cast<uint32_t>(trTypeParams.size()),
                                                   reinterpret_cast<ICorDebugType **>(trTypeParams.data()),
-                                                  argsValueCount, ppArgsValue != nullptr ? ppArgsValue : &emptyArgs));
+                                                  argsValueCount, ppArgsValue != nullptr ? ppArgsValue : &pEmptyArgs));
         return S_OK;
     }));
 
@@ -917,7 +917,7 @@ HRESULT CreateString(ICorDebugThread *pThread, const std::string &value, ICorDeb
     });
 }
 
-HRESULT CreateValueType(ICorDebugThread *pThread, ICorDebugClass *pValueTypeClass, void *valueData,
+HRESULT CreateValueType(ICorDebugThread *pThread, ICorDebugClass *pValueTypeClass, void *pValueData,
                         ICorDebugValue **ppValue)
 {
     HRESULT hr = S_OK;
@@ -931,7 +931,7 @@ HRESULT CreateValueType(ICorDebugThread *pThread, ICorDebugClass *pValueTypeClas
         return S_OK;
     }));
 
-    if (valueData == nullptr)
+    if (pValueData == nullptr)
     {
         return S_OK;
     }
@@ -946,7 +946,7 @@ HRESULT CreateValueType(ICorDebugThread *pThread, ICorDebugClass *pValueTypeClas
 
     ToRelease<ICorDebugGenericValue> trGenericValue;
     IfFailRet(trEditableValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
-    return trGenericValue->SetValue(valueData);
+    return trGenericValue->SetValue(pValueData);
 }
 
 void Cleanup()

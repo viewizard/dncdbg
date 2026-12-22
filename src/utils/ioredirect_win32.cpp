@@ -168,7 +168,7 @@ void IORedirect::SignalWakeup()
 
 // Read from an overlapped pipe. Returns number of bytes read, 0 on EOF, -1 on error
 // or when the wakeup was signaled.
-int IORedirect::ReadPipe(PipeHandle handle, PipeHandle ioEvent, char *buffer, size_t size)
+int IORedirect::ReadPipe(PipeHandle handle, PipeHandle ioEvent, char *pBuffer, size_t size)
 {
     // A single overlapped request cannot transfer more than DWORD bytes.
     constexpr size_t maxTransfer = static_cast<size_t>(std::numeric_limits<DWORD>::max());
@@ -185,7 +185,7 @@ int IORedirect::ReadPipe(PipeHandle handle, PipeHandle ioEvent, char *buffer, si
     overlapped.hEvent = ioEvent;
 
     DWORD transferred = 0;
-    if (!ReadFile(handle, buffer, requested, &transferred, &overlapped))
+    if (!ReadFile(handle, pBuffer, requested, &transferred, &overlapped))
     {
         const DWORD error = GetLastError();
 
@@ -246,7 +246,7 @@ int IORedirect::ReadPipe(PipeHandle handle, PipeHandle ioEvent, char *buffer, si
 }
 
 // Write to a pipe. Returns number of bytes written, -1 on error.
-int IORedirect::WritePipe(PipeHandle handle, const char *buffer, size_t size)
+int IORedirect::WritePipe(PipeHandle handle, const char *pBuffer, size_t size)
 {
     constexpr size_t maxTransfer = static_cast<size_t>(std::numeric_limits<DWORD>::max());
     const DWORD total = static_cast<DWORD>(size < maxTransfer ? size : maxTransfer);
@@ -257,7 +257,7 @@ int IORedirect::WritePipe(PipeHandle handle, const char *buffer, size_t size)
     while (totalWritten < total)
     {
         DWORD bytesWritten = 0;
-        if (!WriteFile(handle, buffer + totalWritten, total - totalWritten, &bytesWritten, nullptr))
+        if (!WriteFile(handle, pBuffer + totalWritten, total - totalWritten, &bytesWritten, nullptr))
         {
             LOGE(log << "IORedirect::WritePipe: WriteFile failed, error=" << GetLastError());
             return -1;

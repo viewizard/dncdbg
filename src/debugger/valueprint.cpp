@@ -38,11 +38,11 @@ namespace
 // and ICorDebugValue data), so std::memcpy() is used instead of reinterpret_cast. Compilers turn it
 // into a plain load for the native size.
 template <typename T>
-[[nodiscard]] T ReadValue(const void *data)
+[[nodiscard]] T ReadValue(const void *pData)
 {
     static_assert(std::is_trivially_copyable_v<T>, "ReadValue() requires a trivially copyable type");
     T value{};
-    std::memcpy(&value, data, sizeof(value));
+    std::memcpy(&value, pData, sizeof(value));
     return value;
 }
 
@@ -99,7 +99,7 @@ HRESULT PrintDebuggerDisplayAttribute(ICorDebugThread *pThread, ICorDebugValue *
     return S_OK;
 }
 
-HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *enumValue, std::string &output)
+HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *pEnumValue, std::string &output)
 {
     HRESULT hr = S_OK;
 
@@ -142,31 +142,31 @@ HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *enumValue, std::
         return S_CAN_EXIT; // Fast exit from the loop.
     }));
 
-    const auto getValue = [&enumUnderlyingType](const void *data) -> uint64_t
+    const auto getValue = [&enumUnderlyingType](const void *pData) -> uint64_t
     {
         switch (enumUnderlyingType)
         {
             case ELEMENT_TYPE_CHAR:
             case ELEMENT_TYPE_I1:
-                return static_cast<uint64_t>(ReadValue<int8_t>(data));
+                return static_cast<uint64_t>(ReadValue<int8_t>(pData));
             case ELEMENT_TYPE_U1:
-                return static_cast<uint64_t>(ReadValue<uint8_t>(data));
+                return static_cast<uint64_t>(ReadValue<uint8_t>(pData));
             case ELEMENT_TYPE_I2:
-                return static_cast<uint64_t>(ReadValue<int16_t>(data));
+                return static_cast<uint64_t>(ReadValue<int16_t>(pData));
             case ELEMENT_TYPE_U2:
-                return static_cast<uint64_t>(ReadValue<uint16_t>(data));
+                return static_cast<uint64_t>(ReadValue<uint16_t>(pData));
             case ELEMENT_TYPE_I4:
-                return static_cast<uint64_t>(ReadValue<int32_t>(data));
+                return static_cast<uint64_t>(ReadValue<int32_t>(pData));
             case ELEMENT_TYPE_U4:
-                return static_cast<uint64_t>(ReadValue<uint32_t>(data));
+                return static_cast<uint64_t>(ReadValue<uint32_t>(pData));
             case ELEMENT_TYPE_I8:
-                return static_cast<uint64_t>(ReadValue<int64_t>(data));
+                return static_cast<uint64_t>(ReadValue<int64_t>(pData));
             case ELEMENT_TYPE_U8:
-                return static_cast<uint64_t>(ReadValue<uint64_t>(data));
+                return static_cast<uint64_t>(ReadValue<uint64_t>(pData));
             case ELEMENT_TYPE_I:
-                return static_cast<uint64_t>(ReadValue<intptr_t>(data));
+                return static_cast<uint64_t>(ReadValue<intptr_t>(pData));
             case ELEMENT_TYPE_U:
-                return static_cast<uint64_t>(ReadValue<uintptr_t>(data));
+                return static_cast<uint64_t>(ReadValue<uintptr_t>(pData));
             case ELEMENT_TYPE_R4:
             case ELEMENT_TYPE_R8:
             // Technically the floating-point ones are optional in the CLI, but not in the CLS or C#, so these are NYI
@@ -175,9 +175,9 @@ HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *enumValue, std::
         }
     };
 
-    // An enum can have any integral numeric type explicitly specified. The enumValue type is the same as
-    // enumUnderlyingType.
-    const uint64_t curValue = getValue(enumValue);
+    // An enum can have any integral numeric type explicitly specified. The type of the value pointed to by
+    // pEnumValue is the same as enumUnderlyingType.
+    const uint64_t curValue = getValue(pEnumValue);
 
     // Check the Flags attribute (https://docs.microsoft.com/en-us/dotnet/api/system.flagsattribute),
     // which "Indicates that an enumeration can be treated as a bit field; that is, a set of flags".
@@ -191,9 +191,9 @@ HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *enumValue, std::
         DWORD fieldAttr = 0;
         UVCP_CONSTANT pRawValue = nullptr;
         ULONG rawValueLength = 0;
-        const auto readFieldName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+        const auto readFieldName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
         {
-            return trMDImport->GetFieldProps(fieldDef, nullptr, buf, size, pNeeded, &fieldAttr, nullptr, nullptr,
+            return trMDImport->GetFieldProps(fieldDef, nullptr, pBuffer, size, pNeeded, &fieldAttr, nullptr, nullptr,
                                              nullptr, &pRawValue, &rawValueLength);
         };
         std::string fieldName;
@@ -247,11 +247,11 @@ HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *enumValue, std::
         });
 
         output.clear();
-        const char *sep = "";
+        const char *pSeparator = "";
         for (const auto &flag : orderedFlags)
         {
-            output += sep;
-            sep = " | ";
+            output += pSeparator;
+            pSeparator = " | ";
             output += flag.second;
         }
     }
@@ -327,9 +327,9 @@ struct DecimalParts
 };
 
 // Formats the System.Decimal value from the raw data buffer that has already been read by PrintValue().
-void PrintDecimalValue(const void *data, std::string &output)
+void PrintDecimalValue(const void *pData, std::string &output)
 {
-    const auto decimal = ReadValue<DecimalParts>(data);
+    const auto decimal = ReadValue<DecimalParts>(pData);
 
     std::array<uint32_t, 3> magnitude{decimal.lo, decimal.mid, decimal.hi};
 
@@ -419,11 +419,11 @@ HRESULT PrintArrayValue(ICorDebugValue *pValue, std::string &output)
     output += displayElemType;
     output.push_back('[');
 
-    const char *sep = "";
+    const char *pSeparator = "";
     for (size_t i = 0; i < rank; ++i)
     {
-        output += sep;
-        sep = ", ";
+        output += pSeparator;
+        pSeparator = ", ";
 
         const uint32_t baseIndex = base.empty() ? 0U : base.at(i);
         if (baseIndex != 0U)
@@ -617,16 +617,16 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
         constexpr uint32_t inlineValueSize = 16;
         std::array<uint8_t, inlineValueSize> inlineValue{};
         std::vector<uint8_t> heapValue;
-        uint8_t *valueData = inlineValue.data();
+        uint8_t *pValueData = inlineValue.data();
         if (cbSize > inlineValueSize)
         {
             heapValue.resize(cbSize);
-            valueData = heapValue.data();
+            pValueData = heapValue.data();
         }
 
         ToRelease<ICorDebugGenericValue> trGenericValue;
         IfFailRet(trValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
-        IfFailRet(trGenericValue->GetValue(static_cast<void *>(valueData)));
+        IfFailRet(trGenericValue->GetValue(static_cast<void *>(pValueData)));
 
         // The number of hexadecimal digits an integer value is zero-padded to. Zero means the value
         // is printed in decimal, so the hexadecimal format specifier does not apply to it.
@@ -700,7 +700,7 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
                 if (metadataTypeName == "System.Decimal")
                 {
                     assert(cbSize == sizeof(DecimalParts));
-                    PrintDecimalValue(valueData, output);
+                    PrintDecimalValue(pValueData, output);
                 }
                 else if (metadataTypeName == "System.Void")
                 {
@@ -729,7 +729,7 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
                     {
                         // The value has already been read into the buffer above, so there is no need to request it
                         // again.
-                        const auto guid = ReadValue<GUID>(valueData);
+                        const auto guid = ReadValue<GUID>(pValueData);
                         output = '{';
                         output += PrintGUID(guid);
                         output.push_back('}');
@@ -767,7 +767,7 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
 
                     if (EvalValueHelpers::IsEnumeration(trValue))
                     {
-                        return PrintEnumValue(trValue, valueData, output);
+                        return PrintEnumValue(trValue, pValueData, output);
                     }
 
                     output = '{';
@@ -794,13 +794,13 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
 
             case ELEMENT_TYPE_BOOLEAN:
                 assert(cbSize == sizeof(uint8_t));
-                output = (ReadValue<uint8_t>(valueData) == 0 ? "false" : "true");
+                output = (ReadValue<uint8_t>(pValueData) == 0 ? "false" : "true");
                 break;
 
             case ELEMENT_TYPE_CHAR:
             {
                 assert(cbSize == sizeof(WCHAR));
-                const auto wcharValue = ReadValue<WCHAR>(valueData);
+                const auto wcharValue = ReadValue<WCHAR>(pValueData);
                 const std::array<WCHAR, 2> wstr{wcharValue, '\0'};
                 const std::string printableVal = ToUtf8(wstr.data());
 
@@ -824,62 +824,62 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
 
             case ELEMENT_TYPE_I1:
                 assert(cbSize == sizeof(int8_t));
-                FormatIntegerValue(output, ReadValue<int8_t>(valueData), displayNumCount);
+                FormatIntegerValue(output, ReadValue<int8_t>(pValueData), displayNumCount);
                 break;
 
             case ELEMENT_TYPE_U1:
                 assert(cbSize == sizeof(uint8_t));
-                FormatIntegerValue(output, ReadValue<uint8_t>(valueData), displayNumCount);
+                FormatIntegerValue(output, ReadValue<uint8_t>(pValueData), displayNumCount);
                 break;
 
             case ELEMENT_TYPE_I2:
                 assert(cbSize == sizeof(int16_t));
-                FormatIntegerValue(output, ReadValue<int16_t>(valueData), displayNumCount);
+                FormatIntegerValue(output, ReadValue<int16_t>(pValueData), displayNumCount);
                 break;
 
             case ELEMENT_TYPE_U2:
                 assert(cbSize == sizeof(uint16_t));
-                FormatIntegerValue(output, ReadValue<uint16_t>(valueData), displayNumCount);
+                FormatIntegerValue(output, ReadValue<uint16_t>(pValueData), displayNumCount);
                 break;
 
             case ELEMENT_TYPE_I4:
                 assert(cbSize == sizeof(int32_t));
-                FormatIntegerValue(output, ReadValue<int32_t>(valueData), displayNumCount);
+                FormatIntegerValue(output, ReadValue<int32_t>(pValueData), displayNumCount);
                 break;
 
             case ELEMENT_TYPE_U4:
                 assert(cbSize == sizeof(uint32_t));
-                FormatIntegerValue(output, ReadValue<uint32_t>(valueData), displayNumCount);
+                FormatIntegerValue(output, ReadValue<uint32_t>(pValueData), displayNumCount);
                 break;
 
             case ELEMENT_TYPE_I:
                 assert(cbSize == sizeof(intptr_t));
-                FormatIntegerValue(output, ReadValue<intptr_t>(valueData), displayNumCount);
+                FormatIntegerValue(output, ReadValue<intptr_t>(pValueData), displayNumCount);
                 break;
 
             case ELEMENT_TYPE_U:
                 assert(cbSize == sizeof(uintptr_t));
-                FormatIntegerValue(output, ReadValue<uintptr_t>(valueData), displayNumCount);
+                FormatIntegerValue(output, ReadValue<uintptr_t>(pValueData), displayNumCount);
                 break;
 
             case ELEMENT_TYPE_I8:
                 assert(cbSize == sizeof(int64_t));
-                FormatIntegerValue(output, ReadValue<int64_t>(valueData), displayNumCount);
+                FormatIntegerValue(output, ReadValue<int64_t>(pValueData), displayNumCount);
                 break;
 
             case ELEMENT_TYPE_U8:
                 assert(cbSize == sizeof(uint64_t));
-                FormatIntegerValue(output, ReadValue<uint64_t>(valueData), displayNumCount);
+                FormatIntegerValue(output, ReadValue<uint64_t>(pValueData), displayNumCount);
                 break;
 
             case ELEMENT_TYPE_R4:
                 assert(cbSize == sizeof(float));
-                output = PrintFloat(ReadValue<float>(valueData));
+                output = PrintFloat(ReadValue<float>(pValueData));
                 break;
 
             case ELEMENT_TYPE_R8:
                 assert(cbSize == sizeof(double));
-                output = PrintDouble(ReadValue<double>(valueData));
+                output = PrintDouble(ReadValue<double>(pValueData));
                 break;
 
             case ELEMENT_TYPE_OBJECT:

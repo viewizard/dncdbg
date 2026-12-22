@@ -92,13 +92,13 @@ struct MemoryMpdbHeader
 };
 #pragma pack(pop)
 
-bool DecompressDeflateBuffer(const unsigned char *compressedData, size_t compressedSize,
+bool DecompressDeflateBuffer(const unsigned char *pCompressedData, size_t compressedSize,
                              std::vector<uint8_t> &outBuffer, size_t uncompressedSize)
 {
     outBuffer.resize(uncompressedSize);
 
     z_stream stream{};
-    stream.next_in = compressedData;
+    stream.next_in = pCompressedData;
     stream.avail_in = static_cast<unsigned int>(compressedSize);
     stream.next_out = outBuffer.data();
     stream.avail_out = static_cast<unsigned int>(uncompressedSize);
@@ -161,10 +161,10 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
     ToRelease<ICorDebugProcess> trProcess;
     IfFailRet(pModule->GetProcess(&trProcess));
 
-    auto readProcessMemory = [&](CORDB_ADDRESS addr, void *buffer, uint32_t size) -> HRESULT
+    auto readProcessMemory = [&](CORDB_ADDRESS addr, void *pBuffer, uint32_t size) -> HRESULT
     {
         SIZE_T bytesRead = 0;
-        IfFailRet(trProcess->ReadMemory(addr, size, static_cast<uint8_t *>(buffer), &bytesRead));
+        IfFailRet(trProcess->ReadMemory(addr, size, static_cast<uint8_t *>(pBuffer), &bytesRead));
         return (bytesRead == size) ? S_OK : E_FAIL;
     };
 
@@ -536,8 +536,8 @@ void FindPDBInfoAndSourceIndex(const Source &source, CORDB_ADDRESS modAddress, c
     struct Candidate
     {
         CORDB_ADDRESS modAddr;
-        const PDBInfo *pdbInfo;
-        const std::vector<uint32_t> *sourceIndices;
+        const PDBInfo *pPDBInfo;
+        const std::vector<uint32_t> *pSourceIndices;
     };
     std::vector<Candidate> candidates;
 
@@ -609,10 +609,11 @@ void FindPDBInfoAndSourceIndex(const Source &source, CORDB_ADDRESS modAddress, c
     for (const auto &candidate : candidates)
     {
         const CORDB_ADDRESS modAddr = candidate.modAddr;
-        const PDBInfo &pdbInfo = *candidate.pdbInfo;
+        const PDBInfo &pdbInfo = *candidate.pPDBInfo;
         // Indices are stored in ascending order. Visit the highest index first, so ties between files with
         // the same name resolve exactly as they did with the previous forward_list-based storage.
-        for (auto indexIt = candidate.sourceIndices->crbegin(); indexIt != candidate.sourceIndices->crend(); ++indexIt)
+        for (auto indexIt = candidate.pSourceIndices->crbegin(); indexIt != candidate.pSourceIndices->crend();
+             ++indexIt)
         {
             const uint32_t sourceIndex = *indexIt;
             if (FAILED(PDBReader::GetSourceFile(pdbInfo.m_pdbHandle, sourceIndex, sourceFilePath, algorithm, checksum)))
@@ -787,9 +788,9 @@ void TryLoadModuleSymbols(ICorDebugModule *pModule, Module &module)
     // memBuff is empty in those cases and there is nothing to flush.
     if (memBuff.Data() != nullptr && Config::GetPdbLoadPolicy() == Config::pdbMmapFlushAfterInit)
     {
-        const void *mappedDataBeforeFlush = memBuff.Data();
+        const void *pMappedDataBeforeFlush = memBuff.Data();
         memBuff.Flush();
-        if (memBuff.Data() != mappedDataBeforeFlush)
+        if (memBuff.Data() != pMappedDataBeforeFlush)
         {
             md_destroy_handle(pdbHandle);
             pdbHandle = nullptr;

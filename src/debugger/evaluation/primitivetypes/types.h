@@ -28,7 +28,7 @@ HRESULT GetPrimitiveData(ICorDebugValue *pValue, PrimitiveValue &primValue);
 [[nodiscard]] CorElementType GetCorElementType(const PrimitiveValue &primValue) noexcept;
 [[nodiscard]] std::string_view GetManagedTypeName(const PrimitiveValue &primValue) noexcept;
 [[nodiscard]] std::string ToString(const PrimitiveValue &primValue);
-HRESULT CreateICorValue(ICorDebugThread *pThread, CorElementType elemType, void *ptr, ICorDebugValue **ppValue);
+HRESULT CreateICorValue(ICorDebugThread *pThread, CorElementType elemType, void *pValueData, ICorDebugValue **ppValue);
 HRESULT CreateICorValue(ICorDebugThread *pThread, PrimitiveValue &primValue, ICorDebugValue **ppValue);
 
 HRESULT CalculateUnary(Parser::SyntaxKind kind, ICorDebugThread *pThread, ICorDebugValue *pInputValue,

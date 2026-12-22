@@ -42,7 +42,7 @@ using DNCDbg::DLOpen;
 using DNCDbg::DLSym;
 
 // The path of the dbgshim library built from third-party/diagnostics/src/dbgshim.
-constexpr const char *dbgShimPath = DNCDBG_DBGSHIM_PATH;
+constexpr const char *pDbgShimPath = DNCDBG_DBGSHIM_PATH;
 
 class DbgShimTest : public ::testing::Test
 {
@@ -71,14 +71,14 @@ class DbgShimTest : public ::testing::Test
 // The library is loaded by the explicit-path constructor, and all five exports are resolved.
 TEST_F(DbgShimTest, ConstructorLoadsBuiltLibraryAndResolvesAllFunctions)
 {
-    DbgShim shim(dbgShimPath);
+    DbgShim shim(pDbgShimPath);
     ExpectAllFunctionsResolved(shim);
 }
 
 // The getters return the same pointer on every call, because they only return stored members.
 TEST_F(DbgShimTest, GettersReturnSameFunctionOnEveryCall)
 {
-    DbgShim shim(dbgShimPath);
+    DbgShim shim(pDbgShimPath);
     EXPECT_EQ(shim.GetCreateProcessForLaunch(), shim.GetCreateProcessForLaunch());
     EXPECT_EQ(shim.GetResumeProcess(), shim.GetResumeProcess());
     EXPECT_EQ(shim.GetCloseResumeHandle(), shim.GetCloseResumeHandle());
@@ -89,7 +89,7 @@ TEST_F(DbgShimTest, GettersReturnSameFunctionOnEveryCall)
 // Each getter must return a different export, so the five pointers must not be mixed up.
 TEST_F(DbgShimTest, GettersReturnDistinctFunctions)
 {
-    DbgShim shim(dbgShimPath);
+    DbgShim shim(pDbgShimPath);
     const std::array<const void *, 5> functions{
         reinterpret_cast<const void *>(shim.GetCreateProcessForLaunch()),
         reinterpret_cast<const void *>(shim.GetResumeProcess()),
@@ -104,8 +104,8 @@ TEST_F(DbgShimTest, GettersReturnDistinctFunctions)
 // Each getter must return the export with the matching name, so the exports are not swapped.
 TEST_F(DbgShimTest, GettersReturnExportsWithMatchingNames)
 {
-    DbgShim shim(dbgShimPath);
-    const DLHandle handle = DLOpen(dbgShimPath);
+    DbgShim shim(pDbgShimPath);
+    const DLHandle handle = DLOpen(pDbgShimPath);
     ASSERT_NE(handle, nullptr);
 
     EXPECT_EQ(reinterpret_cast<const void *>(shim.GetCreateProcessForLaunch()),
@@ -125,8 +125,8 @@ TEST_F(DbgShimTest, GettersReturnExportsWithMatchingNames)
 // Two instances may load the same library; each one owns its own handle.
 TEST_F(DbgShimTest, TwoInstancesCanBeConstructedAndDestroyedIndependently)
 {
-    auto first = std::make_unique<DbgShim>(dbgShimPath);
-    DbgShim second(dbgShimPath);
+    auto first = std::make_unique<DbgShim>(pDbgShimPath);
+    DbgShim second(pDbgShimPath);
     ExpectAllFunctionsResolved(*first);
     ExpectAllFunctionsResolved(second);
 
@@ -203,17 +203,17 @@ static_assert(!std::is_convertible_v<const char *, DbgShim>);
 
 #if defined(__APPLE__)
 // libSystem exports many symbols, but none of them are dbgshim exports.
-constexpr const char *systemLibrary = "libSystem.B.dylib";
+constexpr const char *pSystemLibrary = "libSystem.B.dylib";
 #else
 // libc is always loaded in a Linux process, and it does not export dbgshim symbols.
-constexpr const char *systemLibrary = "libc.so.6";
+constexpr const char *pSystemLibrary = "libc.so.6";
 #endif
 
 // A library that loads successfully but does not export the dbgshim functions must be rejected by
 // the DLSym() check, which also releases the library handle before throwing.
 TEST(DbgShimUnixTest, ConstructorThrowsWhenLibraryLacksDbgShimExports)
 {
-    ExpectMissingDbgShimExports(systemLibrary);
+    ExpectMissingDbgShimExports(pSystemLibrary);
 }
 
 // The default constructor loads the library from the directory of the running executable. The test
@@ -229,13 +229,13 @@ TEST(DbgShimUnixTest, DefaultConstructorLooksForLibraryNextToExecutable)
 #ifdef _WIN32
 
 // kernel32.dll is always loaded in a Windows process, and it does not export dbgshim functions.
-constexpr const char *systemLibrary = "kernel32.dll";
+constexpr const char *pSystemLibrary = "kernel32.dll";
 
 // A library that loads successfully but does not export the dbgshim functions must be rejected by
 // the GetProcAddress() check, which also releases the library handle before throwing.
 TEST(DbgShimWin32Test, ConstructorThrowsWhenLibraryLacksDbgShimExports)
 {
-    ExpectMissingDbgShimExports(systemLibrary);
+    ExpectMissingDbgShimExports(pSystemLibrary);
 }
 
 // The default constructor loads dbgshim.dll from the directory of the running executable. The test

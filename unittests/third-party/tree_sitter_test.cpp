@@ -29,57 +29,57 @@ TEST(TreeSitterLanguageTest, CSharpLanguageIsNotNull)
 
 TEST(TreeSitterLanguageTest, LanguageIsSupportedByRuntime)
 {
-    const TSLanguage *language = tree_sitter_c_sharp();
-    ASSERT_NE(language, nullptr);
+    const TSLanguage *pLanguage = tree_sitter_c_sharp();
+    ASSERT_NE(pLanguage, nullptr);
 
-    EXPECT_GE(ts_language_abi_version(language), TREE_SITTER_MIN_COMPATIBLE_LANGUAGE_VERSION);
-    EXPECT_LE(ts_language_abi_version(language), TREE_SITTER_LANGUAGE_VERSION);
-    EXPECT_TRUE(ts_language_is_parseable(language));
+    EXPECT_GE(ts_language_abi_version(pLanguage), TREE_SITTER_MIN_COMPATIBLE_LANGUAGE_VERSION);
+    EXPECT_LE(ts_language_abi_version(pLanguage), TREE_SITTER_LANGUAGE_VERSION);
+    EXPECT_TRUE(ts_language_is_parseable(pLanguage));
 }
 
 TEST(TreeSitterLanguageTest, LanguageHasSymbolsAndStates)
 {
-    const TSLanguage *language = tree_sitter_c_sharp();
-    EXPECT_GT(ts_language_symbol_count(language), 0U);
-    EXPECT_GT(ts_language_state_count(language), 0U);
+    const TSLanguage *pLanguage = tree_sitter_c_sharp();
+    EXPECT_GT(ts_language_symbol_count(pLanguage), 0U);
+    EXPECT_GT(ts_language_state_count(pLanguage), 0U);
 }
 
 TEST(TreeSitterLanguageTest, KnownSymbolNameResolvesToId)
 {
-    const TSLanguage *language = tree_sitter_c_sharp();
+    const TSLanguage *pLanguage = tree_sitter_c_sharp();
     const std::string_view name = "binary_expression";
 
     const TSSymbol symbol =
-        ts_language_symbol_for_name(language, name.data(), static_cast<uint32_t>(name.size()), true);
+        ts_language_symbol_for_name(pLanguage, name.data(), static_cast<uint32_t>(name.size()), true);
     EXPECT_NE(symbol, 0U);
-    EXPECT_EQ(std::string_view(ts_language_symbol_name(language, symbol)), name);
-    EXPECT_EQ(ts_language_symbol_type(language, symbol), TSSymbolTypeRegular);
+    EXPECT_EQ(std::string_view(ts_language_symbol_name(pLanguage, symbol)), name);
+    EXPECT_EQ(ts_language_symbol_type(pLanguage, symbol), TSSymbolTypeRegular);
 }
 
 TEST(TreeSitterLanguageTest, UnknownSymbolNameIsNotFound)
 {
-    const TSLanguage *language = tree_sitter_c_sharp();
+    const TSLanguage *pLanguage = tree_sitter_c_sharp();
     const std::string_view name = "no_such_node_type";
 
-    EXPECT_EQ(ts_language_symbol_for_name(language, name.data(), static_cast<uint32_t>(name.size()), true), 0U);
+    EXPECT_EQ(ts_language_symbol_for_name(pLanguage, name.data(), static_cast<uint32_t>(name.size()), true), 0U);
 }
 
 TEST(TreeSitterLanguageTest, KnownFieldNameResolvesToId)
 {
-    const TSLanguage *language = tree_sitter_c_sharp();
+    const TSLanguage *pLanguage = tree_sitter_c_sharp();
     const std::string_view name = "operator";
 
-    const TSFieldId field = ts_language_field_id_for_name(language, name.data(), static_cast<uint32_t>(name.size()));
+    const TSFieldId field = ts_language_field_id_for_name(pLanguage, name.data(), static_cast<uint32_t>(name.size()));
     EXPECT_NE(field, 0U);
-    EXPECT_EQ(std::string_view(ts_language_field_name_for_id(language, field)), name);
+    EXPECT_EQ(std::string_view(ts_language_field_name_for_id(pLanguage, field)), name);
 }
 
 TEST(TreeSitterLanguageTest, UnknownFieldNameIsNotFound)
 {
-    const TSLanguage *language = tree_sitter_c_sharp();
+    const TSLanguage *pLanguage = tree_sitter_c_sharp();
     const std::string_view name = "no_such_field";
 
-    EXPECT_EQ(ts_language_field_id_for_name(language, name.data(), static_cast<uint32_t>(name.size())), 0U);
+    EXPECT_EQ(ts_language_field_id_for_name(pLanguage, name.data(), static_cast<uint32_t>(name.size())), 0U);
 }
 
 // -----------------------------------------------------------------------------
@@ -314,24 +314,24 @@ TEST(TreeSitterQueryTest, QueryCapturesAllBinaryExpressions)
     const std::string pattern = "(binary_expression) @bin";
     uint32_t errorOffset = 0;
     TSQueryError errorType = TSQueryErrorNone;
-    TSQuery *query = ts_query_new(tree_sitter_c_sharp(), pattern.data(), static_cast<uint32_t>(pattern.size()),
-                                  &errorOffset, &errorType);
-    ASSERT_NE(query, nullptr) << "query error type " << errorType << " at offset " << errorOffset;
+    TSQuery *pQuery = ts_query_new(tree_sitter_c_sharp(), pattern.data(), static_cast<uint32_t>(pattern.size()),
+                                   &errorOffset, &errorType);
+    ASSERT_NE(pQuery, nullptr) << "query error type " << errorType << " at offset " << errorOffset;
 
-    TSQueryCursor *cursor = ts_query_cursor_new();
-    ts_query_cursor_exec(cursor, query, Root(tree));
+    TSQueryCursor *pCursor = ts_query_cursor_new();
+    ts_query_cursor_exec(pCursor, pQuery, Root(tree));
 
     uint32_t captureCount = 0;
     TSQueryMatch match{};
-    while (ts_query_cursor_next_match(cursor, &match))
+    while (ts_query_cursor_next_match(pCursor, &match))
     {
         captureCount += match.capture_count;
     }
     // "a + b * c" contains two binary expressions: "a + (b * c)" and "b * c".
     EXPECT_EQ(captureCount, 2U);
 
-    ts_query_cursor_delete(cursor);
-    ts_query_delete(query);
+    ts_query_cursor_delete(pCursor);
+    ts_query_delete(pQuery);
 }
 
 TEST(TreeSitterQueryTest, UnknownNodeTypeIsRejected)
@@ -339,9 +339,9 @@ TEST(TreeSitterQueryTest, UnknownNodeTypeIsRejected)
     const std::string pattern = "(no_such_node_type) @x";
     uint32_t errorOffset = 0;
     TSQueryError errorType = TSQueryErrorNone;
-    TSQuery *query = ts_query_new(tree_sitter_c_sharp(), pattern.data(), static_cast<uint32_t>(pattern.size()),
-                                  &errorOffset, &errorType);
-    EXPECT_EQ(query, nullptr);
+    TSQuery *pQuery = ts_query_new(tree_sitter_c_sharp(), pattern.data(), static_cast<uint32_t>(pattern.size()),
+                                   &errorOffset, &errorType);
+    EXPECT_EQ(pQuery, nullptr);
     EXPECT_EQ(errorType, TSQueryErrorNodeType);
 }
 

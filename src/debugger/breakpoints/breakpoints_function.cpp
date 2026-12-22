@@ -200,9 +200,9 @@ HRESULT ForEachMethod(ICorDebugModule *pModule, const ForEachMethodCallback &fun
     {
         IfFailRet(MetadataEnumerations::ForEachMethod(trMDImport, typeDef, [&](mdMethodDef methodDef) -> HRESULT
         {
-            const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+            const auto readMethodName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
             {
-                return trMDImport->GetMethodProps(methodDef, nullptr, buf, size, pNeeded, nullptr, nullptr, nullptr,
+                return trMDImport->GetMethodProps(methodDef, nullptr, pBuffer, size, pNeeded, nullptr, nullptr, nullptr,
                                                   nullptr, nullptr);
             };
             if (FAILED(MetadataName::ReadUtf8(readMethodName, funcName)))
@@ -327,9 +327,9 @@ HRESULT ResolveMethodInModule(ICorDebugModule *pModule, const std::string &funcN
         bool haveGenericParams = false;
         MetadataEnumerations::ForEachGenericParam(pMDImport2, methodDef, [&](mdGenericParam genParam) -> HRESULT
         {
-            const auto readGenericParamName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+            const auto readGenericParamName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
             {
-                return pMDImport2->GetGenericParamProps(genParam, nullptr, nullptr, nullptr, nullptr, buf, size,
+                return pMDImport2->GetGenericParamProps(genParam, nullptr, nullptr, nullptr, nullptr, pBuffer, size,
                                                         pNeeded);
             };
             if (FAILED(MetadataName::ReadUtf8(readGenericParamName, genName)))

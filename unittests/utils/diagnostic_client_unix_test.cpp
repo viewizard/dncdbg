@@ -51,7 +51,7 @@ using DiagnosticClientTestUtil::serverErrorCodes;
 // PID of the fake runtime. Its endpoint lives in a private temp directory, so it cannot collide with a real process.
 constexpr uint32_t testPid = 4242;
 // Disambiguation key of the endpoint name. The runtime uses a decimal value here.
-constexpr const char *testKey = "1700000000000";
+constexpr const char *pTestKey = "1700000000000";
 
 // Listen backlog of the fake runtime.
 constexpr int backlog = 8;
@@ -63,7 +63,7 @@ constexpr time_t peerTimeoutSec = 10;
 // Name of the runtime's default diagnostic socket for testPid.
 std::string EndpointName()
 {
-    return "dotnet-diagnostic-" + std::to_string(testPid) + "-" + testKey + "-socket";
+    return "dotnet-diagnostic-" + std::to_string(testPid) + "-" + pTestKey + "-socket";
 }
 
 // RAII owner of a file descriptor. Movable, not copyable.
@@ -368,10 +368,10 @@ class DiagnosticClientUnixTest : public ::testing::Test
     void SetUp() override
     {
         m_dir = CreateTestDirectory();
-        if (const char *tmp = std::getenv("TMPDIR"); tmp != nullptr)
+        if (const char *pTmp = std::getenv("TMPDIR"); pTmp != nullptr)
         {
             m_hadTmpDir = true;
-            m_savedTmpDir = tmp;
+            m_savedTmpDir = pTmp;
         }
         UseTempDir(m_dir.string());
     }
@@ -634,7 +634,7 @@ TEST_F(DiagnosticClientUnixTest, ResumeRuntimeReportsNotFoundWhenTempDirDoesNotE
 
 TEST_F(DiagnosticClientUnixTest, ResumeRuntimeIgnoresEndpointOfAnotherPid)
 {
-    const std::string other = "dotnet-diagnostic-" + std::to_string(testPid + 1) + "-" + testKey + "-socket";
+    const std::string other = "dotnet-diagnostic-" + std::to_string(testPid + 1) + "-" + pTestKey + "-socket";
     CreateSocketFile(Dir() / other);
 
     EXPECT_EQ(client::ResumeRuntime(testPid), HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));

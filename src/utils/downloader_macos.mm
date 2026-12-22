@@ -20,10 +20,10 @@ namespace
 constexpr NSInteger httpStatusOk = 200;
 constexpr NSInteger httpStatusMultipleChoices = 300;
 
-std::string NSStringToString(NSString *value)
+std::string NSStringToString(NSString *pValue)
 {
-    const char *utf8Value = value.UTF8String;
-    return utf8Value == nullptr ? std::string() : std::string(utf8Value);
+    const char *pUtf8Value = pValue.UTF8String;
+    return pUtf8Value == nullptr ? std::string() : std::string(pUtf8Value);
 }
 
 } // unnamed namespace
@@ -41,31 +41,31 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
 
     @autoreleasepool
     {
-        NSString *const urlString = [NSString stringWithUTF8String:urlStr.c_str()];
-        if (urlString == nil)
+        NSString *const pUrlString = [NSString stringWithUTF8String:urlStr.c_str()];
+        if (pUrlString == nil)
         {
             output = "URL is not valid UTF-8";
             return false;
         }
 
-        NSURL *const url = [NSURL URLWithString:urlString];
-        if (url == nil)
+        NSURL *const pUrl = [NSURL URLWithString:pUrlString];
+        if (pUrl == nil)
         {
             output = "URL must be an absolute HTTP or HTTPS URL";
             return false;
         }
 
-        NSString *const scheme = url.scheme.lowercaseString;
-        if (url.host == nil || (![scheme isEqualToString:@"http"] && ![scheme isEqualToString:@"https"]))
+        NSString *const pScheme = pUrl.scheme.lowercaseString;
+        if (pUrl.host == nil || (![pScheme isEqualToString:@"http"] && ![pScheme isEqualToString:@"https"]))
         {
             output = "URL must be an absolute HTTP or HTTPS URL";
             return false;
         }
 
         const auto requestTimeoutSeconds = static_cast<NSTimeInterval>(Config::GetHttpRequestTimeoutMs()) / 1000.0;
-        NSURLSessionConfiguration *const configuration = [NSURLSessionConfiguration ephemeralSessionConfiguration];
-        configuration.timeoutIntervalForRequest = requestTimeoutSeconds;
-        configuration.timeoutIntervalForResource = requestTimeoutSeconds;
+        NSURLSessionConfiguration *const pConfiguration = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+        pConfiguration.timeoutIntervalForRequest = requestTimeoutSeconds;
+        pConfiguration.timeoutIntervalForResource = requestTimeoutSeconds;
 
         // dispatch_semaphore_create() fails only when the system is out of memory.
         dispatch_semaphore_t const semaphore = dispatch_semaphore_create(0);
@@ -75,48 +75,48 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
             return false;
         }
 
-        NSURLSession *const session = [NSURLSession sessionWithConfiguration:configuration];
+        NSURLSession *const pSession = [NSURLSession sessionWithConfiguration:pConfiguration];
         __block bool succeeded = false;
         __block std::string downloadedData;
         __block std::string errorMessage;
 
-        NSURLSessionDataTask *const task =
-            [session dataTaskWithURL:url
-                   completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-                     if (error != nil)
-                     {
-                         errorMessage = "Request error: " + NSStringToString(error.localizedDescription);
-                     }
-                     else if (![response isKindOfClass:[NSHTTPURLResponse class]])
-                     {
-                         errorMessage = "Response is not an HTTP response";
-                     }
-                     else
-                     {
-                         const NSInteger statusCode = [static_cast<NSHTTPURLResponse *>(response) statusCode];
-                         if (statusCode < httpStatusOk || statusCode >= httpStatusMultipleChoices)
-                         {
-                             errorMessage = "HTTP request failed with status code " + IntegerToString(statusCode);
-                         }
-                         else
-                         {
-                             const NSUInteger length = data.length;
-                             if (length != 0)
-                             {
-                                 downloadedData.assign(static_cast<const char *>(data.bytes), length);
-                             }
-                             succeeded = true;
-                         }
-                     }
+        NSURLSessionDataTask *const pTask =
+            [pSession dataTaskWithURL:pUrl
+                    completionHandler:^(NSData *pData, NSURLResponse *pResponse, NSError *pError) {
+                      if (pError != nil)
+                      {
+                          errorMessage = "Request error: " + NSStringToString(pError.localizedDescription);
+                      }
+                      else if (![pResponse isKindOfClass:[NSHTTPURLResponse class]])
+                      {
+                          errorMessage = "Response is not an HTTP response";
+                      }
+                      else
+                      {
+                          const NSInteger statusCode = [static_cast<NSHTTPURLResponse *>(pResponse) statusCode];
+                          if (statusCode < httpStatusOk || statusCode >= httpStatusMultipleChoices)
+                          {
+                              errorMessage = "HTTP request failed with status code " + IntegerToString(statusCode);
+                          }
+                          else
+                          {
+                              const NSUInteger length = pData.length;
+                              if (length != 0)
+                              {
+                                  downloadedData.assign(static_cast<const char *>(pData.bytes), length);
+                              }
+                              succeeded = true;
+                          }
+                      }
 
-                     dispatch_semaphore_signal(semaphore);
-                   }];
+                      dispatch_semaphore_signal(semaphore);
+                    }];
 
-        [task resume];
+        [pTask resume];
         // DownloadSource is intentionally synchronous because the downloaded data is returned to the caller.
         // NOLINTNEXTLINE(clang-analyzer-optin.performance.GCDAntipattern)
         dispatch_semaphore_wait(semaphore, DISPATCH_TIME_FOREVER);
-        [session invalidateAndCancel];
+        [pSession invalidateAndCancel];
         // Without ARC, dispatch_semaphore_create() returns a +1 reference that must be balanced.
         dispatch_release(semaphore);
 

@@ -54,7 +54,7 @@ HRESULT CreateStaticFieldDefaultValue(ICorDebugThread *pThread, const SigElement
 
 HRESULT CreateString(ICorDebugThread *pThread, const std::string &value, ICorDebugValue **ppNewString);
 
-HRESULT CreateValueType(ICorDebugThread *pThread, ICorDebugClass *pValueTypeClass, void *valueData,
+HRESULT CreateValueType(ICorDebugThread *pThread, ICorDebugClass *pValueTypeClass, void *pValueData,
                         ICorDebugValue **ppValue);
 
 // Cleans up the EvalExec internal state. See Cleanup() in evaluation.cpp.

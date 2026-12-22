@@ -38,9 +38,9 @@ class Logger
         return level >= m_logLevel.load(std::memory_order_relaxed) && logStream.is_open() && logStream.good();
     }
 
-    static void LogPrint(LogLevel level, const char *file, int line, const char *func, const LoggerCallback &cb);
-    static void OpenLogStream(const char *fileName);
-    static void SetLogLevel(const char *level);
+    static void LogPrint(LogLevel level, const char *pFile, int line, const char *pFunc, const LoggerCallback &cb);
+    static void OpenLogStream(const char *pFileName);
+    static void SetLogLevel(const char *pLevel);
 
   private:
 

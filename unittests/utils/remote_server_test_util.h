@@ -62,16 +62,16 @@ class WinsockEnvironment final : public ::testing::Environment
 };
 
 // GoogleTest takes ownership of the environment object.
-[[maybe_unused]] inline const ::testing::Environment *const winsockEnvironment =
+[[maybe_unused]] inline const ::testing::Environment *const pWinsockEnvironment =
     ::testing::AddGlobalTestEnvironment(new WinsockEnvironment);
 
 // Socket descriptor type and the value that marks a closed descriptor.
 using SocketHandle = SOCKET;
 inline constexpr SocketHandle invalidSocket = INVALID_SOCKET;
 
-[[noreturn]] inline void ThrowSocketError(const char *what)
+[[noreturn]] inline void ThrowSocketError(const char *pWhat)
 {
-    throw std::system_error(WSAGetLastError(), std::system_category(), what);
+    throw std::system_error(WSAGetLastError(), std::system_category(), pWhat);
 }
 
 inline SocketHandle CreateSocket()
@@ -153,9 +153,9 @@ inline void SetReceiveTimeout(SocketHandle socket, std::chrono::milliseconds tim
 using SocketHandle = int;
 inline constexpr SocketHandle invalidSocket = -1;
 
-[[noreturn]] inline void ThrowSocketError(const char *what)
+[[noreturn]] inline void ThrowSocketError(const char *pWhat)
 {
-    throw std::system_error(errno, std::system_category(), what);
+    throw std::system_error(errno, std::system_category(), pWhat);
 }
 
 inline SocketHandle CreateSocket()

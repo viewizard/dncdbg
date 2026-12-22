@@ -111,12 +111,12 @@ HRESULT DecodeResponseHeader(const std::array<uint8_t, headerSize> &bytes, IpcHe
 
 // Decodes a little-endian int32_t value (server HRESULT in an error response
 // payload). HRESULT is a 4-byte signed type in .NET; rely on that.
-int32_t DecodeInt32LE(const uint8_t *data)
+int32_t DecodeInt32LE(const uint8_t *pData)
 {
-    const uint32_t value = static_cast<uint32_t>(data[0]) |
-                           (static_cast<uint32_t>(data[1]) << byteShiftLow) |
-                           (static_cast<uint32_t>(data[2]) << byteShiftMid) |
-                           (static_cast<uint32_t>(data[3]) << byteShiftHigh);
+    const uint32_t value = static_cast<uint32_t>(pData[0]) |
+                           (static_cast<uint32_t>(pData[1]) << byteShiftLow) |
+                           (static_cast<uint32_t>(pData[2]) << byteShiftMid) |
+                           (static_cast<uint32_t>(pData[3]) << byteShiftHigh);
 
     return static_cast<int32_t>(value);
 }

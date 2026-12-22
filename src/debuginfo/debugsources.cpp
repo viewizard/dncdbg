@@ -163,7 +163,7 @@ bool GetMethodTokensByLineAndColumn(const PDB::MethodRanges &methodBpData, int32
                                     int32_t &correctedLineNum, int32_t &correctedColumnNum,
                                     std::vector<mdMethodDef> &Tokens, mdMethodDef &closestNestedToken)
 {
-    const PDB::MethodRange *result = nullptr;
+    const PDB::MethodRange *pResult = nullptr;
     closestNestedToken = 0;
     correctedLineNum = lineNum;
     correctedColumnNum = columnNum;
@@ -187,13 +187,13 @@ bool GetMethodTokensByLineAndColumn(const PDB::MethodRanges &methodBpData, int32
             // ... code ...; void Method() {     <- breakpoint at this line
             //  };
             // When the column is not provided (columnNum == 0), the resolver decides (old behavior).
-            if (result != nullptr)
+            if (pResult != nullptr)
             {
                 if (lower->isCtor) // part of constructor
                 {
-                    assert(result->isCtor); // also must be part of constructor
-                    Tokens.emplace_back(result->methodToken);
-                    result = &(*lower);
+                    assert(pResult->isCtor); // also must be part of constructor
+                    Tokens.emplace_back(pResult->methodToken);
+                    pResult = &(*lower);
                     continue; // need check nested level (if available)
                 }
 
@@ -201,9 +201,9 @@ bool GetMethodTokensByLineAndColumn(const PDB::MethodRanges &methodBpData, int32
                 // first line. The constructor's sequence point starts at a different line
                 // (e.g., the constructor declaration), so a breakpoint at the nested method's
                 // first line should resolve to the nested method, not the constructor's start.
-                if (result->isCtor)
+                if (pResult->isCtor)
                 {
-                    result = &(*lower);
+                    pResult = &(*lower);
                     continue; // need check nested level (if available)
                 }
 
@@ -214,7 +214,7 @@ bool GetMethodTokensByLineAndColumn(const PDB::MethodRanges &methodBpData, int32
             }
             else
             {
-                result = &(*lower);
+                pResult = &(*lower);
 
                 if (lower->isCtor) // part of constructor
                 {
@@ -224,13 +224,13 @@ bool GetMethodTokensByLineAndColumn(const PDB::MethodRanges &methodBpData, int32
         }
         else if (correctedLineNum > lower->startLine && lower->endLine >= correctedLineNum)
         {
-            if (result != nullptr && lower->isCtor) // part of constructor
+            if (pResult != nullptr && lower->isCtor) // part of constructor
             {
-                assert(result->isCtor); // also must be part of constructor
-                Tokens.emplace_back(result->methodToken);
+                assert(pResult->isCtor); // also must be part of constructor
+                Tokens.emplace_back(pResult->methodToken);
             }
 
-            result = &(*lower);
+            pResult = &(*lower);
             continue; // need check nested level (if available)
         }
         // out of first-level method lines - forced move line to first method below, for example:
@@ -240,20 +240,20 @@ bool GetMethodTokensByLineAndColumn(const PDB::MethodRanges &methodBpData, int32
         {
             correctedLineNum = lower->startLine;
             correctedColumnNum = lower->startColumn;
-            result = &(*lower);
+            pResult = &(*lower);
 
             if (lower->isCtor) // part of constructor
             {
                 continue; // need check nested level (if available)
             }
         }
-        // result was found on previous loop, check for closest nested method
+        // pResult was found on previous loop, check for closest nested method
         // need it in case of breakpoint setup at lines without code and before nested method, for example:
         // {
         //  <-- breakpoint at line without code (inside method)
         //     void Method() {...}
         // }
-        else if (result != nullptr && correctedLineNum <= lower->startLine && lower->endLine <= result->endLine)
+        else if (pResult != nullptr && correctedLineNum <= lower->startLine && lower->endLine <= pResult->endLine)
         {
             closestNestedToken = lower->methodToken;
         }
@@ -261,12 +261,12 @@ bool GetMethodTokensByLineAndColumn(const PDB::MethodRanges &methodBpData, int32
         break;
     }
 
-    if (result != nullptr)
+    if (pResult != nullptr)
     {
-        Tokens.emplace_back(result->methodToken);
+        Tokens.emplace_back(pResult->methodToken);
     }
 
-    return (result != nullptr);
+    return (pResult != nullptr);
 }
 
 HRESULT GetModuleConstructors(ICorDebugModule *pModule, std::unordered_set<uint32_t> &constrTokens)

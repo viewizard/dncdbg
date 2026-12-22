@@ -93,9 +93,9 @@ constexpr bool EqualsAsciiCaseInsensitive(std::string_view left, std::string_vie
 
 } // unnamed namespace
 
-void Logger::OpenLogStream(const char *fileName)
+void Logger::OpenLogStream(const char *pFileName)
 {
-    if (fileName == nullptr)
+    if (pFileName == nullptr)
     {
         return;
     }
@@ -109,57 +109,57 @@ void Logger::OpenLogStream(const char *fileName)
         logStream.close();
     }
     logStream.clear();
-    logStream.open(fileName, std::ios::app);
+    logStream.open(pFileName, std::ios::app);
 }
 
-void Logger::SetLogLevel(const char *level)
+void Logger::SetLogLevel(const char *pLevel)
 {
-    if (level == nullptr)
+    if (pLevel == nullptr)
     {
         return;
     }
 
-    if (std::strcmp(level, "0") == 0)
+    if (std::strcmp(pLevel, "0") == 0)
     {
         m_logLevel.store(LogLevel::DBG, std::memory_order_relaxed);
         return;
     }
-    if (std::strcmp(level, "1") == 0)
+    if (std::strcmp(pLevel, "1") == 0)
     {
         m_logLevel.store(LogLevel::INF, std::memory_order_relaxed);
         return;
     }
-    if (std::strcmp(level, "2") == 0)
+    if (std::strcmp(pLevel, "2") == 0)
     {
         m_logLevel.store(LogLevel::WRN, std::memory_order_relaxed);
         return;
     }
-    if (std::strcmp(level, "3") == 0)
+    if (std::strcmp(pLevel, "3") == 0)
     {
         m_logLevel.store(LogLevel::ERR, std::memory_order_relaxed);
         return;
     }
 
-    if (EqualsAsciiCaseInsensitive(level, "DEBUG"))
+    if (EqualsAsciiCaseInsensitive(pLevel, "DEBUG"))
     {
         m_logLevel.store(LogLevel::DBG, std::memory_order_relaxed);
     }
-    else if (EqualsAsciiCaseInsensitive(level, "INFO"))
+    else if (EqualsAsciiCaseInsensitive(pLevel, "INFO"))
     {
         m_logLevel.store(LogLevel::INF, std::memory_order_relaxed);
     }
-    else if (EqualsAsciiCaseInsensitive(level, "WARNING"))
+    else if (EqualsAsciiCaseInsensitive(pLevel, "WARNING"))
     {
         m_logLevel.store(LogLevel::WRN, std::memory_order_relaxed);
     }
-    else if (EqualsAsciiCaseInsensitive(level, "ERROR"))
+    else if (EqualsAsciiCaseInsensitive(pLevel, "ERROR"))
     {
         m_logLevel.store(LogLevel::ERR, std::memory_order_relaxed);
     }
     else
     {
         m_logLevel.store(LogLevel::INF, std::memory_order_relaxed);
-        LOGW(log << "Unknown log level '" << level << "', using default INFO level");
+        LOGW(log << "Unknown log level '" << pLevel << "', using default INFO level");
     }
 }
 
@@ -176,7 +176,7 @@ void Logger::SetLogLevel(const char *level)
 // |           ` log level
 // `--- time sec.msec
 //
-void Logger::LogPrint(LogLevel level, const char *file, int line, const char *func, const LoggerCallback &cb)
+void Logger::LogPrint(LogLevel level, const char *pFile, int line, const char *pFunc, const LoggerCallback &cb)
 {
     // Timestamp seconds are masked to 23 bits (0x7fffff), which keeps the seconds part of the header
     // within seven decimal digits.
@@ -219,26 +219,26 @@ void Logger::LogPrint(LogLevel level, const char *file, int line, const char *fu
     const auto nowMsec = std::chrono::duration_cast<std::chrono::milliseconds>(now - nowSec);
 
     std::array<char, maxHeaderPrefixLength> header{};
-    char *cursor = header.data();
+    char *pCursor = header.data();
 
     // Appends the decimal representation of the value, zero-padded to at least minWidth digits.
-    const auto appendNumber = [&cursor](const uint32_t value, const size_t minWidth)
+    const auto appendNumber = [&pCursor](const uint32_t value, const size_t minWidth)
     {
         std::array<char, maxDecimalDigits> digits{};
         const auto result = std::to_chars(digits.data(), digits.data() + digits.size(), value);
         const auto length = static_cast<size_t>(result.ptr - digits.data());
         const size_t padding = (length < minWidth) ? (minWidth - length) : 0;
-        std::memset(cursor, '0', padding);
-        cursor += padding;
-        std::memcpy(cursor, digits.data(), length);
-        cursor += length;
+        std::memset(pCursor, '0', padding);
+        pCursor += padding;
+        std::memcpy(pCursor, digits.data(), length);
+        pCursor += length;
     };
 
     const auto sec = static_cast<uint32_t>(nowSec.count()) & maxTimestampSeconds;
     appendNumber(sec, secondsMinDigits);
-    *cursor++ = '.';
+    *pCursor++ = '.';
     appendNumber(static_cast<uint32_t>(nowMsec.count()), msecDigits);
-    *cursor++ = ' ';
+    *pCursor++ = ' ';
 
     char levelSymb = 'I';
     constexpr std::string_view levelSymbol("DIWE");
@@ -247,22 +247,22 @@ void Logger::LogPrint(LogLevel level, const char *file, int line, const char *fu
         levelSymb = levelSymbol.at(static_cast<uint8_t>(level));
     }
 
-    *cursor++ = levelSymb;
-    *cursor++ = '(';
-    *cursor++ = 'P';
+    *pCursor++ = levelSymb;
+    *pCursor++ = '(';
+    *pCursor++ = 'P';
     appendNumber(GetProcessId(), minIdDigits);
-    *cursor++ = ',';
-    *cursor++ = ' ';
-    *cursor++ = 'T';
+    *pCursor++ = ',';
+    *pCursor++ = ' ';
+    *pCursor++ = 'T';
     appendNumber(GetThreadId(), minIdDigits);
-    *cursor++ = ')';
-    *cursor++ = ':';
-    *cursor++ = ' ';
+    *pCursor++ = ')';
+    *pCursor++ = ':';
+    *pCursor++ = ' ';
 
     const std::scoped_lock lock(m_logMutex);
 
-    logStream.write(header.data(), static_cast<std::streamsize>(cursor - header.data()));
-    logStream.write(file, static_cast<std::streamsize>(std::strlen(file)));
+    logStream.write(header.data(), static_cast<std::streamsize>(pCursor - header.data()));
+    logStream.write(pFile, static_cast<std::streamsize>(std::strlen(pFile)));
     logStream.put(':');
 
     std::array<char, maxLineNumberDigits> lineText{};
@@ -270,7 +270,7 @@ void Logger::LogPrint(LogLevel level, const char *file, int line, const char *fu
     logStream.write(lineText.data(), static_cast<std::streamsize>(lineResult.ptr - lineText.data()));
     logStream.put(' ');
 
-    logStream.write(func, static_cast<std::streamsize>(std::strlen(func)));
+    logStream.write(pFunc, static_cast<std::streamsize>(std::strlen(pFunc)));
     logStream.write(funcSuffix.data(), static_cast<std::streamsize>(funcSuffix.size()));
 
     logStream.flags(std::ios_base::skipws | std::ios_base::dec);

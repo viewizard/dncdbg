@@ -81,11 +81,11 @@ enum class ProcessAttachedState : uint8_t
     Unattached
 };
 
-bool IsDirExists(const char *const path)
+bool IsDirExists(const char *const pPath)
 {
     struct stat info{};
 
-    return stat(path, &info) == 0 && (info.st_mode & S_IFDIR) != 0U;
+    return stat(pPath, &info) == 0 && (info.st_mode & S_IFDIR) != 0U;
 }
 
 bool EqualCaseInsensitive(std::string_view lhs, std::string_view rhs)
@@ -98,11 +98,11 @@ bool EqualCaseInsensitive(std::string_view lhs, std::string_view rhs)
 
 // Returns true if the system environment block contains the `key` variable. The block is a list of
 // null-terminated "name=value" strings.
-bool HasSystemEnvVariable(char *const *const pEnv, std::string_view key)
+bool HasSystemEnvVariable(char *const *const ppEnv, std::string_view key)
 {
-    for (size_t envIndex = 0; pEnv[envIndex] != nullptr; ++envIndex)
+    for (size_t envIndex = 0; ppEnv[envIndex] != nullptr; ++envIndex)
     {
-        const std::string_view entry{pEnv[envIndex]};
+        const std::string_view entry{ppEnv[envIndex]};
         if (entry.size() > key.size() && entry.at(key.size()) == '=' && entry.compare(0, key.size(), key) == 0)
         {
             return true;
@@ -201,8 +201,8 @@ void PrepareSystemEnvironmentArg(const std::map<std::string, std::string> &env, 
     constexpr size_t entryOverheadSize{2};
 
     // We need to append the environment values while keeping the current process environment block.
-    char *const *const pEnv = GetSystemEnvironment();
-    const bool systemEnvAvailable = (pEnv != nullptr);
+    char *const *const ppEnv = GetSystemEnvironment();
+    const bool systemEnvAvailable = (ppEnv != nullptr);
 
     const auto appendEnvVariable = [&outEnv](std::string_view key, std::string_view value)
     {
@@ -218,9 +218,9 @@ void PrepareSystemEnvironmentArg(const std::map<std::string, std::string> &env, 
     size_t envBlockSize = 1; // The block is terminated by an extra null character.
     if (systemEnvAvailable)
     {
-        for (size_t envIndex = 0; pEnv[envIndex] != nullptr; ++envIndex)
+        for (size_t envIndex = 0; ppEnv[envIndex] != nullptr; ++envIndex)
         {
-            envBlockSize += std::strlen(pEnv[envIndex]) + 1;
+            envBlockSize += std::strlen(ppEnv[envIndex]) + 1;
         }
     }
     for (const auto &pair : env)
@@ -267,9 +267,9 @@ void PrepareSystemEnvironmentArg(const std::map<std::string, std::string> &env, 
 
     if (systemEnvAvailable)
     {
-        for (size_t envIndex = 0; pEnv[envIndex] != nullptr; ++envIndex)
+        for (size_t envIndex = 0; ppEnv[envIndex] != nullptr; ++envIndex)
         {
-            const std::string_view entry{pEnv[envIndex]};
+            const std::string_view entry{ppEnv[envIndex]};
             const size_t separatorPos = entry.find('=');
             if (separatorPos == std::string_view::npos || separatorPos == 0)
             {
@@ -300,7 +300,7 @@ void PrepareSystemEnvironmentArg(const std::map<std::string, std::string> &env, 
     // The ones present in the system block are already appended above, with the client values.
     for (const auto &pair : env)
     {
-        if (systemEnvAvailable && HasSystemEnvVariable(pEnv, pair.first))
+        if (systemEnvAvailable && HasSystemEnvVariable(ppEnv, pair.first))
         {
             continue;
         }
@@ -435,8 +435,8 @@ ToRelease<ICorDebugProcess> &GetTrProcess()
 
 void *&GetUnregisterToken()
 {
-    static void *unregisterToken{nullptr};
-    return unregisterToken;
+    static void *pUnregisterToken{nullptr};
+    return pUnregisterToken;
 }
 
 DWORD &GetProcessId()

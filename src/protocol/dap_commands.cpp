@@ -70,27 +70,27 @@ std::atomic<uint32_t> &GetPreviousRemoteConsoleServerPort()
 // string when the field is absent or is not a string. Unlike json::value(), no intermediate
 // string copy is made: the caller receives either the string stored inside the JSON object
 // itself or a static empty string, so the reference must not outlive the inspected json object.
-const std::string &GetOptionalStringField(const json &object, const char *fieldName)
+const std::string &GetOptionalStringField(const json &object, const char *pFieldName)
 {
     static const std::string emptyString;
-    const auto fieldIt = object.find(fieldName);
+    const auto fieldIt = object.find(pFieldName);
     return (fieldIt != object.cend() && fieldIt->is_string()) ? fieldIt->get_ref<const std::string &>() : emptyString;
 }
 
 // Same as GetOptionalStringField(), but for a required field: json::at() throws when the field is
 // absent and get_ref() throws when the field is not a string (both are converted into a
 // failed response by HandleCommandJSON()). No intermediate string copy is made.
-const std::string &GetRequiredStringField(const json &object, const char *fieldName)
+const std::string &GetRequiredStringField(const json &object, const char *pFieldName)
 {
-    return object.at(fieldName).get_ref<const std::string &>();
+    return object.at(pFieldName).get_ref<const std::string &>();
 }
 
 // Returns a view of the string field, or an empty view when the field is absent. Like json::value(),
 // a field of a non-string type is an error (it throws), so the request is reported as failed.
 // No copy is made: the view refers to the string stored inside the json object.
-std::string_view GetOptionalStringView(const json &object, const char *fieldName)
+std::string_view GetOptionalStringView(const json &object, const char *pFieldName)
 {
-    const auto fieldIt = object.find(fieldName);
+    const auto fieldIt = object.find(pFieldName);
     return fieldIt == object.cend() ? std::string_view{} : std::string_view(fieldIt->get_ref<const std::string &>());
 }
 
@@ -98,10 +98,10 @@ std::string_view GetOptionalStringView(const json &object, const char *fieldName
 // empty array when the field is absent. No temporary array is constructed per call. Like
 // json::value(), a field of a non-array type is an error (it throws), so the request is
 // reported as failed.
-const json::array_t &GetOptionalArray(const json &object, const char *fieldName)
+const json::array_t &GetOptionalArray(const json &object, const char *pFieldName)
 {
     static const json::array_t emptyArray;
-    const auto fieldIt = object.find(fieldName);
+    const auto fieldIt = object.find(pFieldName);
     return fieldIt == object.cend() ? emptyArray : fieldIt->get_ref<const json::array_t &>();
 }
 
@@ -207,36 +207,36 @@ void ParseAndApplyDebugSessionOptions(const json &arguments, const std::map<std:
 json FormJsonForExceptionDetails(const ExceptionDetails &details)
 {
     // Walk the chain from the outermost exception inwards. No container is needed for the chain:
-    // `node` points at the JSON object currently being filled, and moves one level deeper per inner
+    // `pNode` points at the JSON object currently being filled, and moves one level deeper per inner
     // exception. The DAP `innerException` field is an array that holds exactly one element here.
     json result = json::object();
-    json *node = &result;
-    const ExceptionDetails *current = &details;
+    json *pNode = &result;
+    const ExceptionDetails *pCurrent = &details;
 
     while (true)
     {
-        json &exceptionJson = *node;
-        exceptionJson.emplace("typeName", current->typeName);
-        exceptionJson.emplace("fullTypeName", current->fullTypeName);
-        exceptionJson.emplace("evaluateName", current->evaluateName);
-        exceptionJson.emplace("stackTrace", current->stackTrace);
-        exceptionJson.emplace("formattedDescription", current->formattedDescription);
-        exceptionJson.emplace("source", current->source);
+        json &exceptionJson = *pNode;
+        exceptionJson.emplace("typeName", pCurrent->typeName);
+        exceptionJson.emplace("fullTypeName", pCurrent->fullTypeName);
+        exceptionJson.emplace("evaluateName", pCurrent->evaluateName);
+        exceptionJson.emplace("stackTrace", pCurrent->stackTrace);
+        exceptionJson.emplace("formattedDescription", pCurrent->formattedDescription);
+        exceptionJson.emplace("source", pCurrent->source);
 
-        if (!current->message.empty())
+        if (!pCurrent->message.empty())
         {
-            exceptionJson.emplace("message", current->message);
+            exceptionJson.emplace("message", pCurrent->message);
         }
 
-        if (!current->innerException)
+        if (!pCurrent->innerException)
         {
             break;
         }
 
         json &innerArray = exceptionJson.emplace("innerException", json::array()).first.value();
         innerArray.push_back(json::object());
-        node = &innerArray.back();
-        current = current->innerException.get();
+        pNode = &innerArray.back();
+        pCurrent = pCurrent->innerException.get();
     }
 
     return result;
@@ -398,9 +398,9 @@ void ParseLaunchSettingsProfile(const nlohmann::ordered_json &profileJson, Launc
 {
     profile = LaunchSettingsProfile{};
 
-    const auto getStringField = [&profileJson](const char *name, std::string &value)
+    const auto getStringField = [&profileJson](const char *pName, std::string &value)
     {
-        const auto fieldIt = profileJson.find(name);
+        const auto fieldIt = profileJson.find(pName);
         if (fieldIt != profileJson.cend() && fieldIt->is_string())
         {
             value = fieldIt->get_ref<const std::string &>();
@@ -545,7 +545,7 @@ HRESULT ParseAndApplyLaunchSettings(const json &arguments, std::string &program,
     }
 
     std::string selectedProfileName;
-    const nlohmann::ordered_json *selectedProfile = nullptr;
+    const nlohmann::ordered_json *pSelectedProfile = nullptr;
     if (profileNameSet)
     {
         const auto profileIt = profilesIt->find(profileName);
@@ -571,7 +571,7 @@ HRESULT ParseAndApplyLaunchSettings(const json &arguments, std::string &program,
         }
 
         selectedProfileName = std::move(profileName); // not used after this point
-        selectedProfile = &profileIt.value();
+        pSelectedProfile = &profileIt.value();
     }
     else
     {
@@ -589,12 +589,12 @@ HRESULT ParseAndApplyLaunchSettings(const json &arguments, std::string &program,
                 commandNameIt->get_ref<const std::string &>() == "Project")
             {
                 selectedProfileName = entry.key();
-                selectedProfile = &entry.value();
+                pSelectedProfile = &entry.value();
                 break;
             }
         }
 
-        if (selectedProfile == nullptr)
+        if (pSelectedProfile == nullptr)
         {
             if (explicitLaunchSettings)
             {
@@ -614,7 +614,7 @@ HRESULT ParseAndApplyLaunchSettings(const json &arguments, std::string &program,
              << "'");
 
     LaunchSettingsProfile profile;
-    ParseLaunchSettingsProfile(*selectedProfile, profile);
+    ParseLaunchSettingsProfile(*pSelectedProfile, profile);
 
     // Relative `executablePath` and `workingDirectory` profile values are resolved against the
     // directory containing the launchSettings.json file (the result of GetParentPath() ends with
@@ -901,9 +901,9 @@ bool ParseHitCondition(std::string_view requestHitCondition, HitCondition &hitCo
     }
 
     uint32_t n{0};
-    const char *const digitsEnd = conditionView.data() + conditionView.size();
-    const auto [parseEnd, err] = std::from_chars(conditionView.data() + pos, digitsEnd, n);
-    if (err != std::errc{} || parseEnd != digitsEnd)
+    const char *const pDigitsEnd = conditionView.data() + conditionView.size();
+    const auto [pParseEnd, err] = std::from_chars(conditionView.data() + pos, pDigitsEnd, n);
+    if (err != std::errc{} || pParseEnd != pDigitsEnd)
     {
         output = "Invalid hit condition. Supported hit conditions: <N, <=N, ==N, >N, N or >=N, and %N, where N is an "
                  "integer within the range 0 - 4294967295";
@@ -944,9 +944,9 @@ FrameId GetFrameIdFromArguments(const json &arguments)
 // Read an optional line/column request field. For a 0-based client, a provided value shifts
 // by one into the internal 1-based numbering; an omitted field stays zero (the internal
 // "not provided" marker).
-int32_t GetOptionalInternalField(const json &arguments, const char *fieldName, bool startsAt1)
+int32_t GetOptionalInternalField(const json &arguments, const char *pFieldName, bool startsAt1)
 {
-    return startsAt1 ? arguments.value(fieldName, 0) : arguments.value(fieldName, -1) + 1;
+    return startsAt1 ? arguments.value(pFieldName, 0) : arguments.value(pFieldName, -1) + 1;
 }
 
 // DAP request handler signature. The handlers run on the command executor thread (see
@@ -1424,14 +1424,14 @@ constexpr std::array commands
 
             for (const json &entry : filters)
             {
-                const ExceptionFilterEntry *filter = FindExceptionFilter(entry.get_ref<const std::string &>());
-                if (filter == nullptr)
+                const ExceptionFilterEntry *pFilter = FindExceptionFilter(entry.get_ref<const std::string &>());
+                if (pFilter == nullptr)
                 {
                     return E_INVALIDARG;
                 }
                 // in case of DAP, we can't set up categoryHint during breakpoint setup,
                 // since this protocol doesn't provide such information
-                exceptionBreakpoints.emplace_back(ExceptionCategory::Any, filter->filter);
+                exceptionBreakpoints.emplace_back(ExceptionCategory::Any, pFilter->filter);
             }
 
             for (const json &entry : filterOptions)
@@ -1449,14 +1449,14 @@ constexpr std::array commands
                     return E_INVALIDARG;
                 }
 
-                const ExceptionFilterEntry *filter = FindExceptionFilter(filterId);
-                if (filter == nullptr)
+                const ExceptionFilterEntry *pFilter = FindExceptionFilter(filterId);
+                if (pFilter == nullptr)
                 {
                     return E_INVALIDARG;
                 }
                 // in case of DAP, we can't set up categoryHint during breakpoint setup,
                 // since this protocol doesn't provide such information
-                exceptionBreakpoints.emplace_back(ExceptionCategory::Any, filter->filter);
+                exceptionBreakpoints.emplace_back(ExceptionCategory::Any, pFilter->filter);
 
                 const auto findCondition = entry.find("condition");
                 if (findCondition == entry.cend() || !findCondition->is_string() ||

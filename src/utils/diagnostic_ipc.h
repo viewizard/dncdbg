@@ -91,10 +91,10 @@ static_assert(sizeof(IpcHeader) == headerSize, "IpcHeader must be 20 bytes");
 void IpcStreamClose(IpcHandle handle);
 
 // Reads exactly `length` bytes or fails. Loops on partial reads / EINTR.
-[[nodiscard]] HRESULT IpcStreamReadAll(IpcHandle handle, uint8_t *buffer, size_t length);
+[[nodiscard]] HRESULT IpcStreamReadAll(IpcHandle handle, uint8_t *pBuffer, size_t length);
 
 // Writes exactly `length` bytes or fails. Loops on partial writes / EINTR.
-[[nodiscard]] HRESULT IpcStreamWriteAll(IpcHandle handle, const uint8_t *buffer, size_t length);
+[[nodiscard]] HRESULT IpcStreamWriteAll(IpcHandle handle, const uint8_t *pBuffer, size_t length);
 
 // RAII guard closing the transport stream on scope exit, including error paths.
 // Must be declared after IpcStreamClose (the in-class destructor body calls it).
@@ -141,7 +141,7 @@ void SerializeHeader(const IpcHeader &header, std::array<uint8_t, headerSize> &o
 
 // Decodes a little-endian int32_t value (server HRESULT in an error response
 // payload). The .NET HRESULT is a 4-byte signed type, which this matches.
-[[nodiscard]] int32_t DecodeInt32LE(const uint8_t *data);
+[[nodiscard]] int32_t DecodeInt32LE(const uint8_t *pData);
 
 } // namespace DNCDbg::DiagnosticIpc
 

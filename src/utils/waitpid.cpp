@@ -25,7 +25,7 @@ namespace DNCDbg::WaitpidHook
 namespace
 {
 
-using Signature = pid_t (*)(pid_t pid, int *status, int options);
+using Signature = pid_t (*)(pid_t pid, int *pStatus, int options);
 
 constexpr pid_t notConfigured = -1;
 // How often the watcher worker re-checks the state of the tracked process.
@@ -88,13 +88,13 @@ std::condition_variable &GetStopEvent()
 
 void init() noexcept
 {
-    auto *ret = dlsym(RTLD_NEXT, "waitpid");
-    if (ret == nullptr)
+    auto *pSymbol = dlsym(RTLD_NEXT, "waitpid");
+    if (pSymbol == nullptr)
     {
         LOGE(log << "Could not find original function waitpid");
         abort();
     }
-    original().store(reinterpret_cast<Signature>(ret), std::memory_order_release);
+    original().store(reinterpret_cast<Signature>(pSymbol), std::memory_order_release);
 }
 
 Signature ResolveOriginal()
@@ -111,12 +111,12 @@ Signature ResolveOriginal()
     return resolved;
 }
 
-pid_t CallOriginal(pid_t pid, int *status, int options) // NOLINT(misc-const-correctness)
+pid_t CallOriginal(pid_t pid, int *pStatus, int options) // NOLINT(misc-const-correctness)
 {
     // The interlock is deliberately not taken here: a blocking waitpid() (options without
     // WNOHANG) does not return until the child process exits, so holding the interlock
     // across the call would stall the watcher worker and the session cleanup.
-    return ResolveOriginal()(pid, status, options);
+    return ResolveOriginal()(pid, pStatus, options);
 }
 
 // Returns true if the PID is the PID of the process whose exit is tracked.

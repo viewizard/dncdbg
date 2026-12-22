@@ -124,8 +124,8 @@ class RemoteServer
     {
       public:
 
-        explicit InputStreambuf(RemoteServer *server) noexcept
-            : m_pServer(server)
+        explicit InputStreambuf(RemoteServer *pServer) noexcept
+            : m_pServer(pServer)
         {
             Reset();
         }
@@ -157,9 +157,9 @@ class RemoteServer
         // than the internal buffer holds. Whatever is already buffered is served without a
         // syscall, and a large remainder is received straight into the caller's buffer, so such
         // a payload is neither copied twice nor fetched through the small buffer chunk by chunk.
-        std::streamsize xsgetn(char *s, std::streamsize count) override
+        std::streamsize xsgetn(char *pBuffer, std::streamsize count) override
         {
-            if (s == nullptr || count <= 0)
+            if (pBuffer == nullptr || count <= 0)
             {
                 return 0;
             }
@@ -171,7 +171,7 @@ class RemoteServer
             if (buffered > 0)
             {
                 const auto len = std::min<std::streamsize>(buffered, count);
-                traits_type::copy(s, gptr(), static_cast<size_t>(len));
+                traits_type::copy(pBuffer, gptr(), static_cast<size_t>(len));
                 gbump(static_cast<int>(len));
                 copied = len;
                 count -= len;
@@ -192,7 +192,7 @@ class RemoteServer
                 }
                 while (count >= static_cast<std::streamsize>(bufferSize))
                 {
-                    const int received = m_pServer->RecvFromClient(s + copied, static_cast<size_t>(count));
+                    const int received = m_pServer->RecvFromClient(pBuffer + copied, static_cast<size_t>(count));
                     if (received <= 0)
                     {
                         // Disconnect, network error or shutdown: report what was read so far;
@@ -212,7 +212,7 @@ class RemoteServer
                     break;
                 }
                 const auto len = std::min<std::streamsize>(egptr() - gptr(), count);
-                traits_type::copy(s + copied, gptr(), static_cast<size_t>(len));
+                traits_type::copy(pBuffer + copied, gptr(), static_cast<size_t>(len));
                 gbump(static_cast<int>(len));
                 copied += len;
                 count -= len;
@@ -255,8 +255,8 @@ class RemoteServer
     {
       public:
 
-        explicit OutputStreambuf(RemoteServer *server) noexcept
-            : m_pServer(server)
+        explicit OutputStreambuf(RemoteServer *pServer) noexcept
+            : m_pServer(pServer)
         {
             Reset();
         }
@@ -295,7 +295,7 @@ class RemoteServer
         // protocol engine flushes once per message), so the message header and body are sent
         // together. A payload that can never fit the buffer is sent directly instead of being
         // copied through it.
-        std::streamsize xsputn(const char *s, std::streamsize count) override
+        std::streamsize xsputn(const char *pBuffer, std::streamsize count) override
         {
             if (count <= 0)
             {
@@ -310,13 +310,13 @@ class RemoteServer
                 {
                     // No client is connected or the connection was lost: the data is
                     // dropped, but the stream stays healthy.
-                    static_cast<void>(m_pServer->SendToClient(s, static_cast<size_t>(count)));
+                    static_cast<void>(m_pServer->SendToClient(pBuffer, static_cast<size_t>(count)));
                     return count;
                 }
             }
 
             // After the flush above the whole buffer is available again.
-            traits_type::copy(pptr(), s, static_cast<size_t>(count));
+            traits_type::copy(pptr(), pBuffer, static_cast<size_t>(count));
             pbump(static_cast<int>(count));
             return count;
         }
@@ -354,11 +354,11 @@ class RemoteServer
     // Blocking recv from the connected client. On EOF / error marks the
     // connection as terminated and wakes all blocked readers. Returns the number
     // of bytes read (>0), 0 on graceful disconnect, -1 on error / shutdown.
-    [[nodiscard]] int RecvFromClient(char *buffer, size_t size);
+    [[nodiscard]] int RecvFromClient(char *pBuffer, size_t size);
 
     // Sends the full buffer to the connected client. Returns false (dropping
     // the data) when no client is connected or a network error occurred.
-    [[nodiscard]] bool SendToClient(const char *data, size_t size);
+    [[nodiscard]] bool SendToClient(const char *pData, size_t size);
 
     // Updates the client connection state and wakes all blocked readers.
     void SetClientConnected(bool connected);

@@ -63,14 +63,14 @@ void IORedirect::ClosePipe(PipeHandle &handle)
 }
 
 // Read from a pipe. Returns number of bytes read, 0 on EOF, -1 on error.
-int IORedirect::ReadPipe(PipeHandle handle, char *buffer, size_t size)
+int IORedirect::ReadPipe(PipeHandle handle, char *pBuffer, size_t size)
 {
     ssize_t result = 0;
 
     // Retry on interrupts, unless the session is being stopped.
     do
     {
-        result = ::read(handle, buffer, size);
+        result = ::read(handle, pBuffer, size);
     } while (result < 0 && errno == EINTR && !m_stopWorkers.load());
 
     if (result < 0)
@@ -150,7 +150,7 @@ bool IORedirect::WaitWritable(PipeHandle handle)
 }
 
 // Write to a pipe. Returns number of bytes written, -1 on error or when the session is being stopped.
-int IORedirect::WritePipe(PipeHandle handle, const char *buffer, size_t size)
+int IORedirect::WritePipe(PipeHandle handle, const char *pBuffer, size_t size)
 {
     size_t totalWritten = 0;
 
@@ -162,7 +162,7 @@ int IORedirect::WritePipe(PipeHandle handle, const char *buffer, size_t size)
             return -1; // The session is being stopped, or the wait failed.
         }
 
-        const ssize_t result = ::write(handle, buffer + totalWritten, size - totalWritten);
+        const ssize_t result = ::write(handle, pBuffer + totalWritten, size - totalWritten);
         if (result < 0)
         {
             if (errno == EINTR)

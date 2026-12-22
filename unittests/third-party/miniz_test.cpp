@@ -23,9 +23,9 @@ const unsigned char *AsBytes(const std::string &s)
     return reinterpret_cast<const unsigned char *>(s.data());
 }
 
-std::string AsString(const unsigned char *p, size_t n)
+std::string AsString(const unsigned char *pData, size_t size)
 {
-    return std::string(reinterpret_cast<const char *>(p), n);
+    return std::string(reinterpret_cast<const char *>(pData), size);
 }
 
 // Builds a raw deflate stored block (RFC 1951, section 3.2.4).
@@ -232,22 +232,22 @@ TEST(MinizTest, InflateByteByByteWithNoFlush)
 TEST(MinizTest, TinflDecompressToHeapZlibStream)
 {
     size_t out_len = 0;
-    void *heap =
+    void *pHeap =
         tinfl_decompress_mem_to_heap(kZlibHello.data(), kZlibHello.size(), &out_len, TINFL_FLAG_PARSE_ZLIB_HEADER);
-    ASSERT_NE(heap, nullptr);
+    ASSERT_NE(pHeap, nullptr);
 
-    EXPECT_EQ(AsString(static_cast<const unsigned char *>(heap), out_len), kHello);
-    mz_free(heap);
+    EXPECT_EQ(AsString(static_cast<const unsigned char *>(pHeap), out_len), kHello);
+    mz_free(pHeap);
 }
 
 TEST(MinizTest, TinflDecompressToHeapRawStream)
 {
     size_t out_len = 0;
-    void *heap = tinfl_decompress_mem_to_heap(kRawHello.data(), kRawHello.size(), &out_len, 0);
-    ASSERT_NE(heap, nullptr);
+    void *pHeap = tinfl_decompress_mem_to_heap(kRawHello.data(), kRawHello.size(), &out_len, 0);
+    ASSERT_NE(pHeap, nullptr);
 
-    EXPECT_EQ(AsString(static_cast<const unsigned char *>(heap), out_len), kHello);
-    mz_free(heap);
+    EXPECT_EQ(AsString(static_cast<const unsigned char *>(pHeap), out_len), kHello);
+    mz_free(pHeap);
 }
 
 TEST(MinizTest, TinflDecompressToHeapFailsOnInvalidData)
@@ -272,10 +272,10 @@ TEST(MinizTest, TinflDecompressesMultipleStoredBlocks)
     input.insert(input.end(), tail.begin(), tail.end());
 
     size_t out_len = 0;
-    void *heap = tinfl_decompress_mem_to_heap(input.data(), input.size(), &out_len, 0);
-    ASSERT_NE(heap, nullptr);
+    void *pHeap = tinfl_decompress_mem_to_heap(input.data(), input.size(), &out_len, 0);
+    ASSERT_NE(pHeap, nullptr);
 
     EXPECT_EQ(out_len, payload.size());
-    EXPECT_EQ(std::memcmp(heap, payload.data(), payload.size()), 0);
-    mz_free(heap);
+    EXPECT_EQ(std::memcmp(pHeap, payload.data(), payload.size()), 0);
+    mz_free(pHeap);
 }

@@ -19,11 +19,11 @@ namespace DbgShimTestUtil
 
 #if (defined(__APPLE__) && defined(__MACH__))
 // The dbgshim library name that the default DbgShim constructor looks for next to the executable.
-inline constexpr const char *dbgShimFileName = "libdbgshim.dylib";
+inline constexpr const char *pDbgShimFileName = "libdbgshim.dylib";
 #elif defined(__linux__)
-inline constexpr const char *dbgShimFileName = "libdbgshim.so";
+inline constexpr const char *pDbgShimFileName = "libdbgshim.so";
 #elif defined(_WIN32)
-inline constexpr const char *dbgShimFileName = "dbgshim.dll";
+inline constexpr const char *pDbgShimFileName = "dbgshim.dll";
 #else
 #error "Unsupported platform"
 #endif
@@ -33,7 +33,7 @@ inline constexpr const char *dbgShimFileName = "dbgshim.dll";
 inline std::string DefaultLibPath()
 {
     const std::filesystem::path exePath = DNCDbg::GetExeAbsPath();
-    return (exePath.parent_path() / dbgShimFileName).string();
+    return (exePath.parent_path() / pDbgShimFileName).string();
 }
 
 // Every getter must return a non-null function pointer after a successful load.
@@ -72,11 +72,11 @@ void ExpectInvalidArgument(Func func, const std::string &expectedMessage)
 }
 
 // Checks that a library without the dbgshim exports is rejected with the dlsym error message.
-inline void ExpectMissingDbgShimExports(const char *libraryName)
+inline void ExpectMissingDbgShimExports(const char *pLibraryName)
 {
-    ExpectInvalidArgument([libraryName]
+    ExpectInvalidArgument([pLibraryName]
     {
-        DNCDbg::DbgShim shim(libraryName);
+        DNCDbg::DbgShim shim(pLibraryName);
     }, "Unable to dlsym for dbgshim module");
 }
 

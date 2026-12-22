@@ -287,13 +287,13 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
         AddTypeName(ifaceTypeNames, typeName);
 
         // Base Class Library collection interfaces for arrays.
-        for (const char *ifaceName :
+        for (const char *pIfaceName :
              {"System.Collections.Generic.IList`1", "System.Collections.Generic.ICollection`1",
               "System.Collections.Generic.IEnumerable`1", "System.Collections.Generic.IReadOnlyList`1",
               "System.Collections.Generic.IReadOnlyCollection`1", "System.Collections.IList",
               "System.Collections.ICollection", "System.Collections.IEnumerable"})
         {
-            AddTypeName(ifaceTypeNames, ifaceName);
+            AddTypeName(ifaceTypeNames, pIfaceName);
         }
     }
     else if (elemType == ELEMENT_TYPE_ARRAY)
@@ -304,10 +304,10 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
         AddTypeName(ifaceTypeNames, typeName);
 
         // Base Class Library collection interfaces for arrays.
-        for (const char *ifaceName :
+        for (const char *pIfaceName :
              {"System.Collections.IList", "System.Collections.ICollection", "System.Collections.IEnumerable"})
         {
-            AddTypeName(ifaceTypeNames, ifaceName);
+            AddTypeName(ifaceTypeNames, pIfaceName);
         }
     }
     else if (elemType == ELEMENT_TYPE_STRING)
@@ -315,9 +315,9 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
         // Note, strings don't need a metadata type name, since they use elemType for the check.
 
         // Base Class Library collection interfaces for strings.
-        for (const char *ifaceName : {"System.Collections.Generic.IEnumerable`1", "System.Collections.IEnumerable"})
+        for (const char *pIfaceName : {"System.Collections.Generic.IEnumerable`1", "System.Collections.IEnumerable"})
         {
-            AddTypeName(ifaceTypeNames, ifaceName);
+            AddTypeName(ifaceTypeNames, pIfaceName);
         }
     }
 
@@ -361,9 +361,9 @@ HRESULT WalkExtensionMethods(ICorDebugType *pInputType, CorElementType elemType,
                 continue;
             }
 
-            const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+            const auto readMethodName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
             {
-                return pMDImport->GetMethodProps(method.methodDef, nullptr, buf, size, pNeeded, nullptr, nullptr,
+                return pMDImport->GetMethodProps(method.methodDef, nullptr, pBuffer, size, pNeeded, nullptr, nullptr,
                                                  nullptr, nullptr, nullptr);
             };
             std::string funcName;

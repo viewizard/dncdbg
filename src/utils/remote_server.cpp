@@ -228,14 +228,14 @@ bool RemoteServer::WaitForClient()
     return m_clientConnected.load();
 }
 
-int RemoteServer::RecvFromClient(char *buffer, size_t size)
+int RemoteServer::RecvFromClient(char *pBuffer, size_t size)
 {
-    if (buffer == nullptr || size == 0)
+    if (pBuffer == nullptr || size == 0)
     {
         return -1;
     }
 
-    const int received = RecvBlocking(gsl::span<char>(buffer, size));
+    const int received = RecvBlocking(gsl::span<char>(pBuffer, size));
     if (received <= 0)
     {
         if (received == 0 && !m_stopRequested.load())
@@ -255,13 +255,13 @@ int RemoteServer::RecvFromClient(char *buffer, size_t size)
     return received;
 }
 
-bool RemoteServer::SendToClient(const char *data, size_t size)
+bool RemoteServer::SendToClient(const char *pData, size_t size)
 {
     if (size == 0)
     {
         return true; // Nothing to send, so nothing failed.
     }
-    if (data == nullptr || !m_initialized.load() || !m_clientConnected.load(std::memory_order_relaxed))
+    if (pData == nullptr || !m_initialized.load() || !m_clientConnected.load(std::memory_order_relaxed))
     {
         // No client is connected yet (or the client has already disconnected), so the data is dropped.
         return false;
@@ -276,7 +276,7 @@ bool RemoteServer::SendToClient(const char *data, size_t size)
         return false;
     }
 
-    return SendAll(gsl::span<const char>(data, size));
+    return SendAll(gsl::span<const char>(pData, size));
 }
 
 void RemoteServer::SetClientConnected(bool connected)

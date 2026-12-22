@@ -153,10 +153,10 @@ void ApplyTypeAlias(std::vector<std::string> &identifiers, int nextIdentifier, c
     }
 }
 
-mdTypeDef GetTypeTokenForName(IMetaDataImport *pMDImport, mdTypeDef tkEnclosingClass, const WCHAR *name)
+mdTypeDef GetTypeTokenForName(IMetaDataImport *pMDImport, mdTypeDef tkEnclosingClass, const WCHAR *pName)
 {
     mdTypeDef typeToken = mdTypeDefNil;
-    pMDImport->FindTypeDefByName(name, tkEnclosingClass, &typeToken);
+    pMDImport->FindTypeDefByName(pName, tkEnclosingClass, &typeToken);
     return typeToken;
 }
 
@@ -472,10 +472,10 @@ HRESULT ResolveTypeParameters(const std::vector<std::string> &params, ICorDebugT
     return S_OK;
 }
 
-mdMethodDef GetMethodToken(IMetaDataImport *pMDImport, mdTypeDef typeDef, const WCHAR *methodName)
+mdMethodDef GetMethodToken(IMetaDataImport *pMDImport, mdTypeDef typeDef, const WCHAR *pMethodName)
 {
     mdMethodDef methodDef = mdMethodDefNil;
-    MetadataEnumerations::ForEachMethodWithName(pMDImport, methodName, typeDef,
+    MetadataEnumerations::ForEachMethodWithName(pMDImport, pMethodName, typeDef,
                                                 [&](mdMethodDef foundMethodDef) -> HRESULT
     {
         methodDef = foundMethodDef;
@@ -592,9 +592,9 @@ HRESULT FindThisProxyFieldValue(IMetaDataImport *pMDImport, ICorDebugClass *pCla
 
         IfFailRet(MetadataEnumerations::ForEachField(pMDImport, currentTypeDef, [&](mdFieldDef fieldDef) -> HRESULT
         {
-            const auto readFieldName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+            const auto readFieldName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
             {
-                return pMDImport->GetFieldProps(fieldDef, nullptr, buf, size, pNeeded, nullptr, nullptr, nullptr,
+                return pMDImport->GetFieldProps(fieldDef, nullptr, pBuffer, size, pNeeded, nullptr, nullptr, nullptr,
                                                 nullptr, nullptr, nullptr);
             };
             WSTRING mdName;
@@ -652,9 +652,9 @@ HRESULT GetFirstUserCodeEnclosingClass(IMetaDataImport *pMDImport, mdTypeDef typ
 {
     HRESULT hr = S_OK;
 
-    const auto readTypeName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+    const auto readTypeName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
     {
-        return pMDImport->GetTypeDefProps(typeDef, buf, size, pNeeded, nullptr, nullptr);
+        return pMDImport->GetTypeDefProps(typeDef, pBuffer, size, pNeeded, nullptr, nullptr);
     };
 
     while (true)
@@ -700,9 +700,9 @@ HRESULT GetFQDisplayTypeName(ICorDebugThread *pThread, FrameLevel frameLevel, st
     // The method name, its attributes and the token of the declaring type are read in one metadata call.
     mdTypeDef typeDef = mdTypeDefNil;
     DWORD methodAttr = 0;
-    const auto readMethodName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+    const auto readMethodName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
     {
-        return trMDImport->GetMethodProps(methodDef, &typeDef, buf, size, pNeeded, &methodAttr, nullptr, nullptr,
+        return trMDImport->GetMethodProps(methodDef, &typeDef, pBuffer, size, pNeeded, &methodAttr, nullptr, nullptr,
                                           nullptr, nullptr);
     };
     WSTRING methodName;
@@ -857,9 +857,9 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugFrame *pFrame, std::string &disp
                 continue;
             }
 
-            const auto readParamName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+            const auto readParamName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
             {
-                return trMDImport->GetParamProps(paramDef, nullptr, nullptr, buf, size, pNeeded, nullptr, nullptr,
+                return trMDImport->GetParamProps(paramDef, nullptr, nullptr, pBuffer, size, pNeeded, nullptr, nullptr,
                                                  nullptr, nullptr);
             };
             std::string paramName;
@@ -1199,9 +1199,9 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugModule *pModule, mdMethodDef met
                 continue;
             }
 
-            const auto readParamName = [&](WCHAR *buf, ULONG size, ULONG *pNeeded) -> HRESULT
+            const auto readParamName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
             {
-                return trMDImport->GetParamProps(paramDef, nullptr, nullptr, buf, size, pNeeded, nullptr, nullptr,
+                return trMDImport->GetParamProps(paramDef, nullptr, nullptr, pBuffer, size, pNeeded, nullptr, nullptr,
                                                  nullptr, nullptr);
             };
             std::string paramName;

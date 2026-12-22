@@ -125,7 +125,7 @@ constexpr OperatorNames GetUnaryOperatorNames(Parser::SyntaxKind kind) noexcept
     }
 }
 
-HRESULT CallUnaryOperator(std::string_view opName, ICorDebugValue *pValue, ICorDebugValue **pResultValue,
+HRESULT CallUnaryOperator(std::string_view opName, ICorDebugValue *pValue, ICorDebugValue **ppResultValue,
                           const EvalData &ed)
 {
     HRESULT hr = S_OK;
@@ -158,11 +158,11 @@ HRESULT CallUnaryOperator(std::string_view opName, ICorDebugValue *pValue, ICorD
         return E_FAIL;
     }
 
-    return EvalExec::CallFunction(ed.pThread, trFunc, nullptr, nullptr, &pValue, 1, ed.specifier, pResultValue);
+    return EvalExec::CallFunction(ed.pThread, trFunc, nullptr, nullptr, &pValue, 1, ed.specifier, ppResultValue);
 }
 
 HRESULT CallBinaryOperator(std::string_view opName, ICorDebugValue *pValue, ICorDebugValue *pType1Value,
-                           ICorDebugValue *pType2Value, ICorDebugValue **pResultValue, const EvalData &ed)
+                           ICorDebugValue *pType2Value, ICorDebugValue **ppResultValue, const EvalData &ed)
 {
     HRESULT hr = S_OK;
     std::string typeName1;
@@ -226,7 +226,7 @@ HRESULT CallBinaryOperator(std::string_view opName, ICorDebugValue *pValue, ICor
         }
 
         return EvalExec::CallFunction(ed.pThread, trFunc, nullptr, nullptr, argsValue.data(), 2, ed.specifier,
-                                      pResultValue);
+                                      ppResultValue);
     };
 
     // Try to execute the operator for the exact same type as the provided values.

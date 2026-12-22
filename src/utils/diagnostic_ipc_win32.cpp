@@ -110,7 +110,7 @@ void IpcStreamClose(IpcHandle handle)
 // ReadFile loop until exactly `length` bytes are received: handles partial
 // reads and treats EOF (0 bytes read) as an error. ERROR_MORE_DATA does not
 // apply to byte-mode pipes, so a partial read simply continues the loop.
-HRESULT IpcStreamReadAll(IpcHandle handle, uint8_t *buffer, size_t length)
+HRESULT IpcStreamReadAll(IpcHandle handle, uint8_t *pBuffer, size_t length)
 {
     size_t total = 0;
     while (total < length)
@@ -121,7 +121,7 @@ HRESULT IpcStreamReadAll(IpcHandle handle, uint8_t *buffer, size_t length)
         const DWORD chunk = static_cast<DWORD>(remaining < maxIoChunk ? remaining : maxIoChunk);
 
         DWORD bytesRead = 0;
-        if (!ReadFile(handle, buffer + total, chunk, &bytesRead, nullptr))
+        if (!ReadFile(handle, pBuffer + total, chunk, &bytesRead, nullptr))
         {
             LOGE(log << "DiagnosticIpc: ReadFile failed, error=" << GetLastError());
             return E_FAIL;
@@ -140,7 +140,7 @@ HRESULT IpcStreamReadAll(IpcHandle handle, uint8_t *buffer, size_t length)
 }
 
 // WriteFile loop until exactly `length` bytes are sent: handles partial writes.
-HRESULT IpcStreamWriteAll(IpcHandle handle, const uint8_t *buffer, size_t length)
+HRESULT IpcStreamWriteAll(IpcHandle handle, const uint8_t *pBuffer, size_t length)
 {
     size_t total = 0;
     while (total < length)
@@ -151,7 +151,7 @@ HRESULT IpcStreamWriteAll(IpcHandle handle, const uint8_t *buffer, size_t length
         const DWORD chunk = static_cast<DWORD>(remaining < maxIoChunk ? remaining : maxIoChunk);
 
         DWORD bytesWritten = 0;
-        if (!WriteFile(handle, buffer + total, chunk, &bytesWritten, nullptr))
+        if (!WriteFile(handle, pBuffer + total, chunk, &bytesWritten, nullptr))
         {
             LOGE(log << "DiagnosticIpc: WriteFile failed, error=" << GetLastError());
             return E_FAIL;

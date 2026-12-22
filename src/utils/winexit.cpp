@@ -63,7 +63,7 @@ std::function<void(int)> &GetExitProcessCallback()
 // the INFINITE timeout, so the callback is invoked only when the process actually exits.
 // The callback is queued on a thread pool worker thread, hence no dedicated watcher
 // thread is required.
-void CALLBACK ProcessExitCallback(PVOID lpParameter, BOOLEAN timerOrWaitFired)
+void CALLBACK ProcessExitCallback(PVOID pParameter, BOOLEAN timerOrWaitFired)
 {
     std::function<void(int)> exitProcess;
     HANDLE process = nullptr;
@@ -74,7 +74,7 @@ void CALLBACK ProcessExitCallback(PVOID lpParameter, BOOLEAN timerOrWaitFired)
 
         // The wait of a previous session (for example, the wait that could not be unregistered in
         // Cleanup()) must not report the exit for the current session.
-        if (reinterpret_cast<uintptr_t>(lpParameter) != GetSessionToken())
+        if (reinterpret_cast<uintptr_t>(pParameter) != GetSessionToken())
         {
             return;
         }
