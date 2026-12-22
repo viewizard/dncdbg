@@ -231,6 +231,12 @@ bool md_get_column_value_as_range(mdcursor_t c, col_index_t col_idx, mdcursor_t*
             // check the next row in the current table.
             if (CursorNull(&end))
                 continue;
+
+            // The list is ordered, so the next row's value cannot be lower
+            // than the start of the range. Treat such a value as malformed.
+            if (CursorRow(&end) < CursorRow(cursor))
+                return false;
+
             *count = CursorRow(&end) - CursorRow(cursor);
         }
         break;
