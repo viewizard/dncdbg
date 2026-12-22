@@ -6,6 +6,7 @@ Upcoming changes compared to the previous version.
 - Fixed Windows `DownloadSource()` not enforcing the request timeout while waiting for the response.
 - Fixed `DLClose()` crashing on Linux for a null handle; a null handle is now reported as a failure on every platform.
 - Fixed the macOS process exit watcher (`kqueue`): the wait is retried when interrupted by a signal, `Cleanup()` no longer terminates the process when it is invoked from the exit callback, the still running process is not reported as exited when the exit event was not observed, and `kevent()` failures are logged with a thread-safe message.
+- Fixed the Linux process exit watcher (`waitpid` hook): the exit of the tracked process is now reported when the process is reaped by a `waitpid()` call for any child (`pid` is 0, -1 or a negative process group ID), not only by a call for the tracked PID itself.
 - Fixed `MemoryBuffer::Release()` not clearing the file size when no view is mapped.
 - Fixed `USleep()`: on macOS and Linux the sleep now resumes for the remaining time when interrupted by a signal; on Windows a long duration no longer overflows the waitable timer due time, and the implementation falls back to `Sleep()` when the waitable timer cannot be created.
 - Fixed `TerminateChildProcess()`: on Windows an already-exited process is no longer passed to `TerminateProcess()` and keeps its exit code; on macOS and Linux `kill()` failures are now logged with the saved `errno` and a thread-safe message.

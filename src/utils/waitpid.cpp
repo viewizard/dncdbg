@@ -362,11 +362,14 @@ extern "C" pid_t waitpid(pid_t pid, int *status, int options)
     const pid_t pidWaitRetval = CallOriginal(pid, status, options);
 
     // The status is filled only for a reaped child, and the caller is allowed to pass a null
-    // status (see waitpid(2)), so it must be checked before it is dereferenced. The tracked
-    // PID check keeps the status parsing and logging away from the calls for other children.
-    if (pidWaitRetval == pid && status != nullptr && IsTrackedPID(pid))
+    // status (see waitpid(2)), so it must be checked before it is dereferenced. The reaped
+    // process is identified by the returned PID, since the call is not limited to a single
+    // process: pid may be -1, 0 or a negative process group ID (see waitpid(2)). The tracked
+    // PID check keeps the status parsing and logging away from the calls that reaped another
+    // child.
+    if (pidWaitRetval > 0 && status != nullptr && IsTrackedPID(pidWaitRetval))
     {
-        HandleProcessExit(pid, *status);
+        HandleProcessExit(pidWaitRetval, *status);
     }
 
     return pidWaitRetval;
