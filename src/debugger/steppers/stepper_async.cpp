@@ -401,7 +401,7 @@ HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType)
 
         // The notification breakpoint data is a part of the async stepper shared state, since the breakpoint
         // is used by the breakpoint callback on the callbacks worker thread.
-        const std::scoped_lock lock_async(GetAsyncStepMutex());
+        const std::scoped_lock lock(GetAsyncStepMutex());
 
         ToRelease<ICorDebugFunctionBreakpoint> &trStepNotifyFuncBreakpoint = GetStepNotifyFuncBreakpoint();
         CORDB_ADDRESS &privateCoreLibModAddress = GetPrivateCoreLibModAddress();
@@ -450,7 +450,7 @@ HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType)
 
     // Build the whole state locally, so a failure below leaves no stale async step behind.
     // The lock is held across creation, so Cleanup()/DisableAll() cannot interleave with the commit.
-    const std::scoped_lock lock_async(GetAsyncStepMutex());
+    const std::scoped_lock lock(GetAsyncStepMutex());
     auto newAsyncStep = std::make_unique<AsyncStep>();
     newAsyncStep->m_threadId = Threads::GetId(pThread);
     newAsyncStep->m_initialStepType = stepType;
@@ -528,7 +528,7 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugThread *pThread)
         return S_OK;
     }
 
-    const std::scoped_lock lock_async(GetAsyncStepMutex());
+    const std::scoped_lock lock(GetAsyncStepMutex());
 
     HRESULT hr = S_OK;
     std::unique_ptr<AsyncStep> &asyncStep = GetAsyncStep();

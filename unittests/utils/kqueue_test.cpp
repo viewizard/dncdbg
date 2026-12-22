@@ -182,7 +182,7 @@ class ExitRecorder
     void Record(int exitCode)
     {
         {
-            const std::scoped_lock mutex_guard(m_mutex);
+            const std::scoped_lock mutexGuard(m_mutex);
             m_exitCodes.push_back(exitCode);
         }
         m_condition.notify_all();
@@ -199,7 +199,7 @@ class ExitRecorder
 
     [[nodiscard]] std::vector<int> ExitCodes() const
     {
-        const std::scoped_lock mutex_guard(m_mutex);
+        const std::scoped_lock mutexGuard(m_mutex);
         return m_exitCodes;
     }
 

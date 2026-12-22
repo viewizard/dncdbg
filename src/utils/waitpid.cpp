@@ -150,7 +150,7 @@ void SetExitCode(pid_t pid, int code)
 
     std::function<void(int)> exitProcess;
     {
-        const std::scoped_lock mutex_guard(GetInterlock());
+        const std::scoped_lock mutexGuard(GetInterlock());
 
         // Check again under the interlock: the session may have been cleaned up and a new one
         // started while this call was on its way here. The exit of the previous process must
@@ -214,7 +214,7 @@ void WaiterWorker(pid_t pid)
     // The process is polled with WNOHANG instead of blocking in waitpid(), since a blocking
     // call would hide the child status from the PAL, which reaps its children on its own
     // (see PROCGetProcessStatus()).
-    std::unique_lock mutex_guard(GetInterlock());
+    std::unique_lock mutexGuard(GetInterlock());
 
     for (;;)
     {
@@ -225,7 +225,7 @@ void WaiterWorker(pid_t pid)
 
         // Release the interlock around the waitpid() call: the hook may be invoked from the
         // PAL threads, and the exit callback (see SetExitCode()) may re-enter this module.
-        mutex_guard.unlock();
+        mutexGuard.unlock();
 
         int status = 0;
         const pid_t pidWaitRetval = CallOriginal(pid, &status, WNOHANG);
@@ -241,7 +241,7 @@ void WaiterWorker(pid_t pid)
             const int error = errno; // Save it before any other libc call can overwrite it.
             if (error == EINTR)
             {
-                mutex_guard.lock();
+                mutexGuard.lock();
                 continue; // Interrupted by a signal; retry the wait.
             }
             if (error == ECHILD)
@@ -257,8 +257,8 @@ void WaiterWorker(pid_t pid)
 
         // The process is still running: wait until the next poll, or until a stop is requested
         // (see Cleanup() and SetExitCode()), whichever comes first.
-        mutex_guard.lock();
-        GetStopEvent().wait_for(mutex_guard, pollInterval, []
+        mutexGuard.lock();
+        GetStopEvent().wait_for(mutexGuard, pollInterval, []
         {
             return GetStopRequested().load(std::memory_order_acquire);
         });
@@ -290,7 +290,7 @@ void SetupTrackingHook(pid_t pid, std::function<void(int)> exitProcess)
 {
     Cleanup(); // Stop the previous session watcher, if any.
 
-    const std::scoped_lock mutex_guard(GetInterlock());
+    const std::scoped_lock mutexGuard(GetInterlock());
 
     // NoDebug mode: no ICorDebug callbacks are delivered, hence nobody calls GetExitCode()
     // through ManagedCallback::ExitProcess(). Watch the process in a worker thread and
@@ -322,7 +322,7 @@ void Cleanup()
     std::thread waiterWorker;
 
     {
-        const std::scoped_lock mutex_guard(GetInterlock());
+        const std::scoped_lock mutexGuard(GetInterlock());
         // The session is over: stop the watcher worker, so it does not report the process exit.
         GetStopRequested().store(true, std::memory_order_release);
         // Drop the callback right away, so a concurrently reported exit cannot invoke it.
@@ -349,7 +349,7 @@ void Cleanup()
         }
     }
 
-    const std::scoped_lock mutex_guard(GetInterlock());
+    const std::scoped_lock mutexGuard(GetInterlock());
     trackPID().store(notConfigured, std::memory_order_release);
     exitCode().store(0, std::memory_order_relaxed); // Same behavior as CoreCLR: by default, exit code is 0
 }

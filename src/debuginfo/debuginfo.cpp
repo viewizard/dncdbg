@@ -40,14 +40,14 @@ constexpr uint8_t ignoredSize = 58;
 #pragma pack(push, 1)
 struct MemoryDosHeader
 {
-    uint16_t e_magic;
+    uint16_t magic;
     std::array<uint8_t, ignoredSize> ignored;
-    uint32_t e_lfanew;
+    uint32_t lfanew;
 };
 
 struct MemoryDataDirectory
 {
-    uint32_t virtual_address;
+    uint32_t virtualAddress;
     uint32_t size;
 };
 
@@ -62,33 +62,33 @@ struct MemoryRsdsHeader
 struct MemorySectionHeader
 {
     std::array<char, sectionNameSize> name;
-    uint32_t virtual_size;
-    uint32_t virtual_address; // RVA of section
-    uint32_t size_of_raw_data;
-    uint32_t pointer_to_raw_data; // File offset of section
-    uint32_t pointer_to_relocations;
-    uint32_t pointer_to_linenumbers;
-    uint16_t number_of_relocations;
-    uint16_t number_of_linenumbers;
+    uint32_t virtualSize;
+    uint32_t virtualAddress; // RVA of section
+    uint32_t sizeOfRawData;
+    uint32_t pointerToRawData; // File offset of section
+    uint32_t pointerToRelocations;
+    uint32_t pointerToLinenumbers;
+    uint16_t numberOfRelocations;
+    uint16_t numberOfLinenumbers;
     uint32_t characteristics;
 };
 
 struct MemoryDebugDirectory
 {
     uint32_t characteristics;
-    uint32_t time_date_stamp;
-    uint16_t major_version;
-    uint16_t minor_version;
-    uint32_t type;                // 2 = CODEVIEW (RSDS)
-    uint32_t size_of_data;        // Size of the entire CodeView block
-    uint32_t address_of_raw_data; // RVA of the CodeView data in memory (loaded layout)
-    uint32_t pointer_to_raw_data; // File offset of the CodeView data (file layout)
+    uint32_t timeDateStamp;
+    uint16_t majorVersion;
+    uint16_t minorVersion;
+    uint32_t type;             // 2 = CODEVIEW (RSDS)
+    uint32_t sizeOfData;       // Size of the entire CodeView block
+    uint32_t addressOfRawData; // RVA of the CodeView data in memory (loaded layout)
+    uint32_t pointerToRawData; // File offset of the CodeView data (file layout)
 };
 
 struct MemoryMpdbHeader
 {
     uint32_t signature;
-    uint32_t uncompressed_size;
+    uint32_t uncompressedSize;
 };
 #pragma pack(pop)
 
@@ -170,13 +170,13 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
 
     // Read and validate DOS header
     MemoryDosHeader dos{};
-    if (FAILED(readProcessMemory(moduleBaseAddress, &dos, sizeof(dos))) || dos.e_magic != dosMagic)
+    if (FAILED(readProcessMemory(moduleBaseAddress, &dos, sizeof(dos))) || dos.magic != dosMagic)
     {
         return E_FAIL;
     }
 
     // Read and validate NT signature
-    const CORDB_ADDRESS ntHeaderAddr = moduleBaseAddress + dos.e_lfanew;
+    const CORDB_ADDRESS ntHeaderAddr = moduleBaseAddress + dos.lfanew;
     uint32_t ntSig = 0;
     if (FAILED(readProcessMemory(ntHeaderAddr, &ntSig, sizeof(ntSig))) || ntSig != ntSigMagic)
     {
@@ -201,7 +201,7 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
     MemoryDataDirectory debugDataDir{};
     IfFailRet(readProcessMemory(debugDirEntryAddr, &debugDataDir, sizeof(debugDataDir)));
 
-    if (debugDataDir.virtual_address == 0 || debugDataDir.size == 0)
+    if (debugDataDir.virtualAddress == 0 || debugDataDir.size == 0)
     {
         return E_FAIL;
     }
@@ -238,7 +238,7 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
             return false;
         }
 
-        return DecompressDeflateBuffer(compressedBuffer.data(), compressedSize, embeddedPdb, mpdb.uncompressed_size);
+        return DecompressDeflateBuffer(compressedBuffer.data(), compressedSize, embeddedPdb, mpdb.uncompressedSize);
     };
 
     // Helper: Process debug directories and extract PDB info
@@ -251,10 +251,10 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
 
         for (const auto &dir : dirs)
         {
-            if (dir.type == debugTypeEmbeddedPdb && dir.size_of_data > sizeof(MemoryMpdbHeader))
+            if (dir.type == debugTypeEmbeddedPdb && dir.sizeOfData > sizeof(MemoryMpdbHeader))
             {
                 const CORDB_ADDRESS mpdbAddr = getRawAddr(dir);
-                if (mpdbAddr != 0 && decompressEmbeddedPdb(mpdbAddr, dir.size_of_data))
+                if (mpdbAddr != 0 && decompressEmbeddedPdb(mpdbAddr, dir.sizeOfData))
                 {
                     foundEmbedded = true;
                 }
@@ -262,7 +262,7 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
                 continue;
             }
 
-            if (dir.type != debugTypeCodeView || dir.size_of_data < sizeof(MemoryRsdsHeader))
+            if (dir.type != debugTypeCodeView || dir.sizeOfData < sizeof(MemoryRsdsHeader))
             {
                 continue;
             }
@@ -282,10 +282,10 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
             }
 
             std::memcpy(pdbId.data(), rsds.guid.data(), guidSize);
-            static_assert(sizeof(dir.time_date_stamp) == stampSize);
-            std::memcpy(pdbId.data() + guidSize, &dir.time_date_stamp, stampSize);
+            static_assert(sizeof(dir.timeDateStamp) == stampSize);
+            std::memcpy(pdbId.data() + guidSize, &dir.timeDateStamp, stampSize);
 
-            const uint32_t pathLength = dir.size_of_data - sizeof(MemoryRsdsHeader);
+            const uint32_t pathLength = dir.sizeOfData - sizeof(MemoryRsdsHeader);
             if (pathLength == 0 || pathLength >= maxPathSize)
             {
                 continue;
@@ -307,11 +307,11 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
     const auto loadedLayout = [&]() -> HRESULT
     {
         if (SUCCEEDED(
-                readProcessMemory(moduleBaseAddress + debugDataDir.virtual_address, debugDirs.data(), debugDirsSize)))
+                readProcessMemory(moduleBaseAddress + debugDataDir.virtualAddress, debugDirs.data(), debugDirsSize)))
         {
             const auto getRsdsAddrLoaded = [&](const MemoryDebugDirectory &dir) -> CORDB_ADDRESS
             {
-                return moduleBaseAddress + dir.address_of_raw_data;
+                return moduleBaseAddress + dir.addressOfRawData;
             };
 
             if (processDebugDirectories(debugDirs, getRsdsAddrLoaded))
@@ -352,16 +352,16 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
         {
             for (const auto &section : sections)
             {
-                if (rva >= section.virtual_address && rva < section.virtual_address + section.size_of_raw_data)
+                if (rva >= section.virtualAddress && rva < section.virtualAddress + section.sizeOfRawData)
                 {
-                    return section.pointer_to_raw_data + (rva - section.virtual_address);
+                    return section.pointerToRawData + (rva - section.virtualAddress);
                 }
             }
             return 0;
         };
 
         // Convert debug directory RVA to file offset
-        const uint32_t debugDirFileOffset = rvaToFileOffset(debugDataDir.virtual_address);
+        const uint32_t debugDirFileOffset = rvaToFileOffset(debugDataDir.virtualAddress);
         if (debugDirFileOffset == 0)
         {
             return E_FAIL;
@@ -375,7 +375,7 @@ HRESULT GetModulePdbInfo(ICorDebugModule *pModule, PDB::Identity &pdbId, std::st
 
         const auto getRsdsAddrFile = [&](const MemoryDebugDirectory &dir) -> CORDB_ADDRESS
         {
-            return (dir.pointer_to_raw_data != 0) ? moduleBaseAddress + dir.pointer_to_raw_data : 0;
+            return (dir.pointerToRawData != 0) ? moduleBaseAddress + dir.pointerToRawData : 0;
         };
 
         if (processDebugDirectories(debugDirs, getRsdsAddrFile))

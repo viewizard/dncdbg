@@ -70,7 +70,7 @@ void CALLBACK ProcessExitCallback(PVOID lpParameter, BOOLEAN timerOrWaitFired)
     bool waitTimedOut = false;
 
     {
-        const std::scoped_lock mutex_guard(GetInterlock());
+        const std::scoped_lock mutexGuard(GetInterlock());
 
         // The wait of a previous session (for example, the wait that could not be unregistered in
         // Cleanup()) must not report the exit for the current session.
@@ -136,7 +136,7 @@ void SetupTrackingHook(DWORD pid, std::function<void(int)> exitProcess)
 {
     Cleanup(); // Stop the previous session watcher, if any.
 
-    const std::scoped_lock mutex_guard(GetInterlock());
+    const std::scoped_lock mutexGuard(GetInterlock());
 
     if (waitHandle() != nullptr)
     {
@@ -188,7 +188,7 @@ void Cleanup()
     HANDLE waitHandleCopy = nullptr;
 
     {
-        const std::scoped_lock mutex_guard(GetInterlock());
+        const std::scoped_lock mutexGuard(GetInterlock());
         // Invalidate the current session before the wait is unregistered. A callback that is already
         // in flight (or a stale wait that cannot be unregistered below) is ignored instead of reporting
         // the exit of an already ended session.
@@ -222,7 +222,7 @@ void Cleanup()
         }
     }
 
-    const std::scoped_lock mutex_guard(GetInterlock());
+    const std::scoped_lock mutexGuard(GetInterlock());
     waitHandle() = nullptr;
     if (processHandle() != nullptr)
     {

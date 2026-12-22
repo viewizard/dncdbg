@@ -41,9 +41,9 @@ namespace
 {
 
 // An invalid DAP request structure (e.g. a wrong `type` field).
-struct bad_format : public std::invalid_argument
+struct BadFormat : public std::invalid_argument
 {
-    explicit bad_format(const char *s)
+    explicit BadFormat(const char *s)
         : std::invalid_argument(s)
     {
     }
@@ -652,7 +652,7 @@ void CommandLoop()
             const json &requestType = request.at("type");
             if (!requestType.is_string() || requestType.get_ref<const std::string &>() != "request")
             {
-                throw bad_format("wrong request type!");
+                throw BadFormat("wrong request type!");
             }
 
             // The request is not used after this point, so the arguments are moved instead of copied.
@@ -795,7 +795,7 @@ void CommandLoop()
 
             continue;
         }
-        // nlohmann::detail::exception (JSON parse/type errors), bad_format and any other
+        // nlohmann::detail::exception (JSON parse/type errors), BadFormat and any other
         // std::exception-derived error are converted into a failed response.
         catch (const std::exception &ex)
         {

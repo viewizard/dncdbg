@@ -96,28 +96,28 @@ constexpr uint8_t cor20HeaderSize = 72;
 #pragma pack(push, 1)
 struct MemoryDosHeader
 {
-    uint16_t e_magic;
+    uint16_t magic;
     std::array<uint8_t, ignoredSize> ignored;
-    uint32_t e_lfanew;
+    uint32_t lfanew;
 };
 
 struct MemoryDataDirectory
 {
-    uint32_t virtual_address;
+    uint32_t virtualAddress;
     uint32_t size;
 };
 
 struct MemorySectionHeader
 {
     std::array<char, sectionNameSize> name;
-    uint32_t virtual_size;
-    uint32_t virtual_address; // RVA of section
-    uint32_t size_of_raw_data;
-    uint32_t pointer_to_raw_data; // File offset of section
-    uint32_t pointer_to_relocations;
-    uint32_t pointer_to_linenumbers;
-    uint16_t number_of_relocations;
-    uint16_t number_of_linenumbers;
+    uint32_t virtualSize;
+    uint32_t virtualAddress; // RVA of section
+    uint32_t sizeOfRawData;
+    uint32_t pointerToRawData; // File offset of section
+    uint32_t pointerToRelocations;
+    uint32_t pointerToLinenumbers;
+    uint16_t numberOfRelocations;
+    uint16_t numberOfLinenumbers;
     uint32_t characteristics;
 };
 
@@ -125,18 +125,18 @@ struct MemorySectionHeader
 struct MemoryCor20Header
 {
     uint32_t cb;
-    uint16_t major_runtime_version;
-    uint16_t minor_runtime_version;
+    uint16_t majorRuntimeVersion;
+    uint16_t minorRuntimeVersion;
     MemoryDataDirectory metadata;
     uint32_t flags;
-    uint32_t entry_point_token;
+    uint32_t entryPointToken;
     MemoryDataDirectory resources;
-    MemoryDataDirectory strong_name_signature;
-    MemoryDataDirectory code_manager_table;
-    MemoryDataDirectory vtable_fixups;
-    MemoryDataDirectory export_address_table_jumps;
+    MemoryDataDirectory strongNamaSignature;
+    MemoryDataDirectory codeManagerTable;
+    MemoryDataDirectory vtableFixups;
+    MemoryDataDirectory exportAddressTtableJumps;
     // Null for ordinary IL images; points to a ReadyToRun header ('RTR') for ReadyToRun images.
-    MemoryDataDirectory managed_native_header;
+    MemoryDataDirectory managedNativeHeader;
 };
 #pragma pack(pop)
 // The ManagedNativeHeader data directory occupies the last 8 bytes of the CLR header.
@@ -208,13 +208,13 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
 
     // Read and validate the DOS header.
     MemoryDosHeader dos{};
-    if (FAILED(readProcessMemory(moduleBaseAddress, &dos, sizeof(dos))) || dos.e_magic != dosMagic)
+    if (FAILED(readProcessMemory(moduleBaseAddress, &dos, sizeof(dos))) || dos.magic != dosMagic)
     {
         return E_FAIL;
     }
 
     // Read and validate the NT signature.
-    const CORDB_ADDRESS ntHeaderAddr = moduleBaseAddress + dos.e_lfanew;
+    const CORDB_ADDRESS ntHeaderAddr = moduleBaseAddress + dos.lfanew;
     uint32_t ntSig = 0;
     if (FAILED(readProcessMemory(ntHeaderAddr, &ntSig, sizeof(ntSig))) || ntSig != ntSigMagic)
     {
@@ -238,7 +238,7 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
     MemoryDataDirectory comDataDir{};
     IfFailRet(readProcessMemory(optionalHeaderAddr + comDirEntryOffset, &comDataDir, sizeof(comDataDir)));
 
-    if (comDataDir.virtual_address == 0 || comDataDir.size < sizeof(MemoryCor20Header))
+    if (comDataDir.virtualAddress == 0 || comDataDir.size < sizeof(MemoryCor20Header))
     {
         return E_FAIL;
     }
@@ -251,15 +251,15 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
     const auto inspectCor20Header = [&](const FunctionRef<CORDB_ADDRESS(uint32_t rva)> &rvaToAddr) -> HRESULT
     {
         MemoryCor20Header cor20{};
-        if (FAILED(readProcessMemory(rvaToAddr(comDataDir.virtual_address), &cor20, sizeof(cor20))) ||
+        if (FAILED(readProcessMemory(rvaToAddr(comDataDir.virtualAddress), &cor20, sizeof(cor20))) ||
             cor20.cb < sizeof(MemoryCor20Header) ||
-            cor20.metadata.virtual_address == 0)
+            cor20.metadata.virtualAddress == 0)
         {
             return E_FAIL; // Not a valid CLR header in this layout.
         }
 
         // ManagedNativeHeader is null for ordinary IL images.
-        if (cor20.managed_native_header.virtual_address == 0)
+        if (cor20.managedNativeHeader.virtualAddress == 0)
         {
             return S_OK;
         }
@@ -267,7 +267,7 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
         // Validate the ReadyToRun header signature so that misread data (e.g. when the image
         // is mapped in the other layout) is not mistaken for a ReadyToRun header.
         uint32_t signature = 0;
-        if (FAILED(readProcessMemory(rvaToAddr(cor20.managed_native_header.virtual_address), &signature,
+        if (FAILED(readProcessMemory(rvaToAddr(cor20.managedNativeHeader.virtualAddress), &signature,
                                      sizeof(signature))) ||
             signature != rtrMagic)
         {
@@ -318,15 +318,15 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
         {
             for (const auto &section : sections)
             {
-                if (rva >= section.virtual_address && rva < section.virtual_address + section.size_of_raw_data)
+                if (rva >= section.virtualAddress && rva < section.virtualAddress + section.sizeOfRawData)
                 {
-                    return section.pointer_to_raw_data + (rva - section.virtual_address);
+                    return section.pointerToRawData + (rva - section.virtualAddress);
                 }
             }
             return 0;
         };
 
-        const uint32_t corHeaderFileOffset = rvaToFileOffset(comDataDir.virtual_address);
+        const uint32_t corHeaderFileOffset = rvaToFileOffset(comDataDir.virtualAddress);
         if (corHeaderFileOffset == 0)
         {
             return E_FAIL;
