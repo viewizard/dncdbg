@@ -24,13 +24,21 @@
 namespace DnmdTestUtil
 {
 
-constexpr uint32_t metadataSignature = 0x424A5342; // "BSJB", ECMA-335 II.24.2.1
-constexpr uint8_t heapSizeStrings = 0x01;
-constexpr uint8_t heapSizeGuid = 0x02;
-constexpr uint8_t heapSizeBlob = 0x04;
-constexpr uint8_t heapSizeExtraData = 0x40;
-constexpr size_t maxTableCount = static_cast<size_t>(mdtid_End);
-constexpr size_t maxTokenTypeCount = 64;
+inline constexpr uint32_t metadataSignature = 0x424A5342; // "BSJB", ECMA-335 II.24.2.1
+inline constexpr uint8_t heapSizeStrings = 0x01;
+inline constexpr uint8_t heapSizeGuid = 0x02;
+inline constexpr uint8_t heapSizeBlob = 0x04;
+inline constexpr uint8_t heapSizeExtraData = 0x40;
+inline constexpr size_t maxTableCount = static_cast<size_t>(mdtid_End);
+inline constexpr size_t maxTokenTypeCount = 64;
+
+// Fixed bytes of the tables stream header: the major and minor version and the second reserved byte.
+inline constexpr uint8_t tableStreamMajorVersion = 2;
+inline constexpr uint8_t tableStreamMinorVersion = 0;
+inline constexpr uint8_t tableStreamReservedByte = 1;
+
+// Length of the PDB ID stored at the start of the #Pdb stream.
+inline constexpr size_t pdbIdSize = 20;
 
 static_assert(maxTableCount <= maxTokenTypeCount, "Metadata table count must fit in a 64-bit mask");
 
@@ -1032,16 +1040,41 @@ class TableStreamBuilder
     uint8_t m_heapSizes = 0;
     bool m_minimalDelta = false;
     uint64_t m_sortedTables = 0;
-    uint8_t m_majorVersion = 2;
-    uint8_t m_minorVersion = 0;
-    uint8_t m_reserved = 1;
+    uint8_t m_majorVersion = tableStreamMajorVersion;
+    uint8_t m_minorVersion = tableStreamMinorVersion;
+    uint8_t m_reserved = tableStreamReservedByte;
     RowCounts m_referencedRowCounts{};
     std::array<Rows, maxTableCount> m_tables;
 };
 
+// Appends a tables stream header without row counts and row data, for the tests that need a header
+// with values the TableStreamBuilder never produces.
+inline void AppendTablesStreamHeader(std::vector<uint8_t> &out, uint8_t heapSizes, uint64_t validTables,
+                                     uint64_t sortedTables = 0)
+{
+    AppendU32(out, 0); // Reserved
+    AppendU8(out, tableStreamMajorVersion);
+    AppendU8(out, tableStreamMinorVersion);
+    AppendU8(out, heapSizes);
+    AppendU8(out, tableStreamReservedByte);
+    AppendU64(out, validTables);
+    AppendU64(out, sortedTables);
+}
+
+// Returns a PDB ID whose bytes increase from |seed|, so tests can tell one ID from another.
+inline std::array<uint8_t, pdbIdSize> MakePdbId(uint8_t seed = 1)
+{
+    std::array<uint8_t, pdbIdSize> pdbId{};
+    for (size_t i = 0; i < pdbId.size(); ++i)
+    {
+        pdbId[i] = static_cast<uint8_t>(seed + i);
+    }
+    return pdbId;
+}
+
 // Builds the #Pdb stream of a Portable PDB: PDB ID, entry point token, referenced type system tables mask
 // and the row counts of the referenced type system tables.
-inline std::vector<uint8_t> BuildPdbStream(const std::array<uint8_t, 20> &pdbId, mdToken entryPoint,
+inline std::vector<uint8_t> BuildPdbStream(const std::array<uint8_t, pdbIdSize> &pdbId, mdToken entryPoint,
                                            const std::array<uint32_t, maxTableCount> &referencedRowCounts)
 {
     std::vector<uint8_t> out;
