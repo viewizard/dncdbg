@@ -115,7 +115,8 @@ class ChildProcess
         do
         {
             result = ::waitpid(m_pid, &status, WNOHANG);
-        } while (result == -1 && errno == EINTR);
+        }
+        while (result == -1 && errno == EINTR);
 
         if (result == 0)
         {

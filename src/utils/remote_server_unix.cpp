@@ -110,7 +110,8 @@ bool RemoteServer::AcceptOne()
 #else
         c = ::accept(listener, nullptr, nullptr);
 #endif
-    } while (c < 0 && errno == EINTR && !m_stopRequested.load());
+    }
+    while (c < 0 && errno == EINTR && !m_stopRequested.load());
 
     if (c < 0)
     {
@@ -229,7 +230,8 @@ int RemoteServer::RecvBlocking(gsl::span<char> buffer)
     do
     {
         n = ::recv(client, buffer.data(), buffer.size(), 0);
-    } while (n < 0 && errno == EINTR && !m_stopRequested.load());
+    }
+    while (n < 0 && errno == EINTR && !m_stopRequested.load());
     const int err = (n < 0) ? errno : 0;
 
     {

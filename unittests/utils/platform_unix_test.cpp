@@ -223,7 +223,8 @@ class UnixChild
         do
         {
             count = ::read(pipeFds.at(0), &byte, 1);
-        } while (count == -1 && errno == EINTR);
+        }
+        while (count == -1 && errno == EINTR);
         ::close(pipeFds.at(0));
 
         if (count != 1)
@@ -256,7 +257,8 @@ class UnixChild
         do
         {
             result = ::waitid(P_PID, static_cast<id_t>(m_pid), &info, WEXITED | WNOWAIT);
-        } while (result == -1 && errno == EINTR);
+        }
+        while (result == -1 && errno == EINTR);
 
         if (result == -1)
         {
@@ -273,7 +275,8 @@ class UnixChild
         do
         {
             result = ::waitpid(m_pid, &status, 0);
-        } while (result == -1 && errno == EINTR);
+        }
+        while (result == -1 && errno == EINTR);
 
         if (result != m_pid)
         {

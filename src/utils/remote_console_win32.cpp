@@ -234,7 +234,8 @@ int RemoteConsoleServer::RecvBlocking(gsl::span<char> buffer)
     {
         n = ::recv(client, buffer.data(), chunkSize, 0);
         err = (n == SOCKET_ERROR) ? WSAGetLastError() : 0;
-    } while (n == SOCKET_ERROR && err == WSAETIMEDOUT && !m_stopRequested.load());
+    }
+    while (n == SOCKET_ERROR && err == WSAETIMEDOUT && !m_stopRequested.load());
 
     if (n == SOCKET_ERROR)
     {

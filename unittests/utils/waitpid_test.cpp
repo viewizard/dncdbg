@@ -119,7 +119,8 @@ class ChildProcess
         do
         {
             result = ::waitpid(m_pid, &status, WNOHANG);
-        } while (result == -1 && errno == EINTR);
+        }
+        while (result == -1 && errno == EINTR);
 
         if (result == 0)
         {
@@ -758,7 +759,8 @@ TEST_F(WaitpidTest, BlockingWaitpidInterruptedBySignalReturnsEintr)
     do
     {
         waited = child.Wait(&status, 0);
-    } while (waited == -1 && errno == EINTR);
+    }
+    while (waited == -1 && errno == EINTR);
     ASSERT_EQ(waited, child.Pid());
     ASSERT_TRUE(WIFEXITED(status));
     EXPECT_EQ(WEXITSTATUS(status), otherChildExitCode);

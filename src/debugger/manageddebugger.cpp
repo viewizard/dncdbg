@@ -890,7 +890,8 @@ HRESULT DetachFromProcess()
 
         // Since we free process object anyway, reset process attached state.
         GetProcessAttachedState() = ProcessAttachedState::Unattached;
-    } while (false);
+    }
+    while (false);
 
     CleanupDebugSession();
     return hr;
@@ -959,7 +960,8 @@ HRESULT TerminateProcess()
             // cleanup below).
             GetProcessAttachedState() = ProcessAttachedState::Unattached;
         }
-    } while (false);
+    }
+    while (false);
 
     CleanupDebugSession();
     return hr;

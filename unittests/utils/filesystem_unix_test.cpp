@@ -101,7 +101,8 @@ void RunInChild(Func func, std::string &result)
     do
     {
         waited = ::waitpid(pid, &status, 0);
-    } while (waited == -1 && errno == EINTR);
+    }
+    while (waited == -1 && errno == EINTR);
     ASSERT_EQ(waited, pid) << "waitpid() failed: " << std::system_category().message(errno);
     ASSERT_TRUE(WIFEXITED(status)) << "the child did not exit normally";
     EXPECT_EQ(WEXITSTATUS(status), 0);

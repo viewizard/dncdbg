@@ -71,7 +71,8 @@ int IORedirect::ReadPipe(PipeHandle handle, char *pBuffer, size_t size)
     do
     {
         result = ::read(handle, pBuffer, size);
-    } while (result < 0 && errno == EINTR && !m_stopWorkers.load());
+    }
+    while (result < 0 && errno == EINTR && !m_stopWorkers.load());
 
     if (result < 0)
     {
@@ -265,7 +266,8 @@ void IORedirect::SignalWakeup()
     do
     {
         result = ::write(m_wakeupWrite, &wakeupByte, sizeof(wakeupByte));
-    } while (result < 0 && errno == EINTR);
+    }
+    while (result < 0 && errno == EINTR);
 
     if (result < 0)
     {

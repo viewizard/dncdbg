@@ -29,7 +29,29 @@ ColumnLimit: 120
 # Braces
 # ---------------------------------------------------------------------------
 # Allman style: every block brace starts its own line.
-BreakBeforeBraces: Allman
+# The "Custom" style plus the explicit "BraceWrapping" flags below is exactly
+# the predefined "Allman" style, except that "BeforeWhile" is enabled: the
+# "while" of a do-while loop also starts on its own line.
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterCaseLabel: true
+  AfterClass: true
+  AfterControlStatement: Always
+  AfterEnum: true
+  AfterExternBlock: true
+  AfterFunction: true
+  AfterNamespace: true
+  AfterObjCDeclaration: true
+  AfterStruct: true
+  AfterUnion: true
+  BeforeCatch: true
+  BeforeElse: true
+  BeforeLambdaBody: true
+  BeforeWhile: true
+  IndentBraces: false
+  SplitEmptyFunction: true
+  SplitEmptyRecord: true
+  SplitEmptyNamespace: true
 
 # ---------------------------------------------------------------------------
 # Short constructs stay expanded

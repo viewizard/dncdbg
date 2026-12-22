@@ -112,7 +112,8 @@ class ShellChild
             do
             {
                 result = ::waitpid(m_pid, &status, WNOHANG);
-            } while (result == -1 && errno == EINTR);
+            }
+            while (result == -1 && errno == EINTR);
             return result != 0;
         }, timeout);
 
