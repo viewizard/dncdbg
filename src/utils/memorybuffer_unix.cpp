@@ -81,14 +81,14 @@ bool MemoryBuffer::Open(const std::string &filePath)
     // Debug info is read in random order, so ask the kernel not to read ahead.
     madvise(mappedData, fileSize, MADV_RANDOM);
 
-    m_mappedData = mappedData;
+    m_pMappedData = mappedData;
     m_fileSize = fileSize;
     return true;
 }
 
 void MemoryBuffer::Flush()
 {
-    if (m_mappedData == nullptr)
+    if (m_pMappedData == nullptr)
     {
         return;
     }
@@ -96,7 +96,7 @@ void MemoryBuffer::Flush()
     // Drop the mapped pages, returning the memory to the kernel.
     // The pages are re-read from the file on the next access, and the mapping
     // address does not change, so Data() stays valid.
-    if (madvise(m_mappedData, m_fileSize, MADV_DONTNEED) == -1)
+    if (madvise(m_pMappedData, m_fileSize, MADV_DONTNEED) == -1)
     {
         const int adviseError = errno;
         LOGE(log << "Failed to release mapped memory back to the kernel: "
@@ -106,7 +106,7 @@ void MemoryBuffer::Flush()
 
 MemoryBuffer::MemoryBuffer(MemoryBuffer &&other) noexcept
     : m_fileSize(std::exchange(other.m_fileSize, 0)),
-      m_mappedData(std::exchange(other.m_mappedData, nullptr))
+      m_pMappedData(std::exchange(other.m_pMappedData, nullptr))
 {
 }
 
@@ -117,10 +117,10 @@ MemoryBuffer::~MemoryBuffer()
 
 void MemoryBuffer::Release() noexcept
 {
-    if (m_mappedData != nullptr)
+    if (m_pMappedData != nullptr)
     {
-        munmap(m_mappedData, m_fileSize);
-        m_mappedData = nullptr;
+        munmap(m_pMappedData, m_fileSize);
+        m_pMappedData = nullptr;
     }
     m_fileSize = 0;
 }
@@ -135,7 +135,7 @@ MemoryBuffer &MemoryBuffer::operator=(MemoryBuffer &&other) noexcept
     // Clean up existing resources before taking ownership of the new ones.
     Release();
 
-    m_mappedData = std::exchange(other.m_mappedData, nullptr);
+    m_pMappedData = std::exchange(other.m_pMappedData, nullptr);
     m_fileSize = std::exchange(other.m_fileSize, 0);
     return *this;
 }

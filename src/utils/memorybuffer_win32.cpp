@@ -87,30 +87,30 @@ bool MemoryBuffer::Open(const std::string &filePath)
         return false;
     }
 
-    m_mappingHandle = mappingHandle;
-    m_mappedData = mappedData;
+    m_pMappingHandle = mappingHandle;
+    m_pMappedData = mappedData;
     m_fileSize = fileSize;
     return true;
 }
 
 void MemoryBuffer::Flush()
 {
-    if (m_mappedData == nullptr)
+    if (m_pMappedData == nullptr)
     {
         return;
     }
 
     // Windows has no direct equivalent of madvise(MADV_DONTNEED), so the view
     // is recreated to release its pages back to the system.
-    if (!UnmapViewOfFile(m_mappedData))
+    if (!UnmapViewOfFile(m_pMappedData))
     {
         const DWORD unmapError = GetLastError();
         LOGE(log << "Failed to unmap view of file, error=" << unmapError);
         return;
     }
 
-    m_mappedData = MapViewOfFile(m_mappingHandle, FILE_MAP_READ, 0, 0, 0);
-    if (m_mappedData == nullptr)
+    m_pMappedData = MapViewOfFile(m_pMappingHandle, FILE_MAP_READ, 0, 0, 0);
+    if (m_pMappedData == nullptr)
     {
         const DWORD mapError = GetLastError();
         // Release all resources so the object returns to a closed state and can be reopened.
@@ -121,8 +121,8 @@ void MemoryBuffer::Flush()
 
 MemoryBuffer::MemoryBuffer(MemoryBuffer &&other) noexcept
     : m_fileSize(std::exchange(other.m_fileSize, 0)),
-      m_mappedData(std::exchange(other.m_mappedData, nullptr)),
-      m_mappingHandle(std::exchange(other.m_mappingHandle, nullptr))
+      m_pMappedData(std::exchange(other.m_pMappedData, nullptr)),
+      m_pMappingHandle(std::exchange(other.m_pMappingHandle, nullptr))
 {
 }
 
@@ -133,15 +133,15 @@ MemoryBuffer::~MemoryBuffer()
 
 void MemoryBuffer::Release() noexcept
 {
-    if (m_mappedData != nullptr)
+    if (m_pMappedData != nullptr)
     {
-        UnmapViewOfFile(m_mappedData);
-        m_mappedData = nullptr;
+        UnmapViewOfFile(m_pMappedData);
+        m_pMappedData = nullptr;
     }
-    if (m_mappingHandle != nullptr)
+    if (m_pMappingHandle != nullptr)
     {
-        CloseHandle(m_mappingHandle);
-        m_mappingHandle = nullptr;
+        CloseHandle(m_pMappingHandle);
+        m_pMappingHandle = nullptr;
     }
     m_fileSize = 0;
 }
@@ -156,9 +156,9 @@ MemoryBuffer &MemoryBuffer::operator=(MemoryBuffer &&other) noexcept
     // Clean up existing resources before taking ownership of the new ones.
     Release();
 
-    m_mappedData = std::exchange(other.m_mappedData, nullptr);
+    m_pMappedData = std::exchange(other.m_pMappedData, nullptr);
     m_fileSize = std::exchange(other.m_fileSize, 0);
-    m_mappingHandle = std::exchange(other.m_mappingHandle, nullptr);
+    m_pMappingHandle = std::exchange(other.m_pMappingHandle, nullptr);
     return *this;
 }
 

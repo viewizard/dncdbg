@@ -125,7 +125,7 @@ class RemoteServer
       public:
 
         explicit InputStreambuf(RemoteServer *server) noexcept
-            : m_server(server)
+            : m_pServer(server)
         {
             Reset();
         }
@@ -186,13 +186,13 @@ class RemoteServer
             {
                 // Same as in underflow(): wait for the client instead of reporting EOF,
                 // since recv() on a connection that has not been accepted yet is meaningless.
-                if (!m_server->WaitForClient())
+                if (!m_pServer->WaitForClient())
                 {
                     return copied;
                 }
                 while (count >= static_cast<std::streamsize>(bufferSize))
                 {
-                    const int received = m_server->RecvFromClient(s + copied, static_cast<size_t>(count));
+                    const int received = m_pServer->RecvFromClient(s + copied, static_cast<size_t>(count));
                     if (received <= 0)
                     {
                         // Disconnect, network error or shutdown: report what was read so far;
@@ -225,11 +225,11 @@ class RemoteServer
         // Refills the get area from the socket. Returns false on EOF / disconnect.
         [[nodiscard]] bool FillBuffer()
         {
-            if (!m_server->WaitForClient())
+            if (!m_pServer->WaitForClient())
             {
                 return false;
             }
-            const int received = m_server->RecvFromClient(m_buffer.data(), bufferSize);
+            const int received = m_pServer->RecvFromClient(m_buffer.data(), bufferSize);
             if (received <= 0)
             {
                 // Graceful disconnect, network error or shutdown: report EOF so
@@ -240,7 +240,7 @@ class RemoteServer
             return true;
         }
 
-        RemoteServer *m_server;
+        RemoteServer *m_pServer;
         static constexpr size_t bufferSize = 4096;
         // This buffer is only written by the protocol reader (DAP command loop). The output
         // buffer is only written by the protocol writers.
@@ -256,7 +256,7 @@ class RemoteServer
       public:
 
         explicit OutputStreambuf(RemoteServer *server) noexcept
-            : m_server(server)
+            : m_pServer(server)
         {
             Reset();
         }
@@ -310,7 +310,7 @@ class RemoteServer
                 {
                     // No client is connected or the connection was lost: the data is
                     // dropped, but the stream stays healthy.
-                    static_cast<void>(m_server->SendToClient(s, static_cast<size_t>(count)));
+                    static_cast<void>(m_pServer->SendToClient(s, static_cast<size_t>(count)));
                     return count;
                 }
             }
@@ -332,12 +332,12 @@ class RemoteServer
             {
                 return;
             }
-            static_cast<void>(m_server->SendToClient(pbase(), static_cast<size_t>(pending)));
+            static_cast<void>(m_pServer->SendToClient(pbase(), static_cast<size_t>(pending)));
             // Always reset the put area: dropped data is gone either way.
             pbump(-pending);
         }
 
-        RemoteServer *m_server;
+        RemoteServer *m_pServer;
         static constexpr size_t bufferSize = 4096;
         // See InputStreambuf: this buffer is only written by the protocol writers.
         alignas(cacheLineSize) std::array<char, bufferSize> m_buffer{};

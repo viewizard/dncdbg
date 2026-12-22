@@ -34,7 +34,7 @@ class FunctionRef<R(Args...)>
                                                       std::is_invocable_r_v<R, const F &, Args...>>>
     // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
     FunctionRef(const F &callable) noexcept
-        : m_callable(std::addressof(callable)),
+        : m_pCallable(std::addressof(callable)),
           m_invoker(&InvokeObject<F>)
     {
     }
@@ -42,7 +42,7 @@ class FunctionRef<R(Args...)>
     // Plain functions have no object to point to, so the function pointer value itself is stored as a data pointer.
     // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
     FunctionRef(FunctionPtr pFunction) noexcept
-        : m_callable(ToDataPointer(pFunction)),
+        : m_pCallable(ToDataPointer(pFunction)),
           m_invoker(&InvokeFunction<FunctionPtr>)
     {
     }
@@ -55,7 +55,7 @@ class FunctionRef<R(Args...)>
                                                        std::is_invocable_r_v<R, Fn, Args...>>>
     // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
     FunctionRef(Fn pFunction) noexcept
-        : m_callable(ToDataPointer(pFunction)),
+        : m_pCallable(ToDataPointer(pFunction)),
           m_invoker(&InvokeFunction<Fn>)
     {
     }
@@ -75,11 +75,11 @@ class FunctionRef<R(Args...)>
     {
         if constexpr (std::is_void_v<R>)
         {
-            (*static_cast<const F *>(self.m_callable))(std::forward<Args>(args)...);
+            (*static_cast<const F *>(self.m_pCallable))(std::forward<Args>(args)...);
         }
         else
         {
-            return (*static_cast<const F *>(self.m_callable))(std::forward<Args>(args)...);
+            return (*static_cast<const F *>(self.m_pCallable))(std::forward<Args>(args)...);
         }
     }
 
@@ -88,11 +88,11 @@ class FunctionRef<R(Args...)>
     {
         if constexpr (std::is_void_v<R>)
         {
-            ToFunctionPtr<Fn>(self.m_callable)(std::forward<Args>(args)...);
+            ToFunctionPtr<Fn>(self.m_pCallable)(std::forward<Args>(args)...);
         }
         else
         {
-            return ToFunctionPtr<Fn>(self.m_callable)(std::forward<Args>(args)...);
+            return ToFunctionPtr<Fn>(self.m_pCallable)(std::forward<Args>(args)...);
         }
     }
 
@@ -116,8 +116,8 @@ class FunctionRef<R(Args...)>
     }
 
     // Holds either a pointer to the callable object or the function pointer value itself.
-    // m_invoker determines how m_callable is interpreted, so no separate tag is needed.
-    const void *m_callable;
+    // m_invoker determines how m_pCallable is interpreted, so no separate tag is needed.
+    const void *m_pCallable;
     Invoker m_invoker;
 };
 

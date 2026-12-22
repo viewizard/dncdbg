@@ -372,7 +372,7 @@ class CommandExecutor
     {
         {
             const std::scoped_lock lock(m_mutex);
-            m_job = &entry;
+            m_pJob = &entry;
             m_done = false;
         }
         m_jobCV.notify_one();
@@ -424,14 +424,14 @@ class CommandExecutor
         {
             m_jobCV.wait(lock, [this]
             {
-                return m_job != nullptr || m_stop;
+                return m_pJob != nullptr || m_stop;
             });
-            if (m_job == nullptr)
+            if (m_pJob == nullptr)
             {
                 return; // stop requested and no command is pending
             }
 
-            const CommandQueueEntry *entry = std::exchange(m_job, nullptr);
+            const CommandQueueEntry *entry = std::exchange(m_pJob, nullptr);
             lock.unlock();
 
             std::pair<HRESULT, json> result{S_OK, json::object()};
@@ -456,7 +456,7 @@ class CommandExecutor
     std::mutex m_mutex;
     std::condition_variable m_jobCV;
     std::condition_variable m_doneCV;
-    const CommandQueueEntry *m_job{nullptr};
+    const CommandQueueEntry *m_pJob{nullptr};
     bool m_done{true};
     bool m_stop{false};
     std::pair<HRESULT, json> m_result;

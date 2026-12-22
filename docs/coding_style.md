@@ -76,7 +76,7 @@ Use the [Allman style](https://en.wikipedia.org/wiki/Indentation_style#Allman_st
 ```c++
 void MemoryBuffer::Flush()
 {
-    if (m_mappedData == nullptr)
+    if (m_pMappedData == nullptr)
     {
         return;
     }
@@ -145,7 +145,7 @@ const std::string &filePath;
 | Functions and methods | `PascalCase` | `Open()`, `GetPtr()`, `ParseEnvNumber()` |
 | Types (`class`, `struct`, `enum`, `enum class`, aliases) | `PascalCase` | `MemoryBuffer`, `StreamType` |
 | Enumerators | `PascalCase` | `Stdout`, `Skipped`, `Ok` |
-| Member variables | `m_` + `camelCase` | `m_fileSize`, `m_mappedData` |
+| Member variables | `m_` + `camelCase` | `m_fileSize`, `m_pMappedData` |
 | Pointer variables and parameters | `p` + `PascalCase` | `pThread`, `pModule`, `pInputValue` |
 | Pointer-to-pointer variables and parameters | `pp` + `PascalCase` | `ppInterface`, `ppResultValue` |
 | `ToRelease<T>` variables and parameters | `tr` + `PascalCase` | `trModule`, `trFunction`, `trBreakpoint` |
@@ -158,7 +158,7 @@ Notes:
 
 - Namespace names are `PascalCase`. The only exception is the project's root namespace `DNCDbg`, which keeps the uppercase `DNCDbg` spelling rather than a `PascalCase` form.
 - The `p`, `pp` and `tr` prefixes are followed by a `PascalCase` noun, because they describe the pointed-to object, not the variable itself.
-- The `p` prefix applies to pointer variables and parameters. Pointer **members** are named with the `m_` prefix instead (for example `m_mappedData`).
+- Pointer, pointer-to-pointer and `ToRelease` **members** also take the `m_` prefix, placed in front of the `p`, `pp` or `tr` prefix (for example `m_pData`, `m_ppData`, `m_trValue`).
 - The `tr` prefix is used for any `ToRelease<T>` object, whether it is a local variable, a parameter or a data member:
 
   ```c++

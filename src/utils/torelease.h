@@ -32,12 +32,12 @@ class ToRelease
   public:
 
     ToRelease()
-        : m_ptr(nullptr)
+        : m_pObject(nullptr)
     {
     }
 
     explicit ToRelease(T *ptr)
-        : m_ptr(ptr)
+        : m_pObject(ptr)
     {
     }
 
@@ -49,63 +49,63 @@ class ToRelease
     ToRelease &operator=(T *ptr)
     {
         // Assigning the pointer that is already held must not release the object: it is still owned here.
-        if (m_ptr != ptr)
+        if (m_pObject != ptr)
         {
             Free();
-            m_ptr = ptr;
+            m_pObject = ptr;
         }
         return *this;
     }
 
     T *operator->() const
     {
-        assert(m_ptr != nullptr); // accessing nullptr pointer
-        return m_ptr;
+        assert(m_pObject != nullptr); // accessing nullptr pointer
+        return m_pObject;
     }
 
     operator T *() const // NOLINT(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
     {
-        return m_ptr;
+        return m_pObject;
     }
 
     T **operator&()
     {
-        assert(m_ptr == nullptr); // make sure, that previously stored value of type `T' isn't lost
-        return &m_ptr;
+        assert(m_pObject == nullptr); // make sure, that previously stored value of type `T' isn't lost
+        return &m_pObject;
     }
 
     // Special case for CallFunction() arguments in order to avoid temporary array pointers creation code.
     // DO NOT use it, unless you know what you are doing. Operator & must be used instead.
     T **GetRef()
     {
-        return &m_ptr;
+        return &m_pObject;
     }
 
     [[nodiscard]] T *GetPtr() const
     {
-        return m_ptr;
+        return m_pObject;
     }
 
     T *Detach()
     {
-        T *pT = m_ptr;
-        m_ptr = nullptr;
+        T *pT = m_pObject;
+        m_pObject = nullptr;
         return pT;
     }
 
     void Free()
     {
-        if (m_ptr != nullptr)
+        if (m_pObject != nullptr)
         {
-            m_ptr->Release();
-            m_ptr = nullptr;
+            m_pObject->Release();
+            m_pObject = nullptr;
         }
     }
 
     ToRelease(ToRelease &&other) noexcept
-        : m_ptr(other.m_ptr)
+        : m_pObject(other.m_pObject)
     {
-        other.m_ptr = nullptr;
+        other.m_pObject = nullptr;
     }
     ToRelease &operator=(ToRelease &&other) noexcept
     {
@@ -113,13 +113,13 @@ class ToRelease
         // std::addressof is used because ToRelease overloads operator&.
         if (this != std::addressof(other))
         {
-            if (m_ptr != nullptr)
+            if (m_pObject != nullptr)
             {
-                m_ptr->Release();
+                m_pObject->Release();
             }
 
-            m_ptr = other.m_ptr;
-            other.m_ptr = nullptr;
+            m_pObject = other.m_pObject;
+            other.m_pObject = nullptr;
         }
         return *this;
     }
@@ -128,7 +128,7 @@ class ToRelease
 
   private:
 
-    T *m_ptr;
+    T *m_pObject;
 };
 
 } // namespace DNCDbg

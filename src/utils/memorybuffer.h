@@ -46,7 +46,7 @@ class MemoryBuffer
     // Returns a pointer to the mapped file data, or nullptr if not opened.
     [[nodiscard]] const void *Data() const noexcept
     {
-        return m_mappedData;
+        return m_pMappedData;
     }
 
     // Returns the size of the mapped file in bytes, or 0 if not opened.
@@ -62,12 +62,12 @@ class MemoryBuffer
 
     // Size of the mapped file in bytes.
     size_t m_fileSize = 0;
-    void *m_mappedData = nullptr;
+    void *m_pMappedData = nullptr;
 
 #ifdef _WIN32
     // File mapping handle, needed by Flush() to recreate the mapped view.
     // The file handle itself is closed right after the mapping is created.
-    void *m_mappingHandle = nullptr;
+    void *m_pMappingHandle = nullptr;
 #endif
 };
 
