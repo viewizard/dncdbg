@@ -110,7 +110,7 @@ TEST(MinizTest, Crc32CheckValue)
 {
     // Standard CRC-32 (IEEE 802.3) check value
     const std::string text = "123456789";
-    EXPECT_EQ(mz_crc32(MZ_CRC32_INIT, AsBytes(text), text.size()), static_cast<mz_ulong>(0xCBF43926u));
+    EXPECT_EQ(mz_crc32(MZ_CRC32_INIT, AsBytes(text), text.size()), static_cast<mz_ulong>(0xCBF43926U));
 }
 
 TEST(MinizTest, Crc32IsIncremental)
@@ -131,10 +131,10 @@ TEST(MinizTest, Adler32InitialValueAndEmptyInput)
 TEST(MinizTest, Adler32KnownValues)
 {
     const std::string wiki = "Wikipedia";
-    EXPECT_EQ(mz_adler32(MZ_ADLER32_INIT, AsBytes(wiki), wiki.size()), static_cast<mz_ulong>(0x11E60398u));
+    EXPECT_EQ(mz_adler32(MZ_ADLER32_INIT, AsBytes(wiki), wiki.size()), static_cast<mz_ulong>(0x11E60398U));
 
     const std::string abc = "abc";
-    EXPECT_EQ(mz_adler32(MZ_ADLER32_INIT, AsBytes(abc), abc.size()), static_cast<mz_ulong>(0x024D0127u));
+    EXPECT_EQ(mz_adler32(MZ_ADLER32_INIT, AsBytes(abc), abc.size()), static_cast<mz_ulong>(0x024D0127U));
 }
 
 TEST(MinizTest, UncompressZlibStream)

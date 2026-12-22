@@ -95,7 +95,7 @@ TEST(Base64Test, AllByteValuesRoundTrip)
     const std::string encoded = base64::to_base64(binary);
     // 256 bytes are 85 complete 3-byte groups and one trailing byte, which encode into 86 groups
     // of 4 characters.
-    EXPECT_EQ(encoded.size(), 344u);
+    EXPECT_EQ(encoded.size(), 344U);
     EXPECT_EQ(base64::from_base64(encoded), binary);
 }
 

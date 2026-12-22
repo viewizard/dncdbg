@@ -183,6 +183,16 @@ int8_t, uint8_t, int16_t, uint16_t, int32_t, uint32_t, int64_t, uint64_t
 - The plain types (and platform types such as `DWORD` or `HRESULT`) are only acceptable when required by a system, platform or COM API signature, or for `main(int argc, char **argv)` and raw byte buffers (`char`).
 - For the limited MS type set allowed in MS API-related code, and for the not-allowed MS types and their replacements, see [types_usage.md](types_usage.md).
 
+## Numeric literal suffixes
+
+Use uppercase letters for numeric literal suffixes:
+
+```c++
+0U, 1U, 1024UL, 1000000ULL, 0xFFFFFFFFU, 1.0F
+```
+
+Do not use lowercase suffixes such as `0u`, `1ul`, `1000000ull` or `1.0f`. This applies to all suffix combinations, including `U`, `L`, `UL`, `LL`, `ULL` and `F`.
+
 ## Rationale for common cases
 
 - Prefer `const` for values that are not modified, and pass read-only objects by `const` reference.

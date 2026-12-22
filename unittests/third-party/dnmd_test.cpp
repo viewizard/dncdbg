@@ -212,7 +212,7 @@ TEST(DnmdCreateHandleTest, RejectsEmptyTablesStream)
 TEST(DnmdCreateHandleTest, RejectsEveryTruncatedPrefix)
 {
     const std::vector<uint8_t> metadata = MakeMinimalMetadata();
-    ASSERT_GT(metadata.size(), 1u);
+    ASSERT_GT(metadata.size(), 1U);
 
     for (size_t length = 0; length < metadata.size(); ++length)
     {
@@ -441,7 +441,7 @@ TEST(DnmdTablesTest, RejectsRowSizeMultiplicationOverflow)
 {
     // A Module row is 10 bytes wide with small heap indexes. Multiplying 10 by 0xCCCCCCCD wraps to 2
     // in 32-bit size_t arithmetic, so an unchecked implementation would accept a 2-byte row section.
-    constexpr uint32_t wrappedRowCount = 0xCCCCCCCDu;
+    constexpr uint32_t wrappedRowCount = 0xCCCCCCCDU;
 
     std::vector<uint8_t> stream;
     util::AppendTablesStreamHeader(stream, 0, moduleTableBit);
@@ -532,7 +532,7 @@ TEST(DnmdTablesTest, AcceptsExtraDataBeforeTableRows)
     mdcursor_t cursor{};
     uint32_t count = 0;
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_Module, &cursor, &count));
-    EXPECT_EQ(count, 1u);
+    EXPECT_EQ(count, 1U);
 
     uint32_t generation = 0;
     ASSERT_TRUE(md_get_column_value_as_constant(cursor, mdtModule_Generation, &generation));
@@ -639,7 +639,7 @@ TEST(DnmdTablesTest, MinimalDeltaForcesFourByteTableAndCodedIndexes)
     mdcursor_t typeDefCursor{};
     uint32_t count = 0;
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_TypeDef, &typeDefCursor, &count));
-    ASSERT_EQ(count, 1u);
+    ASSERT_EQ(count, 1U);
 
     mdToken extendsToken = 0;
     ASSERT_TRUE(md_get_column_value_as_token(typeDefCursor, mdtTypeDef_Extends, &extendsToken));
@@ -707,7 +707,7 @@ TEST(DnmdTablesTest, PdbReferencedRowCountsAffectTableIndexWidth)
     mdcursor_t cursor{};
     uint32_t count = 0;
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_LocalScope, &cursor, &count));
-    ASSERT_EQ(count, 1u);
+    ASSERT_EQ(count, 1U);
 
     mdToken methodToken = 0;
     ASSERT_TRUE(md_get_column_value_as_token(cursor, mdtLocalScope_Method, &methodToken));
@@ -747,7 +747,7 @@ TEST(DnmdTablesTest, PdbReferencedRowCountsAffectCodedIndexWidth)
     mdcursor_t cursor{};
     uint32_t count = 0;
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_CustomAttribute, &cursor, &count));
-    ASSERT_EQ(count, 1u);
+    ASSERT_EQ(count, 1U);
 
     mdToken parentToken = 0;
     ASSERT_TRUE(md_get_column_value_as_token(cursor, mdtCustomAttribute_Parent, &parentToken));
@@ -760,7 +760,7 @@ TEST(DnmdTablesTest, PdbReferencedRowCountsAffectCodedIndexWidth)
     uint8_t const *pBlob = nullptr;
     uint32_t blobLen = 1;
     ASSERT_TRUE(md_get_column_value_as_blob(cursor, mdtCustomAttribute_Value, &pBlob, &blobLen));
-    EXPECT_EQ(blobLen, 0u);
+    EXPECT_EQ(blobLen, 0U);
 }
 
 TEST(DnmdTablesTest, IndirectionTablesTakePrecedenceForListTargets)
@@ -866,7 +866,7 @@ TEST(DnmdTablesTest, EveryMetadataTableInitializesAndExposesItsColumns)
         mdcursor_t cursor{};
         uint32_t count = 0;
         ASSERT_TRUE(md_create_cursor(instance.Handle(), id, &cursor, &count)) << "table " << static_cast<int>(id);
-        EXPECT_EQ(count, 1u);
+        EXPECT_EQ(count, 1U);
         mdToken token = 0;
         ASSERT_TRUE(md_cursor_to_token(cursor, &token));
         EXPECT_EQ(token, util::MakeToken(id, 1));
@@ -884,7 +884,7 @@ TEST(DnmdTablesTest, EveryMetadataTableInitializesAndExposesItsColumns)
                     uint32_t value = 1;
                     ASSERT_TRUE(md_get_column_value_as_constant(cursor, col, &value))
                         << "table " << static_cast<int>(id) << " column " << c;
-                    EXPECT_EQ(value, 0u);
+                    EXPECT_EQ(value, 0U);
                     break;
                 }
                 case util::ColumnKind::StringIndex:
@@ -908,7 +908,7 @@ TEST(DnmdTablesTest, EveryMetadataTableInitializesAndExposesItsColumns)
                     uint8_t const *pBlob = nullptr;
                     uint32_t blobLen = 1;
                     ASSERT_TRUE(md_get_column_value_as_blob(cursor, col, &pBlob, &blobLen));
-                    EXPECT_EQ(blobLen, 0u);
+                    EXPECT_EQ(blobLen, 0U);
                     break;
                 }
                 case util::ColumnKind::TableIndex:
@@ -958,7 +958,7 @@ TEST(DnmdStreamsTest, StringsHeapTrailingNullPaddingIsTrimmed)
     mdcursor_t cursor{};
     uint32_t count = 0;
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_Module, &cursor, &count));
-    ASSERT_EQ(count, 4u);
+    ASSERT_EQ(count, 4U);
 
     char const *pName = nullptr;
     ASSERT_TRUE(md_get_column_value_as_utf8(cursor, mdtModule_Name, &pName));
@@ -1044,7 +1044,7 @@ TEST(DnmdStreamsTest, AcceptsMetadataWithoutOptionalHeaps)
     uint8_t const *pBlob = nullptr;
     uint32_t blobLen = 1;
     ASSERT_TRUE(md_get_column_value_as_blob(fieldCursor, mdtField_Signature, &pBlob, &blobLen));
-    EXPECT_EQ(blobLen, 0u);
+    EXPECT_EQ(blobLen, 0U);
 }
 
 TEST(DnmdStreamsTest, BlobHeapReturnsValidAndRejectsMalformedEntries)
@@ -1079,12 +1079,12 @@ TEST(DnmdStreamsTest, BlobHeapReturnsValidAndRejectsMalformedEntries)
     mdcursor_t cursor{};
     uint32_t count = 0;
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_Field, &cursor, &count));
-    ASSERT_EQ(count, 6u);
+    ASSERT_EQ(count, 6U);
 
     uint8_t const *pBlob = nullptr;
     uint32_t blobLen = 0;
     ASSERT_TRUE(md_get_column_value_as_blob(cursor, mdtField_Signature, &pBlob, &blobLen));
-    EXPECT_EQ(blobLen, 0u);
+    EXPECT_EQ(blobLen, 0U);
 
     ASSERT_TRUE(md_cursor_move(&cursor, 1));
     ASSERT_TRUE(md_get_column_value_as_blob(cursor, mdtField_Signature, &pBlob, &blobLen));
@@ -1130,7 +1130,7 @@ TEST(DnmdStreamsTest, GuidHeapReturnsNullAndStoredGuids)
     mdcursor_t cursor{};
     uint32_t count = 0;
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_Module, &cursor, &count));
-    ASSERT_EQ(count, 4u);
+    ASSERT_EQ(count, 4U);
 
     mdguid_t guid{};
     ASSERT_TRUE(md_get_column_value_as_guid(cursor, mdtModule_Mvid, &guid));
@@ -1225,7 +1225,7 @@ TEST(DnmdColumnAccessTest, ReadsStringBlobAndGuidColumns)
 
     ASSERT_TRUE(md_cursor_move(&fieldCursor, 1));
     ASSERT_TRUE(md_get_column_value_as_blob(fieldCursor, mdtField_Signature, &pBlob, &blobLen));
-    EXPECT_EQ(blobLen, 0u);
+    EXPECT_EQ(blobLen, 0U);
 }
 
 TEST(DnmdColumnAccessTest, GettersRejectColumnsOfOtherKinds)
@@ -1316,7 +1316,7 @@ TEST(DnmdColumnAccessTest, CodedIndexWithUnusedTagIsRejected)
     mdcursor_t cursor{};
     uint32_t count = 0;
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_CustomAttribute, &cursor, &count));
-    ASSERT_EQ(count, 2u);
+    ASSERT_EQ(count, 2U);
 
     mdToken tk = 0;
     EXPECT_FALSE(md_get_column_value_as_token(cursor, mdtCustomAttribute_Type, &tk));
@@ -1344,7 +1344,7 @@ TEST(DnmdColumnAccessTest, ReadsIndexColumnAsCursorAndHandlesNullAndEndRows)
     mdcursor_t cursor{};
     uint32_t count = 0;
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_TypeDef, &cursor, &count));
-    ASSERT_EQ(count, 2u);
+    ASSERT_EQ(count, 2U);
 
     mdcursor_t nullTarget{};
     ASSERT_TRUE(md_get_column_value_as_cursor(cursor, mdtTypeDef_FieldList, &nullTarget));
@@ -1426,7 +1426,7 @@ TEST(DnmdColumnAccessTest, GetterOnNullTableCursorIsRejected)
 
     mdToken nilToken = 1;
     ASSERT_TRUE(md_cursor_to_token(nullCursor, &nilToken));
-    EXPECT_EQ(nilToken, 0u);
+    EXPECT_EQ(nilToken, 0U);
     EXPECT_EQ(md_extract_handle_from_cursor(nullCursor), nullptr);
 }
 
@@ -1449,7 +1449,7 @@ TEST(DnmdColumnAccessTest, RejectsOutOfRangeRidInIndexColumns)
     mdcursor_t cursor{};
     uint32_t count = 0;
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_TypeDef, &cursor, &count));
-    ASSERT_EQ(count, 2u);
+    ASSERT_EQ(count, 2U);
 
     mdToken token = 0;
     mdcursor_t target{};
@@ -1511,29 +1511,29 @@ TEST(DnmdRangeTest, ReturnsTypeDefFieldAndMethodListRanges)
     mdcursor_t typeDefCursor{};
     uint32_t count = 0;
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_TypeDef, &typeDefCursor, &count));
-    ASSERT_EQ(count, 2u);
+    ASSERT_EQ(count, 2U);
 
     mdcursor_t rangeCursor{};
     uint32_t rangeCount = 0;
     ASSERT_TRUE(md_get_column_value_as_range(typeDefCursor, mdtTypeDef_FieldList, &rangeCursor, &rangeCount));
-    EXPECT_EQ(rangeCount, 2u);
+    EXPECT_EQ(rangeCount, 2U);
     mdToken rangeToken = 0;
     ASSERT_TRUE(md_cursor_to_token(rangeCursor, &rangeToken));
     EXPECT_EQ(rangeToken, util::MakeToken(mdtid_Field, 1));
 
     ASSERT_TRUE(md_get_column_value_as_range(typeDefCursor, mdtTypeDef_MethodList, &rangeCursor, &rangeCount));
-    EXPECT_EQ(rangeCount, 2u);
+    EXPECT_EQ(rangeCount, 2U);
     ASSERT_TRUE(md_cursor_to_token(rangeCursor, &rangeToken));
     EXPECT_EQ(rangeToken, util::MakeToken(mdtid_MethodDef, 1));
 
     ASSERT_TRUE(md_cursor_move(&typeDefCursor, 1));
     ASSERT_TRUE(md_get_column_value_as_range(typeDefCursor, mdtTypeDef_FieldList, &rangeCursor, &rangeCount));
-    EXPECT_EQ(rangeCount, 2u);
+    EXPECT_EQ(rangeCount, 2U);
     ASSERT_TRUE(md_cursor_to_token(rangeCursor, &rangeToken));
     EXPECT_EQ(rangeToken, util::MakeToken(mdtid_Field, 3));
 
     ASSERT_TRUE(md_get_column_value_as_range(typeDefCursor, mdtTypeDef_MethodList, &rangeCursor, &rangeCount));
-    EXPECT_EQ(rangeCount, 2u);
+    EXPECT_EQ(rangeCount, 2U);
     ASSERT_TRUE(md_cursor_to_token(rangeCursor, &rangeToken));
     EXPECT_EQ(rangeToken, util::MakeToken(mdtid_MethodDef, 3));
 
@@ -1563,37 +1563,37 @@ TEST(DnmdRangeTest, SkipsNullEntriesAndHandlesEndOfTable)
     mdcursor_t cursor{};
     uint32_t count = 0;
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_TypeDef, &cursor, &count));
-    ASSERT_EQ(count, 5u);
+    ASSERT_EQ(count, 5U);
 
     mdcursor_t rangeCursor{};
     uint32_t rangeCount = 0;
     mdToken token = 0;
 
     ASSERT_TRUE(md_get_column_value_as_range(cursor, mdtTypeDef_FieldList, &rangeCursor, &rangeCount));
-    EXPECT_EQ(rangeCount, 2u);
+    EXPECT_EQ(rangeCount, 2U);
     ASSERT_TRUE(md_cursor_to_token(rangeCursor, &token));
     EXPECT_EQ(token, util::MakeToken(mdtid_Field, 1));
 
     ASSERT_TRUE(md_cursor_move(&cursor, 1));
     ASSERT_TRUE(md_get_column_value_as_range(cursor, mdtTypeDef_FieldList, &rangeCursor, &rangeCount));
-    EXPECT_EQ(rangeCount, 0u);
+    EXPECT_EQ(rangeCount, 0U);
     ASSERT_TRUE(md_cursor_to_token(rangeCursor, &token));
     EXPECT_EQ(token, util::MakeToken(mdtid_Field, 0));
 
     ASSERT_TRUE(md_cursor_move(&cursor, 1));
     ASSERT_TRUE(md_get_column_value_as_range(cursor, mdtTypeDef_FieldList, &rangeCursor, &rangeCount));
-    EXPECT_EQ(rangeCount, 2u);
+    EXPECT_EQ(rangeCount, 2U);
     ASSERT_TRUE(md_cursor_to_token(rangeCursor, &token));
     EXPECT_EQ(token, util::MakeToken(mdtid_Field, 3));
 
     ASSERT_TRUE(md_cursor_move(&cursor, 1));
     ASSERT_TRUE(md_get_column_value_as_range(cursor, mdtTypeDef_FieldList, &rangeCursor, &rangeCount));
-    EXPECT_EQ(rangeCount, 0u);
+    EXPECT_EQ(rangeCount, 0U);
 
     // An end cursor starts an empty range and remains the range cursor.
     ASSERT_TRUE(md_cursor_move(&cursor, 1));
     ASSERT_TRUE(md_get_column_value_as_range(cursor, mdtTypeDef_FieldList, &rangeCursor, &rangeCount));
-    EXPECT_EQ(rangeCount, 0u);
+    EXPECT_EQ(rangeCount, 0U);
     ASSERT_TRUE(md_cursor_to_token(rangeCursor, &token));
     EXPECT_EQ(token, util::MakeToken(mdtid_Field, fieldListEndRow));
 }
@@ -1663,7 +1663,7 @@ TEST(DnmdCursorTest, CreateCursorValidatesArgumentsAndTableRows)
     EXPECT_FALSE(md_create_cursor(instance.Handle(), static_cast<mdtable_id_t>(tableIdPastMaximum), &cursor, &count));
 
     ASSERT_TRUE(md_create_cursor(instance.Handle(), mdtid_Module, &cursor, &count));
-    EXPECT_EQ(count, 1u);
+    EXPECT_EQ(count, 1U);
 }
 
 TEST(DnmdCursorTest, TokenToCursorValidatesTokenAndRows)

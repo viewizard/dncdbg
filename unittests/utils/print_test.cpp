@@ -123,29 +123,29 @@ TEST_P(PrintFloatTest, FormatsValueLikeCSharp)
 INSTANTIATE_TEST_SUITE_P(
     FloatCases, PrintFloatTest,
     ::testing::Values(
-        FloatCase{"Zero", 0.0f, "0"}, FloatCase{"NegativeZero", -0.0f, "-0"}, FloatCase{"One", 1.0f, "1"},
-        FloatCase{"NegativeFraction", -2.5f, "-2.5"}, FloatCase{"TenthIsShortest", 0.1f, "0.1"},
-        FloatCase{"IntegerWithTrailingZeros", 100.0f, "100"}, FloatCase{"MixedIntegerAndFraction", 9.9f, "9.9"},
-        FloatCase{"MultipleFractionDigits", 123.456f, "123.456"}, FloatCase{"FractionBelowOne", 0.5f, "0.5"},
-        FloatCase{"NegativeSmallFixedPoint", -0.0001f, "-0.0001"},
+        FloatCase{"Zero", 0.0F, "0"}, FloatCase{"NegativeZero", -0.0F, "-0"}, FloatCase{"One", 1.0F, "1"},
+        FloatCase{"NegativeFraction", -2.5F, "-2.5"}, FloatCase{"TenthIsShortest", 0.1F, "0.1"},
+        FloatCase{"IntegerWithTrailingZeros", 100.0F, "100"}, FloatCase{"MixedIntegerAndFraction", 9.9F, "9.9"},
+        FloatCase{"MultipleFractionDigits", 123.456F, "123.456"}, FloatCase{"FractionBelowOne", 0.5F, "0.5"},
+        FloatCase{"NegativeSmallFixedPoint", -0.0001F, "-0.0001"},
         // The literals are not representable as a float, so they are printed as the
         // nearest float value.
-        FloatCase{"RoundsToTen", 9.9999999f, "10"}, FloatCase{"RoundsToNearestInteger", 10000000.9f, "10000001"},
-        FloatCase{"LargeIntegerPartWithFraction", 1000000.9f, "1000000.9"},
+        FloatCase{"RoundsToTen", 9.9999999F, "10"}, FloatCase{"RoundsToNearestInteger", 10000000.9F, "10000001"},
+        FloatCase{"LargeIntegerPartWithFraction", 1000000.9F, "1000000.9"},
         // Largest fixed-point value: max_digits10 - 1 = 8 is the last fixed exponent.
-        FloatCase{"LargestFixedPointValue", 1e8f, "100000000"},
-        FloatCase{"LargestFixedPointValueWithFraction", 1.5e8f, "150000000"},
+        FloatCase{"LargestFixedPointValue", 1e8F, "100000000"},
+        FloatCase{"LargestFixedPointValueWithFraction", 1.5e8F, "150000000"},
         // The first values that switch to scientific notation.
-        FloatCase{"SmallestScientificPositive", 1e9f, "1E+09"},
-        FloatCase{"SmallestScientificNegative", -1e9f, "-1E+09"},
-        FloatCase{"SmallestScientificPositiveWithFraction", 1.5e9f, "1.5E+09"},
+        FloatCase{"SmallestScientificPositive", 1e9F, "1E+09"},
+        FloatCase{"SmallestScientificNegative", -1e9F, "-1E+09"},
+        FloatCase{"SmallestScientificPositiveWithFraction", 1.5e9F, "1.5E+09"},
         // The smallest fixed-point exponent is -4.
-        FloatCase{"SmallFixedPoint", 0.0001f, "0.0001"}, FloatCase{"SmallScientific", 0.00001f, "1E-05"},
-        FloatCase{"SmallScientificTwoDigits", 0.00009f, "9E-05"},
-        FloatCase{"SmallScientificWithFraction", 1.5e-5f, "1.5E-05"},
+        FloatCase{"SmallFixedPoint", 0.0001F, "0.0001"}, FloatCase{"SmallScientific", 0.00001F, "1E-05"},
+        FloatCase{"SmallScientificTwoDigits", 0.00009F, "9E-05"},
+        FloatCase{"SmallScientificWithFraction", 1.5e-5F, "1.5E-05"},
         // std::to_chars() renders this value in fixed-point notation with trailing zeros, which
         // must not end up in the mantissa of the scientific notation.
-        FloatCase{"TrailingZerosAreDroppedInScientificNotation", 1234560000.0f, "1.23456E+09"},
+        FloatCase{"TrailingZerosAreDroppedInScientificNotation", 1234560000.0F, "1.23456E+09"},
         FloatCase{"MaxFloat", std::numeric_limits<float>::max(), "3.4028235E+38"},
         FloatCase{"LowestFloat", std::numeric_limits<float>::lowest(), "-3.4028235E+38"},
         FloatCase{"SmallestNormal", std::numeric_limits<float>::min(), "1.1754944E-38"},
@@ -211,11 +211,11 @@ INSTANTIATE_TEST_SUITE_P(
 TEST(PrintFloatingPointTest, FloatOutputRoundTrips)
 {
     const std::vector<float> values{
-        0.1f,
-        1.0f / 3.0f,
-        -9.87e-7f,
-        123456.789f,
-        1234560000.0f,
+        0.1F,
+        1.0F / 3.0F,
+        -9.87e-7F,
+        123456.789F,
+        1234560000.0F,
         std::numeric_limits<float>::max(),
         std::numeric_limits<float>::min(),
         std::numeric_limits<float>::denorm_min(),
