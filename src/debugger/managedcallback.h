@@ -16,7 +16,7 @@
 #include <functional>
 #include <utility>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 class ManagedCallback final : public ICorDebugManagedCallback,
@@ -116,6 +116,6 @@ class ManagedCallback final : public ICorDebugManagedCallback,
     std::function<void()> m_notifyProcessExitedCallback;
 };
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // DEBUGGER_MANAGEDCALLBACK_H

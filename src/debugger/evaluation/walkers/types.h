@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-namespace dncdbg::Walkers
+namespace DNCDbg::Walkers
 {
 
 struct SetterData
@@ -77,6 +77,6 @@ using WalkMethodsCallback = FunctionRef<HRESULT(bool, const std::string &, Retur
                                                 std::vector<SigElementType> &, uint32_t, GetFunctionCallback)>;
 using WalkStackVarsCallback = FunctionRef<HRESULT(const std::string &, const GetValueCallback &)>;
 
-} // namespace dncdbg::Walkers
+} // namespace DNCDbg::Walkers
 
 #endif // DEBUGGER_EVALUATION_WALKERS_TYPES_H

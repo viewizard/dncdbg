@@ -10,7 +10,7 @@
 #include <palrt.h> // S_OK, E_FAIL, FAILED, HRESULT_FROM_WIN32 (via pal.h chain)
 #endif
 
-namespace dncdbg::DiagnosticIpc
+namespace DNCDbg::DiagnosticIpc
 {
 
 namespace
@@ -121,4 +121,4 @@ int32_t DecodeInt32LE(const uint8_t *data)
     return static_cast<int32_t>(value);
 }
 
-} // namespace dncdbg::DiagnosticIpc
+} // namespace DNCDbg::DiagnosticIpc

@@ -18,8 +18,8 @@
 namespace
 {
 
-using dncdbg::WSTRING;
-using dncdbg::WSTRING_VIEW;
+using DNCDbg::WSTRING;
+using DNCDbg::WSTRING_VIEW;
 
 // Copies UTF-16 code units into WSTRING (std::u16string on Unix, std::wstring on Windows).
 // Surrogate code units are passed as char16_t values, because a universal character name
@@ -36,7 +36,7 @@ WSTRING ToWSTRING(std::u16string_view units)
 }
 
 // Reference encoders. They are written independently of the code under test,
-// so the expected values do not depend on dncdbg::ToUtf8 / dncdbg::ToUtf16.
+// so the expected values do not depend on DNCDbg::ToUtf8 / DNCDbg::ToUtf16.
 
 // UTF-8 encodes a code point in one to four bytes: the lead byte keeps the highest bits of the
 // code point, and every following byte keeps 6 payload bits:
@@ -167,24 +167,24 @@ constexpr std::array<CodePointCase, 15> codePointCases{{
 
 TEST(ToUtf8Test, NullptrReturnsEmptyString)
 {
-    EXPECT_TRUE(dncdbg::ToUtf8(nullptr).empty());
+    EXPECT_TRUE(DNCDbg::ToUtf8(nullptr).empty());
 }
 
 TEST(ToUtf8Test, EmptyStringReturnsEmptyString)
 {
-    EXPECT_TRUE(dncdbg::ToUtf8(W("")).empty());
+    EXPECT_TRUE(DNCDbg::ToUtf8(W("")).empty());
 }
 
 TEST(ToUtf8Test, AsciiIsConverted)
 {
-    EXPECT_EQ(dncdbg::ToUtf8(W("Hello, World! 0123 ~")), "Hello, World! 0123 ~");
+    EXPECT_EQ(DNCDbg::ToUtf8(W("Hello, World! 0123 ~")), "Hello, World! 0123 ~");
 }
 
 TEST(ToUtf8Test, ConversionStopsAtFirstNull)
 {
     // The input is null-terminated, so the embedded U+0000 ends the string.
     const WSTRING input = ToWSTRING(std::u16string_view{u"a\0b", 3});
-    EXPECT_EQ(dncdbg::ToUtf8(input.c_str()), "a");
+    EXPECT_EQ(DNCDbg::ToUtf8(input.c_str()), "a");
 }
 
 TEST(ToUtf8Test, CodePointBoundariesAreEncoded)
@@ -195,24 +195,24 @@ TEST(ToUtf8Test, CodePointBoundariesAreEncoded)
         AppendUtf16(units, testCase.codePoint);
         const WSTRING input = ToWSTRING(units);
 
-        EXPECT_EQ(dncdbg::ToUtf8(input.c_str()), std::string(testCase.utf8))
+        EXPECT_EQ(DNCDbg::ToUtf8(input.c_str()), std::string(testCase.utf8))
             << "code point " << static_cast<uint32_t>(testCase.codePoint);
     }
 }
 
 TEST(ToUtf8Test, SurrogatePairIsDecodedToSupplementaryCodePoint)
 {
-    EXPECT_EQ(dncdbg::ToUtf8(ToWSTRING(u"\xD800\xDC00").c_str()), "\xF0\x90\x80\x80"); // U+10000
-    EXPECT_EQ(dncdbg::ToUtf8(ToWSTRING(u"\xD83D\xDE00").c_str()), "\xF0\x9F\x98\x80"); // U+1F600
-    EXPECT_EQ(dncdbg::ToUtf8(ToWSTRING(u"\xDBFF\xDFFF").c_str()), "\xF4\x8F\xBF\xBF"); // U+10FFFF
+    EXPECT_EQ(DNCDbg::ToUtf8(ToWSTRING(u"\xD800\xDC00").c_str()), "\xF0\x90\x80\x80"); // U+10000
+    EXPECT_EQ(DNCDbg::ToUtf8(ToWSTRING(u"\xD83D\xDE00").c_str()), "\xF0\x9F\x98\x80"); // U+1F600
+    EXPECT_EQ(DNCDbg::ToUtf8(ToWSTRING(u"\xDBFF\xDFFF").c_str()), "\xF4\x8F\xBF\xBF"); // U+10FFFF
 }
 
 TEST(ToUtf8Test, MixedScriptsAreConverted)
 {
-    EXPECT_EQ(dncdbg::ToUtf8(W("привет")), "привет");
-    EXPECT_EQ(dncdbg::ToUtf8(W("αβγ")), "αβγ");
-    EXPECT_EQ(dncdbg::ToUtf8(W("日本語")), "日本語");
-    EXPECT_EQ(dncdbg::ToUtf8(W("a\u00E9\u20AC")), "a\xC3\xA9\xE2\x82\xAC");
+    EXPECT_EQ(DNCDbg::ToUtf8(W("привет")), "привет");
+    EXPECT_EQ(DNCDbg::ToUtf8(W("αβγ")), "αβγ");
+    EXPECT_EQ(DNCDbg::ToUtf8(W("日本語")), "日本語");
+    EXPECT_EQ(DNCDbg::ToUtf8(W("a\u00E9\u20AC")), "a\xC3\xA9\xE2\x82\xAC");
 }
 
 // ---------------------------------------------------------------------------
@@ -227,7 +227,7 @@ TEST(AssignUtf8NameTest, AsciiNameIsWrittenIntoExistingStorage)
     const size_t capacity = name.capacity();
     const char *const pStorage = name.data();
 
-    dncdbg::AssignUtf8Name(WSTRING_VIEW(W("Main")), name);
+    DNCDbg::AssignUtf8Name(WSTRING_VIEW(W("Main")), name);
 
     EXPECT_EQ(name, "Main");
     EXPECT_EQ(name.data(), pStorage);
@@ -238,11 +238,11 @@ TEST(AssignUtf8NameTest, EmptyNameClearsExistingContent)
 {
     std::string name = "stale";
 
-    dncdbg::AssignUtf8Name(WSTRING_VIEW(W("")), name);
+    DNCDbg::AssignUtf8Name(WSTRING_VIEW(W("")), name);
     EXPECT_TRUE(name.empty());
 
     name = "stale";
-    dncdbg::AssignUtf8Name(WSTRING_VIEW{}, name);
+    DNCDbg::AssignUtf8Name(WSTRING_VIEW{}, name);
     EXPECT_TRUE(name.empty());
 }
 
@@ -250,15 +250,15 @@ TEST(AssignUtf8NameTest, NonAsciiNameIsConverted)
 {
     std::string name;
 
-    dncdbg::AssignUtf8Name(WSTRING_VIEW(W("привет")), name);
+    DNCDbg::AssignUtf8Name(WSTRING_VIEW(W("привет")), name);
     EXPECT_EQ(name, "привет");
 
     // The previous, already converted content is replaced as a whole.
-    dncdbg::AssignUtf8Name(WSTRING_VIEW(W("日本語")), name);
+    DNCDbg::AssignUtf8Name(WSTRING_VIEW(W("日本語")), name);
     EXPECT_EQ(name, "日本語");
 
     // Switching back to ASCII replaces the longer converted content.
-    dncdbg::AssignUtf8Name(WSTRING_VIEW(W("Main")), name);
+    DNCDbg::AssignUtf8Name(WSTRING_VIEW(W("Main")), name);
     EXPECT_EQ(name, "Main");
 }
 
@@ -268,7 +268,7 @@ TEST(AssignUtf8NameTest, AsciiPrefixIsReplacedByConvertedName)
     // conversion starts, so the whole name must be replaced by the converted text.
     std::string name;
 
-    dncdbg::AssignUtf8Name(WSTRING_VIEW(W("abc\u0416")), name);
+    DNCDbg::AssignUtf8Name(WSTRING_VIEW(W("abc\u0416")), name);
 
     EXPECT_EQ(name, "abc\xD0\x96"); // abcЖ
 }
@@ -278,10 +278,10 @@ TEST(AssignUtf8NameTest, AsciiBoundaryCodeUnits)
     // U+007F stays on the ASCII path, U+0080 is converted.
     std::string name;
 
-    dncdbg::AssignUtf8Name(ToWSTRING(u"\u007F"), name);
+    DNCDbg::AssignUtf8Name(ToWSTRING(u"\u007F"), name);
     EXPECT_EQ(name, "\x7F");
 
-    dncdbg::AssignUtf8Name(ToWSTRING(u"\u0080"), name);
+    DNCDbg::AssignUtf8Name(ToWSTRING(u"\u0080"), name);
     EXPECT_EQ(name, "\xC2\x80");
 }
 
@@ -290,7 +290,7 @@ TEST(AssignUtf8NameTest, SurrogatePairIsConverted)
     const WSTRING input = ToWSTRING(u"\xD83D\xDE00");
     std::string name;
 
-    dncdbg::AssignUtf8Name(input, name);
+    DNCDbg::AssignUtf8Name(input, name);
 
     EXPECT_EQ(name, "\xF0\x9F\x98\x80"); // U+1F600
 }
@@ -301,7 +301,7 @@ TEST(AssignUtf8NameTest, EmbeddedNullIsPreserved)
     const WSTRING input = ToWSTRING(std::u16string_view{u"a\0b", 3});
     std::string name;
 
-    dncdbg::AssignUtf8Name(input, name);
+    DNCDbg::AssignUtf8Name(input, name);
 
     EXPECT_EQ(name, std::string("a\0b", 3));
 }
@@ -311,12 +311,12 @@ TEST(AssignUtf8NameTest, ViewIsLimitedToItsLength)
     std::string name;
 
     // The view ends after the second character, so the rest of the string is not used.
-    dncdbg::AssignUtf8Name(WSTRING_VIEW(W("привет")).substr(0, 2), name);
+    DNCDbg::AssignUtf8Name(WSTRING_VIEW(W("привет")).substr(0, 2), name);
     EXPECT_EQ(name, "пр");
 
     // The view is built from a pointer and a length, and the string literal itself is longer.
     constexpr size_t prefixLength = 5;
-    dncdbg::AssignUtf8Name(WSTRING_VIEW(W("hello world"), prefixLength), name);
+    DNCDbg::AssignUtf8Name(WSTRING_VIEW(W("hello world"), prefixLength), name);
     EXPECT_EQ(name, "hello");
 }
 
@@ -326,25 +326,25 @@ TEST(AssignUtf8NameTest, ViewIsLimitedToItsLength)
 
 TEST(ToUtf16Test, EmptyStringReturnsEmptyString)
 {
-    EXPECT_TRUE(dncdbg::ToUtf16("").empty());
+    EXPECT_TRUE(DNCDbg::ToUtf16("").empty());
 }
 
 TEST(ToUtf16Test, DefaultConstructedViewReturnsEmptyString)
 {
     // The view has no data at all, so the conversion must not read through the null data pointer.
     const std::string_view empty;
-    EXPECT_TRUE(dncdbg::ToUtf16(empty).empty());
+    EXPECT_TRUE(DNCDbg::ToUtf16(empty).empty());
 }
 
 TEST(ToUtf16Test, EmptyViewWithValidDataReturnsEmptyString)
 {
     // The length of the view is zero, even though the data pointer is valid.
-    EXPECT_TRUE(dncdbg::ToUtf16(std::string_view{"abc", 0}).empty());
+    EXPECT_TRUE(DNCDbg::ToUtf16(std::string_view{"abc", 0}).empty());
 }
 
 TEST(ToUtf16Test, AsciiIsConverted)
 {
-    EXPECT_EQ(dncdbg::ToUtf16("Hello, World! 0123 ~"), W("Hello, World! 0123 ~"));
+    EXPECT_EQ(DNCDbg::ToUtf16("Hello, World! 0123 ~"), W("Hello, World! 0123 ~"));
 }
 
 TEST(ToUtf16Test, CodePointBoundariesAreEncoded)
@@ -354,44 +354,44 @@ TEST(ToUtf16Test, CodePointBoundariesAreEncoded)
         std::u16string units;
         AppendUtf16(units, testCase.codePoint);
 
-        EXPECT_EQ(dncdbg::ToUtf16(testCase.utf8), ToWSTRING(units))
+        EXPECT_EQ(DNCDbg::ToUtf16(testCase.utf8), ToWSTRING(units))
             << "code point " << static_cast<uint32_t>(testCase.codePoint);
     }
 }
 
 TEST(ToUtf16Test, SupplementaryCodePointIsEncodedAsSurrogatePair)
 {
-    EXPECT_EQ(dncdbg::ToUtf16("\xF0\x90\x80\x80"), ToWSTRING(u"\xD800\xDC00")); // U+10000
-    EXPECT_EQ(dncdbg::ToUtf16("\xF0\x9F\x98\x80"), ToWSTRING(u"\xD83D\xDE00")); // U+1F600
-    EXPECT_EQ(dncdbg::ToUtf16("\xF4\x8F\xBF\xBF"), ToWSTRING(u"\xDBFF\xDFFF")); // U+10FFFF
+    EXPECT_EQ(DNCDbg::ToUtf16("\xF0\x90\x80\x80"), ToWSTRING(u"\xD800\xDC00")); // U+10000
+    EXPECT_EQ(DNCDbg::ToUtf16("\xF0\x9F\x98\x80"), ToWSTRING(u"\xD83D\xDE00")); // U+1F600
+    EXPECT_EQ(DNCDbg::ToUtf16("\xF4\x8F\xBF\xBF"), ToWSTRING(u"\xDBFF\xDFFF")); // U+10FFFF
 }
 
 TEST(ToUtf16Test, MixedScriptsAreConverted)
 {
-    EXPECT_EQ(dncdbg::ToUtf16("привет"), W("привет"));
-    EXPECT_EQ(dncdbg::ToUtf16("αβγ"), W("αβγ"));
-    EXPECT_EQ(dncdbg::ToUtf16("日本語"), W("日本語"));
-    EXPECT_EQ(dncdbg::ToUtf16("a\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80"), ToWSTRING(u"a\u00E9\u20AC\xD83D\xDE00"));
+    EXPECT_EQ(DNCDbg::ToUtf16("привет"), W("привет"));
+    EXPECT_EQ(DNCDbg::ToUtf16("αβγ"), W("αβγ"));
+    EXPECT_EQ(DNCDbg::ToUtf16("日本語"), W("日本語"));
+    EXPECT_EQ(DNCDbg::ToUtf16("a\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80"), ToWSTRING(u"a\u00E9\u20AC\xD83D\xDE00"));
 }
 
 TEST(ToUtf16Test, EmbeddedNullIsPreserved)
 {
     // The length comes from the string_view, so a NUL byte is not a terminator.
     const std::string_view input{"a\0b", 3};
-    EXPECT_EQ(dncdbg::ToUtf16(input), ToWSTRING(std::u16string_view{u"a\0b", 3}));
+    EXPECT_EQ(DNCDbg::ToUtf16(input), ToWSTRING(std::u16string_view{u"a\0b", 3}));
 }
 
 TEST(ToUtf16Test, ByteOrderMarkIsPreserved)
 {
-    EXPECT_EQ(dncdbg::ToUtf16("\xEF\xBB\xBF"), W("\uFEFF"));
+    EXPECT_EQ(DNCDbg::ToUtf16("\xEF\xBB\xBF"), W("\uFEFF"));
 }
 
 TEST(ToUtf16Test, ViewIsLimitedToItsLength)
 {
     // Only the first 4 bytes ("пр") are part of the view, so the rest is not converted.
     const std::string_view full = "привет";
-    EXPECT_EQ(dncdbg::ToUtf16(full.substr(0, 4)), W("пр"));
-    EXPECT_EQ(dncdbg::ToUtf16(std::string_view{"hello world"}.substr(0, 5)), W("hello"));
+    EXPECT_EQ(DNCDbg::ToUtf16(full.substr(0, 4)), W("пр"));
+    EXPECT_EQ(DNCDbg::ToUtf16(std::string_view{"hello world"}.substr(0, 5)), W("hello"));
 }
 
 // ---------------------------------------------------------------------------
@@ -420,8 +420,8 @@ TEST(UtfRoundTripTest, AllUnicodeScalarValuesRoundTrip)
 
     const WSTRING expectedUtf16 = ToWSTRING(utf16);
     // EXPECT_TRUE is used instead of EXPECT_EQ to avoid printing megabytes on failure.
-    EXPECT_TRUE(dncdbg::ToUtf16(utf8) == expectedUtf16);
-    EXPECT_TRUE(dncdbg::ToUtf8(expectedUtf16.c_str()) == utf8);
+    EXPECT_TRUE(DNCDbg::ToUtf16(utf8) == expectedUtf16);
+    EXPECT_TRUE(DNCDbg::ToUtf8(expectedUtf16.c_str()) == utf8);
 }
 
 TEST(UtfRoundTripTest, LargeAsciiInputIsConverted)
@@ -429,10 +429,10 @@ TEST(UtfRoundTripTest, LargeAsciiInputIsConverted)
     constexpr size_t inputLength = 1000000;
     const std::string input(inputLength, 'x');
 
-    const WSTRING utf16 = dncdbg::ToUtf16(input);
+    const WSTRING utf16 = DNCDbg::ToUtf16(input);
     ASSERT_EQ(utf16.size(), input.size());
     EXPECT_TRUE(utf16 == WSTRING(inputLength, static_cast<WSTRING::value_type>('x')));
-    EXPECT_TRUE(dncdbg::ToUtf8(utf16.c_str()) == input);
+    EXPECT_TRUE(DNCDbg::ToUtf8(utf16.c_str()) == input);
 }
 
 TEST(UtfRoundTripTest, LargeMixedInputIsConverted)
@@ -441,8 +441,8 @@ TEST(UtfRoundTripTest, LargeMixedInputIsConverted)
     const Sample sample = BuildMixedSample(repeatCount);
     const WSTRING utf16 = ToWSTRING(sample.utf16);
 
-    EXPECT_TRUE(dncdbg::ToUtf16(sample.utf8) == utf16);
-    EXPECT_TRUE(dncdbg::ToUtf8(utf16.c_str()) == sample.utf8);
+    EXPECT_TRUE(DNCDbg::ToUtf16(sample.utf8) == utf16);
+    EXPECT_TRUE(DNCDbg::ToUtf8(utf16.c_str()) == sample.utf8);
 }
 
 TEST(UtfRoundTripTest, LargeCyrillicInputIsConverted)
@@ -458,8 +458,8 @@ TEST(UtfRoundTripTest, LargeCyrillicInputIsConverted)
     }
 
     const WSTRING input = ToWSTRING(units);
-    EXPECT_TRUE(dncdbg::ToUtf8(input.c_str()) == expected);
-    EXPECT_TRUE(dncdbg::ToUtf16(expected) == input);
+    EXPECT_TRUE(DNCDbg::ToUtf8(input.c_str()) == expected);
+    EXPECT_TRUE(DNCDbg::ToUtf16(expected) == input);
 }
 
 TEST(UtfRoundTripTest, ConcurrentConversionsAreThreadSafe)
@@ -481,7 +481,7 @@ TEST(UtfRoundTripTest, ConcurrentConversionsAreThreadSafe)
             {
                 const Sample sample = BuildMixedSample(t + 1);
                 const WSTRING utf16 = ToWSTRING(sample.utf16);
-                ok = dncdbg::ToUtf16(sample.utf8) == utf16 && dncdbg::ToUtf8(utf16.c_str()) == sample.utf8;
+                ok = DNCDbg::ToUtf16(sample.utf8) == utf16 && DNCDbg::ToUtf8(utf16.c_str()) == sample.utf8;
             }
             results.at(t) = ok;
         });
@@ -524,7 +524,7 @@ TEST(UtfInvalidInputTest, MalformedUtf8ReturnsEmptyString)
 
     for (size_t i = 0; i < invalid.size(); ++i)
     {
-        EXPECT_TRUE(dncdbg::ToUtf16(invalid.at(i)).empty()) << "case " << i;
+        EXPECT_TRUE(DNCDbg::ToUtf16(invalid.at(i)).empty()) << "case " << i;
     }
 }
 
@@ -541,18 +541,18 @@ TEST(UtfInvalidInputTest, UnpairedSurrogatesReturnEmptyString)
 
     for (size_t i = 0; i < invalid.size(); ++i)
     {
-        EXPECT_TRUE(dncdbg::ToUtf8(invalid.at(i).c_str()).empty()) << "case " << i;
+        EXPECT_TRUE(DNCDbg::ToUtf8(invalid.at(i).c_str()).empty()) << "case " << i;
     }
 }
 
 TEST(UtfInvalidInputTest, ConversionSucceedsAfterFailure)
 {
     // A failed conversion must not leave the cached per-thread descriptor in a broken state.
-    EXPECT_TRUE(dncdbg::ToUtf16("\xE2\x82").empty());
-    EXPECT_EQ(dncdbg::ToUtf16("ok"), W("ok"));
+    EXPECT_TRUE(DNCDbg::ToUtf16("\xE2\x82").empty());
+    EXPECT_EQ(DNCDbg::ToUtf16("ok"), W("ok"));
 
-    EXPECT_TRUE(dncdbg::ToUtf8(ToWSTRING(u"\xD83D").c_str()).empty());
-    EXPECT_EQ(dncdbg::ToUtf8(W("ok")), "ok");
+    EXPECT_TRUE(DNCDbg::ToUtf8(ToWSTRING(u"\xD83D").c_str()).empty());
+    EXPECT_EQ(DNCDbg::ToUtf8(W("ok")), "ok");
 
     // The same check, but the failure is reached after the output buffer has already grown.
     constexpr size_t cyrillicCount = 1000;
@@ -560,8 +560,8 @@ TEST(UtfInvalidInputTest, ConversionSucceedsAfterFailure)
     std::u16string invalidUnits(cyrillicCount, static_cast<char16_t>(cyrillicZhe));
     invalidUnits.push_back(loneHighSurrogate);
     const WSTRING invalidInput = ToWSTRING(invalidUnits);
-    EXPECT_TRUE(dncdbg::ToUtf8(invalidInput.c_str()).empty());
-    EXPECT_EQ(dncdbg::ToUtf8(W("ok")), "ok");
+    EXPECT_TRUE(DNCDbg::ToUtf8(invalidInput.c_str()).empty());
+    EXPECT_EQ(DNCDbg::ToUtf8(W("ok")), "ok");
 }
 
 #endif // _WIN32

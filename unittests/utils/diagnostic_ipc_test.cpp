@@ -18,7 +18,7 @@
 namespace
 {
 
-namespace ipc = dncdbg::DiagnosticIpc;
+namespace ipc = DNCDbg::DiagnosticIpc;
 
 using WireBytes = std::array<uint8_t, ipc::headerSize>;
 

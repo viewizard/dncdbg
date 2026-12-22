@@ -19,11 +19,11 @@ namespace
 {
 
 namespace fs = std::filesystem;
-namespace util = filesystem_test;
-using dncdbg::DLClose;
-using dncdbg::DLHandle;
-using dncdbg::DLOpen;
-using dncdbg::DLSym;
+namespace util = FileSystemTestUtil;
+using DNCDbg::DLClose;
+using DNCDbg::DLHandle;
+using DNCDbg::DLOpen;
+using DNCDbg::DLSym;
 
 #if defined(__APPLE__)
 constexpr const char *systemLibrary = "libSystem.B.dylib";

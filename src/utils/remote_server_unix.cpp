@@ -18,7 +18,7 @@
 #include <fcntl.h>
 #endif
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 bool RemoteServer::PlatformStartup()
@@ -290,6 +290,6 @@ bool RemoteServer::SendAll(gsl::span<const char> data) const
     return true;
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // FEATURE_PAL

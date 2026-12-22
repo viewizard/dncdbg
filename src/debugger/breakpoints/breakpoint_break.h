@@ -14,7 +14,7 @@
 
 #include "types/types.h"
 
-namespace dncdbg::BreakBreakpoint
+namespace DNCDbg::BreakBreakpoint
 {
 
 void SetLastStoppedIlOffset(ICorDebugThread *pThread);
@@ -31,6 +31,6 @@ HRESULT ManagedCallbackBreak(ICorDebugThread *pThread, ThreadId lastStoppedThrea
 // Cleans up the BreakBreakpoint internal state. See Breakpoints::Cleanup().
 void Cleanup();
 
-} // namespace dncdbg::BreakBreakpoint
+} // namespace DNCDbg::BreakBreakpoint
 
 #endif // DEBUGGER_BREAKPOINTS_BREAKPOINT_BREAK_H

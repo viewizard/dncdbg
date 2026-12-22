@@ -15,7 +15,7 @@
 #include <string>
 #include <utility>
 
-namespace dncdbg::EvalValueHelpers
+namespace DNCDbg::EvalValueHelpers
 {
 
 namespace
@@ -301,4 +301,4 @@ bool IsEnumeration(ICorDebugValue *pInputValue)
     return IsEnumeration(trType);
 }
 
-} // namespace dncdbg::EvalValueHelpers
+} // namespace DNCDbg::EvalValueHelpers

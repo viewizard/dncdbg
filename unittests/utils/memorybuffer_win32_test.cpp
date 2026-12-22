@@ -14,10 +14,10 @@
 namespace
 {
 
-using dncdbg::MemoryBuffer;
-using memorybuffer_test::MemoryBufferFileTest;
+using DNCDbg::MemoryBuffer;
+using MemoryBufferTestUtil::MemoryBufferFileTest;
 namespace fs = std::filesystem;
-namespace util = memorybuffer_test;
+namespace util = MemoryBufferTestUtil;
 
 // The largest size accepted by MemoryBuffer::Open() (see maxFileSize in memorybuffer_win32.cpp).
 constexpr uint64_t maxFileSize = std::numeric_limits<uint32_t>::max();

@@ -7,7 +7,7 @@
 
 #include <string>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // Downloads the contents of an HTTP or HTTPS resource into `output`.
@@ -15,6 +15,6 @@ namespace dncdbg
 // contains a human-readable error message.
 [[nodiscard]] bool DownloadSource(const std::string &urlStr, std::string &output);
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // UTILS_DOWNLOADER_H

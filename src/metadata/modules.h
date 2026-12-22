@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-namespace dncdbg::Modules
+namespace DNCDbg::Modules
 {
 
 using ModuleCallback = FunctionRef<HRESULT(ICorDebugModule *)>;
@@ -40,6 +40,6 @@ HRESULT GetModuleWithName(ICorDebugThread *pThread, const std::string &moduleFil
 // Cleans up the Modules internal state. See CleanupDebugSession() in manageddebugger.cpp.
 void Cleanup();
 
-} // namespace dncdbg::Modules
+} // namespace DNCDbg::Modules
 
 #endif // METADATA_MODULES_H

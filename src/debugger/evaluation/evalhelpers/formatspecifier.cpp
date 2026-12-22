@@ -7,7 +7,7 @@
 #include <array>
 #include <cstddef>
 
-namespace dncdbg::EvalFormatSpecifiers
+namespace DNCDbg::EvalFormatSpecifiers
 {
 
 namespace
@@ -94,4 +94,4 @@ void ParseFormatSpecifier(std::string_view expressionWithFormat, std::string &ex
     expression.assign(candidate);
 }
 
-} // namespace dncdbg::EvalFormatSpecifiers
+} // namespace DNCDbg::EvalFormatSpecifiers

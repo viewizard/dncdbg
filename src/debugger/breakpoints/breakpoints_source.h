@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-namespace dncdbg::SourceBreakpoints
+namespace DNCDbg::SourceBreakpoints
 {
 
 HRESULT SetSourceBreakpoints(bool haveProcess, const Source &source,
@@ -50,6 +50,6 @@ void Initialize();
 // Cleans up the SourceBreakpoints internal state. See Breakpoints::Cleanup().
 void Cleanup();
 
-} // namespace dncdbg::SourceBreakpoints
+} // namespace DNCDbg::SourceBreakpoints
 
 #endif // DEBUGGER_BREAKPOINTS_BREAKPOINTS_SOURCE_H

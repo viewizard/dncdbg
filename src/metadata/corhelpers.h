@@ -19,7 +19,7 @@
 #include <algorithm>
 #include <cstddef>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // Helper to check bounds and return error if exceeded
@@ -158,6 +158,6 @@ inline HRESULT CorSigUncompressSignedInt_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIG
     return S_OK;
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // METADATA_CORHELPERS_H

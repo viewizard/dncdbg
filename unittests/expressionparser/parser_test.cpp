@@ -11,9 +11,9 @@
 namespace
 {
 
-using dncdbg::Parser::GenerateProgram;
-using dncdbg::Parser::Opcode;
-using dncdbg::Parser::SyntaxKind;
+using DNCDbg::Parser::GenerateProgram;
+using DNCDbg::Parser::Opcode;
+using DNCDbg::Parser::SyntaxKind;
 
 // Runs GenerateProgram() and returns the HRESULT, the diagnostic output and the generated opcodes.
 struct ProgramResult

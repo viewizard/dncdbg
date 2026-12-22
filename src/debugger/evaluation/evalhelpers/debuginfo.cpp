@@ -10,7 +10,7 @@
 #include "utils/torelease.h"
 #include <gsl/span>
 
-namespace dncdbg::EvalDebugInfoHelpers
+namespace DNCDbg::EvalDebugInfoHelpers
 {
 
 namespace
@@ -136,4 +136,4 @@ void GetImportsAndAliases(ICorDebugThread *pThread, FrameLevel frameLevel, PDB::
     }
 }
 
-} // namespace dncdbg::EvalDebugInfoHelpers
+} // namespace DNCDbg::EvalDebugInfoHelpers

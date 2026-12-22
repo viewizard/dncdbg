@@ -17,7 +17,7 @@
 #include <string_view>
 #include <variant>
 
-namespace dncdbg::PrimitiveTypes
+namespace DNCDbg::PrimitiveTypes
 {
 
 using PrimitiveValue = std::variant<std::monostate, bool, uint8_t, int8_t, uint16_t, int16_t, uint32_t, int32_t,
@@ -40,6 +40,6 @@ HRESULT ForceCastToUint(ICorDebugValue *pInputValue, uint32_t &number);
 HRESULT ImplicitCastLiteral(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue);
 HRESULT ImplicitCast(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue);
 
-} // namespace dncdbg::PrimitiveTypes
+} // namespace DNCDbg::PrimitiveTypes
 
 #endif // DEBUGGER_EVALUATION_PRIMITIVETYPES_TYPES_H

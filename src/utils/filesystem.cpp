@@ -5,7 +5,7 @@
 
 #include "utils/filesystem.h"
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 namespace
@@ -85,4 +85,4 @@ std::string RemoveExtension(const std::string &fileName)
     return fileName.substr(0, nameStart + lastDotPos);
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg

@@ -17,7 +17,7 @@
 namespace
 {
 
-namespace util = dnmd_test;
+namespace util = DnmdTestUtil;
 using ImportKind = md_imports__::imports_t::kind_t;
 
 std::vector<uint8_t> MakeEmptyTablesStream()

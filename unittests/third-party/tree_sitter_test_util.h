@@ -12,7 +12,7 @@
 extern "C" const TSLanguage *tree_sitter_c_sharp();
 
 // Helpers shared by the tree-sitter and tree-sitter-c-sharp unit tests.
-namespace tree_sitter_test
+namespace TreeSitterTestUtil
 {
 
 // Owns a TSParser and deletes it on destruction, so that a failing assertion does not leak it.
@@ -125,6 +125,6 @@ inline TSNode Root(const TreeHandle &tree)
     return ts_tree_root_node(tree.get());
 }
 
-} // namespace tree_sitter_test
+} // namespace TreeSitterTestUtil
 
 #endif // UNITTESTS_THIRD_PARTY_TREE_SITTER_TEST_UTIL_H

@@ -19,12 +19,12 @@ namespace
 {
 
 namespace fs = std::filesystem;
-namespace util = filesystem_test;
-using dncdbg::GetBasename;
-using dncdbg::GetExeAbsPath;
-using dncdbg::GetTempDir;
-using dncdbg::IsFullPath;
-using dncdbg::SetWorkDir;
+namespace util = FileSystemTestUtil;
+using DNCDbg::GetBasename;
+using DNCDbg::GetExeAbsPath;
+using DNCDbg::GetTempDir;
+using DNCDbg::IsFullPath;
+using DNCDbg::SetWorkDir;
 
 // The size of the buffer that reads the output of a child process.
 constexpr size_t readBufferSize = 256;
@@ -146,8 +146,8 @@ TEST(FileSystemUnixTest, GetExeAbsPathMatchesProcSelfExe)
 // Unix uses '/' as the only path separator.
 TEST(FileSystemUnixTest, PathSeparatorIsSlash)
 {
-    EXPECT_EQ(dncdbg::FileSystem::pathSeparator, '/');
-    EXPECT_EQ(dncdbg::FileSystem::pathSeparatorSymbols, "/");
+    EXPECT_EQ(DNCDbg::FileSystem::pathSeparator, '/');
+    EXPECT_EQ(DNCDbg::FileSystem::pathSeparatorSymbols, "/");
 }
 
 // On Unix a backslash is an ordinary file name character, so it does not separate directories.

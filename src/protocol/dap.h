@@ -8,7 +8,7 @@
 
 #include <string>
 
-namespace dncdbg::DAP
+namespace DNCDbg::DAP
 {
 
 // Implements the DAP protocol command loop: reads requests from the input stream, dispatches them for execution,
@@ -17,6 +17,6 @@ void CommandLoop();
 
 void SetupProtocolLogging(const std::string &path);
 
-} // namespace dncdbg::DAP
+} // namespace DNCDbg::DAP
 
 #endif // PROTOCOL_DAP_H

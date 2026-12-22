@@ -15,7 +15,7 @@
 #include <mutex>
 #include <unordered_map>
 
-namespace dncdbg::BreakpointHelpers
+namespace DNCDbg::BreakpointHelpers
 {
 
 namespace
@@ -328,4 +328,4 @@ void Cleanup()
     GetManagedBreakpoints().clear();
 }
 
-} // namespace dncdbg::BreakpointHelpers
+} // namespace DNCDbg::BreakpointHelpers

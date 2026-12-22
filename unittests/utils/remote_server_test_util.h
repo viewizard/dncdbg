@@ -27,10 +27,10 @@
 #endif
 
 // Helpers shared by the RemoteServer unit tests on all platforms.
-namespace remote_server_test
+namespace RemoteServerTestUtil
 {
 
-using dncdbg::RemoteServer;
+using DNCDbg::RemoteServer;
 
 // Upper bound for every step that waits for the other side, so a broken implementation fails
 // the test instead of hanging the whole test run.
@@ -469,6 +469,6 @@ class RemoteServerTest : public ::testing::Test
     RemoteServer m_server;
 };
 
-} // namespace remote_server_test
+} // namespace RemoteServerTestUtil
 
 #endif // UNITTESTS_UTILS_REMOTE_SERVER_TEST_UTIL_H

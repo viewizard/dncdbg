@@ -21,7 +21,7 @@
 #include <string_view>
 #include <vector>
 
-namespace dncdbg::EvalStackMachine
+namespace DNCDbg::EvalStackMachine
 {
 
 struct EvalStackEntry
@@ -104,6 +104,6 @@ inline constexpr char internalNameMarker = '$';
 
 void ReplaceInternalNames(std::string &expression, bool restore = false);
 
-} // namespace dncdbg::EvalStackMachine
+} // namespace DNCDbg::EvalStackMachine
 
 #endif // DEBUGGER_EVALUATION_STACKMACHINE_INTERNAL_HELPERS_H

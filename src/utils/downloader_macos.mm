@@ -11,7 +11,7 @@
 #include <dispatch/dispatch.h>
 #include <utility>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 namespace
@@ -138,6 +138,6 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
     }
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // (defined(__APPLE__) && defined(__MACH__))

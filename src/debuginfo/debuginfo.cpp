@@ -27,7 +27,7 @@
 #define MINIZ_NO_ARCHIVE_APIS
 #include <miniz/miniz.h>
 
-namespace dncdbg::DebugInfo
+namespace DNCDbg::DebugInfo
 {
 
 namespace
@@ -1219,4 +1219,4 @@ void Cleanup()
     GetDebugInfoMap().clear();
 }
 
-} // namespace dncdbg::DebugInfo
+} // namespace DNCDbg::DebugInfo

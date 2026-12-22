@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 struct SigElementType
@@ -104,6 +104,6 @@ HRESULT ApplyGenericMethodParameters(const std::vector<SigElementType> &genericM
 
 HRESULT GetMethodArgCount(PCCOR_SIGNATURE pSig, PCCOR_SIGNATURE pSigEnd, uint32_t &count);
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // METADATA_SIGPARSE_H

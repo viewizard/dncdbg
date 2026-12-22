@@ -18,7 +18,7 @@
 #include <ctime>
 #include <system_error>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // Function suspends process execution for the specified amount of time (in microseconds).
@@ -85,6 +85,6 @@ void TerminateChildProcess(pid_t pid)
     }
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // FEATURE_PAL

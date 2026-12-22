@@ -11,7 +11,7 @@
 #include <list>
 #include <string>
 
-namespace dncdbg::EvalStackMachine
+namespace DNCDbg::EvalStackMachine
 {
 
 HRESULT NumericLiteralExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack,
@@ -35,6 +35,6 @@ HRESULT FalseLiteralExpression(const Parser::Opcode &opcode, std::list<EvalStack
 HRESULT NullLiteralExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
                               const EvalData &ed);
 
-} // namespace dncdbg::EvalStackMachine
+} // namespace DNCDbg::EvalStackMachine
 
 #endif // DEBUGGER_EVALUATION_STACKMACHINE_HANDLER_LITERALS_H

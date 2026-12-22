@@ -15,7 +15,7 @@
 #include "types/protocol.h"
 #include <vector>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 HRESULT GetFrameAt(ICorDebugThread *pThread, FrameLevel level, ICorDebugFrame **ppFrame);
@@ -23,6 +23,6 @@ HRESULT GetStackFrames(ICorDebugThread *pThread, ThreadId threadId, FrameLevel s
                        std::vector<StackFrame> &stackFrames);
 HRESULT GetFirstStackFrameWithSource(ICorDebugThread *pThread, ThreadId threadId, StackFrame &stackFrame);
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // DEBUGGER_FRAMES_H

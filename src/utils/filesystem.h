@@ -9,7 +9,7 @@
 #include <string>
 #include <string_view>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 namespace FileSystem
@@ -55,6 +55,6 @@ std::string GetParentPath(const std::string &fullPath);
 // hidden file name and the "." and ".." names are not treated as an extension.
 std::string RemoveExtension(const std::string &fileName);
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // UTILS_FILESYSTEM_H

@@ -30,10 +30,10 @@
 #endif
 
 // Helpers shared by the RemoteConsoleServer unit tests on all platforms.
-namespace remote_console_test
+namespace RemoteConsoleTestUtil
 {
 
-using dncdbg::RemoteConsoleServer;
+using DNCDbg::RemoteConsoleServer;
 
 // Upper bound for every step that waits for the other side, so a broken implementation fails
 // the test instead of hanging the whole test run.
@@ -550,6 +550,6 @@ class RemoteConsoleTest : public ::testing::Test
     RemoteConsoleServer m_server;
 };
 
-} // namespace remote_console_test
+} // namespace RemoteConsoleTestUtil
 
 #endif // UNITTESTS_UTILS_REMOTE_CONSOLE_TEST_UTIL_H

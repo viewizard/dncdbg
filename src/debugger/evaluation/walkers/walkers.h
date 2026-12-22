@@ -17,7 +17,7 @@
 #include "utils/utf.h"
 #include <unordered_set>
 
-namespace dncdbg::Walkers
+namespace DNCDbg::Walkers
 {
 
 HRESULT WalkIndexers(ICorDebugType *pInputType, const WalkIndexersCallback &cb);
@@ -47,6 +47,6 @@ HRESULT ManagedCallbackUnloadModule(ICorDebugModule *pModule);
 void WalkExtensionMethodsCleanup();
 void WalkMembersCleanup();
 
-} // namespace dncdbg::Walkers
+} // namespace DNCDbg::Walkers
 
 #endif // DEBUGGER_EVALUATION_WALKERS_WALKERS_H

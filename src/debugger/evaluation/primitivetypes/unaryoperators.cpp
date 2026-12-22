@@ -9,7 +9,7 @@
 #include <limits>
 #include <type_traits>
 
-namespace dncdbg::PrimitiveTypes
+namespace DNCDbg::PrimitiveTypes
 {
 
 namespace
@@ -189,4 +189,4 @@ HRESULT CalculateUnary(Parser::SyntaxKind kind, ICorDebugThread *pThread, ICorDe
     return CreateICorValue(pThread, outputValue, ppResultValue);
 }
 
-} // namespace dncdbg::PrimitiveTypes
+} // namespace DNCDbg::PrimitiveTypes

@@ -10,7 +10,7 @@
 #include <mutex>
 #include <vector>
 
-namespace dncdbg::AsyncInfo
+namespace DNCDbg::AsyncInfo
 {
 
 namespace
@@ -140,4 +140,4 @@ void Cleanup()
     GetAsyncMethodSteppingInfoData() = AsyncMethodInfo{};
 }
 
-} // namespace dncdbg::AsyncInfo
+} // namespace DNCDbg::AsyncInfo

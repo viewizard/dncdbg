@@ -20,7 +20,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 namespace PDB
@@ -238,6 +238,6 @@ struct PDBInfo
     }
 };
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // DEBUGINFO_PDB_H

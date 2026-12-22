@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace dncdbg::SourceFileMap
+namespace DNCDbg::SourceFileMap
 {
 
 namespace
@@ -102,4 +102,4 @@ void SetSourceFileMap(std::map<std::string, std::string> &&map)
     GetMap() = std::move(map);
 }
 
-} // namespace dncdbg::SourceFileMap
+} // namespace DNCDbg::SourceFileMap

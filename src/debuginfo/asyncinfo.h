@@ -15,7 +15,7 @@
 #include "debuginfo/pdb.h"
 #include <cstdint>
 
-namespace dncdbg::AsyncInfo
+namespace DNCDbg::AsyncInfo
 {
 
 // Check if the method has an await block; this is how we detect async methods with awaits.
@@ -35,6 +35,6 @@ bool FindLastIlOffsetAwaitInfo(CORDB_ADDRESS modAddress, mdMethodDef methodToken
 // Cleans up the AsyncInfo internal state. See DebugInfo::Cleanup().
 void Cleanup();
 
-} // namespace dncdbg::AsyncInfo
+} // namespace DNCDbg::AsyncInfo
 
 #endif // DEBUGINFO_ASYNCINFO_H

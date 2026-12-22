@@ -15,7 +15,7 @@
 #include "utils/utf.h"
 #include <array>
 
-namespace dncdbg::MetadataEnumerations
+namespace DNCDbg::MetadataEnumerations
 {
 
 // Number of metadata tokens fetched per enumeration call.
@@ -24,7 +24,7 @@ inline constexpr ULONG enumBatchSize = 64;
 // for example, generic parameters and interface implementations.
 inline constexpr ULONG enumSmallBatchSize = 8;
 
-namespace detail
+namespace Detail
 {
 
 // Generic driver for metadata enumerations.
@@ -61,12 +61,12 @@ HRESULT ForEachEnum(Owner *pOwner, const EnumFn &enumFn, const Callback &cb)
     return FAILED(hr) ? hr : S_OK;
 }
 
-} // namespace detail
+} // namespace Detail
 
 template <typename Callback>
 HRESULT ForEachField(IMetaDataImport *pMDImport, mdTypeDef typeDef, const Callback &cb)
 {
-    return detail::ForEachEnum<mdFieldDef, enumBatchSize>(
+    return Detail::ForEachEnum<mdFieldDef, enumBatchSize>(
         pMDImport, [&](HCORENUM *phEnum, mdFieldDef *buffer, ULONG batchSize, ULONG *count)
     {
         return pMDImport->EnumFields(phEnum, typeDef, buffer, batchSize, count);
@@ -76,7 +76,7 @@ HRESULT ForEachField(IMetaDataImport *pMDImport, mdTypeDef typeDef, const Callba
 template <typename Callback>
 HRESULT ForEachProperty(IMetaDataImport *pMDImport, mdTypeDef typeDef, const Callback &cb)
 {
-    return detail::ForEachEnum<mdProperty, enumBatchSize>(
+    return Detail::ForEachEnum<mdProperty, enumBatchSize>(
         pMDImport, [&](HCORENUM *phEnum, mdProperty *buffer, ULONG batchSize, ULONG *count)
     {
         return pMDImport->EnumProperties(phEnum, typeDef, buffer, batchSize, count);
@@ -86,7 +86,7 @@ HRESULT ForEachProperty(IMetaDataImport *pMDImport, mdTypeDef typeDef, const Cal
 template <typename Callback>
 HRESULT ForEachTypeDef(IMetaDataImport *pMDImport, const Callback &cb)
 {
-    return detail::ForEachEnum<mdTypeDef, enumBatchSize>(
+    return Detail::ForEachEnum<mdTypeDef, enumBatchSize>(
         pMDImport, [&](HCORENUM *phEnum, mdTypeDef *buffer, ULONG batchSize, ULONG *count)
     {
         return pMDImport->EnumTypeDefs(phEnum, buffer, batchSize, count);
@@ -96,7 +96,7 @@ HRESULT ForEachTypeDef(IMetaDataImport *pMDImport, const Callback &cb)
 template <typename Callback>
 HRESULT ForEachMethod(IMetaDataImport *pMDImport, mdTypeDef typeDef, const Callback &cb)
 {
-    return detail::ForEachEnum<mdMethodDef, enumBatchSize>(
+    return Detail::ForEachEnum<mdMethodDef, enumBatchSize>(
         pMDImport, [&](HCORENUM *phEnum, mdMethodDef *buffer, ULONG batchSize, ULONG *count)
     {
         return pMDImport->EnumMethods(phEnum, typeDef, buffer, batchSize, count);
@@ -107,7 +107,7 @@ template <typename Callback>
 HRESULT ForEachMethodWithName(IMetaDataImport *pMDImport, const WCHAR *methodName, mdTypeDef typeDef,
                               const Callback &cb)
 {
-    return detail::ForEachEnum<mdMethodDef, enumSmallBatchSize>(
+    return Detail::ForEachEnum<mdMethodDef, enumSmallBatchSize>(
         pMDImport, [&](HCORENUM *phEnum, mdMethodDef *buffer, ULONG batchSize, ULONG *count)
     {
         return pMDImport->EnumMethodsWithName(phEnum, typeDef, methodName, buffer, batchSize, count);
@@ -117,7 +117,7 @@ HRESULT ForEachMethodWithName(IMetaDataImport *pMDImport, const WCHAR *methodNam
 template <typename Callback>
 HRESULT ForEachGenericParam(IMetaDataImport2 *pMDImport2, mdToken token, const Callback &cb)
 {
-    return detail::ForEachEnum<mdGenericParam, enumSmallBatchSize>(
+    return Detail::ForEachEnum<mdGenericParam, enumSmallBatchSize>(
         pMDImport2, [&](HCORENUM *phEnum, mdGenericParam *buffer, ULONG batchSize, ULONG *count)
     {
         return pMDImport2->EnumGenericParams(phEnum, token, buffer, batchSize, count);
@@ -127,13 +127,13 @@ HRESULT ForEachGenericParam(IMetaDataImport2 *pMDImport2, mdToken token, const C
 template <typename Callback>
 HRESULT ForEachInterfaceImpl(IMetaDataImport *pMDImport, mdTypeDef typeDef, const Callback &cb)
 {
-    return detail::ForEachEnum<mdInterfaceImpl, enumSmallBatchSize>(
+    return Detail::ForEachEnum<mdInterfaceImpl, enumSmallBatchSize>(
         pMDImport, [&](HCORENUM *phEnum, mdInterfaceImpl *buffer, ULONG batchSize, ULONG *count)
     {
         return pMDImport->EnumInterfaceImpls(phEnum, typeDef, buffer, batchSize, count);
     }, cb);
 }
 
-} // namespace dncdbg::MetadataEnumerations
+} // namespace DNCDbg::MetadataEnumerations
 
 #endif // METADATA_ENUMERATIONS_H

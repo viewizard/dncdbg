@@ -9,7 +9,7 @@
 #include "utils/hresult.h"
 #include "utils/torelease.h"
 
-namespace dncdbg::Walkers
+namespace DNCDbg::Walkers
 {
 
 HRESULT WalkIndexers(ICorDebugType *pInputType, const WalkIndexersCallback &cb)
@@ -115,4 +115,4 @@ HRESULT WalkIndexers(ICorDebugType *pInputType, const WalkIndexersCallback &cb)
     return S_OK;
 }
 
-} // namespace dncdbg::Walkers
+} // namespace DNCDbg::Walkers

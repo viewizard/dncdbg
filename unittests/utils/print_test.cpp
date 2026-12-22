@@ -16,10 +16,10 @@
 namespace
 {
 
-using dncdbg::FormatHexErrorCode;
-using dncdbg::PrintDouble;
-using dncdbg::PrintFloat;
-using dncdbg::PrintGUID;
+using DNCDbg::FormatHexErrorCode;
+using DNCDbg::PrintDouble;
+using DNCDbg::PrintFloat;
+using DNCDbg::PrintGUID;
 
 // FormatHexErrorCode() prints all 32 bits of an HRESULT, so the tests below assume its size.
 static_assert(sizeof(HRESULT) == sizeof(uint32_t), "HRESULT must be 32 bits wide");

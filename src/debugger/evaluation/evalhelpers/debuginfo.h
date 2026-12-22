@@ -14,11 +14,11 @@
 #include "debuginfo/pdb.h"
 #include "types/types.h"
 
-namespace dncdbg::EvalDebugInfoHelpers
+namespace DNCDbg::EvalDebugInfoHelpers
 {
 
 void GetImportsAndAliases(ICorDebugThread *pThread, FrameLevel frameLevel, PDB::ImportsAndAliases &pdbImports);
 
-} // namespace dncdbg::EvalDebugInfoHelpers
+} // namespace DNCDbg::EvalDebugInfoHelpers
 
 #endif // DEBUGGER_EVALUATION_EVALHELPERS_DEBUGINFO_H

@@ -14,7 +14,7 @@
 
 #include "utils/function_ref.h"
 
-namespace dncdbg::EvalWaiter
+namespace DNCDbg::EvalWaiter
 {
 
 using WaitEvalResultCallback = FunctionRef<HRESULT(ICorDebugEval *)>;
@@ -33,6 +33,6 @@ void CancelEvalRunning();
 // Cleans up the EvalWaiter internal state. See Cleanup() in evaluation.cpp.
 void Cleanup();
 
-} // namespace dncdbg::EvalWaiter
+} // namespace DNCDbg::EvalWaiter
 
 #endif // DEBUGGER_EVALUATION_EVALHELPERS_EVALWAITER_H

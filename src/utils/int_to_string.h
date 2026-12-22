@@ -12,7 +12,7 @@
 #include <string>
 #include <type_traits>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // Appends the decimal representation of an integer to `out`. The buffer size is derived from the type:
@@ -38,6 +38,6 @@ std::string IntegerToString(T value)
     return result;
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // UTILS_INT_TO_STRING_H

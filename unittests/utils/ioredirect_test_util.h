@@ -25,10 +25,10 @@
 #endif
 
 // Helpers shared by the IORedirect unit tests on all platforms.
-namespace ioredirect_test
+namespace IORedirectTestUtil
 {
 
-using StreamType = dncdbg::IORedirect::StreamType;
+using StreamType = DNCDbg::IORedirect::StreamType;
 
 inline constexpr std::chrono::milliseconds outputTimeout{10000};
 // Upper bound for Reset() when the worker threads are blocked: they must be interrupted, not waited for.
@@ -223,7 +223,7 @@ class OutputRecorder
     size_t m_callbackCount = 0;
 };
 
-inline dncdbg::IORedirect::OutputCallback RecordOutput(const std::shared_ptr<OutputRecorder> &recorder)
+inline DNCDbg::IORedirect::OutputCallback RecordOutput(const std::shared_ptr<OutputRecorder> &recorder)
 {
     return [recorder](StreamType type, gsl::span<char> data)
     {
@@ -231,6 +231,6 @@ inline dncdbg::IORedirect::OutputCallback RecordOutput(const std::shared_ptr<Out
     };
 }
 
-} // namespace ioredirect_test
+} // namespace IORedirectTestUtil
 
 #endif // UNITTESTS_UTILS_IOREDIRECT_TEST_UTIL_H

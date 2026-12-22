@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-namespace dncdbg::Goto
+namespace DNCDbg::Goto
 {
 
 struct TargetInternal
@@ -38,6 +38,6 @@ void Initialize();
 // Cleans up the Goto internal state. See CleanupDebugSession() in manageddebugger.cpp.
 void Cleanup();
 
-} // namespace dncdbg::Goto
+} // namespace DNCDbg::Goto
 
 #endif // DEBUGGER_GOTO_H

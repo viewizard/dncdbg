@@ -11,11 +11,11 @@
 namespace
 {
 
-using dncdbg::RemoteConsoleServer;
-using remote_console_test::AsSpan;
-using remote_console_test::FindFreePort;
-using remote_console_test::TestClient;
-using remote_console_test::WaitForConnection;
+using DNCDbg::RemoteConsoleServer;
+using RemoteConsoleTestUtil::AsSpan;
+using RemoteConsoleTestUtil::FindFreePort;
+using RemoteConsoleTestUtil::TestClient;
+using RemoteConsoleTestUtil::WaitForConnection;
 
 // WSAStartup() / WSACleanup() are reference-counted by the server, so closing one server must not
 // shut Winsock down while another server of the process is still using it.

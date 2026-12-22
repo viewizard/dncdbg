@@ -14,18 +14,18 @@ namespace
 {
 
 namespace fs = std::filesystem;
-namespace util = filesystem_test;
-using dncdbg::GetBasename;
-using dncdbg::GetExeAbsPath;
-using dncdbg::GetTempDir;
-using dncdbg::IsFullPath;
-using dncdbg::SetWorkDir;
+namespace util = FileSystemTestUtil;
+using DNCDbg::GetBasename;
+using DNCDbg::GetExeAbsPath;
+using DNCDbg::GetTempDir;
+using DNCDbg::IsFullPath;
+using DNCDbg::SetWorkDir;
 
 // Windows accepts both '\' and '/' as path separators, and FileSystem::pathSeparator is '\'.
 TEST(FileSystemWin32Test, PathSeparatorIsBackslash)
 {
-    EXPECT_EQ(dncdbg::FileSystem::pathSeparator, '\\');
-    EXPECT_EQ(dncdbg::FileSystem::pathSeparatorSymbols, "/\\");
+    EXPECT_EQ(DNCDbg::FileSystem::pathSeparator, '\\');
+    EXPECT_EQ(DNCDbg::FileSystem::pathSeparatorSymbols, "/\\");
 }
 
 TEST(FileSystemWin32Test, GetBasenameAcceptsBothSeparators)

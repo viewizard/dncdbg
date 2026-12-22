@@ -12,7 +12,7 @@
 #include <limits>
 #include <system_error>
 
-namespace dncdbg::Parser
+namespace DNCDbg::Parser
 {
 
 namespace
@@ -411,4 +411,4 @@ HRESULT ParsePredefinedType(std::string_view typeName, CorElementType &elemType,
     return S_OK;
 }
 
-} // namespace dncdbg::Parser
+} // namespace DNCDbg::Parser

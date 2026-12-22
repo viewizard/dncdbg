@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-namespace dncdbg::ExceptionBreakpoints
+namespace DNCDbg::ExceptionBreakpoints
 {
 
 HRESULT SetExceptionBreakpoints(const std::vector<ExceptionBreakpoint> &exceptionBreakpoints,
@@ -40,6 +40,6 @@ void Initialize();
 // Cleans up the ExceptionBreakpoints internal state. See Breakpoints::Cleanup().
 void Cleanup();
 
-} // namespace dncdbg::ExceptionBreakpoints
+} // namespace DNCDbg::ExceptionBreakpoints
 
 #endif // DEBUGGER_BREAKPOINTS_BREAKPOINTS_EXCEPTION_H

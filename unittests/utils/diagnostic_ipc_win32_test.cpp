@@ -17,7 +17,7 @@
 namespace
 {
 
-namespace ipc = dncdbg::DiagnosticIpc;
+namespace ipc = DNCDbg::DiagnosticIpc;
 
 using ipc::invalidIpcHandle;
 using ipc::IpcHandle;

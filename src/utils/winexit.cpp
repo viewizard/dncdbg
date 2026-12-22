@@ -10,7 +10,7 @@
 #include <mutex>
 #include <utility>
 
-namespace dncdbg::WinExit
+namespace DNCDbg::WinExit
 {
 
 namespace
@@ -231,6 +231,6 @@ void Cleanup()
     }
 }
 
-} // namespace dncdbg::WinExit
+} // namespace DNCDbg::WinExit
 
 #endif // _WIN32

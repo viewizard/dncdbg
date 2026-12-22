@@ -21,7 +21,7 @@
 #include <utility>
 #include <vector>
 
-namespace dncdbg::EvalStackMachine
+namespace DNCDbg::EvalStackMachine
 {
 
 namespace
@@ -626,4 +626,4 @@ HRESULT SizeOfExpression(const Parser::Opcode & /*opcode*/, std::list<EvalStackE
     return PrimitiveTypes::CreateICorValue(ed.pThread, ELEMENT_TYPE_U4, &size, &resultEntry.trValue);
 }
 
-} // namespace dncdbg::EvalStackMachine
+} // namespace DNCDbg::EvalStackMachine

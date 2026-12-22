@@ -9,7 +9,7 @@
 #include <limits>
 #include <type_traits>
 
-namespace dncdbg::PrimitiveTypes
+namespace DNCDbg::PrimitiveTypes
 {
 
 namespace
@@ -306,4 +306,4 @@ HRESULT ImplicitCast(ICorDebugValue *pSrcValue, ICorDebugValue *pDstValue)
     }, primSrcValue);
 }
 
-} // namespace dncdbg::PrimitiveTypes
+} // namespace DNCDbg::PrimitiveTypes

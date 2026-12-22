@@ -6,7 +6,7 @@
 #ifndef UTILS_DYNLIBS_H
 #define UTILS_DYNLIBS_H
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 struct DLHandleRef;
@@ -27,6 +27,6 @@ void *DLSym(DLHandle handle, const char *symbol);
 // In case of error, this function returns `false`.
 bool DLClose(DLHandle handle);
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // UTILS_DYNLIBS_H

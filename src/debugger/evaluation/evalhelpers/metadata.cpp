@@ -24,7 +24,7 @@
 #include <unordered_set>
 #include <utility>
 
-namespace dncdbg::EvalMetadataHelpers
+namespace DNCDbg::EvalMetadataHelpers
 {
 
 namespace
@@ -1242,4 +1242,4 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugModule *pModule, mdMethodDef met
     return S_OK;
 }
 
-} // namespace dncdbg::EvalMetadataHelpers
+} // namespace DNCDbg::EvalMetadataHelpers

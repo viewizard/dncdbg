@@ -15,7 +15,7 @@
 #include "debuginfo/pdbreader.h"
 #include <vector>
 
-namespace dncdbg::DebugSources
+namespace DNCDbg::DebugSources
 {
 
 HRESULT FillMethodRanges(ICorDebugModule *pModule, mdhandle_t pdbHandle, PDB::SourceMethodRanges &sourceMethodRanges);
@@ -26,6 +26,6 @@ HRESULT ResolveBreakpoints(const PDBInfo &pdbInfo, uint32_t sourceFileIndex, int
 HRESULT FindMethodsInRange(const PDBInfo &pdbInfo, uint32_t sourceFileIndex, const BreakpointLocation &rangeToSearch,
                            std::vector<mdMethodDef> &methodTokens);
 
-} // namespace dncdbg::DebugSources
+} // namespace DNCDbg::DebugSources
 
 #endif // DEBUGINFO_DEBUGSOURCES_H

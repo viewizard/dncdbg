@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // https://microsoft.github.io/debug-adapter-protocol/specification#Types_Thread
@@ -525,6 +525,6 @@ struct BreakpointLocation
     int32_t endColumn{0};
 };
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // TYPES_PROTOCOL_H

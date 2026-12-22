@@ -10,7 +10,7 @@
 #include <map>
 #include <string>
 
-namespace dncdbg::Config
+namespace DNCDbg::Config
 {
 
 void Initialize();
@@ -103,6 +103,6 @@ void SetServerMode(bool state) noexcept;
 uint32_t GetServerPort() noexcept;
 void SetServerPort(uint32_t port) noexcept;
 
-} // namespace dncdbg::Config
+} // namespace DNCDbg::Config
 
 #endif // DEBUGGER_CONFIG_H

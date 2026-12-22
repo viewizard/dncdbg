@@ -21,7 +21,7 @@
 #include <vector>
 
 // Helpers shared by the Logger unit tests of all platforms.
-namespace logger_test
+namespace LoggerTestUtil
 {
 
 namespace fs = std::filesystem;
@@ -157,12 +157,12 @@ inline void ExpectTimestampBetween(uint64_t timestampMs, uint64_t beforeMs, uint
 }
 
 // Checks which levels are enabled when the minimal level is `minimal`. A log stream must be open.
-inline void ExpectMinimumLevel(dncdbg::LogLevel minimal)
+inline void ExpectMinimumLevel(DNCDbg::LogLevel minimal)
 {
     for (const auto level :
-         {dncdbg::LogLevel::DBG, dncdbg::LogLevel::INF, dncdbg::LogLevel::WRN, dncdbg::LogLevel::ERR})
+         {DNCDbg::LogLevel::DBG, DNCDbg::LogLevel::INF, DNCDbg::LogLevel::WRN, DNCDbg::LogLevel::ERR})
     {
-        EXPECT_EQ(dncdbg::Logger::IsEnabled(level), level >= minimal)
+        EXPECT_EQ(DNCDbg::Logger::IsEnabled(level), level >= minimal)
             << "minimal level " << static_cast<int>(minimal) << ", checked level " << static_cast<int>(level);
     }
 }
@@ -177,13 +177,13 @@ class LoggerFileTest : public ::testing::Test
     {
         m_dir = CreateTestDirectory();
         m_logPath = m_dir / "dncdbg.log";
-        dncdbg::Logger::SetLogLevel("INFO");
+        DNCDbg::Logger::SetLogLevel("INFO");
     }
 
     void TearDown() override
     {
         CloseLogStream();
-        dncdbg::Logger::SetLogLevel("INFO");
+        DNCDbg::Logger::SetLogLevel("INFO");
         std::error_code ec;
         fs::remove_all(m_dir, ec);
     }
@@ -192,14 +192,14 @@ class LoggerFileTest : public ::testing::Test
     // current file is closed, so nothing is written until the next successful OpenLog().
     static void CloseLogStream()
     {
-        dncdbg::Logger::OpenLogStream("");
+        DNCDbg::Logger::OpenLogStream("");
     }
 
     // Starts logging to the test log file, in append mode.
     void OpenLog() const
     {
         const std::string path = m_logPath.string();
-        dncdbg::Logger::OpenLogStream(path.c_str());
+        DNCDbg::Logger::OpenLogStream(path.c_str());
     }
 
     [[nodiscard]] std::vector<std::string> ReadLog() const
@@ -218,6 +218,6 @@ class LoggerFileTest : public ::testing::Test
     fs::path m_logPath;
 };
 
-} // namespace logger_test
+} // namespace LoggerTestUtil
 
 #endif // UNITTESTS_UTILS_LOGGER_TEST_UTIL_H

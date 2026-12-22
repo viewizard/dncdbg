@@ -11,7 +11,7 @@
 #include <list>
 #include <string>
 
-namespace dncdbg::EvalStackMachine
+namespace DNCDbg::EvalStackMachine
 {
 
 HRESULT BinaryOperator(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
@@ -26,6 +26,6 @@ HRESULT CoalesceExpression(const Parser::Opcode &opcode, std::list<EvalStackEntr
 HRESULT SizeOfExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
                          const EvalData &ed);
 
-} // namespace dncdbg::EvalStackMachine
+} // namespace DNCDbg::EvalStackMachine
 
 #endif // DEBUGGER_EVALUATION_STACKMACHINE_HANDLER_OPERATORS_H

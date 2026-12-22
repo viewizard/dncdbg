@@ -24,7 +24,7 @@
 #include <string_view>
 #include <utility>
 
-namespace dncdbg::Modules
+namespace DNCDbg::Modules
 {
 
 namespace
@@ -343,4 +343,4 @@ void Cleanup()
     GetModuleList().clear();
 }
 
-} // namespace dncdbg::Modules
+} // namespace DNCDbg::Modules

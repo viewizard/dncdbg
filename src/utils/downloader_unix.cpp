@@ -18,7 +18,7 @@
 #include <system_error>
 #include <utility>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 namespace
@@ -433,6 +433,6 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
     return true;
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // defined(FEATURE_PAL) && !defined(__APPLE__)

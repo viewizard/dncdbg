@@ -12,7 +12,7 @@
 #include <winerror.h>
 #endif
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // clang-format off
@@ -27,6 +27,6 @@ inline constexpr HRESULT S_USE_SIMPLE_STEPPER = 0x00777003L;
 inline constexpr HRESULT S_IGNORE = 0x00777004L;
 inline constexpr HRESULT S_SKIP = 0x00777005L;
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // UTILS_HRESULT_H

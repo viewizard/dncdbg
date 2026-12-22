@@ -11,7 +11,7 @@
 #include <cstddef>
 #include <type_traits>
 
-namespace dncdbg::PrimitiveTypes
+namespace DNCDbg::PrimitiveTypes
 {
 
 bool IsPrimitiveType(CorElementType elemType) noexcept
@@ -296,4 +296,4 @@ HRESULT CreateICorValue(ICorDebugThread *pThread, PrimitiveValue &primValue, ICo
     }, primValue);
 }
 
-} // namespace dncdbg::PrimitiveTypes
+} // namespace DNCDbg::PrimitiveTypes

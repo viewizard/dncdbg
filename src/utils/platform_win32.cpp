@@ -9,7 +9,7 @@
 #include "utils/platform.h"
 #include <cstdlib> // char **environ, EXIT_FAILURE
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // Function suspends process execution for the specified amount of time (in microseconds).
@@ -110,6 +110,6 @@ void TerminateChildProcess(DWORD pid)
     CloseHandle(processHandle);
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // _WIN32

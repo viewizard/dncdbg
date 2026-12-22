@@ -11,7 +11,7 @@
 #include <string_view>
 #include <windows.h>
 
-namespace dncdbg::DiagnosticIpc
+namespace DNCDbg::DiagnosticIpc
 {
 
 namespace
@@ -169,6 +169,6 @@ HRESULT IpcStreamWriteAll(IpcHandle handle, const uint8_t *buffer, size_t length
     return S_OK;
 }
 
-} // namespace dncdbg::DiagnosticIpc
+} // namespace DNCDbg::DiagnosticIpc
 
 #endif // _WIN32

@@ -9,7 +9,7 @@
 #include <limits>
 #include <ws2tcpip.h>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // Receive timeout of the accepted client socket (see AcceptOne() and RecvBlocking()).
@@ -280,6 +280,6 @@ bool RemoteConsoleServer::SendAll(gsl::span<const char> data) const
     return true;
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // _WIN32

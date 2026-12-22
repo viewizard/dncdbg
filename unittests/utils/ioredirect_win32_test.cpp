@@ -15,21 +15,21 @@
 namespace
 {
 
-using dncdbg::IORedirect;
-using ioredirect_test::AsBytes;
-using ioredirect_test::ElapsedTime;
-using ioredirect_test::GetStdStreamIdentity;
-using ioredirect_test::largeInputSize;
-using ioredirect_test::largeOutputSize;
-using ioredirect_test::MakePatternText;
-using ioredirect_test::maxReadChunkSize;
-using ioredirect_test::OutputRecorder;
-using ioredirect_test::outputTimeout;
-using ioredirect_test::RecordOutput;
-using ioredirect_test::resetTimeout;
-using ioredirect_test::StdStreamIdentity;
-using ioredirect_test::StreamType;
-using ioredirect_test::WriteStdoutBytes;
+using DNCDbg::IORedirect;
+using IORedirectTestUtil::AsBytes;
+using IORedirectTestUtil::ElapsedTime;
+using IORedirectTestUtil::GetStdStreamIdentity;
+using IORedirectTestUtil::largeInputSize;
+using IORedirectTestUtil::largeOutputSize;
+using IORedirectTestUtil::MakePatternText;
+using IORedirectTestUtil::maxReadChunkSize;
+using IORedirectTestUtil::OutputRecorder;
+using IORedirectTestUtil::outputTimeout;
+using IORedirectTestUtil::RecordOutput;
+using IORedirectTestUtil::resetTimeout;
+using IORedirectTestUtil::StdStreamIdentity;
+using IORedirectTestUtil::StreamType;
+using IORedirectTestUtil::WriteStdoutBytes;
 
 // The test executable re-launches itself to create child processes with a known behavior. The mode is
 // handled before main() (see childModeInitialized), so GoogleTest never runs inside a child process.

@@ -15,11 +15,11 @@ namespace
 {
 
 namespace fs = std::filesystem;
-using dncdbg::GetExeAbsPath;
-using dncdbg::GetFileName;
-using dncdbg::GetParentPath;
-using dncdbg::IsFullPath;
-using dncdbg::RemoveExtension;
+using DNCDbg::GetExeAbsPath;
+using DNCDbg::GetFileName;
+using DNCDbg::GetParentPath;
+using DNCDbg::IsFullPath;
+using DNCDbg::RemoveExtension;
 
 TEST(FileSystemTest, GetFileNameReturnsLastComponent)
 {

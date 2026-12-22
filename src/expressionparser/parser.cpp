@@ -13,7 +13,7 @@
 #include <vector>
 extern "C" const TSLanguage *tree_sitter_c_sharp();
 
-namespace dncdbg::Parser
+namespace DNCDbg::Parser
 {
 
 namespace
@@ -1044,4 +1044,4 @@ HRESULT GenerateProgram(std::string_view expression, std::list<Opcode> &program,
     return status;
 }
 
-} // namespace dncdbg::Parser
+} // namespace DNCDbg::Parser

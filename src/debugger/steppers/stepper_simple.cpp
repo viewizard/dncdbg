@@ -10,7 +10,7 @@
 #include "utils/torelease.h"
 #include <atomic>
 
-namespace dncdbg::SimpleStepper
+namespace DNCDbg::SimpleStepper
 {
 
 namespace
@@ -167,4 +167,4 @@ void Cleanup()
     GetEnabledStepThreadId().store(0, std::memory_order_release);
 }
 
-} // namespace dncdbg::SimpleStepper
+} // namespace DNCDbg::SimpleStepper

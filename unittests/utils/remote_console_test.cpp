@@ -15,25 +15,25 @@
 namespace
 {
 
-using dncdbg::RemoteConsoleServer;
-using remote_console_test::AsSpan;
-using remote_console_test::FindFreePort;
-using remote_console_test::ioTimeout;
-using remote_console_test::IsClientConnected;
-using remote_console_test::MakePayload;
-using remote_console_test::MakeRecord;
-using remote_console_test::PortOccupier;
-using remote_console_test::quietPeriod;
-using remote_console_test::readBufferSize;
-using remote_console_test::Recorder;
-using remote_console_test::recordSize;
-using remote_console_test::RecordTo;
-using remote_console_test::RemoteConsoleTest;
-using remote_console_test::TestClient;
-using remote_console_test::WaitForBytes;
-using remote_console_test::WaitForConnection;
-using remote_console_test::WaitForDisconnect;
-using remote_console_test::WaitUntil;
+using DNCDbg::RemoteConsoleServer;
+using RemoteConsoleTestUtil::AsSpan;
+using RemoteConsoleTestUtil::FindFreePort;
+using RemoteConsoleTestUtil::ioTimeout;
+using RemoteConsoleTestUtil::IsClientConnected;
+using RemoteConsoleTestUtil::MakePayload;
+using RemoteConsoleTestUtil::MakeRecord;
+using RemoteConsoleTestUtil::PortOccupier;
+using RemoteConsoleTestUtil::quietPeriod;
+using RemoteConsoleTestUtil::readBufferSize;
+using RemoteConsoleTestUtil::Recorder;
+using RemoteConsoleTestUtil::recordSize;
+using RemoteConsoleTestUtil::RecordTo;
+using RemoteConsoleTestUtil::RemoteConsoleTest;
+using RemoteConsoleTestUtil::TestClient;
+using RemoteConsoleTestUtil::WaitForBytes;
+using RemoteConsoleTestUtil::WaitForConnection;
+using RemoteConsoleTestUtil::WaitForDisconnect;
+using RemoteConsoleTestUtil::WaitUntil;
 
 // ---------------------------------------------------------------------------
 // Initialize / Close lifecycle

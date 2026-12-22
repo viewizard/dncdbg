@@ -23,7 +23,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace dncdbg::ExceptionBreakpoints
+namespace DNCDbg::ExceptionBreakpoints
 {
 
 namespace
@@ -919,4 +919,4 @@ void Cleanup()
     GetExceptionDispatchInfoThrowMethodDef() = mdMethodDefNil;
 }
 
-} // namespace dncdbg::ExceptionBreakpoints
+} // namespace DNCDbg::ExceptionBreakpoints

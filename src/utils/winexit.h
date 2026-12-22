@@ -10,13 +10,13 @@
 #include <functional>
 #include <windows.h>
 
-namespace dncdbg::WinExit
+namespace DNCDbg::WinExit
 {
 
 void SetupTrackingHook(DWORD pid, std::function<void(int)> exitProcess);
 void Cleanup();
 
-} // namespace dncdbg::WinExit
+} // namespace DNCDbg::WinExit
 
 #endif // _WIN32
 

@@ -15,7 +15,7 @@
 #include <palrt.h> // S_OK, E_FAIL, FAILED (via pal.h chain)
 #endif
 
-namespace dncdbg::DiagnosticClient
+namespace DNCDbg::DiagnosticClient
 {
 
 namespace
@@ -155,4 +155,4 @@ HRESULT ResumeRuntime(uint32_t pid)
     return DS_IPC_E_BAD_ENCODING;
 }
 
-} // namespace dncdbg::DiagnosticClient
+} // namespace DNCDbg::DiagnosticClient

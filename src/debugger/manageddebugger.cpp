@@ -57,7 +57,7 @@
 #include "utils/winexit.h"
 #endif
 
-namespace dncdbg::ManagedDebugger
+namespace DNCDbg::ManagedDebugger
 {
 
 #ifdef FEATURE_PAL
@@ -1628,4 +1628,4 @@ HRESULT WriteMemory(const std::string &memoryReference, int32_t offset, const st
     return S_OK;
 }
 
-} // namespace dncdbg::ManagedDebugger
+} // namespace DNCDbg::ManagedDebugger

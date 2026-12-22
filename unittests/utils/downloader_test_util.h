@@ -39,7 +39,7 @@
 // Each request is answered with a raw response registered for its request target, so the tests
 // control the status line, headers and body exactly. Winsock is used on Windows and POSIX sockets
 // on macOS and Linux.
-namespace downloader_test
+namespace DownloaderTestUtil
 {
 
 #if defined(_WIN32)
@@ -371,6 +371,6 @@ class DownloaderTest : public ::testing::Test
     std::unique_ptr<HttpTestServer> m_server;
 };
 
-} // namespace downloader_test
+} // namespace DownloaderTestUtil
 
 #endif // UNITTESTS_UTILS_DOWNLOADER_TEST_UTIL_H

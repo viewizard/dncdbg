@@ -19,7 +19,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace dncdbg::Walkers
+namespace DNCDbg::Walkers
 {
 
 namespace
@@ -470,4 +470,4 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
     return S_OK;
 }
 
-} // namespace dncdbg::Walkers
+} // namespace DNCDbg::Walkers

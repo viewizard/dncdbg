@@ -19,7 +19,7 @@
 #include <string_view>
 #include <vector>
 
-namespace dncdbg::MetadataHelpers
+namespace DNCDbg::MetadataHelpers
 {
 
 // clang-format off
@@ -134,6 +134,6 @@ HRESULT GetGeneratedCodeKind(IMetaDataImport *pMDImport, const WSTRING &methodNa
 // Returns 0 if there is no '`' character or if no valid arity can be parsed.
 [[nodiscard]] uint32_t ParseTotalGenericArity(std::string_view metadataTypeName);
 
-} // namespace dncdbg::MetadataHelpers
+} // namespace DNCDbg::MetadataHelpers
 
 #endif // METADATA_HELPERS_H

@@ -14,7 +14,7 @@
 #include "utils/torelease.h"
 #include <mutex>
 
-namespace dncdbg::Breakpoints
+namespace DNCDbg::Breakpoints
 {
 
 namespace
@@ -218,4 +218,4 @@ void Cleanup()
     // Initialize() resets the counter when a new debug session starts.
 }
 
-} // namespace dncdbg::Breakpoints
+} // namespace DNCDbg::Breakpoints

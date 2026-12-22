@@ -15,7 +15,7 @@
 #include <poll.h>
 #include <unistd.h>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // Create an unnamed pipe. Returns true on success.
@@ -386,6 +386,6 @@ void IORedirect::RestoreStdFiles(SavedStdFiles &saved)
     }
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // FEATURE_PAL

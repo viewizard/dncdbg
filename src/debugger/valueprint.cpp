@@ -28,7 +28,7 @@
 #include <utility>
 #include <vector>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 namespace
@@ -891,4 +891,4 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
     }
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg

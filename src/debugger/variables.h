@@ -14,7 +14,7 @@
 
 #include "types/protocol.h"
 
-namespace dncdbg::Variables
+namespace DNCDbg::Variables
 {
 
 // The caller must guarantee that pProcess is not null for every function that takes it.
@@ -35,6 +35,6 @@ HRESULT Evaluate(ICorDebugProcess *pProcess, FrameId frameId, const std::string 
 // Cleans up the Variables internal state. See CleanupDebugSession() in manageddebugger.cpp.
 void Cleanup();
 
-} // namespace dncdbg::Variables
+} // namespace DNCDbg::Variables
 
 #endif // DEBUGGER_VARIABLES_H

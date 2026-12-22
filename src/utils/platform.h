@@ -12,7 +12,7 @@
 #include <sys/types.h>
 #endif
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // Function suspends process execution for the specified amount of time (in microseconds).
@@ -28,6 +28,6 @@ void TerminateChildProcess(DWORD pid);
 void TerminateChildProcess(pid_t pid);
 #endif
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // UTILS_PLATFORM_H

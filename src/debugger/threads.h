@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-namespace dncdbg::Threads
+namespace DNCDbg::Threads
 {
 
 [[nodiscard]] ThreadId GetId(ICorDebugThread *pThread);
@@ -38,6 +38,6 @@ HRESULT GetThreads(std::vector<Thread> &threads);
 // Cleans up the Threads internal state. See CleanupDebugSession() in manageddebugger.cpp.
 void Cleanup();
 
-} // namespace dncdbg::Threads
+} // namespace DNCDbg::Threads
 
 #endif // DEBUGGER_THREADS_H

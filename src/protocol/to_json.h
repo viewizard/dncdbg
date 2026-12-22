@@ -9,7 +9,7 @@
 #include "types/protocol.h"
 #include <json/json.hpp>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // Declare the to_json() serializers here so that nlohmann's ADL-based adl_serializer can find them.
@@ -25,6 +25,6 @@ void to_json(nlohmann::json &j, const Module &m);
 void to_json(nlohmann::json &j, const GotoTarget &g);
 void to_json(nlohmann::json &j, const BreakpointLocation &b);
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // PROTOCOL_TO_JSON_H

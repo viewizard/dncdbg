@@ -10,7 +10,7 @@
 #include "types/types.h"
 #include <string>
 
-namespace dncdbg::DAP
+namespace DNCDbg::DAP
 {
 
 void EmitProcessEvent(DWORD processId, const std::string &name, StartMethod startMethod);
@@ -26,6 +26,6 @@ void EmitBreakpointEvent(const BreakpointEvent &event);
 void EmitInitializedEvent();
 void EmitCapabilitiesEvent();
 
-} // namespace dncdbg::DAP
+} // namespace DNCDbg::DAP
 
 #endif // PROTOCOL_DAP_EVENTS_H

@@ -10,7 +10,7 @@
 #include "utils/torelease.h"
 #include <mutex>
 
-namespace dncdbg::BreakBreakpoint
+namespace DNCDbg::BreakBreakpoint
 {
 
 namespace
@@ -217,4 +217,4 @@ void Cleanup()
     GetLastStoppedIlOffset().Reset();
 }
 
-} // namespace dncdbg::BreakBreakpoint
+} // namespace DNCDbg::BreakBreakpoint

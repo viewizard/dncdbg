@@ -27,7 +27,7 @@
 #include <utility>
 #include <vector>
 
-namespace dncdbg::CallbacksQueue
+namespace DNCDbg::CallbacksQueue
 {
 
 namespace
@@ -601,4 +601,4 @@ void EmplaceBack(CallbackQueueCall call, ICorDebugAppDomain *pAppDomain, ICorDeb
     GetCallbacksQueue().emplace_back(call, pAppDomain, pThread, pBreakpoint, reason, eventType);
 }
 
-} // namespace dncdbg::CallbacksQueue
+} // namespace DNCDbg::CallbacksQueue

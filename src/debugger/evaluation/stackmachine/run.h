@@ -10,12 +10,12 @@
 #include <list>
 #include <string>
 
-namespace dncdbg::EvalStackMachine
+namespace DNCDbg::EvalStackMachine
 {
 
 HRESULT Run(const EvalData &ed, const std::string &expression, std::list<EvalStackEntry> &evalStack,
             std::string &output);
 
-} // namespace dncdbg::EvalStackMachine
+} // namespace DNCDbg::EvalStackMachine
 
 #endif // DEBUGGER_EVALUATION_STACKMACHINE_RUN_H

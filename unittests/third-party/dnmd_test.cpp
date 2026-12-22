@@ -17,7 +17,7 @@
 namespace
 {
 
-namespace util = dnmd_test;
+namespace util = DnmdTestUtil;
 
 std::vector<uint8_t> MakeEmptyTablesStream()
 {

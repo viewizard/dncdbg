@@ -9,7 +9,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <algorithm>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 std::string ToUppercase(std::string_view input)
@@ -106,6 +106,6 @@ std::string ToUppercase(std::string_view input)
     return result;
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // (defined(__APPLE__) && defined(__MACH__))

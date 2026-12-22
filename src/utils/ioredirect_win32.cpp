@@ -15,7 +15,7 @@
 #include <limits>
 #include <windows.h>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 namespace
@@ -503,6 +503,6 @@ void IORedirect::RestoreStdFiles(SavedStdFiles &saved)
     SetStdHandle(STD_ERROR_HANDLE, saved.origStderr);
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // _WIN32

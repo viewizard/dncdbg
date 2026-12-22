@@ -12,10 +12,10 @@
 namespace
 {
 
-using dncdbg::MemoryBuffer;
-using memorybuffer_test::MemoryBufferFileTest;
+using DNCDbg::MemoryBuffer;
+using MemoryBufferTestUtil::MemoryBufferFileTest;
 namespace fs = std::filesystem;
-namespace util = memorybuffer_test;
+namespace util = MemoryBufferTestUtil;
 
 TEST(MemoryBufferTypeTraitsTest, IsMoveOnlyAndNothrowMovable)
 {

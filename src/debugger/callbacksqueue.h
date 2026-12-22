@@ -17,7 +17,7 @@
 #include "utils/function_ref.h"
 #include <functional>
 
-namespace dncdbg::CallbacksQueue
+namespace DNCDbg::CallbacksQueue
 {
 
 // https://docs.microsoft.com/en-us/dotnet/framework/unmanaged-api/debugging/icordebugcontroller-hasqueuedcallbacks-method
@@ -65,6 +65,6 @@ HRESULT AddCallbackToQueue(ICorDebugAppDomain *pAppDomain, const FunctionRef<voi
 void EmplaceBack(CallbackQueueCall call, ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThread,
                  ICorDebugBreakpoint *pBreakpoint, CorDebugStepReason reason, ExceptionCallbackType eventType);
 
-} // namespace dncdbg::CallbacksQueue
+} // namespace DNCDbg::CallbacksQueue
 
 #endif // DEBUGGER_CALLBACKSQUEUE_H

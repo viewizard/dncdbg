@@ -11,7 +11,7 @@
 #include "utils/hresult.h"
 #include "utils/torelease.h"
 
-namespace dncdbg::Walkers
+namespace DNCDbg::Walkers
 {
 
 HRESULT WalkMethods(ICorDebugValue *pInputTypeValue, bool walkBaseType, const WalkMethodsCallback &cb)
@@ -125,4 +125,4 @@ HRESULT WalkMethods(ICorDebugType *pInputType, bool walkBaseType, ICorDebugType 
     return S_OK;
 }
 
-} // namespace dncdbg::Walkers
+} // namespace DNCDbg::Walkers

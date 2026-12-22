@@ -24,7 +24,7 @@
 #include <string>
 #include <string_view>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // Based on coreclr/src/dlls/dbgshim/dbgshim.h
@@ -163,6 +163,6 @@ class DbgShim
     DLHandle m_module{nullptr};
 };
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // UTILS_DBGSHIM_H

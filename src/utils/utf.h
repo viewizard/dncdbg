@@ -17,7 +17,7 @@
 #define W(s) L##s
 #endif
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 #ifdef FEATURE_PAL
@@ -41,6 +41,6 @@ void AssignUtf8Name(WSTRING_VIEW wstr, std::string &nameUtf8);
 // Returns an empty string if the input is empty or cannot be converted.
 [[nodiscard]] WSTRING ToUtf16(std::string_view utf8);
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // UTILS_UTF_H

@@ -27,7 +27,7 @@
 #include <unordered_map>
 #include <utility>
 
-namespace dncdbg::Walkers
+namespace DNCDbg::Walkers
 {
 
 namespace
@@ -1563,4 +1563,4 @@ void WalkMembersCleanup()
     GetModulePlainILImageCache().clear();
 }
 
-} // namespace dncdbg::Walkers
+} // namespace DNCDbg::Walkers

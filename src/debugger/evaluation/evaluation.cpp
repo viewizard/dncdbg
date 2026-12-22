@@ -9,7 +9,7 @@
 #include "debugger/evaluation/evalhelpers/typeproxy.h"
 #include "debugger/evaluation/walkers/walkers.h"
 
-namespace dncdbg::Evaluation
+namespace DNCDbg::Evaluation
 {
 
 void Cleanup()
@@ -22,4 +22,4 @@ void Cleanup()
     Walkers::WalkMembersCleanup();
 }
 
-} // namespace dncdbg::Evaluation
+} // namespace DNCDbg::Evaluation

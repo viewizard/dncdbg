@@ -16,7 +16,7 @@
 #include <array>
 #include <cstddef>
 
-namespace dncdbg::MetadataName
+namespace DNCDbg::MetadataName
 {
 
 // Reads a metadata name and passes it to `consume(const WCHAR *name, size_t length)`, where `length` does not
@@ -70,6 +70,6 @@ HRESULT ReadWString(const ReadFn &readFn, WSTRING &name)
     });
 }
 
-} // namespace dncdbg::MetadataName
+} // namespace DNCDbg::MetadataName
 
 #endif // METADATA_METADATANAME_H

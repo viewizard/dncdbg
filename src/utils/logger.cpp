@@ -22,7 +22,7 @@
 #include <pthread.h>
 #endif
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 std::mutex Logger::m_logMutex;
@@ -289,4 +289,4 @@ void Logger::LogPrint(LogLevel level, const char *file, int line, const char *fu
     logStream.flush();
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg

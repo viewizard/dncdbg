@@ -13,10 +13,10 @@
 
 // Helpers shared by the DiagnosticClient unit tests of macOS, Linux and Windows: the ResumeRuntime
 // request and the wire frames that the fake runtime answers with.
-namespace diagnostic_client_test
+namespace DiagnosticClientTestUtil
 {
 
-namespace ipc = dncdbg::DiagnosticIpc;
+namespace ipc = DNCDbg::DiagnosticIpc;
 
 // Frame sizes announced by the fake runtime: header only, and header plus the 4-byte HRESULT.
 inline constexpr uint16_t okFrameSize = static_cast<uint16_t>(ipc::headerSize);
@@ -84,6 +84,6 @@ inline std::string ErrorFrame(HRESULT status)
     return MakeFrame(errorFrameSize, 0xFF, 0xFF, Int32Bytes(static_cast<int32_t>(status)));
 }
 
-} // namespace diagnostic_client_test
+} // namespace DiagnosticClientTestUtil
 
 #endif // UNITTESTS_UTILS_DIAGNOSTIC_CLIENT_TEST_UTIL_H

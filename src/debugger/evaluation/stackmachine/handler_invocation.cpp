@@ -21,7 +21,7 @@
 #include <utility>
 #include <vector>
 
-namespace dncdbg::EvalStackMachine
+namespace DNCDbg::EvalStackMachine
 {
 
 namespace
@@ -580,4 +580,4 @@ HRESULT ObjectCreationExpression(const Parser::Opcode &opcode, std::list<EvalSta
                                      static_cast<uint32_t>(pValueArgs.size()), &evalStack.front().trValue);
 }
 
-} // namespace dncdbg::EvalStackMachine
+} // namespace DNCDbg::EvalStackMachine

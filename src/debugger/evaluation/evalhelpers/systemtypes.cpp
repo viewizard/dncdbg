@@ -8,7 +8,7 @@
 #include "utils/utf.h"
 #include <array>
 
-namespace dncdbg::SystemTypes
+namespace DNCDbg::SystemTypes
 {
 
 namespace
@@ -256,4 +256,4 @@ void Cleanup()
     cache.isLoaded = false;
 }
 
-} // namespace dncdbg::SystemTypes
+} // namespace DNCDbg::SystemTypes

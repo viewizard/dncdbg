@@ -15,7 +15,7 @@
 #include <string_view>
 #include <utility>
 
-namespace dncdbg::Parser
+namespace DNCDbg::Parser
 {
 
 // Roslyn SyntaxKind
@@ -110,6 +110,6 @@ struct Opcode
 
 HRESULT GenerateProgram(std::string_view expression, std::list<Opcode> &stackProgram, std::string &output);
 
-} // namespace dncdbg::Parser
+} // namespace DNCDbg::Parser
 
 #endif // EXPRESSIONPARSER_PARSER_H

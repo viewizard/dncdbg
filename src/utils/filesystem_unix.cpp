@@ -15,7 +15,7 @@
 #include <cstdlib>
 #include <unistd.h>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 namespace
@@ -92,6 +92,6 @@ bool SetWorkDir(const std::string &path)
     return chdir(path.c_str()) == 0;
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // FEATURE_PAL

@@ -34,7 +34,7 @@
 #include <unordered_set>
 #include <utility>
 
-namespace dncdbg::SourceBreakpoints
+namespace DNCDbg::SourceBreakpoints
 {
 
 namespace
@@ -1336,4 +1336,4 @@ void Cleanup()
     }
 }
 
-} // namespace dncdbg::SourceBreakpoints
+} // namespace DNCDbg::SourceBreakpoints

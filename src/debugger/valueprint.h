@@ -15,13 +15,13 @@
 #include "types/types.h"
 #include <string>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, FormatSpecifier specifier,
                    std::string &output);
 HRESULT PrintStringValue(ICorDebugValue *pValue, std::string &output);
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // DEBUGGER_VALUEPRINT_H

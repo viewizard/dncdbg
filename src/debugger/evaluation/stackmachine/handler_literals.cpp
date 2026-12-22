@@ -15,7 +15,7 @@
 #include <string_view>
 #include <vector>
 
-namespace dncdbg::EvalStackMachine
+namespace DNCDbg::EvalStackMachine
 {
 
 namespace
@@ -153,4 +153,4 @@ HRESULT NullLiteralExpression(const Parser::Opcode & /*opcode*/, std::list<EvalS
     return EvalExec::CreateNullValue(ed.pThread, &entry.trValue);
 }
 
-} // namespace dncdbg::EvalStackMachine
+} // namespace DNCDbg::EvalStackMachine

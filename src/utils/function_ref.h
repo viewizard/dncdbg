@@ -10,7 +10,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // A non-owning reference to a callable with the signature R(Args...). Unlike std::function, it never allocates.
@@ -121,6 +121,6 @@ class FunctionRef<R(Args...)>
     Invoker m_invoker;
 };
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // UTILS_FUNCTION_REF_H

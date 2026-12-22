@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace dncdbg::EvalTextHelpers
+namespace DNCDbg::EvalTextHelpers
 {
 
 // Split text containing `{expression}` parts into pairs of literal text and expression parts.
@@ -33,6 +33,6 @@ void ApplyInterpolationFormats(std::vector<std::pair<std::string, bool>> &textWi
 void BuildTextWithEval(ICorDebugThread *pThread, ICorDebugValue *pForcedThisValue,
                        const std::vector<std::pair<std::string, bool>> &textWithEvalParts, std::string &output);
 
-} // namespace dncdbg::EvalTextHelpers
+} // namespace DNCDbg::EvalTextHelpers
 
 #endif // DEBUGGER_EVALUATION_EVALHELPERS_TEXTWITHEVAL_H

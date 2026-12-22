@@ -17,7 +17,7 @@
 #include <winsock2.h>
 #endif
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // RemoteConsoleServer is a single-connection local TCP server.
@@ -160,6 +160,6 @@ class RemoteConsoleServer
     DataCallback m_callback;
 };
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // UTILS_REMOTE_CONSOLE_H

@@ -15,9 +15,9 @@
 namespace
 {
 
-using remote_console_test::RemoteConsoleTest;
-using remote_console_test::TestClient;
-using remote_console_test::WaitForConnection;
+using RemoteConsoleTestUtil::RemoteConsoleTest;
+using RemoteConsoleTestUtil::TestClient;
+using RemoteConsoleTestUtil::WaitForConnection;
 
 // Returns true if the socket is bound to the loopback address on the given port.
 bool IsBoundToPort(int descriptor, uint16_t port)

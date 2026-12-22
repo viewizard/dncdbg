@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-namespace dncdbg::FunctionBreakpoints
+namespace DNCDbg::FunctionBreakpoints
 {
 
 HRESULT SetFunctionBreakpoints(bool haveProcess, const std::vector<FunctionBreakpoint> &functionBreakpoints,
@@ -49,6 +49,6 @@ void Initialize();
 // Cleans up the FunctionBreakpoints internal state. See Breakpoints::Cleanup().
 void Cleanup();
 
-} // namespace dncdbg::FunctionBreakpoints
+} // namespace DNCDbg::FunctionBreakpoints
 
 #endif // DEBUGGER_BREAKPOINTS_BREAKPOINTS_FUNCTION_H

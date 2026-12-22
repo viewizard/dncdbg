@@ -17,7 +17,7 @@
 #include <string>
 #include <string_view>
 
-namespace dncdbg::DAP
+namespace DNCDbg::DAP
 {
 
 inline constexpr std::string_view TWO_CRLF("\r\n\r\n");
@@ -108,6 +108,6 @@ std::atomic<bool> &GetInitialized();
 std::atomic<bool> &GetConfigurationDone();
 std::atomic<bool> &GetProcessSetupComplete();
 
-} // namespace dncdbg::DAP
+} // namespace DNCDbg::DAP
 
 #endif // PROTOCOL_INTERNAL_HELPERS_H

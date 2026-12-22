@@ -12,11 +12,11 @@
 namespace
 {
 
-using tree_sitter_test::MakeCSharpParser;
-using tree_sitter_test::ParserHandle;
-using tree_sitter_test::ParseSource;
-using tree_sitter_test::Root;
-using tree_sitter_test::TreeHandle;
+using TreeSitterTestUtil::MakeCSharpParser;
+using TreeSitterTestUtil::ParserHandle;
+using TreeSitterTestUtil::ParseSource;
+using TreeSitterTestUtil::Root;
+using TreeSitterTestUtil::TreeHandle;
 
 // -----------------------------------------------------------------------------
 // Language

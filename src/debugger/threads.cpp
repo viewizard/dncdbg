@@ -18,7 +18,7 @@
 #include <string_view>
 #include <utility>
 
-namespace dncdbg::Threads
+namespace DNCDbg::Threads
 {
 
 namespace
@@ -298,4 +298,4 @@ void Cleanup()
     state.lastStoppedThreadId.store(ThreadId::AllThreads, std::memory_order_release);
 }
 
-} // namespace dncdbg::Threads
+} // namespace DNCDbg::Threads

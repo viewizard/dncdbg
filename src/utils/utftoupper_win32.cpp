@@ -10,7 +10,7 @@
 #include <climits> // INT_MAX NOLINT(misc-include-cleaner)
 #include <windows.h>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 std::string ToUppercase(std::string_view input)
@@ -122,6 +122,6 @@ std::string ToUppercase(std::string_view input)
     return result;
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // _WIN32

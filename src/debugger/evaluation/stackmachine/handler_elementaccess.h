@@ -11,7 +11,7 @@
 #include <list>
 #include <string>
 
-namespace dncdbg::EvalStackMachine
+namespace DNCDbg::EvalStackMachine
 {
 
 HRESULT ElementAccessExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
@@ -20,6 +20,6 @@ HRESULT ElementAccessExpression(const Parser::Opcode &opcode, std::list<EvalStac
 HRESULT ElementBindingExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack,
                                  std::string &output, const EvalData &ed);
 
-} // namespace dncdbg::EvalStackMachine
+} // namespace DNCDbg::EvalStackMachine
 
 #endif // DEBUGGER_EVALUATION_STACKMACHINE_HANDLER_ELEMENTACCESS_H

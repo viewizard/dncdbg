@@ -10,7 +10,7 @@
 #include <cstddef>
 #include <windows.h>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // Function returns the absolute path to the currently running executable.
@@ -88,6 +88,6 @@ bool SetWorkDir(const std::string &path)
     return SetCurrentDirectoryA(path.c_str());
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // _WIN32

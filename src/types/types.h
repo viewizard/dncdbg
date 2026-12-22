@@ -19,7 +19,7 @@
 #include <type_traits>
 #include <unordered_set>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // This is a helper class that simplifies the creation of custom scalar types
@@ -268,6 +268,6 @@ struct HitCondition
     }
 };
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // TYPES_TYPES_H

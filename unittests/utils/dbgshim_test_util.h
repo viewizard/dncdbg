@@ -14,7 +14,7 @@
 #include <string>
 
 // Helpers shared by the DbgShim unit tests of macOS, Linux and Windows.
-namespace dbgshim_test
+namespace DbgShimTestUtil
 {
 
 #if (defined(__APPLE__) && defined(__MACH__))
@@ -32,12 +32,12 @@ inline constexpr const char *dbgShimFileName = "dbgshim.dll";
 // name in the directory of the running test executable.
 inline std::string DefaultLibPath()
 {
-    const std::filesystem::path exePath = dncdbg::GetExeAbsPath();
+    const std::filesystem::path exePath = DNCDbg::GetExeAbsPath();
     return (exePath.parent_path() / dbgShimFileName).string();
 }
 
 // Every getter must return a non-null function pointer after a successful load.
-inline void ExpectAllFunctionsResolved(const dncdbg::DbgShim &shim)
+inline void ExpectAllFunctionsResolved(const DNCDbg::DbgShim &shim)
 {
     EXPECT_NE(shim.GetCreateProcessForLaunch(), nullptr);
     EXPECT_NE(shim.GetResumeProcess(), nullptr);
@@ -76,7 +76,7 @@ inline void ExpectMissingDbgShimExports(const char *libraryName)
 {
     ExpectInvalidArgument([libraryName]
     {
-        dncdbg::DbgShim shim(libraryName);
+        DNCDbg::DbgShim shim(libraryName);
     }, "Unable to dlsym for dbgshim module");
 }
 
@@ -87,18 +87,18 @@ inline void ExpectDefaultConstructorLoadsOrThrows()
     const std::string expectedPath = DefaultLibPath();
     if (std::filesystem::exists(expectedPath))
     {
-        dncdbg::DbgShim shim;
+        DNCDbg::DbgShim shim;
         ExpectAllFunctionsResolved(shim);
     }
     else
     {
         ExpectInvalidArgument([]
         {
-            dncdbg::DbgShim shim;
+            DNCDbg::DbgShim shim;
         }, "Unable to load " + expectedPath);
     }
 }
 
-} // namespace dbgshim_test
+} // namespace DbgShimTestUtil
 
 #endif // UNITTESTS_UTILS_DBGSHIM_TEST_UTIL_H

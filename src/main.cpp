@@ -47,7 +47,7 @@ struct ParseContext
 {
     std::string_view protocolLogFilePath;
     bool serverMode = false;
-    uint32_t serverPort = dncdbg::Config::GetServerPort();
+    uint32_t serverPort = DNCDbg::Config::GetServerPort();
 };
 
 using EntireArgumentHandler = void (*)(ParseContext &context);
@@ -150,7 +150,7 @@ void HandleServer(ParseContext &context)
 void HandleInterpreterVsCode(ParseContext &)
 {
     // The VS Code IDE adds this option silently, so it is not listed in the help text.
-    dncdbg::Config::SetRunningViaVsDbgUI(true);
+    DNCDbg::Config::SetRunningViaVsDbgUI(true);
 }
 
 void HandleLogProtocol(ParseContext &context, std::string_view arg)
@@ -163,14 +163,14 @@ void HandleLog(ParseContext &, std::string_view arg)
 {
     // argv strings are null-terminated, so the suffix can be passed directly
     // without allocating a temporary std::string.
-    dncdbg::Logger::OpenLogStream(arg.data() + logPrefix.size());
+    DNCDbg::Logger::OpenLogStream(arg.data() + logPrefix.size());
 }
 
 void HandleLogLevel(ParseContext &, std::string_view arg)
 {
     // argv strings are null-terminated, so the suffix can be passed directly
     // without allocating a temporary std::string.
-    dncdbg::Logger::SetLogLevel(arg.data() + logLevelPrefix.size());
+    DNCDbg::Logger::SetLogLevel(arg.data() + logLevelPrefix.size());
 }
 
 void HandleServerPort(ParseContext &context, std::string_view arg)
@@ -299,10 +299,10 @@ int
         }
 
         // Store the protocol server options in the configuration.
-        dncdbg::Config::SetServerMode(context.serverMode);
+        DNCDbg::Config::SetServerMode(context.serverMode);
         if (context.serverMode)
         {
-            dncdbg::Config::SetServerPort(context.serverPort);
+            DNCDbg::Config::SetServerPort(context.serverPort);
         }
     }
     catch (const std::exception &e)
@@ -330,36 +330,36 @@ int
 
     if (!context.protocolLogFilePath.empty())
     {
-        dncdbg::DAP::SetupProtocolLogging(std::string(context.protocolLogFilePath));
+        DNCDbg::DAP::SetupProtocolLogging(std::string(context.protocolLogFilePath));
     }
 
     try
     {
-        dncdbg::Config::Initialize();
+        DNCDbg::Config::Initialize();
 
-        dncdbg::ManagedDebugger::Initialize();
+        DNCDbg::ManagedDebugger::Initialize();
 
         // In server mode, the DAP protocol is served over a loopback TCP
         // connection instead of stdin/stdout (see ReadData() / EmitMessage()).
-        if (dncdbg::Config::IsServerMode())
+        if (DNCDbg::Config::IsServerMode())
         {
-            if (!dncdbg::RemoteServer::Instance().Initialize(dncdbg::Config::GetServerPort()))
+            if (!DNCDbg::RemoteServer::Instance().Initialize(DNCDbg::Config::GetServerPort()))
             {
                 std::cerr << "Fatal error: failed to start the protocol server on port "
-                          << dncdbg::Config::GetServerPort() << "\n";
-                LOGE(log << "Failed to start the protocol server on port " << dncdbg::Config::GetServerPort());
+                          << DNCDbg::Config::GetServerPort() << "\n";
+                LOGE(log << "Failed to start the protocol server on port " << DNCDbg::Config::GetServerPort());
                 return EXIT_FAILURE;
             }
         }
 
-        dncdbg::DAP::CommandLoop();
+        DNCDbg::DAP::CommandLoop();
 
-        if (dncdbg::Config::IsServerMode())
+        if (DNCDbg::Config::IsServerMode())
         {
-            dncdbg::RemoteServer::Instance().Close();
+            DNCDbg::RemoteServer::Instance().Close();
         }
 
-        dncdbg::ManagedDebugger::Shutdown();
+        DNCDbg::ManagedDebugger::Shutdown();
     }
     catch (const std::exception &e)
     {

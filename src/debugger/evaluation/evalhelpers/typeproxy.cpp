@@ -22,7 +22,7 @@
 #include <utility>
 #include <vector>
 
-namespace dncdbg::TypeProxy
+namespace DNCDbg::TypeProxy
 {
 
 namespace
@@ -574,4 +574,4 @@ void Cleanup()
     GetDebuggerTypeProxyModuleCache().clear();
 }
 
-} // namespace dncdbg::TypeProxy
+} // namespace DNCDbg::TypeProxy

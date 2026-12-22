@@ -16,10 +16,10 @@ namespace
 {
 
 namespace fs = std::filesystem;
-using dncdbg::DLClose;
-using dncdbg::DLHandle;
-using dncdbg::DLOpen;
-using dncdbg::DLSym;
+using DNCDbg::DLClose;
+using DNCDbg::DLHandle;
+using DNCDbg::DLOpen;
+using DNCDbg::DLSym;
 
 // The calling convention of a Windows API function is WINAPI (__stdcall on x86), so the pointer type must use it too.
 using GetCurrentProcessIdFn = DWORD(WINAPI *)();

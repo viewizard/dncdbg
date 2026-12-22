@@ -14,7 +14,7 @@
 
 #include "types/types.h"
 
-namespace dncdbg::AsyncStepper
+namespace DNCDbg::AsyncStepper
 {
 
 HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType);
@@ -34,6 +34,6 @@ HRESULT DisableAll();
 // Cleans up the AsyncStepper internal state. See Steppers::Cleanup().
 void Cleanup();
 
-} // namespace dncdbg::AsyncStepper
+} // namespace DNCDbg::AsyncStepper
 
 #endif // DEBUGGER_STEPPERS_STEPPER_ASYNC_H

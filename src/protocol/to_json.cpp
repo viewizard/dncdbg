@@ -9,7 +9,7 @@
 // for convenience
 using nlohmann::json;
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // Note, objects are built with json::object() + emplace() instead of json{{key, value}, ...}.
@@ -221,4 +221,4 @@ void to_json(json &j, const BreakpointLocation &b)
     }
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg

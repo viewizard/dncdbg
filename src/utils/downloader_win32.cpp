@@ -19,7 +19,7 @@
 #include <windows.h>
 #include <winhttp.h>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 namespace
@@ -464,6 +464,6 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
     return succeeded;
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // _WIN32

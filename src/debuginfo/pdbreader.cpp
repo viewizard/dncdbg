@@ -17,7 +17,7 @@
 #define MINIZ_NO_ARCHIVE_APIS
 #include <miniz/miniz.h>
 
-namespace dncdbg::PDBReader
+namespace DNCDbg::PDBReader
 {
 
 namespace
@@ -2633,4 +2633,4 @@ HRESULT GetBreakpointLocations(mdhandle_t pdbHandle, const std::vector<mdMethodD
     return S_OK;
 }
 
-} // namespace dncdbg::PDBReader
+} // namespace DNCDbg::PDBReader

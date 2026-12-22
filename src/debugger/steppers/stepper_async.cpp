@@ -23,7 +23,7 @@
 #include <mutex>
 #include <string>
 
-namespace dncdbg::AsyncStepper
+namespace DNCDbg::AsyncStepper
 {
 
 namespace
@@ -779,4 +779,4 @@ void Cleanup()
     GetAsyncStepNotifyDebuggerMethodDef() = mdMethodDefNil;
 }
 
-} // namespace dncdbg::AsyncStepper
+} // namespace DNCDbg::AsyncStepper

@@ -17,7 +17,7 @@
 // Facade for the stepping functionality. Hides all stepping-related implementation
 // details (SimpleStepper, AsyncStepper, etc.) from the rest of the debugger code.
 
-namespace dncdbg::Steppers
+namespace DNCDbg::Steppers
 {
 
 HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType);
@@ -39,6 +39,6 @@ HRESULT DisableAllSimpleSteppers(ICorDebugProcess *pProcess);
 // Cleans up the Steppers internal state. See CleanupDebugSession() in manageddebugger.cpp.
 void Cleanup();
 
-} // namespace dncdbg::Steppers
+} // namespace DNCDbg::Steppers
 
 #endif // DEBUGGER_STEPPERS_STEPPERS_H

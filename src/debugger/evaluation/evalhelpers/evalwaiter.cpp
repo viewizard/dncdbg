@@ -17,7 +17,7 @@
 #include <mutex>
 #include <utility>
 
-namespace dncdbg::EvalWaiter
+namespace DNCDbg::EvalWaiter
 {
 
 namespace
@@ -490,4 +490,4 @@ void Cleanup()
     GetEvalStateCV().notify_one();
 }
 
-} // namespace dncdbg::EvalWaiter
+} // namespace DNCDbg::EvalWaiter

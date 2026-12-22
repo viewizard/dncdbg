@@ -19,7 +19,7 @@
 #include <system_error>
 #include <utility>
 
-namespace dncdbg::MetadataHelpers
+namespace DNCDbg::MetadataHelpers
 {
 
 namespace
@@ -1958,4 +1958,4 @@ uint32_t ParseTotalGenericArity(std::string_view metadataTypeName)
     return (total <= std::numeric_limits<uint32_t>::max()) ? static_cast<uint32_t>(total) : 0;
 }
 
-} // namespace dncdbg::MetadataHelpers
+} // namespace DNCDbg::MetadataHelpers

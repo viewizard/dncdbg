@@ -14,12 +14,12 @@
 
 #include <unordered_set>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 HRESULT DisableJMCByAttributes(ICorDebugModule *pModule);
 HRESULT DisableJMCByAttributes(ICorDebugModule *pModule, const std::unordered_set<mdMethodDef> &methodTokens);
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // METADATA_JMC_H

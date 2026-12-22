@@ -19,7 +19,7 @@
 #include <thread>
 #include <utility>
 
-namespace dncdbg::WaitpidHook
+namespace DNCDbg::WaitpidHook
 {
 
 namespace
@@ -375,6 +375,6 @@ extern "C" pid_t waitpid(pid_t pid, int *status, int options)
     return pidWaitRetval;
 }
 
-} // namespace dncdbg::WaitpidHook
+} // namespace DNCDbg::WaitpidHook
 
 #endif // __linux__

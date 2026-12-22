@@ -12,13 +12,13 @@
 namespace
 {
 
-using downloader_test::DownloaderTest;
+using DownloaderTestUtil::DownloaderTest;
 
 // The macOS implementation converts the URL with stringWithUTF8String:, which returns nil for malformed UTF-8.
 TEST_F(DownloaderTest, MalformedUtf8UrlIsReportedAsInvalidUtf8)
 {
     std::string output;
-    EXPECT_FALSE(dncdbg::DownloadSource(Server().Url("/") + "\xff", output));
+    EXPECT_FALSE(DNCDbg::DownloadSource(Server().Url("/") + "\xff", output));
     EXPECT_EQ(output, "URL is not valid UTF-8");
 }
 
@@ -27,7 +27,7 @@ TEST_F(DownloaderTest, MalformedUtf8UrlIsReportedAsInvalidUtf8)
 TEST_F(DownloaderTest, UnparsableUrlIsRejectedByNSURL)
 {
     std::string output;
-    EXPECT_FALSE(dncdbg::DownloadSource("http://[127.0.0.1/file.cs", output));
+    EXPECT_FALSE(DNCDbg::DownloadSource("http://[127.0.0.1/file.cs", output));
     EXPECT_EQ(output, "URL must be an absolute HTTP or HTTPS URL");
 }
 
@@ -36,7 +36,7 @@ TEST_F(DownloaderTest, UnparsableUrlIsRejectedByNSURL)
 TEST_F(DownloaderTest, TransportErrorIsReportedWithRequestErrorPrefix)
 {
     std::string output;
-    EXPECT_FALSE(dncdbg::DownloadSource("http://127.0.0.1:1/file.cs", output));
+    EXPECT_FALSE(DNCDbg::DownloadSource("http://127.0.0.1:1/file.cs", output));
     EXPECT_EQ(output.rfind("Request error: ", 0), 0U) << output;
 }
 
@@ -47,7 +47,7 @@ TEST_F(DownloaderTest, TruncatedBodyIsReportedAsFailure)
     Server().AddRoute("/short", "HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\nConnection: close\r\n\r\nshort");
 
     std::string output;
-    EXPECT_FALSE(dncdbg::DownloadSource(Server().Url("/short"), output));
+    EXPECT_FALSE(DNCDbg::DownloadSource(Server().Url("/short"), output));
     EXPECT_EQ(output.rfind("Request error: ", 0), 0U) << output;
 }
 

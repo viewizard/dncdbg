@@ -230,13 +230,13 @@ class WinExitTest : public ::testing::Test
     void SetUp() override
     {
         // Another test may have left a session behind, so start from a clean state.
-        dncdbg::WinExit::Cleanup();
+        DNCDbg::WinExit::Cleanup();
     }
 
     void TearDown() override
     {
         // Stop tracking before the children are destroyed, so that no callback runs afterwards.
-        dncdbg::WinExit::Cleanup();
+        DNCDbg::WinExit::Cleanup();
         m_children.clear();
     }
 
@@ -256,7 +256,7 @@ TEST_F(WinExitTest, InvalidPidIsNotTracked)
     // PID 0 is the System Idle Process, which cannot be opened, so OpenProcess() fails.
     const auto recorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WinExit::SetupTrackingHook(0, RecordTo(recorder));
+    DNCDbg::WinExit::SetupTrackingHook(0, RecordTo(recorder));
 
     EXPECT_FALSE(recorder->WaitForCount(1, quietPeriod));
     EXPECT_TRUE(recorder->ExitCodes().empty());
@@ -268,8 +268,8 @@ TEST_F(WinExitTest, FailedTrackingLeavesTrackingUsable)
     const auto recorder = std::make_shared<ExitRecorder>();
 
     // The first session cannot be tracked, so the second one must still work.
-    dncdbg::WinExit::SetupTrackingHook(0, RecordTo(recorder));
-    dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WinExit::SetupTrackingHook(0, RecordTo(recorder));
+    DNCDbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Resume();
 
     ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
@@ -282,11 +282,11 @@ TEST_F(WinExitTest, FailedTrackingEndsPreviousSession)
     const auto firstRecorder = std::make_shared<ExitRecorder>();
     const auto secondRecorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(firstRecorder));
+    DNCDbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(firstRecorder));
     child.Resume();
 
     // Starting a session that cannot be tracked still ends the previous one.
-    dncdbg::WinExit::SetupTrackingHook(0, RecordTo(secondRecorder));
+    DNCDbg::WinExit::SetupTrackingHook(0, RecordTo(secondRecorder));
     child.Terminate(failedSessionExitCode);
 
     ASSERT_TRUE(child.WaitForExit());
@@ -311,7 +311,7 @@ TEST_P(WinExitExitCodeTest, ReportsExitCodeOfExitedProcess)
     const ChildProcess &child = SpawnChild(L"exit:" + std::to_wstring(param.childExitCode));
     const auto recorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Resume();
 
     ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
@@ -332,7 +332,7 @@ TEST_F(WinExitTest, NoCallbackWhileProcessIsRunning)
     const ChildProcess &child = SpawnChild(L"sleep");
     const auto recorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Resume();
 
     EXPECT_FALSE(recorder->WaitForCount(1, quietPeriod));
@@ -343,7 +343,7 @@ TEST_F(WinExitTest, ReportsExitCodeOfTerminatedProcess)
     const ChildProcess &child = SpawnChild(L"sleep");
     const auto recorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Resume();
     child.Terminate(sentinelExitCode);
 
@@ -360,7 +360,7 @@ TEST_F(WinExitTest, ReportsExitCodeOfProcessExitedBeforeSetup)
     const auto recorder = std::make_shared<ExitRecorder>();
 
     // The process has already exited, so the registered wait is signaled right away.
-    dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
 
     ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{3});
@@ -371,7 +371,7 @@ TEST_F(WinExitTest, ExitIsReportedOnlyOnce)
     const ChildProcess &child = SpawnChild(L"exit:4");
     const auto recorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Resume();
 
     ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
@@ -386,9 +386,9 @@ TEST_F(WinExitTest, CleanupPreventsExitCallback)
     const ChildProcess &child = SpawnChild(L"sleep");
     const auto recorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Resume();
-    dncdbg::WinExit::Cleanup();
+    DNCDbg::WinExit::Cleanup();
     child.Terminate(terminatedExitCode);
 
     ASSERT_TRUE(child.WaitForExit());
@@ -402,12 +402,12 @@ TEST_F(WinExitTest, CleanupReleasesCallbackState)
     auto recorder = std::make_shared<ExitRecorder>();
     const std::weak_ptr<ExitRecorder> recorderWeak = recorder;
 
-    dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     recorder.reset();
     // The callback owns the recorder while the session is active.
     ASSERT_FALSE(recorderWeak.expired());
 
-    dncdbg::WinExit::Cleanup();
+    DNCDbg::WinExit::Cleanup();
     // The session is over, so the callback and its captured state are released.
     EXPECT_TRUE(recorderWeak.expired());
 }
@@ -415,8 +415,8 @@ TEST_F(WinExitTest, CleanupReleasesCallbackState)
 TEST_F(WinExitTest, CleanupWithoutSessionIsNoOp)
 {
     // Nothing is tracked, so repeated calls must not fail or crash.
-    dncdbg::WinExit::Cleanup();
-    dncdbg::WinExit::Cleanup();
+    DNCDbg::WinExit::Cleanup();
+    DNCDbg::WinExit::Cleanup();
 }
 
 TEST_F(WinExitTest, CleanupIsIdempotentAfterSession)
@@ -424,10 +424,10 @@ TEST_F(WinExitTest, CleanupIsIdempotentAfterSession)
     const ChildProcess &child = SpawnChild(L"sleep");
     const auto recorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Resume();
-    dncdbg::WinExit::Cleanup();
-    dncdbg::WinExit::Cleanup();
+    DNCDbg::WinExit::Cleanup();
+    DNCDbg::WinExit::Cleanup();
     child.Terminate(terminatedExitCode);
 
     ASSERT_TRUE(child.WaitForExit());
@@ -439,11 +439,11 @@ TEST_F(WinExitTest, TrackingCanBeRestartedAfterCleanup)
     const ChildProcess &child = SpawnChild(L"sleep");
     const auto recorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Resume();
-    dncdbg::WinExit::Cleanup();
+    DNCDbg::WinExit::Cleanup();
 
-    dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Terminate(restartExitCode);
 
     ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
@@ -457,11 +457,11 @@ TEST_F(WinExitTest, NewSessionReplacesPreviousSession)
     const auto firstRecorder = std::make_shared<ExitRecorder>();
     const auto secondRecorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WinExit::SetupTrackingHook(first.Pid(), RecordTo(firstRecorder));
+    DNCDbg::WinExit::SetupTrackingHook(first.Pid(), RecordTo(firstRecorder));
     first.Resume();
 
     // Starting a new session ends the previous one, so its exit must no longer be reported.
-    dncdbg::WinExit::SetupTrackingHook(second.Pid(), RecordTo(secondRecorder));
+    DNCDbg::WinExit::SetupTrackingHook(second.Pid(), RecordTo(secondRecorder));
     second.Resume();
 
     first.Terminate(terminatedExitCode);
@@ -481,11 +481,11 @@ TEST_F(WinExitTest, NewSessionAfterCleanupIgnoresPreviousProcess)
     const auto firstRecorder = std::make_shared<ExitRecorder>();
     const auto secondRecorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WinExit::SetupTrackingHook(first.Pid(), RecordTo(firstRecorder));
+    DNCDbg::WinExit::SetupTrackingHook(first.Pid(), RecordTo(firstRecorder));
     first.Resume();
-    dncdbg::WinExit::Cleanup();
+    DNCDbg::WinExit::Cleanup();
 
-    dncdbg::WinExit::SetupTrackingHook(second.Pid(), RecordTo(secondRecorder));
+    DNCDbg::WinExit::SetupTrackingHook(second.Pid(), RecordTo(secondRecorder));
     second.Resume();
 
     first.Terminate(terminatedExitCode);
@@ -508,7 +508,7 @@ TEST_F(WinExitTest, RepeatedSessionsReportEachExitCode)
         const ChildProcess &child = SpawnChild(L"exit:" + std::to_wstring(exitCode));
         const auto recorder = std::make_shared<ExitRecorder>();
 
-        dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+        DNCDbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
         child.Resume();
 
         ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
@@ -520,12 +520,12 @@ TEST_F(WinExitTest, EmptyCallbackIsAllowed)
 {
     const ChildProcess &child = SpawnChild(L"exit:2");
 
-    dncdbg::WinExit::SetupTrackingHook(child.Pid(), {});
+    DNCDbg::WinExit::SetupTrackingHook(child.Pid(), {});
     child.Resume();
 
     ASSERT_TRUE(child.WaitForExit());
     // Cleanup() waits for an in-flight callback to finish, so nothing runs after this point.
-    dncdbg::WinExit::Cleanup();
+    DNCDbg::WinExit::Cleanup();
 }
 
 TEST_F(WinExitTest, EmptyCallbackReplacesPreviousCallback)
@@ -533,9 +533,9 @@ TEST_F(WinExitTest, EmptyCallbackReplacesPreviousCallback)
     const ChildProcess &child = SpawnChild(L"exit:2");
     const auto recorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WinExit::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     // A new session with an empty callback still ends the previous one.
-    dncdbg::WinExit::SetupTrackingHook(child.Pid(), {});
+    DNCDbg::WinExit::SetupTrackingHook(child.Pid(), {});
     child.Resume();
 
     ASSERT_TRUE(child.WaitForExit());

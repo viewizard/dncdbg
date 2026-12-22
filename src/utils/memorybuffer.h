@@ -8,7 +8,7 @@
 #include <cstddef>
 #include <string>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // Memory-mapped file buffer class for read-only access to file contents.
@@ -71,6 +71,6 @@ class MemoryBuffer
 #endif
 };
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // UTILS_MEMORYBUFFER_H

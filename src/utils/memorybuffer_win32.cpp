@@ -13,7 +13,7 @@
 #include <utility>
 #include <windows.h>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 namespace
@@ -162,6 +162,6 @@ MemoryBuffer &MemoryBuffer::operator=(MemoryBuffer &&other) noexcept
     return *this;
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // _WIN32

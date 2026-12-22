@@ -23,7 +23,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace dncdbg::DebugInfo
+namespace DNCDbg::DebugInfo
 {
 
 HRESULT ResolveBreakpoint(CORDB_ADDRESS modAddress, const Source &source, int32_t sourceLine, int32_t sourceColumn,
@@ -79,6 +79,6 @@ void Initialize();
 // Cleans up the DebugInfo internal state. See CleanupDebugSession() in manageddebugger.cpp.
 void Cleanup();
 
-} // namespace dncdbg::DebugInfo
+} // namespace DNCDbg::DebugInfo
 
 #endif // DEBUGINFO_DEBUGINFO_H

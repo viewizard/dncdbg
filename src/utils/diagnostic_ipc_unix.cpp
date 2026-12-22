@@ -21,7 +21,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-namespace dncdbg::DiagnosticIpc
+namespace DNCDbg::DiagnosticIpc
 {
 
 namespace
@@ -451,6 +451,6 @@ HRESULT IpcStreamWriteAll(IpcHandle handle, const uint8_t *buffer, size_t length
     return S_OK;
 }
 
-} // namespace dncdbg::DiagnosticIpc
+} // namespace DNCDbg::DiagnosticIpc
 
 #endif // FEATURE_PAL

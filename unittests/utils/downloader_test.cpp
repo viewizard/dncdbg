@@ -17,25 +17,25 @@ namespace
 
 std::atomic<uint32_t> &HttpRequestTimeoutStorage() noexcept
 {
-    static std::atomic<uint32_t> timeoutMs{downloader_test::defaultHttpRequestTimeoutMs};
+    static std::atomic<uint32_t> timeoutMs{DownloaderTestUtil::defaultHttpRequestTimeoutMs};
     return timeoutMs;
 }
 
 } // unnamed namespace
 
-namespace dncdbg::Config
+namespace DNCDbg::Config
 {
 
 // Replaces config/config.cpp, which depends on the DAP protocol layer that is not part of the test binary.
-// The value is changed by the tests through downloader_test::SetHttpRequestTimeoutMs().
+// The value is changed by the tests through DownloaderTestUtil::SetHttpRequestTimeoutMs().
 uint32_t GetHttpRequestTimeoutMs() noexcept
 {
     return HttpRequestTimeoutStorage().load();
 }
 
-} // namespace dncdbg::Config
+} // namespace DNCDbg::Config
 
-namespace downloader_test
+namespace DownloaderTestUtil
 {
 
 void SetHttpRequestTimeoutMs(uint32_t timeoutMs) noexcept
@@ -43,13 +43,13 @@ void SetHttpRequestTimeoutMs(uint32_t timeoutMs) noexcept
     HttpRequestTimeoutStorage().store(timeoutMs);
 }
 
-} // namespace downloader_test
+} // namespace DownloaderTestUtil
 
 namespace
 {
 
-using downloader_test::DownloaderTest;
-using downloader_test::MakeResponse;
+using DownloaderTestUtil::DownloaderTest;
+using DownloaderTestUtil::MakeResponse;
 
 using Clock = std::chrono::steady_clock;
 
@@ -81,7 +81,7 @@ const std::string &BinaryBody()
 TEST_F(DownloaderTest, EmptyUrlIsRejected)
 {
     std::string output = "previous";
-    EXPECT_FALSE(dncdbg::DownloadSource("", output));
+    EXPECT_FALSE(DNCDbg::DownloadSource("", output));
     EXPECT_EQ(output, "URL must not be empty");
 }
 
@@ -93,7 +93,7 @@ class DownloaderRejectedUrlTest : public DownloaderTest, public ::testing::WithP
 TEST_P(DownloaderRejectedUrlTest, UrlIsRejectedWithoutRequest)
 {
     std::string output = "previous";
-    EXPECT_FALSE(dncdbg::DownloadSource(GetParam(), output));
+    EXPECT_FALSE(DNCDbg::DownloadSource(GetParam(), output));
     EXPECT_EQ(output, "URL must be an absolute HTTP or HTTPS URL");
 }
 
@@ -116,7 +116,7 @@ TEST_F(DownloaderTest, UrlWithInvalidUtf8IsRejected)
     // by failing the request, so only the failure itself is checked here.
     const std::string url = Server().Url("/") + "\xff";
     std::string output;
-    EXPECT_FALSE(dncdbg::DownloadSource(url, output));
+    EXPECT_FALSE(DNCDbg::DownloadSource(url, output));
     EXPECT_FALSE(output.empty());
 }
 
@@ -127,7 +127,7 @@ TEST_F(DownloaderTest, UppercaseSchemeIsAccepted)
     url.replace(0, 4, "HTTP");
 
     std::string output;
-    ASSERT_TRUE(dncdbg::DownloadSource(url, output)) << output;
+    ASSERT_TRUE(DNCDbg::DownloadSource(url, output)) << output;
     EXPECT_EQ(output, "upper");
 }
 
@@ -136,7 +136,7 @@ TEST_F(DownloaderTest, GetReturnsBodyUnchanged)
     Server().AddRoute("/data.bin", MakeResponse("200 OK", BinaryBody()));
 
     std::string output = "previous";
-    ASSERT_TRUE(dncdbg::DownloadSource(Server().Url("/data.bin"), output)) << output;
+    ASSERT_TRUE(DNCDbg::DownloadSource(Server().Url("/data.bin"), output)) << output;
     EXPECT_EQ(output, BinaryBody());
 }
 
@@ -145,7 +145,7 @@ TEST_F(DownloaderTest, QueryStringIsSent)
     Server().AddRoute("/query?name=value&count=2", MakeResponse("200 OK", "query ok"));
 
     std::string output;
-    ASSERT_TRUE(dncdbg::DownloadSource(Server().Url("/query?name=value&count=2"), output)) << output;
+    ASSERT_TRUE(DNCDbg::DownloadSource(Server().Url("/query?name=value&count=2"), output)) << output;
     EXPECT_EQ(output, "query ok");
 }
 
@@ -155,7 +155,7 @@ TEST_F(DownloaderTest, UrlWithoutPathRequestsRoot)
     Server().AddRoute("/", MakeResponse("200 OK", "root"));
 
     std::string output;
-    ASSERT_TRUE(dncdbg::DownloadSource(Server().Url(), output)) << output;
+    ASSERT_TRUE(DNCDbg::DownloadSource(Server().Url(), output)) << output;
     EXPECT_EQ(output, "root");
 }
 
@@ -165,7 +165,7 @@ TEST_F(DownloaderTest, FragmentIsNotSent)
     Server().AddRoute("/frag", MakeResponse("200 OK", "fragment ignored"));
 
     std::string output;
-    ASSERT_TRUE(dncdbg::DownloadSource(Server().Url("/frag") + "#section", output)) << output;
+    ASSERT_TRUE(DNCDbg::DownloadSource(Server().Url("/frag") + "#section", output)) << output;
     EXPECT_EQ(output, "fragment ignored");
 }
 
@@ -174,7 +174,7 @@ TEST_F(DownloaderTest, EmptyBodyReplacesPreviousOutput)
     Server().AddRoute("/empty", MakeResponse("200 OK", ""));
 
     std::string output = "previous";
-    ASSERT_TRUE(dncdbg::DownloadSource(Server().Url("/empty"), output)) << output;
+    ASSERT_TRUE(DNCDbg::DownloadSource(Server().Url("/empty"), output)) << output;
     EXPECT_TRUE(output.empty());
 }
 
@@ -183,7 +183,7 @@ TEST_F(DownloaderTest, NoContentIsSuccess)
     Server().AddRoute("/nocontent", MakeResponse("204 No Content", ""));
 
     std::string output = "previous";
-    ASSERT_TRUE(dncdbg::DownloadSource(Server().Url("/nocontent"), output)) << output;
+    ASSERT_TRUE(DNCDbg::DownloadSource(Server().Url("/nocontent"), output)) << output;
     EXPECT_TRUE(output.empty());
 }
 
@@ -193,7 +193,7 @@ TEST_F(DownloaderTest, ChunkedTransferEncodingIsDecoded)
                                   "5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n");
 
     std::string output;
-    ASSERT_TRUE(dncdbg::DownloadSource(Server().Url("/chunked"), output)) << output;
+    ASSERT_TRUE(DNCDbg::DownloadSource(Server().Url("/chunked"), output)) << output;
     EXPECT_EQ(output, "hello world");
 }
 
@@ -209,7 +209,7 @@ TEST_F(DownloaderTest, LargeBodyIsReceivedCompletely)
     Server().AddRoute("/large", MakeResponse("200 OK", body));
 
     std::string output;
-    ASSERT_TRUE(dncdbg::DownloadSource(Server().Url("/large"), output)) << output;
+    ASSERT_TRUE(DNCDbg::DownloadSource(Server().Url("/large"), output)) << output;
     ASSERT_EQ(output.size(), body.size());
     // EXPECT_TRUE instead of EXPECT_EQ, so a failure does not print both 17 MiB bodies.
     EXPECT_TRUE(output == body);
@@ -221,7 +221,7 @@ TEST_F(DownloaderTest, LastSuccessStatusIsAccepted)
     Server().AddRoute("/299", MakeResponse("299 Unknown Success", "success"));
 
     std::string output;
-    ASSERT_TRUE(dncdbg::DownloadSource(Server().Url("/299"), output)) << output;
+    ASSERT_TRUE(DNCDbg::DownloadSource(Server().Url("/299"), output)) << output;
     EXPECT_EQ(output, "success");
 }
 
@@ -237,7 +237,7 @@ TEST_P(DownloaderStatusCodeTest, ErrorStatusFailsWithStatusCode)
     Server().AddRoute("/status", MakeResponse(status, "error body"));
 
     std::string output = "previous";
-    EXPECT_FALSE(dncdbg::DownloadSource(Server().Url("/status"), output));
+    EXPECT_FALSE(DNCDbg::DownloadSource(Server().Url("/status"), output));
     EXPECT_EQ(output, "HTTP request failed with status code " + code);
 }
 
@@ -253,7 +253,7 @@ TEST_F(DownloaderTest, RedirectIsFollowed)
     Server().AddRoute("/new", MakeResponse("200 OK", "redirected"));
 
     std::string output;
-    ASSERT_TRUE(dncdbg::DownloadSource(Server().Url("/old"), output)) << output;
+    ASSERT_TRUE(DNCDbg::DownloadSource(Server().Url("/old"), output)) << output;
     EXPECT_EQ(output, "redirected");
 }
 
@@ -264,7 +264,7 @@ TEST_F(DownloaderTest, RedirectChainIsFollowed)
     Server().AddRoute("/c", MakeResponse("200 OK", "chain end"));
 
     std::string output;
-    ASSERT_TRUE(dncdbg::DownloadSource(Server().Url("/a"), output)) << output;
+    ASSERT_TRUE(DNCDbg::DownloadSource(Server().Url("/a"), output)) << output;
     EXPECT_EQ(output, "chain end");
 }
 
@@ -273,7 +273,7 @@ TEST_F(DownloaderTest, ErrorAfterRedirectFailsWithFinalStatus)
     Server().AddRoute("/moved", MakeResponse("302 Found", "", "Location: /missing\r\n"));
 
     std::string output;
-    EXPECT_FALSE(dncdbg::DownloadSource(Server().Url("/moved"), output));
+    EXPECT_FALSE(DNCDbg::DownloadSource(Server().Url("/moved"), output));
     EXPECT_EQ(output, "HTTP request failed with status code 404");
 }
 
@@ -283,7 +283,7 @@ TEST_F(DownloaderTest, BodyOfRedirectResponseIsNotReturned)
     Server().AddRoute("/final", MakeResponse("200 OK", "final body"));
 
     std::string output;
-    ASSERT_TRUE(dncdbg::DownloadSource(Server().Url("/redir"), output)) << output;
+    ASSERT_TRUE(DNCDbg::DownloadSource(Server().Url("/redir"), output)) << output;
     EXPECT_EQ(output, "final body");
 }
 
@@ -291,18 +291,18 @@ TEST_F(DownloaderTest, ConnectionToClosedPortFails)
 {
     // Nothing listens on port 1 on the loopback interface, so the connection is refused.
     std::string output;
-    EXPECT_FALSE(dncdbg::DownloadSource("http://127.0.0.1:1/file.cs", output));
+    EXPECT_FALSE(DNCDbg::DownloadSource("http://127.0.0.1:1/file.cs", output));
     EXPECT_FALSE(output.empty());
 }
 
 TEST_F(DownloaderTest, RequestTimeoutFailsSlowResponse)
 {
     Server().AddRoute("/slow", MakeResponse("200 OK", "too late"), slowResponseDelay);
-    downloader_test::SetHttpRequestTimeoutMs(shortRequestTimeoutMs);
+    DownloaderTestUtil::SetHttpRequestTimeoutMs(shortRequestTimeoutMs);
 
     const auto start = Clock::now();
     std::string output;
-    EXPECT_FALSE(dncdbg::DownloadSource(Server().Url("/slow"), output));
+    EXPECT_FALSE(DNCDbg::DownloadSource(Server().Url("/slow"), output));
     const auto elapsed = Clock::now() - start;
 
     EXPECT_FALSE(output.empty());
@@ -314,10 +314,10 @@ TEST_F(DownloaderTest, RequestTimeoutFailsSlowResponse)
 TEST_F(DownloaderTest, ResponseWithinTimeoutSucceeds)
 {
     Server().AddRoute("/fast", MakeResponse("200 OK", "in time"), shortResponseDelay);
-    downloader_test::SetHttpRequestTimeoutMs(longRequestTimeoutMs);
+    DownloaderTestUtil::SetHttpRequestTimeoutMs(longRequestTimeoutMs);
 
     std::string output;
-    ASSERT_TRUE(dncdbg::DownloadSource(Server().Url("/fast"), output)) << output;
+    ASSERT_TRUE(DNCDbg::DownloadSource(Server().Url("/fast"), output)) << output;
     EXPECT_EQ(output, "in time");
 }
 
@@ -326,7 +326,7 @@ TEST_F(DownloaderTest, OutputIsReplacedOnSuccess)
     Server().AddRoute("/replace", MakeResponse("200 OK", "new"));
 
     std::string output = "old contents that are longer than the new body";
-    ASSERT_TRUE(dncdbg::DownloadSource(Server().Url("/replace"), output)) << output;
+    ASSERT_TRUE(DNCDbg::DownloadSource(Server().Url("/replace"), output)) << output;
     EXPECT_EQ(output, "new");
 }
 
@@ -337,8 +337,8 @@ TEST_F(DownloaderTest, RepeatedDownloadsAreIndependent)
 
     std::string first;
     std::string second;
-    ASSERT_TRUE(dncdbg::DownloadSource(Server().Url("/one"), first)) << first;
-    ASSERT_TRUE(dncdbg::DownloadSource(Server().Url("/two"), second)) << second;
+    ASSERT_TRUE(DNCDbg::DownloadSource(Server().Url("/one"), first)) << first;
+    ASSERT_TRUE(DNCDbg::DownloadSource(Server().Url("/two"), second)) << second;
     EXPECT_EQ(first, "first");
     EXPECT_EQ(second, "second");
 }
@@ -351,11 +351,11 @@ TEST_F(DownloaderTest, OutputMayAliasUrl)
     Server().AddRoute("/alias", MakeResponse("200 OK", "alias body"));
 
     std::string urlAndOutput = Server().Url("/alias");
-    ASSERT_TRUE(dncdbg::DownloadSource(urlAndOutput, urlAndOutput)) << urlAndOutput;
+    ASSERT_TRUE(DNCDbg::DownloadSource(urlAndOutput, urlAndOutput)) << urlAndOutput;
     EXPECT_EQ(urlAndOutput, "alias body");
 
     urlAndOutput = "ftp://127.0.0.1/file.cs";
-    EXPECT_FALSE(dncdbg::DownloadSource(urlAndOutput, urlAndOutput));
+    EXPECT_FALSE(DNCDbg::DownloadSource(urlAndOutput, urlAndOutput));
     EXPECT_EQ(urlAndOutput, "URL must be an absolute HTTP or HTTPS URL");
 }
 
@@ -385,7 +385,7 @@ TEST_F(DownloaderTest, ConcurrentDownloadsReturnTheirOwnBodies)
             for (size_t j = 0; j < requestsPerThread; ++j)
             {
                 std::string output;
-                if (!dncdbg::DownloadSource(url, output) || output != expectedBody)
+                if (!DNCDbg::DownloadSource(url, output) || output != expectedBody)
                 {
                     ++failures;
                 }
@@ -405,7 +405,7 @@ TEST_F(DownloaderTest, BodyWithoutContentLengthIsReadToEndOfConnection)
     Server().AddRoute("/until-close", "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nread until close");
 
     std::string output;
-    ASSERT_TRUE(dncdbg::DownloadSource(Server().Url("/until-close"), output)) << output;
+    ASSERT_TRUE(DNCDbg::DownloadSource(Server().Url("/until-close"), output)) << output;
     EXPECT_EQ(output, "read until close");
 }
 

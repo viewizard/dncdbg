@@ -30,16 +30,16 @@ namespace
 {
 
 namespace fs = std::filesystem;
-namespace util = filesystem_test;
-using dbgshim_test::ExpectAllFunctionsResolved;
-using dbgshim_test::ExpectDefaultConstructorLoadsOrThrows;
-using dbgshim_test::ExpectInvalidArgument;
-using dbgshim_test::ExpectMissingDbgShimExports;
-using dncdbg::DbgShim;
-using dncdbg::DLClose;
-using dncdbg::DLHandle;
-using dncdbg::DLOpen;
-using dncdbg::DLSym;
+namespace util = FileSystemTestUtil;
+using DbgShimTestUtil::ExpectAllFunctionsResolved;
+using DbgShimTestUtil::ExpectDefaultConstructorLoadsOrThrows;
+using DbgShimTestUtil::ExpectInvalidArgument;
+using DbgShimTestUtil::ExpectMissingDbgShimExports;
+using DNCDbg::DbgShim;
+using DNCDbg::DLClose;
+using DNCDbg::DLHandle;
+using DNCDbg::DLOpen;
+using DNCDbg::DLSym;
 
 // The path of the dbgshim library built from third-party/diagnostics/src/dbgshim.
 constexpr const char *dbgShimPath = DNCDBG_DBGSHIM_PATH;

@@ -14,7 +14,7 @@
 #include <string_view>
 #include <vector>
 
-namespace dncdbg::Parser
+namespace DNCDbg::Parser
 {
 
 HRESULT DetermineNumericTypeAndData(std::string_view text, bool realLiteral, CorElementType &elemType,
@@ -22,6 +22,6 @@ HRESULT DetermineNumericTypeAndData(std::string_view text, bool realLiteral, Cor
 
 HRESULT ParsePredefinedType(std::string_view typeName, CorElementType &elemType, std::string &output);
 
-} // namespace dncdbg::Parser
+} // namespace DNCDbg::Parser
 
 #endif // EXPRESSIONPARSER_HELPERS_H

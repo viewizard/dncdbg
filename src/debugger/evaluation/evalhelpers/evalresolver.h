@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-namespace dncdbg::EvalResolver
+namespace DNCDbg::EvalResolver
 {
 
 // Resolve identifiers against the current frame: stack variables, "this" and its members,
@@ -31,6 +31,6 @@ HRESULT ResolveIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICor
                            FormatSpecifier specifier, ICorDebugValue **ppResultValue, std::string *pRealDisplayTypeName,
                            std::unique_ptr<Walkers::SetterData> *pResultSetterData, ICorDebugType **ppResultType);
 
-} // namespace dncdbg::EvalResolver
+} // namespace DNCDbg::EvalResolver
 
 #endif // DEBUGGER_EVALUATION_EVALHELPERS_EVALRESOLVER_H

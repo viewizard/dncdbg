@@ -12,19 +12,19 @@
 namespace
 {
 
-using dncdbg::IORedirect;
-using ioredirect_test::AsBytes;
-using ioredirect_test::ElapsedTime;
-using ioredirect_test::GetStdStreamIdentity;
-using ioredirect_test::OutputRecorder;
-using ioredirect_test::outputTimeout;
-using ioredirect_test::RecordOutput;
-using ioredirect_test::resetTimeout;
-using ioredirect_test::StdStreamIdentity;
-using ioredirect_test::StreamType;
-using ioredirect_test::WaitUntil;
-using ioredirect_test::WriteStderrBytes;
-using ioredirect_test::WriteStdoutBytes;
+using DNCDbg::IORedirect;
+using IORedirectTestUtil::AsBytes;
+using IORedirectTestUtil::ElapsedTime;
+using IORedirectTestUtil::GetStdStreamIdentity;
+using IORedirectTestUtil::OutputRecorder;
+using IORedirectTestUtil::outputTimeout;
+using IORedirectTestUtil::RecordOutput;
+using IORedirectTestUtil::resetTimeout;
+using IORedirectTestUtil::StdStreamIdentity;
+using IORedirectTestUtil::StreamType;
+using IORedirectTestUtil::WaitUntil;
+using IORedirectTestUtil::WriteStderrBytes;
+using IORedirectTestUtil::WriteStdoutBytes;
 
 class IORedirectTest : public ::testing::Test
 {

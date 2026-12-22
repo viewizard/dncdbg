@@ -23,7 +23,7 @@
 #include <limits>
 #include <mutex>
 
-namespace dncdbg::EvalExec
+namespace DNCDbg::EvalExec
 {
 
 namespace
@@ -956,4 +956,4 @@ void Cleanup()
     GetTrSuppressFinalize().Free();
 }
 
-} // namespace dncdbg::EvalExec
+} // namespace DNCDbg::EvalExec

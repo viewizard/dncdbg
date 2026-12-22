@@ -15,7 +15,7 @@
 #include <mutex>
 #include <thread>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // IORedirect class provides I/O redirection for a child process.
@@ -250,6 +250,6 @@ class IORedirect
     static void RestoreStdFiles(SavedStdFiles &saved);
 };
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // UTILS_IOREDIRECT_H

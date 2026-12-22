@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // Constructor: store the output callback. Pipes are created for each redirection
@@ -300,4 +300,4 @@ void IORedirect::ReaderWorker(StreamType type)
     }
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg

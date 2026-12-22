@@ -17,7 +17,7 @@
 #include <limits>
 #endif
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 namespace
@@ -294,4 +294,4 @@ WSTRING ToUtf16(std::string_view utf8)
 #endif
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg

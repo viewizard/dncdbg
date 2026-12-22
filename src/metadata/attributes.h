@@ -17,7 +17,7 @@
 #include <string_view>
 #include <vector>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 struct DebuggerAttribute
@@ -96,6 +96,6 @@ bool HasDebuggerAttribute(IMetaDataImport *pMDImport, mdToken tok, std::string_v
 bool HasAssemblyDebuggerAttribute(IMetaDataImport *pMDImport, mdToken tok, std::string_view attrName,
                                   const std::string &detectTypeName, std::string &output);
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // METADATA_ATTRIBUTES_H

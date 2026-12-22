@@ -15,7 +15,7 @@
 
 // Important! All "types" code must not depend on other debugger's code.
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // ThreadId value 0 is invalid for the Win32 API and the PAL library.
@@ -289,4 +289,4 @@ void FrameId::Cleanup()
     KnownFrames::Cleanup();
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg

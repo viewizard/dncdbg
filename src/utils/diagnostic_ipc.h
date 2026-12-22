@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <string>
 
-namespace dncdbg::DiagnosticIpc
+namespace DNCDbg::DiagnosticIpc
 {
 
 // Internal machinery of the .NET Diagnostic IPC protocol client (protocol
@@ -143,6 +143,6 @@ void SerializeHeader(const IpcHeader &header, std::array<uint8_t, headerSize> &o
 // payload). The .NET HRESULT is a 4-byte signed type, which this matches.
 [[nodiscard]] int32_t DecodeInt32LE(const uint8_t *data);
 
-} // namespace dncdbg::DiagnosticIpc
+} // namespace DNCDbg::DiagnosticIpc
 
 #endif // UTILS_DIAGNOSTIC_IPC_H

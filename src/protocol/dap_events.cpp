@@ -13,7 +13,7 @@
 // for convenience
 using nlohmann::json;
 
-namespace dncdbg::DAP
+namespace DNCDbg::DAP
 {
 
 void EmitProcessEvent(DWORD processId, const std::string &name, StartMethod startMethod)
@@ -244,4 +244,4 @@ void EmitCapabilitiesEvent()
     EmitEvent("capabilities", std::move(body));
 }
 
-} // namespace dncdbg::DAP
+} // namespace DNCDbg::DAP

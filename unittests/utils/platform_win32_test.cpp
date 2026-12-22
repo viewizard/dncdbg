@@ -18,7 +18,7 @@
 namespace
 {
 
-using dncdbg::TerminateChildProcess;
+using DNCDbg::TerminateChildProcess;
 
 // The test executable re-launches itself to create child processes with a known behavior.
 // The child mode is handled before main() (see childModeInitialized), so GoogleTest never

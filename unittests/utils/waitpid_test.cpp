@@ -221,7 +221,7 @@ std::function<void(int)> RecordTo(const std::shared_ptr<ExitRecorder> &recorder)
 [[nodiscard]] bool WaitForExitCode(int expected, std::chrono::milliseconds timeout)
 {
     const auto deadline = std::chrono::steady_clock::now() + timeout;
-    while (dncdbg::WaitpidHook::GetExitCode() != expected)
+    while (DNCDbg::WaitpidHook::GetExitCode() != expected)
     {
         if (std::chrono::steady_clock::now() >= deadline)
         {
@@ -239,13 +239,13 @@ class WaitpidTest : public ::testing::Test
     void SetUp() override
     {
         // Another test may have left a session behind, so start from a clean state.
-        dncdbg::WaitpidHook::Cleanup();
+        DNCDbg::WaitpidHook::Cleanup();
     }
 
     void TearDown() override
     {
         // Stop tracking before the children are destroyed, so that no callback runs afterwards.
-        dncdbg::WaitpidHook::Cleanup();
+        DNCDbg::WaitpidHook::Cleanup();
         m_children.clear();
     }
 
@@ -262,40 +262,40 @@ class WaitpidTest : public ::testing::Test
 
 TEST_F(WaitpidTest, ExitCodeIsZeroWithoutSession)
 {
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), 0);
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), 0);
 }
 
 TEST_F(WaitpidTest, CleanupWithoutSessionIsNoOp)
 {
-    dncdbg::WaitpidHook::Cleanup();
-    dncdbg::WaitpidHook::Cleanup();
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), 0);
+    DNCDbg::WaitpidHook::Cleanup();
+    DNCDbg::WaitpidHook::Cleanup();
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), 0);
 }
 
 TEST_F(WaitpidTest, HookedWaitpidRecordsExitCodeOfTrackedChild)
 {
     const ChildProcess &child = SpawnChild(ChildMode::ExitNow, childExitCode);
-    dncdbg::WaitpidHook::SetupTrackingPID(child.Pid());
+    DNCDbg::WaitpidHook::SetupTrackingPID(child.Pid());
 
     int status = 0;
     ASSERT_EQ(child.Wait(&status, 0), child.Pid());
     ASSERT_TRUE(WIFEXITED(status));
     EXPECT_EQ(WEXITSTATUS(status), childExitCode);
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), childExitCode);
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), childExitCode);
 }
 
 TEST_F(WaitpidTest, SetupTrackingPidResetsExitCode)
 {
     const ChildProcess &child = SpawnChild(ChildMode::ExitNow, childExitCode);
-    dncdbg::WaitpidHook::SetupTrackingPID(child.Pid());
+    DNCDbg::WaitpidHook::SetupTrackingPID(child.Pid());
 
     int status = 0;
     ASSERT_EQ(child.Wait(&status, 0), child.Pid());
-    ASSERT_EQ(dncdbg::WaitpidHook::GetExitCode(), childExitCode);
+    ASSERT_EQ(DNCDbg::WaitpidHook::GetExitCode(), childExitCode);
 
     // A new tracking session starts with the default exit code, as in CoreCLR.
-    dncdbg::WaitpidHook::SetupTrackingPID(child.Pid());
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), 0);
+    DNCDbg::WaitpidHook::SetupTrackingPID(child.Pid());
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), 0);
 }
 
 TEST_F(WaitpidTest, ExitOfUntrackedChildIsNotRecorded)
@@ -304,7 +304,7 @@ TEST_F(WaitpidTest, ExitOfUntrackedChildIsNotRecorded)
     const ChildProcess &other = SpawnChild(ChildMode::ExitNow, otherChildExitCode);
     const auto recorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WaitpidHook::SetupTrackingHook(tracked.Pid(), RecordTo(recorder));
+    DNCDbg::WaitpidHook::SetupTrackingHook(tracked.Pid(), RecordTo(recorder));
 
     int status = 0;
     ASSERT_EQ(other.Wait(&status, 0), other.Pid());
@@ -313,44 +313,44 @@ TEST_F(WaitpidTest, ExitOfUntrackedChildIsNotRecorded)
 
     // The exit of the process that is not tracked must not be reported.
     EXPECT_FALSE(recorder->WaitForCount(1, quietPeriod));
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), 0);
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), 0);
 
     tracked.Release();
     ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{childExitCode});
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), childExitCode);
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), childExitCode);
 }
 
 TEST_F(WaitpidTest, WnohangOnRunningTrackedChildReturnsZero)
 {
     const ChildProcess &child = SpawnChild(ChildMode::ExitAfterRelease, childExitCode);
-    dncdbg::WaitpidHook::SetupTrackingPID(child.Pid());
+    DNCDbg::WaitpidHook::SetupTrackingPID(child.Pid());
 
     int status = 0;
     EXPECT_EQ(child.Wait(&status, WNOHANG), 0);
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), 0);
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), 0);
 
     child.Release();
     ASSERT_EQ(child.Wait(&status, 0), child.Pid());
     ASSERT_TRUE(WIFEXITED(status));
     EXPECT_EQ(WEXITSTATUS(status), childExitCode);
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), childExitCode);
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), childExitCode);
 }
 
 TEST_F(WaitpidTest, NullStatusIsAcceptedAndNotRecorded)
 {
     // A null status is allowed by waitpid(2). The exit status is not available, so nothing is recorded.
     const ChildProcess &child = SpawnChild(ChildMode::ExitNow, childExitCode);
-    dncdbg::WaitpidHook::SetupTrackingPID(child.Pid());
+    DNCDbg::WaitpidHook::SetupTrackingPID(child.Pid());
 
     ASSERT_EQ(child.Wait(nullptr, 0), child.Pid());
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), 0);
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), 0);
 }
 
 TEST_F(WaitpidTest, ErrorIsReturnedWithErrnoPreserved)
 {
     const ChildProcess &child = SpawnChild(ChildMode::ExitNow, childExitCode);
-    dncdbg::WaitpidHook::SetupTrackingPID(child.Pid());
+    DNCDbg::WaitpidHook::SetupTrackingPID(child.Pid());
 
     int status = 0;
     ASSERT_EQ(child.Wait(&status, 0), child.Pid());
@@ -367,7 +367,7 @@ TEST_F(WaitpidTest, ErrorIsReturnedWithErrnoPreserved)
 TEST_F(WaitpidTest, HookedWaitpidRecordsExitOfChildReapedByProcessGroup)
 {
     const ChildProcess &child = SpawnChild(ChildMode::ExitAfterRelease, childExitCode);
-    dncdbg::WaitpidHook::SetupTrackingPID(child.Pid());
+    DNCDbg::WaitpidHook::SetupTrackingPID(child.Pid());
 
     // The child is placed into its own process group, so waiting for the group reaps this child
     // only and the call cannot return the status of an unrelated child of the test process.
@@ -380,7 +380,7 @@ TEST_F(WaitpidTest, HookedWaitpidRecordsExitOfChildReapedByProcessGroup)
     EXPECT_EQ(WEXITSTATUS(status), childExitCode);
 
     // The reaped process is identified by the PID returned by waitpid(), not by the call argument.
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), childExitCode);
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), childExitCode);
 }
 
 class WaitpidExitCodeTest : public WaitpidTest, public ::testing::WithParamInterface<int>
@@ -393,11 +393,11 @@ TEST_P(WaitpidExitCodeTest, ReportsExitCodeOfExitedProcess)
     const ChildProcess &child = SpawnChild(ChildMode::ExitNow, exitCode);
     const auto recorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
 
     ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{exitCode});
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), exitCode);
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), exitCode);
 }
 
 // Exit codes are 8-bit values as seen by waitpid(); the boundaries are included.
@@ -413,11 +413,11 @@ TEST_P(WaitpidSignalTest, SignalTerminationIsReportedAsFailure)
     const ChildProcess &child = SpawnChild(ChildMode::RaiseSignal, GetParam());
     const auto recorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
 
     ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{EXIT_FAILURE});
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), EXIT_FAILURE);
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), EXIT_FAILURE);
 }
 
 INSTANTIATE_TEST_SUITE_P(Signals, WaitpidSignalTest, ::testing::Values(SIGUSR1, SIGKILL, SIGTERM));
@@ -426,13 +426,13 @@ TEST_F(WaitpidTest, HookedWaitpidReportsSignalTerminationAsFailure)
 {
     // A process killed by a signal has no exit code, so EXIT_FAILURE is reported (see HandleProcessExit()).
     const ChildProcess &child = SpawnChild(ChildMode::RaiseSignal, SIGTERM);
-    dncdbg::WaitpidHook::SetupTrackingPID(child.Pid());
+    DNCDbg::WaitpidHook::SetupTrackingPID(child.Pid());
 
     int status = 0;
     ASSERT_EQ(child.Wait(&status, 0), child.Pid());
     ASSERT_TRUE(WIFSIGNALED(status));
     EXPECT_EQ(WTERMSIG(status), SIGTERM);
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), EXIT_FAILURE);
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), EXIT_FAILURE);
 }
 
 TEST_F(WaitpidTest, NoCallbackWhileTrackedProcessIsRunning)
@@ -440,7 +440,7 @@ TEST_F(WaitpidTest, NoCallbackWhileTrackedProcessIsRunning)
     const ChildProcess &child = SpawnChild(ChildMode::ExitAfterRelease, childExitCode);
     const auto recorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
 
     EXPECT_FALSE(recorder->WaitForCount(1, quietPeriod));
 
@@ -454,7 +454,7 @@ TEST_F(WaitpidTest, ExitIsReportedOnlyOnceWhenCallerReapsTrackedChild)
     const ChildProcess &child = SpawnChild(ChildMode::ExitAfterRelease, childExitCode);
     const auto recorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Release();
 
     // The watcher worker may reap the child first, so the hooked waitpid() can also fail with ECHILD.
@@ -477,14 +477,14 @@ TEST_F(WaitpidTest, ExitIsReportedOnlyOnceWhenCallerReapsTrackedChild)
     ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     EXPECT_FALSE(recorder->WaitForCount(2, quietPeriod));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{childExitCode});
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), childExitCode);
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), childExitCode);
 }
 
 TEST_F(WaitpidTest, EmptyCallbackIsAllowed)
 {
     const ChildProcess &child = SpawnChild(ChildMode::ExitNow, childExitCode);
 
-    dncdbg::WaitpidHook::SetupTrackingHook(child.Pid(), {});
+    DNCDbg::WaitpidHook::SetupTrackingHook(child.Pid(), {});
 
     // The exit code is still recorded when there is no callback to invoke.
     ASSERT_TRUE(WaitForExitCode(childExitCode, callbackTimeout));
@@ -495,9 +495,9 @@ TEST_F(WaitpidTest, CleanupSuppressesExitCallback)
     const ChildProcess &child = SpawnChild(ChildMode::ExitAfterRelease, childExitCode);
     const auto recorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
-    dncdbg::WaitpidHook::Cleanup();
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), 0);
+    DNCDbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WaitpidHook::Cleanup();
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), 0);
 
     child.Release();
     int status = 0;
@@ -511,9 +511,9 @@ TEST_F(WaitpidTest, CleanupIsIdempotentAfterSession)
     const ChildProcess &child = SpawnChild(ChildMode::ExitAfterRelease, childExitCode);
     const auto recorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
-    dncdbg::WaitpidHook::Cleanup();
-    dncdbg::WaitpidHook::Cleanup();
+    DNCDbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WaitpidHook::Cleanup();
+    DNCDbg::WaitpidHook::Cleanup();
 
     child.Release();
     int status = 0;
@@ -525,14 +525,14 @@ TEST_F(WaitpidTest, CleanupIsIdempotentAfterSession)
 TEST_F(WaitpidTest, CleanupResetsExitCode)
 {
     const ChildProcess &child = SpawnChild(ChildMode::ExitNow, childExitCode);
-    dncdbg::WaitpidHook::SetupTrackingPID(child.Pid());
+    DNCDbg::WaitpidHook::SetupTrackingPID(child.Pid());
 
     int status = 0;
     ASSERT_EQ(child.Wait(&status, 0), child.Pid());
-    ASSERT_EQ(dncdbg::WaitpidHook::GetExitCode(), childExitCode);
+    ASSERT_EQ(DNCDbg::WaitpidHook::GetExitCode(), childExitCode);
 
-    dncdbg::WaitpidHook::Cleanup();
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), 0);
+    DNCDbg::WaitpidHook::Cleanup();
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), 0);
 }
 
 TEST_F(WaitpidTest, NewSessionDoesNotReportPreviousProcess)
@@ -542,10 +542,10 @@ TEST_F(WaitpidTest, NewSessionDoesNotReportPreviousProcess)
     const auto firstRecorder = std::make_shared<ExitRecorder>();
     const auto secondRecorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WaitpidHook::SetupTrackingHook(first.Pid(), RecordTo(firstRecorder));
+    DNCDbg::WaitpidHook::SetupTrackingHook(first.Pid(), RecordTo(firstRecorder));
 
     // Starting a new session ends the previous one, so its exit must not be reported any more.
-    dncdbg::WaitpidHook::SetupTrackingHook(second.Pid(), RecordTo(secondRecorder));
+    DNCDbg::WaitpidHook::SetupTrackingHook(second.Pid(), RecordTo(secondRecorder));
 
     first.Release();
     int status = 0;
@@ -565,10 +565,10 @@ TEST_F(WaitpidTest, TrackingCanBeRestartedAfterCleanup)
     const ChildProcess &child = SpawnChild(ChildMode::ExitAfterRelease, childExitCode);
     const auto recorder = std::make_shared<ExitRecorder>();
 
-    dncdbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
-    dncdbg::WaitpidHook::Cleanup();
+    DNCDbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WaitpidHook::Cleanup();
 
-    dncdbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+    DNCDbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
     child.Release();
 
     ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
@@ -584,12 +584,12 @@ TEST_F(WaitpidTest, RepeatedSessionsReportEachExitCode)
         const ChildProcess &child = SpawnChild(ChildMode::ExitAfterRelease, exitCode);
         const auto recorder = std::make_shared<ExitRecorder>();
 
-        dncdbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
+        DNCDbg::WaitpidHook::SetupTrackingHook(child.Pid(), RecordTo(recorder));
         child.Release();
 
         ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
         EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{exitCode});
-        EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), exitCode);
+        EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), exitCode);
     }
 }
 
@@ -601,14 +601,14 @@ TEST_F(WaitpidTest, RepeatedTrackingPidSessionsRecordExitCodes)
     {
         const ChildProcess &child = SpawnChild(ChildMode::ExitAfterRelease, exitCode);
 
-        dncdbg::WaitpidHook::SetupTrackingPID(child.Pid());
+        DNCDbg::WaitpidHook::SetupTrackingPID(child.Pid());
         child.Release();
 
         int status = 0;
         ASSERT_EQ(child.Wait(&status, 0), child.Pid());
         ASSERT_TRUE(WIFEXITED(status));
         EXPECT_EQ(WEXITSTATUS(status), exitCode);
-        EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), exitCode);
+        EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), exitCode);
     }
 }
 
@@ -619,9 +619,9 @@ TEST_F(WaitpidTest, CallbackMayCallBackIntoModuleWithoutDeadlock)
 
     // The exit code is stored before the callback is invoked, and the callback runs without the
     // interlock held, so the callback can call GetExitCode() without deadlocking.
-    dncdbg::WaitpidHook::SetupTrackingHook(child.Pid(), [recorder](int /*exitCode*/)
+    DNCDbg::WaitpidHook::SetupTrackingHook(child.Pid(), [recorder](int /*exitCode*/)
     {
-        recorder->Record(dncdbg::WaitpidHook::GetExitCode());
+        recorder->Record(DNCDbg::WaitpidHook::GetExitCode());
     });
     child.Release();
 
@@ -635,9 +635,9 @@ TEST_F(WaitpidTest, CallbackMayCallCleanupWithoutDeadlock)
     const auto recorder = std::make_shared<ExitRecorder>();
 
     // The callback runs on the watcher worker thread, so Cleanup() must not join that thread.
-    dncdbg::WaitpidHook::SetupTrackingHook(child.Pid(), [recorder](int exitCode)
+    DNCDbg::WaitpidHook::SetupTrackingHook(child.Pid(), [recorder](int exitCode)
     {
-        dncdbg::WaitpidHook::Cleanup();
+        DNCDbg::WaitpidHook::Cleanup();
         recorder->Record(exitCode);
     });
     child.Release();
@@ -645,7 +645,7 @@ TEST_F(WaitpidTest, CallbackMayCallCleanupWithoutDeadlock)
     ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));
     EXPECT_EQ(recorder->ExitCodes(), std::vector<int>{childExitCode});
     // Cleanup() was called before the exit was recorded, so the exit code is already reset.
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), 0);
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), 0);
 }
 
 // Counter of SIGALRM signals delivered to the test. It is only used to make sure that the blocking
@@ -729,7 +729,7 @@ class ScopedSignalTimer
 TEST_F(WaitpidTest, BlockingWaitpidInterruptedBySignalReturnsEintr)
 {
     const ChildProcess &child = SpawnChild(ChildMode::ExitAfterRelease, otherChildExitCode);
-    dncdbg::WaitpidHook::SetupTrackingPID(child.Pid());
+    DNCDbg::WaitpidHook::SetupTrackingPID(child.Pid());
 
     const ScopedInterruptHandler handler;
     GetSignalsDelivered() = 0;
@@ -750,7 +750,7 @@ TEST_F(WaitpidTest, BlockingWaitpidInterruptedBySignalReturnsEintr)
     EXPECT_EQ(result, -1);
     EXPECT_EQ(error, EINTR);
     EXPECT_GE(static_cast<int>(GetSignalsDelivered()), 1);
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), 0);
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), 0);
 
     // The interrupted call did not reap the child, so the next call still does.
     child.Release();
@@ -762,7 +762,7 @@ TEST_F(WaitpidTest, BlockingWaitpidInterruptedBySignalReturnsEintr)
     ASSERT_EQ(waited, child.Pid());
     ASSERT_TRUE(WIFEXITED(status));
     EXPECT_EQ(WEXITSTATUS(status), otherChildExitCode);
-    EXPECT_EQ(dncdbg::WaitpidHook::GetExitCode(), otherChildExitCode);
+    EXPECT_EQ(DNCDbg::WaitpidHook::GetExitCode(), otherChildExitCode);
 }
 
 } // unnamed namespace

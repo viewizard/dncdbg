@@ -16,7 +16,7 @@
 #include "utils/utf.h"
 #include <array>
 
-namespace dncdbg::Steppers
+namespace DNCDbg::Steppers
 {
 
 namespace
@@ -379,4 +379,4 @@ void Cleanup()
     AsyncStepper::Cleanup();
 }
 
-} // namespace dncdbg::Steppers
+} // namespace DNCDbg::Steppers

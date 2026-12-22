@@ -11,7 +11,7 @@
 #include <list>
 #include <string>
 
-namespace dncdbg::EvalStackMachine
+namespace DNCDbg::EvalStackMachine
 {
 
 HRESULT IdentifierName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
@@ -32,6 +32,6 @@ HRESULT QualifiedName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &e
 HRESULT ThisExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
                        const EvalData &ed);
 
-} // namespace dncdbg::EvalStackMachine
+} // namespace DNCDbg::EvalStackMachine
 
 #endif // DEBUGGER_EVALUATION_STACKMACHINE_HANDLER_NAMES_H

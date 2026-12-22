@@ -24,8 +24,8 @@
 namespace
 {
 
-using dncdbg::TerminateChildProcess;
-using dncdbg::USleep;
+using DNCDbg::TerminateChildProcess;
+using DNCDbg::USleep;
 
 // ---------------------------------------------------------------------------
 // USleep

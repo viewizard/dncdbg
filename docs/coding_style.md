@@ -151,11 +151,12 @@ const std::string &filePath;
 | `ToRelease<T>` variables and parameters | `tr` + `PascalCase` | `trModule`, `trFunction`, `trBreakpoint` |
 | Constants (`constexpr`, file-scope `const`) | `camelCase` | `maxFileSize`, `readBufferSize` |
 | Macros | `UPPER_SNAKE_CASE` | `LOGE`, `DNCDBG_*` |
-| Namespaces | `dncdbg`, nested namespaces `PascalCase` | `dncdbg::Config`, `dncdbg::EvalStackMachine` |
+| Namespaces | `PascalCase` | `DNCDbg::Config`, `DNCDbg::EvalStackMachine`, `DNCDbg::BuildInfo` |
 | Files | `snake_case` | `remote_console.cpp`, `dap_events.h` |
 
 Notes:
 
+- Namespace names are `PascalCase`. The only exception is the project's root namespace `DNCDbg`, which keeps the uppercase `DNCDbg` spelling rather than a `PascalCase` form.
 - The `p`, `pp` and `tr` prefixes are followed by a `PascalCase` noun, because they describe the pointed-to object, not the variable itself.
 - The `p` prefix applies to pointer variables and parameters. Pointer **members** are named with the `m_` prefix instead (for example `m_mappedData`).
 - The `tr` prefix is used for any `ToRelease<T>` object, whether it is a local variable, a parameter or a data member:

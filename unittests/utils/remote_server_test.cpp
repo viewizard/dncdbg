@@ -15,18 +15,18 @@
 namespace
 {
 
-using dncdbg::RemoteServer;
-using remote_server_test::bufferSize;
-using remote_server_test::EstablishConnection;
-using remote_server_test::FindFreePort;
-using remote_server_test::ioTimeout;
-using remote_server_test::MakeBinaryPayload;
-using remote_server_test::MakePayload;
-using remote_server_test::PortOccupier;
-using remote_server_test::quietPeriod;
-using remote_server_test::ReadExactly;
-using remote_server_test::RemoteServerTest;
-using remote_server_test::TestClient;
+using DNCDbg::RemoteServer;
+using RemoteServerTestUtil::bufferSize;
+using RemoteServerTestUtil::EstablishConnection;
+using RemoteServerTestUtil::FindFreePort;
+using RemoteServerTestUtil::ioTimeout;
+using RemoteServerTestUtil::MakeBinaryPayload;
+using RemoteServerTestUtil::MakePayload;
+using RemoteServerTestUtil::PortOccupier;
+using RemoteServerTestUtil::quietPeriod;
+using RemoteServerTestUtil::ReadExactly;
+using RemoteServerTestUtil::RemoteServerTest;
+using RemoteServerTestUtil::TestClient;
 
 // ---------------------------------------------------------------------------
 // Initialize / Close lifecycle

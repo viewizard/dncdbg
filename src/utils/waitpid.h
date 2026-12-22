@@ -11,7 +11,7 @@
 #include <functional>
 #include <sys/types.h>
 
-namespace dncdbg::WaitpidHook
+namespace DNCDbg::WaitpidHook
 {
 
 void SetupTrackingPID(pid_t pid);
@@ -19,7 +19,7 @@ void SetupTrackingHook(pid_t pid, std::function<void(int)> exitProcess);
 [[nodiscard]] int GetExitCode() noexcept;
 void Cleanup();
 
-} // namespace dncdbg::WaitpidHook
+} // namespace DNCDbg::WaitpidHook
 
 #endif // __linux__
 

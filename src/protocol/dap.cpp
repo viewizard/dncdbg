@@ -34,7 +34,7 @@
 // for convenience
 using nlohmann::json;
 
-namespace dncdbg::DAP
+namespace DNCDbg::DAP
 {
 
 namespace
@@ -816,4 +816,4 @@ void SetupProtocolLogging(const std::string &path)
     SetupProtocolLoggingInternal(path);
 }
 
-} // namespace dncdbg::DAP
+} // namespace DNCDbg::DAP

@@ -11,7 +11,7 @@
 #include <specstrings_undef.h>
 #endif
 
-namespace dncdbg::TypeProxy
+namespace DNCDbg::TypeProxy
 {
 
 // Creates the value of the DebuggerTypeProxyAttribute target type for the given value.
@@ -26,6 +26,6 @@ HRESULT ManagedCallbackUnloadModule(ICorDebugModule *pModule);
 // Cleans up the TypeProxy internal state. See Cleanup() in evaluation.cpp.
 void Cleanup();
 
-} // namespace dncdbg::TypeProxy
+} // namespace DNCDbg::TypeProxy
 
 #endif // DEBUGGER_EVALUATION_EVALHELPERS_TYPEPROXY_H

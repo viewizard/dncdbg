@@ -68,14 +68,14 @@ class ToUppercaseTest : public ::testing::Test
 
 TEST_F(ToUppercaseTest, EmptyInputReturnsEmptyString)
 {
-    EXPECT_EQ(dncdbg::ToUppercase(""), std::string{});
+    EXPECT_EQ(DNCDbg::ToUppercase(""), std::string{});
 }
 
 TEST_F(ToUppercaseTest, DefaultConstructedViewReturnsEmptyString)
 {
     // The view has no data at all, so the conversion must not read through the null data pointer.
     const std::string_view empty;
-    EXPECT_TRUE(dncdbg::ToUppercase(empty).empty());
+    EXPECT_TRUE(DNCDbg::ToUppercase(empty).empty());
 }
 
 TEST_F(ToUppercaseTest, ViewIsLimitedToItsLength)
@@ -83,59 +83,59 @@ TEST_F(ToUppercaseTest, ViewIsLimitedToItsLength)
     // Only the first five characters are part of the view, so the rest is not converted.
     constexpr size_t prefixLength = 5;
     const std::string full = "hello world";
-    EXPECT_EQ(dncdbg::ToUppercase(std::string_view(full).substr(0, prefixLength)), "HELLO");
+    EXPECT_EQ(DNCDbg::ToUppercase(std::string_view(full).substr(0, prefixLength)), "HELLO");
 
     // The view is built from a pointer and a length, and the literal itself is longer.
-    EXPECT_EQ(dncdbg::ToUppercase(std::string_view("hello world", prefixLength)), "HELLO");
+    EXPECT_EQ(DNCDbg::ToUppercase(std::string_view("hello world", prefixLength)), "HELLO");
 }
 
 TEST_F(ToUppercaseTest, AsciiLettersAreUppercased)
 {
-    EXPECT_EQ(dncdbg::ToUppercase("hello"), "HELLO");
-    EXPECT_EQ(dncdbg::ToUppercase("abcdefghijklmnopqrstuvwxyz"), "ABCDEFGHIJKLMNOPQRSTUVWXYZ");
-    EXPECT_EQ(dncdbg::ToUppercase("src/main.cs"), "SRC/MAIN.CS");
-    EXPECT_EQ(dncdbg::ToUppercase("MiXeD CaSe"), "MIXED CASE");
+    EXPECT_EQ(DNCDbg::ToUppercase("hello"), "HELLO");
+    EXPECT_EQ(DNCDbg::ToUppercase("abcdefghijklmnopqrstuvwxyz"), "ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+    EXPECT_EQ(DNCDbg::ToUppercase("src/main.cs"), "SRC/MAIN.CS");
+    EXPECT_EQ(DNCDbg::ToUppercase("MiXeD CaSe"), "MIXED CASE");
 }
 
 TEST_F(ToUppercaseTest, AsciiNonLettersAreUnchanged)
 {
-    EXPECT_EQ(dncdbg::ToUppercase("0123456789"), "0123456789");
-    EXPECT_EQ(dncdbg::ToUppercase("!@#$%^&*()_+-=[]{};':\",.<>?/\\|`~"), "!@#$%^&*()_+-=[]{};':\",.<>?/\\|`~");
-    EXPECT_EQ(dncdbg::ToUppercase(" \t\n"), " \t\n");
+    EXPECT_EQ(DNCDbg::ToUppercase("0123456789"), "0123456789");
+    EXPECT_EQ(DNCDbg::ToUppercase("!@#$%^&*()_+-=[]{};':\",.<>?/\\|`~"), "!@#$%^&*()_+-=[]{};':\",.<>?/\\|`~");
+    EXPECT_EQ(DNCDbg::ToUppercase(" \t\n"), " \t\n");
     // U+007F (DEL) is still an ASCII character, while U+0080 is the first code point that needs
     // multibyte conversion.
-    EXPECT_EQ(dncdbg::ToUppercase("abc\x7F"), "ABC\x7F");
+    EXPECT_EQ(DNCDbg::ToUppercase("abc\x7F"), "ABC\x7F");
 }
 
 TEST_F(ToUppercaseTest, AlreadyUppercaseInputIsUnchanged)
 {
-    EXPECT_EQ(dncdbg::ToUppercase("ABC"), "ABC");
-    EXPECT_EQ(dncdbg::ToUppercase("ПРИВЕТ"), "ПРИВЕТ");
-    EXPECT_EQ(dncdbg::ToUppercase("ΑΒΓ"), "ΑΒΓ");
+    EXPECT_EQ(DNCDbg::ToUppercase("ABC"), "ABC");
+    EXPECT_EQ(DNCDbg::ToUppercase("ПРИВЕТ"), "ПРИВЕТ");
+    EXPECT_EQ(DNCDbg::ToUppercase("ΑΒΓ"), "ΑΒΓ");
 }
 
 TEST_F(ToUppercaseTest, CyrillicLettersAreUppercased)
 {
-    EXPECT_EQ(dncdbg::ToUppercase("привет"), "ПРИВЕТ");
-    EXPECT_EQ(dncdbg::ToUppercase("файл_data.cs"), "ФАЙЛ_DATA.CS");
+    EXPECT_EQ(DNCDbg::ToUppercase("привет"), "ПРИВЕТ");
+    EXPECT_EQ(DNCDbg::ToUppercase("файл_data.cs"), "ФАЙЛ_DATA.CS");
 }
 
 TEST_F(ToUppercaseTest, GreekLettersAreUppercased)
 {
-    EXPECT_EQ(dncdbg::ToUppercase("αβγ"), "ΑΒΓ");
+    EXPECT_EQ(DNCDbg::ToUppercase("αβγ"), "ΑΒΓ");
 }
 
 TEST_F(ToUppercaseTest, LatinExtendedLettersAreUppercased)
 {
-    EXPECT_EQ(dncdbg::ToUppercase("café"), "CAFÉ");
-    EXPECT_EQ(dncdbg::ToUppercase("àéîõü"), "ÀÉÎÕÜ");
+    EXPECT_EQ(DNCDbg::ToUppercase("café"), "CAFÉ");
+    EXPECT_EQ(DNCDbg::ToUppercase("àéîõü"), "ÀÉÎÕÜ");
 }
 
 TEST_F(ToUppercaseTest, CharactersWithoutUppercaseAreUnchanged)
 {
     // CJK characters and punctuation have no uppercase form.
-    EXPECT_EQ(dncdbg::ToUppercase("日本語"), "日本語");
-    EXPECT_EQ(dncdbg::ToUppercase("«»—…"), "«»—…");
+    EXPECT_EQ(DNCDbg::ToUppercase("日本語"), "日本語");
+    EXPECT_EQ(DNCDbg::ToUppercase("«»—…"), "«»—…");
 }
 
 TEST_F(ToUppercaseTest, SharpSLetterIsPlatformDependent)
@@ -145,38 +145,38 @@ TEST_F(ToUppercaseTest, SharpSLetterIsPlatformDependent)
     // Alpine Linux may map it to "ẞ" (U+1E9E). The macOS implementation uses the full case mapping
     // (CFStringUppercase), which turns "ß" into "SS".
 #if defined(__APPLE__)
-    EXPECT_EQ(dncdbg::ToUppercase("grüße"), "GRÜSSE");
+    EXPECT_EQ(DNCDbg::ToUppercase("grüße"), "GRÜSSE");
 #else
-    const std::string result = dncdbg::ToUppercase("grüße");
+    const std::string result = DNCDbg::ToUppercase("grüße");
     EXPECT_TRUE(result == "GRÜßE" || result == "GRÜẞE") << "actual: " << result;
 #endif
 }
 
 TEST_F(ToUppercaseTest, MixedAsciiAndNonAsciiAreUppercased)
 {
-    EXPECT_EQ(dncdbg::ToUppercase("Hello, привет, World"), "HELLO, ПРИВЕТ, WORLD");
+    EXPECT_EQ(DNCDbg::ToUppercase("Hello, привет, World"), "HELLO, ПРИВЕТ, WORLD");
 }
 
 TEST_F(ToUppercaseTest, NonAsciiAfterAsciiPrefixIsUppercased)
 {
     // The Unix implementation converts the ASCII prefix separately from the multibyte part, and the
     // ASCII characters that follow the multibyte part must be uppercased as well.
-    EXPECT_EQ(dncdbg::ToUppercase("/home/user/проект/src"), "/HOME/USER/ПРОЕКТ/SRC");
-    EXPECT_EQ(dncdbg::ToUppercase("C:\\Users\\Пользователь\\src\\Program.cs"),
+    EXPECT_EQ(DNCDbg::ToUppercase("/home/user/проект/src"), "/HOME/USER/ПРОЕКТ/SRC");
+    EXPECT_EQ(DNCDbg::ToUppercase("C:\\Users\\Пользователь\\src\\Program.cs"),
               "C:\\USERS\\ПОЛЬЗОВАТЕЛЬ\\SRC\\PROGRAM.CS");
-    EXPECT_EQ(dncdbg::ToUppercase("привет hello"), "ПРИВЕТ HELLO");
+    EXPECT_EQ(DNCDbg::ToUppercase("привет hello"), "ПРИВЕТ HELLO");
 }
 
 TEST_F(ToUppercaseTest, EmbeddedNullIsPreserved)
 {
     // The length comes from the string_view, so a NUL byte is not a terminator.
     const std::string_view asciiInput{"a\0b", 3};
-    EXPECT_EQ(dncdbg::ToUppercase(asciiInput), std::string("A\0B", 3));
+    EXPECT_EQ(DNCDbg::ToUppercase(asciiInput), std::string("A\0B", 3));
 
     // "привет" takes 12 bytes in UTF-8 and "мир" takes 6 bytes, plus the NUL byte.
     constexpr size_t mixedLength = 19;
     const std::string_view mixedInput{"привет\0мир", mixedLength};
-    EXPECT_EQ(dncdbg::ToUppercase(mixedInput), std::string("ПРИВЕТ\0МИР", mixedLength));
+    EXPECT_EQ(DNCDbg::ToUppercase(mixedInput), std::string("ПРИВЕТ\0МИР", mixedLength));
 }
 
 TEST_F(ToUppercaseTest, InvalidUtf8IsReturnedUnchanged)
@@ -201,7 +201,7 @@ TEST_F(ToUppercaseTest, InvalidUtf8IsReturnedUnchanged)
     for (size_t i = 0; i < invalidInputs.size(); ++i)
     {
         const std::string_view input = invalidInputs.at(i);
-        EXPECT_EQ(dncdbg::ToUppercase(input), std::string(input)) << "case " << i;
+        EXPECT_EQ(DNCDbg::ToUppercase(input), std::string(input)) << "case " << i;
     }
 }
 
@@ -209,9 +209,9 @@ TEST_F(ToUppercaseTest, UppercasingIsIdempotent)
 {
     // Source paths are compared after both sides are uppercased, so uppercasing an already
     // uppercased string must not change it.
-    const std::string upper = dncdbg::ToUppercase("Привет, αβγ, world!");
+    const std::string upper = DNCDbg::ToUppercase("Привет, αβγ, world!");
     EXPECT_EQ(upper, "ПРИВЕТ, ΑΒΓ, WORLD!");
-    EXPECT_EQ(dncdbg::ToUppercase(upper), upper);
+    EXPECT_EQ(DNCDbg::ToUppercase(upper), upper);
 }
 
 TEST_F(ToUppercaseTest, LongAsciiInputIsConverted)
@@ -219,7 +219,7 @@ TEST_F(ToUppercaseTest, LongAsciiInputIsConverted)
     // Pure ASCII input takes the fast path of every implementation.
     constexpr size_t repeatCount = 1000;
     const std::string input = RepeatChunk("src/Main.cs;", repeatCount);
-    EXPECT_EQ(dncdbg::ToUppercase(input), RepeatChunk("SRC/MAIN.CS;", repeatCount));
+    EXPECT_EQ(DNCDbg::ToUppercase(input), RepeatChunk("SRC/MAIN.CS;", repeatCount));
 }
 
 TEST_F(ToUppercaseTest, LongMixedInputIsConverted)
@@ -227,7 +227,7 @@ TEST_F(ToUppercaseTest, LongMixedInputIsConverted)
     // The input alternates ASCII and multibyte text, so both paths are exercised across the whole input.
     constexpr size_t repeatCount = 1000;
     const std::string input = RepeatChunk("привет, hello ", repeatCount);
-    EXPECT_EQ(dncdbg::ToUppercase(input), RepeatChunk("ПРИВЕТ, HELLO ", repeatCount));
+    EXPECT_EQ(DNCDbg::ToUppercase(input), RepeatChunk("ПРИВЕТ, HELLO ", repeatCount));
 }
 
 } // unnamed namespace

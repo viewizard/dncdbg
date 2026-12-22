@@ -14,7 +14,7 @@
 #include <string_view>
 #include <system_error>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 namespace
@@ -239,4 +239,4 @@ std::string FormatHexErrorCode(HRESULT status)
     return {text.data(), text.size()};
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg

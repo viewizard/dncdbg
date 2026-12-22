@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-namespace dncdbg::BreakpointHelpers
+namespace DNCDbg::BreakpointHelpers
 {
 
 // Note, this is the internal implementation of the breakpoints module.
@@ -50,6 +50,6 @@ constexpr size_t HashCombine(size_t seed, size_t value) noexcept
 // Cleans up the BreakpointHelpers internal state. See Breakpoints::Cleanup().
 void Cleanup();
 
-} // namespace dncdbg::BreakpointHelpers
+} // namespace DNCDbg::BreakpointHelpers
 
 #endif // DEBUGGER_BREAKPOINTS_HELPERS_H

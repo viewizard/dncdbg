@@ -16,13 +16,13 @@
 namespace
 {
 
-using dncdbg::Logger;
-using dncdbg::LogLevel;
-using logger_test::LoggerFileTest;
-using logger_test::LogRecord;
-using logger_test::ParseLogLine;
+using DNCDbg::Logger;
+using DNCDbg::LogLevel;
+using LoggerTestUtil::LoggerFileTest;
+using LoggerTestUtil::LogRecord;
+using LoggerTestUtil::ParseLogLine;
 namespace fs = std::filesystem;
-namespace util = logger_test;
+namespace util = LoggerTestUtil;
 
 // ---------------------------------------------------------------------------
 // PathLen
@@ -30,32 +30,32 @@ namespace util = logger_test;
 
 // PathLen() is constexpr, so it is also checked at compile time. The result is the length of the directory
 // part of the path, including the trailing separator.
-static_assert(dncdbg::PathLen("") == 0);
-static_assert(dncdbg::PathLen("logger_test.cpp") == 0);
-static_assert(dncdbg::PathLen("/logger_test.cpp") == std::string_view("/").size());
-static_assert(dncdbg::PathLen("/a/b/c.cpp") == std::string_view("/a/b/").size());
-static_assert(dncdbg::PathLen("C:\\src\\c.cpp") == std::string_view("C:\\src\\").size());
-static_assert(dncdbg::PathLen("a\\b/c.cpp") == std::string_view("a\\b/").size());
-static_assert(dncdbg::PathLen("dir/") == std::string_view("dir/").size());
-static_assert(dncdbg::PathLen("/") == std::string_view("/").size());
+static_assert(DNCDbg::PathLen("") == 0);
+static_assert(DNCDbg::PathLen("logger_test.cpp") == 0);
+static_assert(DNCDbg::PathLen("/logger_test.cpp") == std::string_view("/").size());
+static_assert(DNCDbg::PathLen("/a/b/c.cpp") == std::string_view("/a/b/").size());
+static_assert(DNCDbg::PathLen("C:\\src\\c.cpp") == std::string_view("C:\\src\\").size());
+static_assert(DNCDbg::PathLen("a\\b/c.cpp") == std::string_view("a\\b/").size());
+static_assert(DNCDbg::PathLen("dir/") == std::string_view("dir/").size());
+static_assert(DNCDbg::PathLen("/") == std::string_view("/").size());
 
 TEST(PathLenTest, ReturnsPositionAfterLastSeparator)
 {
     const std::string path = "/home/user/project/src/utils/logger.cpp";
-    const size_t len = dncdbg::PathLen(path);
+    const size_t len = DNCDbg::PathLen(path);
     EXPECT_EQ(std::string_view(path).substr(len), "logger.cpp");
 }
 
 TEST(PathLenTest, MixedSeparatorsUseTheLastOne)
 {
     const std::string path = "C:/src\\utils/logger.cpp";
-    EXPECT_EQ(std::string_view(path).substr(dncdbg::PathLen(path)), "logger.cpp");
+    EXPECT_EQ(std::string_view(path).substr(DNCDbg::PathLen(path)), "logger.cpp");
 }
 
 TEST(PathLenTest, EmptyAndSeparatorFreePathsReturnZero)
 {
-    EXPECT_EQ(dncdbg::PathLen(""), 0U);
-    EXPECT_EQ(dncdbg::PathLen("logger.cpp"), 0U);
+    EXPECT_EQ(DNCDbg::PathLen(""), 0U);
+    EXPECT_EQ(DNCDbg::PathLen("logger.cpp"), 0U);
 }
 
 // ---------------------------------------------------------------------------

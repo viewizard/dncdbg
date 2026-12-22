@@ -16,7 +16,7 @@
 #include <system_error>
 
 // Helpers shared by the MemoryBuffer unit tests of all platforms.
-namespace memorybuffer_test
+namespace MemoryBufferTestUtil
 {
 
 namespace fs = std::filesystem;
@@ -74,7 +74,7 @@ inline std::string MakeBinaryContent(size_t size)
 }
 
 // Checks that the buffer is open and its mapped data is exactly the expected content.
-inline void ExpectBufferContent(const dncdbg::MemoryBuffer &buffer, std::string_view expected)
+inline void ExpectBufferContent(const DNCDbg::MemoryBuffer &buffer, std::string_view expected)
 {
     ASSERT_NE(buffer.Data(), nullptr);
     ASSERT_EQ(buffer.Size(), expected.size());
@@ -107,6 +107,6 @@ class MemoryBufferFileTest : public ::testing::Test
     fs::path m_dir;
 };
 
-} // namespace memorybuffer_test
+} // namespace MemoryBufferTestUtil
 
 #endif // UNITTESTS_UTILS_MEMORYBUFFER_TEST_UTIL_H

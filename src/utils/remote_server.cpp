@@ -7,7 +7,7 @@
 
 #include <exception>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 RemoteServer &RemoteServer::Instance()
@@ -297,4 +297,4 @@ void RemoteServer::RequestStop()
     m_stateCv.notify_all();
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg

@@ -13,7 +13,7 @@
 
 #include <cstdint>
 
-namespace dncdbg::SystemTypes
+namespace DNCDbg::SystemTypes
 {
 
 enum class SystemType : uint8_t
@@ -53,6 +53,6 @@ HRESULT ManagedCallbackLoadModule(ICorDebugModule *pModule);
 // Release all cached classes. See Cleanup() in evaluation.cpp.
 void Cleanup();
 
-} // namespace dncdbg::SystemTypes
+} // namespace DNCDbg::SystemTypes
 
 #endif // DEBUGGER_EVALUATION_EVALHELPERS_SYSTEMTYPES_H

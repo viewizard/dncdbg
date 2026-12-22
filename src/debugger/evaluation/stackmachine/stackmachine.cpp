@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-namespace dncdbg::EvalStackMachine
+namespace DNCDbg::EvalStackMachine
 {
 
 namespace
@@ -208,4 +208,4 @@ HRESULT SetValueByExpression(ICorDebugThread *pThread, FrameLevel frameLevel, IC
     return ImplicitCast(trValue, pValue, evalStack.front().literal, ed);
 }
 
-} // namespace dncdbg::EvalStackMachine
+} // namespace DNCDbg::EvalStackMachine

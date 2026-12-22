@@ -18,7 +18,7 @@
 namespace
 {
 
-namespace client = dncdbg::DiagnosticClient;
+namespace client = DNCDbg::DiagnosticClient;
 
 // No live process can own this PID: it is far above the maximum PID of Linux and macOS, and no
 // diagnostic pipe for it exists on Windows.

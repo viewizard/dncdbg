@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <string_view>
 
-namespace dncdbg::EvalTextHelpers
+namespace DNCDbg::EvalTextHelpers
 {
 
 void CreateTextWithEvalParts(const std::string &textWithEval,
@@ -251,4 +251,4 @@ void BuildTextWithEval(ICorDebugThread *pThread, ICorDebugValue *pForcedThisValu
     }
 }
 
-} // namespace dncdbg::EvalTextHelpers
+} // namespace DNCDbg::EvalTextHelpers

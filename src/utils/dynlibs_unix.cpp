@@ -14,7 +14,7 @@
 #include <dlfcn.h>
 #include <iostream>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // This function loads the specified library and returns a handle (which then
@@ -72,6 +72,6 @@ bool DLClose(DLHandle handle)
     return (result == 0);
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // FEATURE_PAL

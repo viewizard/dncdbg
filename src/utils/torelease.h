@@ -13,7 +13,7 @@
 #include <cassert>
 #include <memory>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // Based on diagnostics/src/SOS/Strike/util.h `ToRelease` class code.
@@ -131,6 +131,6 @@ class ToRelease
     T *m_ptr;
 };
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // UTILS_TORELEASE_H

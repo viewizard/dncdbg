@@ -15,7 +15,7 @@
 #include <cassert>
 #include <limits>
 
-namespace dncdbg::EvalResolver
+namespace DNCDbg::EvalResolver
 {
 
 namespace
@@ -473,4 +473,4 @@ HRESULT ResolveIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICor
     return S_OK;
 }
 
-} // namespace dncdbg::EvalResolver
+} // namespace DNCDbg::EvalResolver

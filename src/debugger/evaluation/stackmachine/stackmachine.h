@@ -17,7 +17,7 @@
 #include <memory>
 #include <string>
 
-namespace dncdbg::EvalStackMachine
+namespace DNCDbg::EvalStackMachine
 {
 
 // Evaluate an expression. Optionally returns the `editable` state and, if the result is a property, setter-related
@@ -31,6 +31,6 @@ HRESULT EvaluateExpression(ICorDebugThread *pThread, FrameLevel frameLevel, cons
 HRESULT SetValueByExpression(ICorDebugThread *pThread, FrameLevel frameLevel, ICorDebugValue *pValue,
                              const std::string &expression, std::string &output);
 
-} // namespace dncdbg::EvalStackMachine
+} // namespace DNCDbg::EvalStackMachine
 
 #endif // DEBUGGER_EVALUATION_STACKMACHINE_STACKMACHINE_H

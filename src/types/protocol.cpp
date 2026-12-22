@@ -8,7 +8,7 @@
 
 // Important! All "types" code must not depends from other debugger's code.
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 Source::Source(const std::string &filePath, int32_t srcReference)
@@ -18,4 +18,4 @@ Source::Source(const std::string &filePath, int32_t srcReference)
 {
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg

@@ -13,7 +13,7 @@
 #include <system_error>
 
 // Helpers shared by the unit tests that work with files and directories of the local file system.
-namespace filesystem_test
+namespace FileSystemTestUtil
 {
 
 // Creates a uniquely named directory inside the system temporary directory.
@@ -109,6 +109,6 @@ class WorkDirGuard
     std::filesystem::path m_savedPath;
 };
 
-} // namespace filesystem_test
+} // namespace FileSystemTestUtil
 
 #endif // UNITTESTS_UTILS_FILESYSTEM_TEST_UTIL_H

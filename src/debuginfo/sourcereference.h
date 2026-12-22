@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace dncdbg::SourceReference
+namespace DNCDbg::SourceReference
 {
 
 HRESULT GetGlobalIndex(int32_t sourceReference, PDB::GlobalFileIndex &globalIndex);
@@ -27,6 +27,6 @@ void Initialize();
 // Cleans up the SourceReference internal state. See DebugInfo::Cleanup().
 void Cleanup();
 
-} // namespace dncdbg::SourceReference
+} // namespace DNCDbg::SourceReference
 
 #endif // DEBUGINFO_SOURCEREFERENCE_H

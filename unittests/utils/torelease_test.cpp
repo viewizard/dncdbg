@@ -14,7 +14,7 @@
 namespace
 {
 
-using dncdbg::ToRelease;
+using DNCDbg::ToRelease;
 
 // Values stored in FakeObject. Tests read them through a holder to check that the holder refers to the original
 // object, not a copy.

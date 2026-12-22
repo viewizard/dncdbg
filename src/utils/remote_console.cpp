@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 RemoteConsoleServer::~RemoteConsoleServer()
@@ -268,4 +268,4 @@ void RemoteConsoleServer::WorkerThreadMain()
     CloseClient();
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg

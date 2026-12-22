@@ -12,7 +12,7 @@
 #include <specstrings_undef.h>
 #endif
 
-namespace dncdbg::EntryBreakpoint
+namespace DNCDbg::EntryBreakpoint
 {
 
 // Important! Must provide succeeded return code:
@@ -32,6 +32,6 @@ HRESULT ManagedCallbackLoadModule(ICorDebugModule *pModule);
 // Cleans up the EntryBreakpoint internal state. See Breakpoints::Cleanup().
 void Cleanup();
 
-} // namespace dncdbg::EntryBreakpoint
+} // namespace DNCDbg::EntryBreakpoint
 
 #endif // DEBUGGER_BREAKPOINTS_BREAKPOINT_ENTRY_H

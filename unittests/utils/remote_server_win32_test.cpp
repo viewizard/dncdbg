@@ -12,12 +12,12 @@
 namespace
 {
 
-using remote_server_test::EstablishConnection;
-using remote_server_test::FindFreePort;
-using remote_server_test::ReadExactly;
-using remote_server_test::RemoteServer;
-using remote_server_test::RemoteServerTest;
-using remote_server_test::TestClient;
+using RemoteServerTestUtil::EstablishConnection;
+using RemoteServerTestUtil::FindFreePort;
+using RemoteServerTestUtil::ReadExactly;
+using RemoteServerTestUtil::RemoteServer;
+using RemoteServerTestUtil::RemoteServerTest;
+using RemoteServerTestUtil::TestClient;
 
 class RemoteServerWin32Test : public RemoteServerTest
 {

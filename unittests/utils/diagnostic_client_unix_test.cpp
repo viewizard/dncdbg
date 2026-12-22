@@ -36,17 +36,17 @@ namespace
 {
 
 namespace fs = std::filesystem;
-namespace client = dncdbg::DiagnosticClient;
-namespace ipc = dncdbg::DiagnosticIpc;
-using diagnostic_client_test::drainPayloadSize;
-using diagnostic_client_test::ErrorFrame;
-using diagnostic_client_test::errorFrameSize;
-using diagnostic_client_test::ExpectedRequest;
-using diagnostic_client_test::Int32Bytes;
-using diagnostic_client_test::MakeFrame;
-using diagnostic_client_test::OkFrame;
-using diagnostic_client_test::okFrameSize;
-using diagnostic_client_test::serverErrorCodes;
+namespace client = DNCDbg::DiagnosticClient;
+namespace ipc = DNCDbg::DiagnosticIpc;
+using DiagnosticClientTestUtil::drainPayloadSize;
+using DiagnosticClientTestUtil::ErrorFrame;
+using DiagnosticClientTestUtil::errorFrameSize;
+using DiagnosticClientTestUtil::ExpectedRequest;
+using DiagnosticClientTestUtil::Int32Bytes;
+using DiagnosticClientTestUtil::MakeFrame;
+using DiagnosticClientTestUtil::OkFrame;
+using DiagnosticClientTestUtil::okFrameSize;
+using DiagnosticClientTestUtil::serverErrorCodes;
 
 // PID of the fake runtime. Its endpoint lives in a private temp directory, so it cannot collide with a real process.
 constexpr uint32_t testPid = 4242;

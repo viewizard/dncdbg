@@ -13,7 +13,7 @@
 #include <atomic>
 #include <utility>
 
-namespace dncdbg::Goto
+namespace DNCDbg::Goto
 {
 
 namespace
@@ -131,4 +131,4 @@ void Cleanup()
     // Initialize() resets the counter when a new debug session starts.
 }
 
-} // namespace dncdbg::Goto
+} // namespace DNCDbg::Goto

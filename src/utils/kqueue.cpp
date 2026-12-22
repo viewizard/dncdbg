@@ -17,7 +17,7 @@
 #include <unistd.h>
 #include <utility>
 
-namespace dncdbg::MacKqueue
+namespace DNCDbg::MacKqueue
 {
 
 namespace
@@ -350,6 +350,6 @@ void Cleanup()
     GetExitCodeValue().store(0, std::memory_order_relaxed); // Same behavior as CoreCLR: by default, exit code is 0
 }
 
-} // namespace dncdbg::MacKqueue
+} // namespace DNCDbg::MacKqueue
 
 #endif // (defined(__APPLE__) && defined(__MACH__))

@@ -8,7 +8,7 @@
 #include "utils/dynlibs.h"
 #include <windows.h>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // This function loads the specified library and returns a handle (which then
@@ -33,6 +33,6 @@ bool DLClose(DLHandle handle)
     return ::FreeLibrary(reinterpret_cast<HMODULE>(handle)) != FALSE;
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // _WIN32

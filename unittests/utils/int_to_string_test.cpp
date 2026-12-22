@@ -12,8 +12,8 @@
 namespace
 {
 
-using dncdbg::AppendInteger;
-using dncdbg::IntegerToString;
+using DNCDbg::AppendInteger;
+using DNCDbg::IntegerToString;
 
 // Base of the decimal number system.
 constexpr int32_t decimalBase = 10;

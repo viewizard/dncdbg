@@ -24,7 +24,7 @@
 #include <palclr.h>
 #endif
 
-namespace dncdbg::EntryBreakpoint
+namespace DNCDbg::EntryBreakpoint
 {
 
 namespace
@@ -307,4 +307,4 @@ void Cleanup()
     GetFuncBreakpoint().Free();
 }
 
-} // namespace dncdbg::EntryBreakpoint
+} // namespace DNCDbg::EntryBreakpoint

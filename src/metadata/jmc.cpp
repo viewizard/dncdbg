@@ -13,7 +13,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 namespace
@@ -162,4 +162,4 @@ HRESULT DisableJMCByAttributes(ICorDebugModule *pModule, const std::unordered_se
     return S_OK;
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg

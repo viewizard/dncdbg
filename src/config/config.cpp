@@ -14,7 +14,7 @@
 #include <string_view>
 #include <utility>
 
-namespace dncdbg::Config
+namespace DNCDbg::Config
 {
 
 namespace
@@ -538,4 +538,4 @@ void SetServerPort(uint32_t port) noexcept
     GetServerPortState() = port;
 }
 
-} // namespace dncdbg::Config
+} // namespace DNCDbg::Config

@@ -12,7 +12,7 @@
 #include <cwchar>
 #include <cwctype>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 std::string ToUppercase(std::string_view input)
@@ -103,6 +103,6 @@ std::string ToUppercase(std::string_view input)
     return output;
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // defined(FEATURE_PAL) && !defined(__APPLE__)

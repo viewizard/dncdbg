@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-namespace dncdbg::EvalExec
+namespace DNCDbg::EvalExec
 {
 
 HRESULT CallFunction(ICorDebugThread *pThread, ICorDebugFunction *pFunc, ICorDebugType *pArgType,
@@ -60,6 +60,6 @@ HRESULT CreateValueType(ICorDebugThread *pThread, ICorDebugClass *pValueTypeClas
 // Cleans up the EvalExec internal state. See Cleanup() in evaluation.cpp.
 void Cleanup();
 
-} // namespace dncdbg::EvalExec
+} // namespace DNCDbg::EvalExec
 
 #endif // DEBUGGER_EVALUATION_EVALHELPERS_EVALEXEC_H

@@ -20,8 +20,8 @@
 namespace
 {
 
-using dncdbg::GetSystemEnvironment;
-using dncdbg::USleep;
+using DNCDbg::GetSystemEnvironment;
+using DNCDbg::USleep;
 
 constexpr const char *testVariableName = "DNCDBG_PLATFORM_TEST_VARIABLE";
 

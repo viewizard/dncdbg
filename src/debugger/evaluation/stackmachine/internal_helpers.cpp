@@ -15,7 +15,7 @@
 #include <cstddef>
 #include <utility>
 
-namespace dncdbg::EvalStackMachine
+namespace DNCDbg::EvalStackMachine
 {
 
 namespace
@@ -298,4 +298,4 @@ void ReplaceInternalNames(std::string &expression, bool restore)
     }
 }
 
-} // namespace dncdbg::EvalStackMachine
+} // namespace DNCDbg::EvalStackMachine

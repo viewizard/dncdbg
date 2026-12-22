@@ -11,7 +11,7 @@
 #include <list>
 #include <string>
 
-namespace dncdbg::EvalStackMachine
+namespace DNCDbg::EvalStackMachine
 {
 
 HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string &output,
@@ -20,6 +20,6 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
 HRESULT ObjectCreationExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack,
                                  std::string &output, const EvalData &ed);
 
-} // namespace dncdbg::EvalStackMachine
+} // namespace DNCDbg::EvalStackMachine
 
 #endif // DEBUGGER_EVALUATION_STACKMACHINE_HANDLER_INVOCATION_H

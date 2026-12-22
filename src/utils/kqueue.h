@@ -10,7 +10,7 @@
 #include <functional>
 #include <sys/types.h>
 
-namespace dncdbg::MacKqueue
+namespace DNCDbg::MacKqueue
 {
 
 bool SetupTrackingPID(pid_t pid);
@@ -18,7 +18,7 @@ void SetupTrackingHook(pid_t pid, std::function<void(int)> exitProcess);
 [[nodiscard]] int GetExitCode();
 void Cleanup();
 
-} // namespace dncdbg::MacKqueue
+} // namespace DNCDbg::MacKqueue
 
 #endif // (defined(__APPLE__) && defined(__MACH__))
 

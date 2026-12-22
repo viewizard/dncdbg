@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-namespace dncdbg::EvalMetadataHelpers
+namespace DNCDbg::EvalMetadataHelpers
 {
 
 HRESULT FindThisProxyFieldValue(IMetaDataImport *pMDImport, ICorDebugClass *pClass, mdTypeDef typeDef,
@@ -63,6 +63,6 @@ HRESULT GetFQDisplayRealCodeTypeName(ICorDebugFrame *pFrame, std::string &displa
 // their kickoff method.
 HRESULT GetFQDisplayRealCodeMethodName(ICorDebugModule *pModule, mdMethodDef methodToken, std::string &displayName);
 
-} // namespace dncdbg::EvalMetadataHelpers
+} // namespace DNCDbg::EvalMetadataHelpers
 
 #endif // DEBUGGER_EVALUATION_EVALHELPERS_METADATA_H

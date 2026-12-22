@@ -33,7 +33,7 @@
 #include "utils/waitpid.h"
 #endif
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 namespace
@@ -569,4 +569,4 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::CustomNotification(ICorDebugThread *p
     return S_OK;
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg

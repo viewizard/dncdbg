@@ -10,7 +10,7 @@
 #include <json/json.hpp>
 #include <string>
 
-namespace dncdbg::DAP
+namespace DNCDbg::DAP
 {
 
 // Note, this is the internal implementation of the protocol module.
@@ -21,6 +21,6 @@ namespace dncdbg::DAP
 // converted into a failed response by HandleCommandJSON() (dap.cpp).
 HRESULT HandleCommand(const std::string &command, const nlohmann::json &arguments, nlohmann::json &responseBody);
 
-} // namespace dncdbg::DAP
+} // namespace DNCDbg::DAP
 
 #endif // PROTOCOL_DAP_COMMANDS_H

@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace dncdbg::EvalStackMachine
+namespace DNCDbg::EvalStackMachine
 {
 
 namespace
@@ -182,4 +182,4 @@ HRESULT ElementBindingExpression(const Parser::Opcode &opcode, std::list<EvalSta
     return ElementAccessHelper(opcode, evalStack, output, ed, PreventBindingOnNull::Yes);
 }
 
-} // namespace dncdbg::EvalStackMachine
+} // namespace DNCDbg::EvalStackMachine

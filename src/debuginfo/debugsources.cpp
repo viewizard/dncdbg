@@ -15,7 +15,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace dncdbg::DebugSources
+namespace DNCDbg::DebugSources
 {
 
 namespace
@@ -455,4 +455,4 @@ HRESULT FindMethodsInRange(const PDBInfo &pdbInfo, uint32_t sourceFileIndex, con
     return S_OK;
 }
 
-} // namespace dncdbg::DebugSources
+} // namespace DNCDbg::DebugSources

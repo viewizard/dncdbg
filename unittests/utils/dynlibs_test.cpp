@@ -13,9 +13,9 @@ namespace
 {
 
 namespace fs = std::filesystem;
-namespace util = filesystem_test;
-using dncdbg::DLClose;
-using dncdbg::DLOpen;
+namespace util = FileSystemTestUtil;
+using DNCDbg::DLClose;
+using DNCDbg::DLOpen;
 
 class DynLibsTest : public ::testing::Test
 {

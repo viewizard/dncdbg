@@ -17,7 +17,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace dncdbg::Walkers
+namespace DNCDbg::Walkers
 {
 
 namespace
@@ -422,4 +422,4 @@ void WalkExtensionMethodsCleanup()
     }
 }
 
-} // namespace dncdbg::Walkers
+} // namespace DNCDbg::Walkers

@@ -10,7 +10,7 @@
 #include <cassert>
 #include <cstddef>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 namespace
@@ -420,4 +420,4 @@ bool HasAssemblyDebuggerAttribute(IMetaDataImport *pMDImport, mdToken tok, std::
     });
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg

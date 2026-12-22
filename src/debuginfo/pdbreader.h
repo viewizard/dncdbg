@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace dncdbg::PDBReader
+namespace DNCDbg::PDBReader
 {
 
 // Caller-owned, reusable storage for an array of T, such as md_sequence_points_t or md_imports_t (see the
@@ -104,6 +104,6 @@ HRESULT GetBreakpointLocations(mdhandle_t pdbHandle, const std::vector<mdMethodD
                                uint32_t sourceFileIndex, const BreakpointLocation &rangeToSearch,
                                std::vector<BreakpointLocation> &locations, SequencePointsBuffer &seqPointsBuffer);
 
-} // namespace dncdbg::PDBReader
+} // namespace DNCDbg::PDBReader
 
 #endif // DEBUGINFO_PDBREADER_H

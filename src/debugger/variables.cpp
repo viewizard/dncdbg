@@ -26,7 +26,7 @@
 #include <utility>
 #include <vector>
 
-namespace dncdbg::Variables
+namespace DNCDbg::Variables
 {
 
 namespace
@@ -1002,4 +1002,4 @@ void Cleanup()
     state.references.clear();
 }
 
-} // namespace dncdbg::Variables
+} // namespace DNCDbg::Variables

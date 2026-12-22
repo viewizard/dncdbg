@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-namespace dncdbg::EvalStackMachine
+namespace DNCDbg::EvalStackMachine
 {
 
 HRESULT IdentifierName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack, std::string & /*output*/,
@@ -160,4 +160,4 @@ HRESULT ThisExpression(const Parser::Opcode & /*opcode*/, std::list<EvalStackEnt
     return S_OK;
 }
 
-} // namespace dncdbg::EvalStackMachine
+} // namespace DNCDbg::EvalStackMachine

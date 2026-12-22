@@ -12,7 +12,7 @@
 #include <unordered_set>
 #include <utility>
 
-namespace dncdbg::SourceReference
+namespace DNCDbg::SourceReference
 {
 
 namespace
@@ -314,4 +314,4 @@ void Cleanup()
     GetSourceURLMap().clear();
 }
 
-} // namespace dncdbg::SourceReference
+} // namespace DNCDbg::SourceReference

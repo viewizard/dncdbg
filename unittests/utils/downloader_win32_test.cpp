@@ -12,7 +12,7 @@
 namespace
 {
 
-using downloader_test::DownloaderTest;
+using DownloaderTestUtil::DownloaderTest;
 
 // The Windows implementation validates the URL with MultiByteToWideChar(MB_ERR_INVALID_CHARS), so a
 // malformed UTF-8 URL is reported as such instead of being sent with replacement characters.
@@ -21,7 +21,7 @@ TEST_F(DownloaderTest, MalformedUtf8UrlIsReportedAsInvalidUtf8)
     // 0xC3 starts a two-byte sequence, but 0x28 is not a continuation byte.
     const std::string url = Server().Url("/") + "\xc3\x28";
     std::string output;
-    EXPECT_FALSE(dncdbg::DownloadSource(url, output));
+    EXPECT_FALSE(DNCDbg::DownloadSource(url, output));
     EXPECT_EQ(output, "URL is not valid UTF-8");
 }
 
@@ -31,7 +31,7 @@ TEST_F(DownloaderTest, ValidUtf8UrlIsNotRejectedAsInvalid)
     // The server does not know this target, so the response is 404, which proves the request was made.
     const std::string url = Server().Url("/?q=") + "\xd1\x84";
     std::string output;
-    EXPECT_FALSE(dncdbg::DownloadSource(url, output));
+    EXPECT_FALSE(DNCDbg::DownloadSource(url, output));
     EXPECT_EQ(output, "HTTP request failed with status code 404");
 }
 
@@ -40,7 +40,7 @@ TEST_F(DownloaderTest, ValidUtf8UrlIsNotRejectedAsInvalid)
 TEST_F(DownloaderTest, ConnectionFailureIsReportedByWinHttp)
 {
     std::string output;
-    EXPECT_FALSE(dncdbg::DownloadSource("http://127.0.0.1:1/file.cs", output));
+    EXPECT_FALSE(DNCDbg::DownloadSource("http://127.0.0.1:1/file.cs", output));
     const bool reportedByWinHttp = output.rfind("WinHttpConnect failed", 0) == 0 ||
                                    output.rfind("WinHttpSendRequest failed", 0) == 0 ||
                                    output.rfind("WinHttpReceiveResponse failed", 0) == 0;

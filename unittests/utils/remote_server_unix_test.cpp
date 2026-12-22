@@ -16,9 +16,9 @@
 namespace
 {
 
-using remote_server_test::EstablishConnection;
-using remote_server_test::RemoteServerTest;
-using remote_server_test::TestClient;
+using RemoteServerTestUtil::EstablishConnection;
+using RemoteServerTestUtil::RemoteServerTest;
+using RemoteServerTestUtil::TestClient;
 
 // Returns true if the socket is bound to the loopback address on the given port.
 bool IsBoundToPort(int descriptor, uint16_t port)

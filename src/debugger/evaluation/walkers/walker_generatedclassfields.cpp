@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace dncdbg::Walkers
+namespace DNCDbg::Walkers
 {
 
 namespace
@@ -293,4 +293,4 @@ HRESULT WalkGeneratedClassFields(IMetaDataImport *pMDImport, ICorDebugValue *pIn
     return S_OK;
 }
 
-} // namespace dncdbg::Walkers
+} // namespace DNCDbg::Walkers

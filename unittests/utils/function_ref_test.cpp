@@ -13,7 +13,7 @@
 namespace
 {
 
-using dncdbg::FunctionRef;
+using DNCDbg::FunctionRef;
 
 // Offset that makes the double overload of Overloaded() distinguishable from the int overload.
 constexpr int overloadedOffset = 1000;

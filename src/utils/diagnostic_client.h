@@ -8,7 +8,7 @@
 #include "utils/hresult.h"
 #include <cstdint>
 
-namespace dncdbg::DiagnosticClient
+namespace DNCDbg::DiagnosticClient
 {
 
 // Minimal .NET Diagnostic IPC protocol client (protocol version DOTNET_IPC_V1).
@@ -37,6 +37,6 @@ namespace dncdbg::DiagnosticClient
 // client-side HRESULT on transport / protocol failures.
 HRESULT ResumeRuntime(uint32_t pid);
 
-} // namespace dncdbg::DiagnosticClient
+} // namespace DNCDbg::DiagnosticClient
 
 #endif // UTILS_DIAGNOSTIC_CLIENT_H

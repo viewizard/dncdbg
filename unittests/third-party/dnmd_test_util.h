@@ -21,7 +21,7 @@
 // Helpers shared by the dnmd unit tests. The builders below assemble metadata images from scratch
 // according to ECMA-335 and the Portable PDB specification, so the tests do not depend on any
 // precompiled binary fixtures.
-namespace dnmd_test
+namespace DnmdTestUtil
 {
 
 constexpr uint32_t metadataSignature = 0x424A5342; // "BSJB", ECMA-335 II.24.2.1
@@ -1080,6 +1080,6 @@ inline uint32_t MakeCodedIndex(CodedIndex index, uint32_t tag, uint32_t row)
     return (row << spec.bits) | (tag & ((uint32_t{1} << spec.bits) - 1));
 }
 
-} // namespace dnmd_test
+} // namespace DnmdTestUtil
 
 #endif // UNITTESTS_THIRD_PARTY_DNMD_TEST_UTIL_H

@@ -25,7 +25,7 @@
 #include <string_view>
 #include <utility>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 namespace
@@ -1037,4 +1037,4 @@ HRESULT GetFirstStackFrameWithSource(ICorDebugThread *pThread, ThreadId threadId
     return found ? S_OK : E_FAIL;
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg

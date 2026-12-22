@@ -13,7 +13,7 @@
 #include <mutex>
 #include <string_view>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 enum class LogLevel : uint8_t
@@ -72,22 +72,22 @@ constexpr size_t PathLen(std::string_view path)
     return 0;
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 // clang-format off
 // The following macros should not be used directly; they are intended for internal use.
 // NOLINTNEXTLINE(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-bounds-constant-array-index)
-#define LOG_(prio, cbLog) do { if (dncdbg::Logger::IsEnabled(prio)) { dncdbg::Logger::LogPrint(prio, &__FILE__[dncdbg::PathLen(__FILE__)], __LINE__, __func__, [&](std::ostream &log){ cbLog; }); } } while (0)
+#define LOG_(prio, cbLog) do { if (DNCDbg::Logger::IsEnabled(prio)) { DNCDbg::Logger::LogPrint(prio, &__FILE__[DNCDbg::PathLen(__FILE__)], __LINE__, __func__, [&](std::ostream &log){ cbLog; }); } } while (0)
 // clang-format on
 
 #ifdef DEBUG
-#define LOGD(cbLog) LOG_(dncdbg::LogLevel::DBG, cbLog) // NOLINT(cppcoreguidelines-macro-usage)
+#define LOGD(cbLog) LOG_(DNCDbg::LogLevel::DBG, cbLog) // NOLINT(cppcoreguidelines-macro-usage)
 #else
 #define LOGD(cbLog)
 #endif
 
-#define LOGI(cbLog) LOG_(dncdbg::LogLevel::INF, cbLog) // NOLINT(cppcoreguidelines-macro-usage)
-#define LOGW(cbLog) LOG_(dncdbg::LogLevel::WRN, cbLog) // NOLINT(cppcoreguidelines-macro-usage)
-#define LOGE(cbLog) LOG_(dncdbg::LogLevel::ERR, cbLog) // NOLINT(cppcoreguidelines-macro-usage)
+#define LOGI(cbLog) LOG_(DNCDbg::LogLevel::INF, cbLog) // NOLINT(cppcoreguidelines-macro-usage)
+#define LOGW(cbLog) LOG_(DNCDbg::LogLevel::WRN, cbLog) // NOLINT(cppcoreguidelines-macro-usage)
+#define LOGE(cbLog) LOG_(DNCDbg::LogLevel::ERR, cbLog) // NOLINT(cppcoreguidelines-macro-usage)
 
 #endif // UTILS_LOGGER_H

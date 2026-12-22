@@ -16,7 +16,7 @@
 // for convenience
 using nlohmann::json;
 
-namespace dncdbg::DAP
+namespace DNCDbg::DAP
 {
 
 namespace
@@ -254,4 +254,4 @@ std::atomic<bool> &GetProcessSetupComplete()
     return processSetupComplete;
 }
 
-} // namespace dncdbg::DAP
+} // namespace DNCDbg::DAP

@@ -20,7 +20,7 @@
 // details (BreakBreakpoint, EntryBreakpoint, ExceptionBreakpoints, FunctionBreakpoints,
 // SourceBreakpoints, etc.) from the rest of the debugger code.
 
-namespace dncdbg::Breakpoints
+namespace DNCDbg::Breakpoints
 {
 
 void SetLastStoppedIlOffset(ICorDebugThread *pThread);
@@ -61,6 +61,6 @@ void Initialize();
 // Cleans up the Breakpoints internal state. See CleanupDebugSession() in manageddebugger.cpp.
 void Cleanup();
 
-} // namespace dncdbg::Breakpoints
+} // namespace DNCDbg::Breakpoints
 
 #endif // DEBUGGER_BREAKPOINTS_BREAKPOINTS_H

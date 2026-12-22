@@ -16,7 +16,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace dncdbg::EvalValueHelpers
+namespace DNCDbg::EvalValueHelpers
 {
 
 // From strike.cpp
@@ -43,6 +43,6 @@ HRESULT GetArrayElement(ICorDebugValue *pInputValue, std::vector<uint32_t> &inde
 [[nodiscard]] bool IsEnumeration(ICorDebugType *pInputType);
 [[nodiscard]] bool IsEnumeration(ICorDebugValue *pInputValue);
 
-} // namespace dncdbg::EvalValueHelpers
+} // namespace DNCDbg::EvalValueHelpers
 
 #endif // DEBUGGER_EVALUATION_EVALHELPERS_VALUE_H

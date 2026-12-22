@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 
-namespace dncdbg::ManagedDebugger
+namespace DNCDbg::ManagedDebugger
 {
 
 // The ManagedDebugger namespace provides the debugger public API for the DAP protocol layer (see dap.cpp).
@@ -90,6 +90,6 @@ void WriteStdin(gsl::span<const char> text);
 bool InitializeRemoteConsoleServer(uint32_t port);
 bool CloseRemoteConsoleServer();
 
-} // namespace dncdbg::ManagedDebugger
+} // namespace DNCDbg::ManagedDebugger
 
 #endif // DEBUGGER_MANAGEDDEBUGGER_H

@@ -18,10 +18,10 @@
 namespace
 {
 
-using logger_test::LoggerFileTest;
-using logger_test::LogRecord;
-using logger_test::ParseLogLine;
-using logger_test::ReadRawBytes;
+using LoggerTestUtil::LoggerFileTest;
+using LoggerTestUtil::LogRecord;
+using LoggerTestUtil::ParseLogLine;
+using LoggerTestUtil::ReadRawBytes;
 
 // Returns the thread identifier of the calling thread, in the same form as the logger writes it:
 // the logger truncates the macOS 64-bit thread identifier to 32 bits.

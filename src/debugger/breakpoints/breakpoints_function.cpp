@@ -22,7 +22,7 @@
 #include <unordered_set>
 #include <utility>
 
-namespace dncdbg::FunctionBreakpoints
+namespace DNCDbg::FunctionBreakpoints
 {
 
 namespace
@@ -790,4 +790,4 @@ void Cleanup()
     }
 }
 
-} // namespace dncdbg::FunctionBreakpoints
+} // namespace DNCDbg::FunctionBreakpoints

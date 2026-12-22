@@ -14,7 +14,7 @@
 
 #include "types/types.h"
 
-namespace dncdbg::SimpleStepper
+namespace DNCDbg::SimpleStepper
 {
 
 HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType);
@@ -34,6 +34,6 @@ HRESULT DisableAll(ICorDebugProcess *pProcess);
 // Cleans up the SimpleStepper internal state. See Steppers::Cleanup().
 void Cleanup();
 
-} // namespace dncdbg::SimpleStepper
+} // namespace DNCDbg::SimpleStepper
 
 #endif // DEBUGGER_STEPPERS_STEPPER_SIMPLE_H

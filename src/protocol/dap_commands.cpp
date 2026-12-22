@@ -35,7 +35,7 @@
 // for convenience
 using nlohmann::json;
 
-namespace dncdbg::DAP
+namespace DNCDbg::DAP
 {
 
 namespace
@@ -1762,4 +1762,4 @@ HRESULT HandleCommand(const std::string &command, const nlohmann::json &argument
     return commandIt->callback(arguments, responseBody);
 }
 
-} // namespace dncdbg::DAP
+} // namespace DNCDbg::DAP

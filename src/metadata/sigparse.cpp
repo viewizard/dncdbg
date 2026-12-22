@@ -15,7 +15,7 @@
 #include <gsl/span>
 #include <limits>
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 namespace
@@ -895,4 +895,4 @@ HRESULT GetMethodArgCount(PCCOR_SIGNATURE pSig, PCCOR_SIGNATURE pSigEnd, uint32_
     return S_OK;
 }
 
-} // namespace dncdbg
+} // namespace DNCDbg

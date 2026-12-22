@@ -5,12 +5,12 @@
 #ifndef DEBUGGER_EVALUATION_EVALUATION_H
 #define DEBUGGER_EVALUATION_EVALUATION_H
 
-namespace dncdbg::Evaluation
+namespace DNCDbg::Evaluation
 {
 
 // Cleans up the Evaluation internal state. See CleanupDebugSession() in manageddebugger.cpp.
 void Cleanup();
 
-} // namespace dncdbg::Evaluation
+} // namespace DNCDbg::Evaluation
 
 #endif // DEBUGGER_EVALUATION_EVALUATION_H

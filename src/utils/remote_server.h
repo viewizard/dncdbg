@@ -22,7 +22,7 @@
 #include <winsock2.h>
 #endif
 
-namespace dncdbg
+namespace DNCDbg
 {
 
 // RemoteServer is a single-connection local TCP server that exposes the remote
@@ -465,6 +465,6 @@ class RemoteServer
     std::atomic<bool> m_disconnected{false};
 };
 
-} // namespace dncdbg
+} // namespace DNCDbg
 
 #endif // UTILS_REMOTE_SERVER_H

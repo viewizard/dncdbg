@@ -17,7 +17,7 @@
 #include <cstddef>
 #include <string_view>
 
-namespace dncdbg::EvalStackMachine
+namespace DNCDbg::EvalStackMachine
 {
 
 namespace
@@ -210,4 +210,4 @@ HRESULT Run(const EvalData &ed, const std::string &expression, std::list<EvalSta
     return hr;
 }
 
-} // namespace dncdbg::EvalStackMachine
+} // namespace DNCDbg::EvalStackMachine
