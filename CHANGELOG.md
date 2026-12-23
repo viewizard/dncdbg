@@ -26,6 +26,8 @@ Upcoming changes compared to the previous version.
 - Fixed the `attach` and `restart` requests passing a negative `processId` option to the debugger as a huge unsigned process identifier; a negative value is now rejected with `E_INVALIDARG`.
 - Fixed the `setVariable` request reporting an empty `message` field in the failed response when the debugger provides no error text.
 - Fixed the `writeMemory` request reporting a missing or non-string `data` option as a failure with the raw JSON library error text; the option is now validated like the other request options.
+- Fixed a DAP request with a zero-length body forcing a disconnect of the debug session; such a request is now answered with a failed response for the malformed request.
+- Fixed the DAP protocol loop waiting for another request after the `disconnect` command; the loop now stops as soon as `disconnect` completes.
 
 <br>
 <br>

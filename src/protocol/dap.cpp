@@ -26,6 +26,7 @@
 #include <iostream>
 #include <json/json.hpp>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <thread>
@@ -49,7 +50,7 @@ struct BadFormat : public std::invalid_argument
     }
 };
 
-// The protocol loop exit flag: set by CommandsWorker() when it leaves its loop, read by CommandLoop().
+// The protocol loop exit flag: set by CommandsWorker() when the protocol loop must stop, read by CommandLoop().
 std::atomic<bool> &GetExit()
 {
     static std::atomic<bool> exit{false};
@@ -212,7 +213,11 @@ bool ReadHeaderLine(std::istream &stream, std::string &line, size_t &headerSize)
     return false;
 }
 
-std::string ReadData(std::istream &stream)
+// Reads one DAP request from `stream`: the header followed by the body. Returns std::nullopt on a stream
+// error, on end of input, on a malformed or oversized header, when the body exceeds the configured limit,
+// or when the body buffer cannot be allocated. A zero-length body is returned as an empty string, so the caller
+// reports it as a malformed request.
+[[nodiscard]] std::optional<std::string> ReadData(std::istream &stream)
 {
     // Parse the header (only the content length) until an empty line.
     size_t contentLen = 0;
@@ -223,7 +228,7 @@ std::string ReadData(std::istream &stream)
     {
         if (!ReadHeaderLine(stream, line, headerSize))
         {
-            return {};
+            return std::nullopt;
         }
 
         if (!line.empty() && line.back() == '\r')
@@ -236,7 +241,7 @@ std::string ReadData(std::istream &stream)
             if (!contentLenFound)
             {
                 LOGE(log << "Protocol error: no 'Content-Length:' field!");
-                return {};
+                return std::nullopt;
             }
             break; // header and content delimiter
         }
@@ -270,7 +275,7 @@ std::string ReadData(std::istream &stream)
             if (parseErr != std::errc{} || hasNonBlankTail)
             {
                 LOGE(log << "Protocol violation: '" << line << "'");
-                return {};
+                return std::nullopt;
             }
 
             contentLen = parsedContentLen;
@@ -284,7 +289,7 @@ std::string ReadData(std::istream &stream)
     if (bodyLimit != 0 && contentLen > bodyLimit)
     {
         ReportProtocolLimitError("Protocol error: DAP request body exceeds the maximum size of ", bodyLimit);
-        return {};
+        return std::nullopt;
     }
 
     // The content is read in bounded chunks, so the buffer grows only as data actually arrives. A hostile
@@ -309,16 +314,16 @@ std::string ReadData(std::istream &stream)
                 {
                     LOGE(log << "input stream reading error");
                 }
-                return {};
+                return std::nullopt;
             }
             receivedLen += chunkLen;
         }
     }
     catch (const std::exception &ex)
     {
-        // An allocation failure must lead to a clean disconnect (an empty result) instead of a crash.
+        // An allocation failure must lead to a clean disconnect instead of a crash.
         LOGE(log << "can't allocate the request content: " << ex.what());
-        return {};
+        return std::nullopt;
     }
 
     return result;
@@ -340,7 +345,7 @@ HRESULT HandleCommandJSON(const std::string &command, const nlohmann::json &argu
 }
 
 // Only one command is in flight at a time: the caller must call WaitIdle() before submitting the next
-// one. A command that outlives its timeout keeps running on this thread and delays every subsequent
+// one. A command that outlives its timeout keeps running on the executor thread and delays every subsequent
 // command until it finishes.
 class CommandExecutor
 {
@@ -547,6 +552,13 @@ void CommandsWorker()
         // Post command action.
         if (ContainsSortedName(syncCommandExecutionSet, c.command))
         {
+            // The command loop must not read another request after `disconnect`, so set the exit flag
+            // before releasing the loop from its wait for the command response.
+            if (c.command == "disconnect")
+            {
+                GetExit() = true;
+            }
+
             {
                 const std::scoped_lock guardCommandsMutex(commandsMutex);
                 commandSyncFlag = false;
@@ -581,8 +593,8 @@ void CommandsWorker()
         lockCommandsMutex.lock();
 
         // Wait for a timed-out command to finish before `c` goes out of scope and before the next command
-        // is submitted. Like the former std::future destructor, this blocks while commandsMutex is held, so
-        // it only waits when the command has not finished yet (i.e. after a timeout).
+        // is submitted. This blocks while commandsMutex is held, so it only waits when the command has not
+        // finished yet (i.e. after a timeout).
         executor.WaitIdle();
     }
 
@@ -618,8 +630,8 @@ void CommandLoop()
 
     while (!GetExit())
     {
-        const std::string requestText = ReadData(input);
-        if (requestText.empty())
+        const std::optional<std::string> requestText = ReadData(input);
+        if (!requestText.has_value())
         {
             // Input read failed for some reason, initiate forced disconnect.
             CommandQueueEntry queueEntry;
@@ -631,12 +643,12 @@ void CommandLoop()
             break;
         }
 
-        DAP::Log(LOG_COMMAND, requestText);
+        DAP::Log(LOG_COMMAND, *requestText);
 
         CommandQueueEntry queueEntry;
         try
         {
-            json request = json::parse(requestText);
+            json request = json::parse(*requestText);
 
             // Note, `queueEntry.response` is also read by the exception handlers below, so it must
             // stay consistent at every step. Fields are emplaced in the order the request is parsed,
@@ -769,6 +781,13 @@ void CommandLoop()
                 });
             }
 
+            // The command itself can stop the protocol loop (for example, `disconnect`). Stop before
+            // flushing pending commands or reading another request.
+            if (GetExit())
+            {
+                break;
+            }
+
             // After `configurationDone` is processed, flush pending `launch`/`attach`
             // commands one by one. Each is a sync command, so we wait for it to finish
             // before submitting the next one. This preserves the deadlock protection of
@@ -809,6 +828,14 @@ void CommandLoop()
     }
 
     commandsWorker.join();
+
+    // The protocol loop has ended, so `launch`/`attach` requests still waiting for `configurationDone`
+    // will never be executed. Drop them and reset the sync flag, so a new CommandLoop() starts with clean state.
+    {
+        const std::scoped_lock guardCommandsMutex(commandsMutex);
+        commandSyncFlag = false;
+        GetPendingLaunchAttachQueue().clear();
+    }
 }
 
 void SetupProtocolLogging(const std::string &path)
