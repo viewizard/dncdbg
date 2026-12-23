@@ -9,6 +9,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debuginfo/sourcefilemap.cpp
     ${PROJECT_SOURCE_DIR}/src/expressionparser/parser.cpp
     ${PROJECT_SOURCE_DIR}/src/main.cpp
+    ${PROJECT_SOURCE_DIR}/src/types/types.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/diagnostic_client.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/diagnostic_ipc.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/filesystem.cpp
@@ -26,6 +27,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     third-party/miniz_test.cpp
     third-party/tree_sitter_c_sharp_test.cpp
     third-party/tree_sitter_test.cpp
+    types/types_test.cpp
     utils/dbgshim_test.cpp
     utils/diagnostic_client_test.cpp
     utils/diagnostic_ipc_test.cpp
