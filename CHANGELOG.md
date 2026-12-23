@@ -23,6 +23,9 @@ Upcoming changes compared to the previous version.
 - Fixed `--server` not resetting the protocol server port to the default port 4711 when it follows `--server=port`.
 - Fixed the `KnownFrames` key generator (`IndexedStorage::NextId()`) wrapping to the wrong key on unsigned overflow; wrapping now uses the full `0..Max` range.
 - Fixed `Config::Initialize()` keeping the value read by a previous call for an environment variable that is no longer set; the setting now falls back to its default value.
+- Fixed the `attach` and `restart` requests passing a negative `processId` option to the debugger as a huge unsigned process identifier; a negative value is now rejected with `E_INVALIDARG`.
+- Fixed the `setVariable` request reporting an empty `message` field in the failed response when the debugger provides no error text.
+- Fixed the `writeMemory` request reporting a missing or non-string `data` option as a failure with the raw JSON library error text; the option is now validated like the other request options.
 
 <br>
 <br>

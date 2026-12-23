@@ -984,13 +984,13 @@ constexpr std::array commands
             assert(GetConfigurationDone());
 
             HRESULT hr = S_OK;
-            const DWORD processId = arguments.value("processId", 0);
-            if (processId == 0)
+            const int32_t processId = arguments.value("processId", 0);
+            if (processId <= 0)
             {
                 return E_INVALIDARG;
             }
 
-            IfFailRet(ManagedDebugger::Attach(processId));
+            IfFailRet(ManagedDebugger::Attach(static_cast<DWORD>(processId)));
             const std::map<std::string, std::string> env = GetDebugSessionEnvironment(arguments);
             ParseAndApplyDebugSessionOptions(arguments, env);
 
@@ -1340,10 +1340,15 @@ constexpr std::array commands
                 // value set for the session.
                 ParseAndApplyDebugSessionOptions(restartArguments, env);
 
-                const DWORD processId = restartArguments.value("processId", 0);
-                if (processId != 0)
+                const int32_t processId = restartArguments.value("processId", 0);
+                if (processId < 0)
                 {
-                    IfFailRet(ManagedDebugger::Attach(processId));
+                    return E_INVALIDARG;
+                }
+
+                if (processId > 0)
+                {
+                    IfFailRet(ManagedDebugger::Attach(static_cast<DWORD>(processId)));
                 }
                 else
                 {
@@ -1415,7 +1420,7 @@ constexpr std::array commands
             const json::array_t &filterOptions = GetOptionalArray(arguments, "filterOptions");
 
             // https://microsoft.github.io/debug-adapter-protocol/specification#Requests_SetExceptionBreakpoints
-            // The 'filter' and 'filterOptions' sets are additive.
+            // The 'filters' and 'filterOptions' sets are additive.
             // Response to 'setExceptionBreakpoints' request:
             // ... The Breakpoint objects are in the same order as the elements of the 'filters', 'filterOptions',
             // 'exceptionOptions' arrays given as arguments.
@@ -1615,7 +1620,10 @@ constexpr std::array commands
             std::string output;
             if (FAILED(hr = ManagedDebugger::SetVariable(name, value, ref, output)))
             {
-                responseBody.emplace("message", std::move(output));
+                if (!output.empty())
+                {
+                    responseBody.emplace("message", std::move(output));
+                }
                 return hr;
             }
             // TODO: add `type` and `memoryReference`
@@ -1717,13 +1725,14 @@ constexpr std::array commands
         {
             const std::string &memoryReference = GetRequiredStringField(arguments, "memoryReference");
             const int32_t offset = arguments.value("offset", 0);
+            const std::string &encodedData = GetRequiredStringField(arguments, "data");
 
             std::vector<uint8_t> data;
             try
             {
                 // Decode straight from the string stored in the JSON arguments, so the
                 // (possibly large) base64 payload is not copied into an intermediate string.
-                data = base64::decode_into<std::vector<uint8_t>>(arguments.at("data").get_ref<const std::string &>());
+                data = base64::decode_into<std::vector<uint8_t>>(encodedData);
             }
             catch (const std::exception &ex)
             {
