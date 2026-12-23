@@ -187,8 +187,9 @@ class IndexedStorage
 
         if (m_base > Max - dataSize)
         {
-            // Calculate (m_base + dataSize - Max) without result overflow or underflow for the unsigned "Key" type.
-            return Max - (Max - m_base) - (Max - dataSize);
+            // Calculate (m_base + dataSize - Max - 1) without result overflow or underflow for the unsigned "Key"
+            // type. The key range is 0..Max inclusive, so the wrap modulus is Max + 1.
+            return Max - (Max - m_base) - (Max - dataSize) - 1U;
         }
 
         return m_base + dataSize;
@@ -261,8 +262,8 @@ FrameId::FrameId(ThreadId thread, FrameLevel level)
 {
 }
 
-FrameId::FrameId(int n) noexcept
-    : m_id(n)
+FrameId::FrameId(int frameId) noexcept
+    : m_id(frameId)
 {
 }
 

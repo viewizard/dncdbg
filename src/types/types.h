@@ -24,25 +24,28 @@ namespace DNCDbg
 
 // This is a helper class that simplifies the creation of custom scalar types
 // (ones that provide strong typing and disallow mixing with any other scalar types).
-// Basically, these types support equality comparison operators and operator<
+// Basically, these types support the equality comparison operators and operator<
 // (to allow using such types with STL containers).
+//
+// The comparison operators use GetScalarValue() instead of the conversion operator, so values can be
+// compared even when they are in the invalid state (the conversion operator asserts validity).
 
 template <typename T>
 struct CustomScalarType
 {
     friend bool operator==(T a, T b) noexcept
     {
-        return static_cast<typename T::ScalarType>(a) == static_cast<typename T::ScalarType>(b);
+        return a.GetScalarValue() == b.GetScalarValue();
     }
     template <typename U>
     friend bool operator==(T a, U b) noexcept
     {
-        return static_cast<typename T::ScalarType>(a) == b;
+        return a.GetScalarValue() == b;
     }
     template <typename U>
     friend bool operator==(U a, T b) noexcept
     {
-        return a == static_cast<typename T::ScalarType>(b);
+        return a == b.GetScalarValue();
     }
     friend bool operator!=(T a, T b) noexcept
     {
@@ -59,10 +62,9 @@ struct CustomScalarType
         return !(a == b);
     }
 
-    bool operator<(const T &other) const noexcept
+    friend bool operator<(T a, T b) noexcept
     {
-        return static_cast<typename T::ScalarType>(static_cast<const T &>(*this)) <
-               static_cast<typename T::ScalarType>(other);
+        return a.GetScalarValue() < b.GetScalarValue();
     }
 
   private:
@@ -71,14 +73,14 @@ struct CustomScalarType
     friend T;
 };
 
-// Data type dedicated to carry a thread ID.
+// Data type that represents a thread ID.
 class ThreadId : public CustomScalarType<ThreadId>
 {
   public:
 
     using ScalarType = int;
 
-    // This is for cases when ThreadId isn't initialized or is unknown.
+    // The value used when ThreadId is not initialized or is unknown.
     static const ThreadId Invalid;
 
     // This should be used as the Any/All threads marker in the protocol (for Emit...Event).
@@ -105,6 +107,12 @@ class ThreadId : public CustomScalarType<ThreadId>
         return m_id != InvalidValue;
     }
 
+    // Returns the underlying value without the validity check performed by the conversion operator.
+    [[nodiscard]] ScalarType GetScalarValue() const noexcept
+    {
+        return m_id;
+    }
+
     explicit operator ScalarType() const noexcept
     {
         return assert(*this), m_id;
@@ -126,7 +134,7 @@ class ThreadId : public CustomScalarType<ThreadId>
     }
 };
 
-// Data type dedicated to carry the stack frame depth (level).
+// Data type that represents the stack frame depth (level).
 class FrameLevel : public CustomScalarType<FrameLevel>
 {
   public:
@@ -140,13 +148,19 @@ class FrameLevel : public CustomScalarType<FrameLevel>
     {
     }
 
-    explicit FrameLevel(unsigned n) noexcept
-        : m_level{(assert(static_cast<int>(n) <= maxFrameLevel), static_cast<int>(n))}
+    explicit FrameLevel(unsigned level) noexcept
+        : m_level{(assert(level <= static_cast<unsigned>(maxFrameLevel)), static_cast<int>(level))}
     {
     }
-    explicit FrameLevel(int n) noexcept
-        : FrameLevel(static_cast<unsigned>(n))
+    explicit FrameLevel(int level) noexcept
+        : FrameLevel(static_cast<unsigned>(level))
     {
+    }
+
+    // Returns the underlying value without the validity check performed by the conversion operator.
+    [[nodiscard]] ScalarType GetScalarValue() const noexcept
+    {
+        return m_level;
     }
 
     explicit operator ScalarType() const noexcept
@@ -163,7 +177,7 @@ class FrameLevel : public CustomScalarType<FrameLevel>
     int m_level;
 };
 
-// Unique stack frame identifier, which persists until the program is continued.
+// Unique stack frame identifier that persists until the program is continued.
 class FrameId : public CustomScalarType<FrameId>
 {
   public:
@@ -177,7 +191,13 @@ class FrameId : public CustomScalarType<FrameId>
     {
     }
     FrameId(ThreadId thread, FrameLevel level);
-    explicit FrameId(int n) noexcept;
+    explicit FrameId(int frameId) noexcept;
+
+    // Returns the underlying value without the validity check performed by the conversion operator.
+    [[nodiscard]] ScalarType GetScalarValue() const noexcept
+    {
+        return m_id;
+    }
 
     explicit operator ScalarType() const noexcept
     {
