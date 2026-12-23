@@ -7,43 +7,9 @@
 // same way for the cases below. OS-specific behavior is tested in downloader_win32_test.cpp,
 // downloader_macos_test.cpp and downloader_linux_test.cpp.
 
-#include "config/config.h"
 #include "downloader_test_util.h"
 #include "utils/downloader.h"
 #include <vector>
-
-namespace
-{
-
-std::atomic<uint32_t> &HttpRequestTimeoutStorage() noexcept
-{
-    static std::atomic<uint32_t> timeoutMs{DownloaderTestUtil::defaultHttpRequestTimeoutMs};
-    return timeoutMs;
-}
-
-} // unnamed namespace
-
-namespace DNCDbg::Config
-{
-
-// Replaces config/config.cpp, which depends on the DAP protocol layer that is not part of the test binary.
-// The value is changed by the tests through DownloaderTestUtil::SetHttpRequestTimeoutMs().
-uint32_t GetHttpRequestTimeoutMs() noexcept
-{
-    return HttpRequestTimeoutStorage().load();
-}
-
-} // namespace DNCDbg::Config
-
-namespace DownloaderTestUtil
-{
-
-void SetHttpRequestTimeoutMs(uint32_t timeoutMs) noexcept
-{
-    HttpRequestTimeoutStorage().store(timeoutMs);
-}
-
-} // namespace DownloaderTestUtil
 
 namespace
 {

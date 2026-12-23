@@ -5,6 +5,7 @@
 #ifndef UNITTESTS_UTILS_DOWNLOADER_TEST_UTIL_H
 #define UNITTESTS_UTILS_DOWNLOADER_TEST_UTIL_H
 
+#include "config/config.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -339,9 +340,12 @@ class HttpTestServer
 // Default value of DNCDBG_HTTP_REQUEST_TIMEOUT (see Config::GetHttpRequestTimeoutMs()).
 inline constexpr uint32_t defaultHttpRequestTimeoutMs = 60000;
 
-// Sets the HTTP request timeout reported by Config::GetHttpRequestTimeoutMs() during the tests.
-// The implementation is in downloader_test.cpp.
-void SetHttpRequestTimeoutMs(uint32_t timeoutMs) noexcept;
+// Sets DNCDBG_HTTP_REQUEST_TIMEOUT for the tests, so that Config::GetHttpRequestTimeoutMs() returns
+// `timeoutMs` while the other settings keep the values from the process environment.
+inline void SetHttpRequestTimeoutMs(uint32_t timeoutMs)
+{
+    DNCDbg::Config::Initialize({{"DNCDBG_HTTP_REQUEST_TIMEOUT", std::to_string(timeoutMs)}});
+}
 
 // Starts a fresh loopback server for every test and restores the default request timeout afterwards.
 class DownloaderTest : public ::testing::Test
