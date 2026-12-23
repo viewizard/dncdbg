@@ -5,8 +5,10 @@
 # The sources under test are compiled directly into the test executable, so
 # they are listed here the same way as in src/CMakeLists.txt.
 set(DNCDBG_UNIT_TEST_SOURCES
+    ${PROJECT_SOURCE_DIR}/src/buildinfo.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/sourcefilemap.cpp
     ${PROJECT_SOURCE_DIR}/src/expressionparser/parser.cpp
+    ${PROJECT_SOURCE_DIR}/src/main.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/diagnostic_client.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/diagnostic_ipc.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/filesystem.cpp
@@ -16,6 +18,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/utils/utf.cpp
     debuginfo/sourcefilemap_test.cpp
     expressionparser/parser_test.cpp
+    main_test.cpp
     third-party/base64_test.cpp
     third-party/dnmd_pdb_test.cpp
     third-party/dnmd_test.cpp
@@ -43,12 +46,32 @@ set(DNCDBG_UNIT_TEST_SOURCES
     utils/utftoupper_test.cpp
 )
 
+# src/buildinfo.cpp is compiled with the same build information definitions as the dncdbg target.
+set_source_files_properties(${PROJECT_SOURCE_DIR}/src/buildinfo.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "BUILD_TYPE=${CMAKE_BUILD_TYPE};OS_NAME=${CMAKE_SYSTEM_NAME};CPU_ARCH=${CLR_CMAKE_TARGET_ARCH}"
+)
+
+# The tests compile src/main.cpp to cover its command-line handling, but main() itself is excluded:
+# the test executable has its own entry point (gtest_main or gtest_main_win32_x86.cpp).
+set_source_files_properties(${PROJECT_SOURCE_DIR}/src/main.cpp PROPERTIES COMPILE_DEFINITIONS "DNCDBG_NO_MAIN")
+
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
 
 target_include_directories(dncdbg_unittests PRIVATE
     ${PROJECT_SOURCE_DIR}/src
     ${PROJECT_SOURCE_DIR}/third-party
+    # buildinfo_vcs.h is generated in the src build directory for src/buildinfo.cpp.
+    ${PROJECT_BINARY_DIR}/src/generated
 )
+
+# src/main.cpp uses the filename collision build option in PrintBuildinfo(), so the tests must see
+# the same definition as the dncdbg target (see src/CMakeLists.txt).
+if(CASE_SENSITIVE_FILENAME_COLLISION)
+    target_compile_definitions(dncdbg_unittests PRIVATE CASE_SENSITIVE_FILENAME_COLLISION)
+else()
+    target_compile_definitions(dncdbg_unittests PRIVATE CASE_INSENSITIVE_FILENAME_COLLISION)
+endif()
 
 target_link_libraries(dncdbg_unittests PRIVATE
     dnmd_pdb
@@ -59,6 +82,8 @@ target_link_libraries(dncdbg_unittests PRIVATE
 # The dbgshim tests load the real library built by third-party/diagnostics/src/dbgshim. The test executable
 # is not placed next to that library, so its full path is passed to the tests.
 add_dependencies(dncdbg_unittests dbgshim)
+# buildinfo_vcs.h is regenerated on every build, so buildinfo.cpp (compiled into the tests) stays current.
+add_dependencies(dncdbg_unittests buildinfo)
 target_compile_definitions(dncdbg_unittests PRIVATE DNCDBG_DBGSHIM_PATH="$<TARGET_FILE:dbgshim>")
 
 if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
