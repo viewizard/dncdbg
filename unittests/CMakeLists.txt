@@ -10,6 +10,10 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debuginfo/sourcefilemap.cpp
     ${PROJECT_SOURCE_DIR}/src/expressionparser/parser.cpp
     ${PROJECT_SOURCE_DIR}/src/main.cpp
+    ${PROJECT_SOURCE_DIR}/src/protocol/dap_commands.cpp
+    ${PROJECT_SOURCE_DIR}/src/protocol/internal_helpers.cpp
+    ${PROJECT_SOURCE_DIR}/src/protocol/to_json.cpp
+    ${PROJECT_SOURCE_DIR}/src/types/protocol.cpp
     ${PROJECT_SOURCE_DIR}/src/types/types.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/diagnostic_client.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/diagnostic_ipc.cpp
@@ -22,6 +26,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debuginfo/sourcefilemap_test.cpp
     expressionparser/parser_test.cpp
     main_test.cpp
+    protocol/dap_commands_test.cpp
     third-party/base64_test.cpp
     third-party/dnmd_pdb_test.cpp
     third-party/dnmd_test.cpp
