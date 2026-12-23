@@ -508,8 +508,17 @@ HRESULT Continue(ICorDebugProcess *pProcess, ThreadId threadId, bool singleThrea
             return hr;
         }
         // Run the target thread; suspend all others only in the single-thread case.
-        const CorDebugThreadState setState = iThreadId == static_cast<int>(tid) ? THREAD_RUN : state;
-        if (FAILED(hr = trThread->SetDebugState(setState)))
+        const bool isTargetThread = iThreadId == static_cast<int>(tid);
+        const CorDebugThreadState setState = isTargetThread ? THREAD_RUN : state;
+        hr = trThread->SetDebugState(setState);
+        // The thread has already exited, so there is no state to change. This is not applied to the target thread
+        // of a single-thread continue: the other threads stay suspended, so skipping it would hang the process.
+        if (hr == CORDBG_E_BAD_THREAD_STATE && !(singleThread && isTargetThread))
+        {
+            trThread.Free();
+            continue;
+        }
+        if (FAILED(hr))
         {
             LOGW(log << "ICorDebugThread::SetDebugState() call failed, threadId=" << static_cast<int>(tid)
                      << ", target threadId=" << iThreadId);

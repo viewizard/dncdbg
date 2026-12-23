@@ -1,5 +1,7 @@
 using System;
 using System.Diagnostics;
+using System.Threading;
+using System.Linq;
 
 using DbgTest;
 using DbgTest.DAP;
@@ -20,9 +22,12 @@ class Program
                 Context.AddBreakpoint(@"__FILE__:__LINE__", "bp1");
                 Context.AddBreakpoint(@"__FILE__:__LINE__", "bp2");
                 Context.AddBreakpoint(@"__FILE__:__LINE__", "bp3");
+                Context.AddBreakpoint(@"__FILE__:__LINE__", "bp6");
                 Context.AddBreakpoint(@"__FILE__:__LINE__", "bp_cond_fail_1", "i"); // test condition: return not boolean value
                 Context.AddBreakpoint(@"__FILE__:__LINE__", "bp_cond_fail_2", "a != b"); // test condition: variable not exist in the current context
                 Context.AddBreakpoint(@"__FILE__:__LINE__", "bp_cond_fail_3", "method_with_exc()"); // test condition: exception during evaluation
+                Context.AddBreakpoint(@"__FILE__:__LINE__", "bp_cond_fail_4", "missingName"); // test condition: variable not exist in the current context
+                Context.AddBreakpoint(@"__FILE__:__LINE__", "bp_cond_fail_5", "i == missingName"); // test condition: variable not exist in the current context
                 Context.SetBreakpoints(@"__FILE__:__LINE__");
                 Context.ConfigurationDone(@"__FILE__:__LINE__");
                 Context.Launch(@"__FILE__:__LINE__");
@@ -101,7 +106,14 @@ class Program
         ;                                       Label.Breakpoint("bp_cond_fail_2");
         ;                                       Label.Breakpoint("bp_cond_fail_3");
 
-        Label.Checkpoint("bp6_test", "finish",
+        var total = 0;
+        for (var j = 0; j < 3; j++)
+        {
+            total += j;                         Label.Breakpoint("bp_cond_fail_4");
+            ;                                   Label.Breakpoint("bp_cond_fail_5");
+        }
+
+        Label.Checkpoint("bp6_test", "bp7_test",
             (Object context) =>
             {
                 Context Context = (Context)context;
@@ -110,6 +122,47 @@ class Program
                 Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp_cond_fail_2");
                 Context.Continue(@"__FILE__:__LINE__");
                 Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp_cond_fail_3");
+
+                Context.Continue(@"__FILE__:__LINE__");
+                Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp_cond_fail_4");
+                Context.Continue(@"__FILE__:__LINE__");
+                Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp_cond_fail_5");
+
+                Context.Continue(@"__FILE__:__LINE__");
+                Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp_cond_fail_4");
+                Context.Continue(@"__FILE__:__LINE__");
+                Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp_cond_fail_5");
+
+                Context.Continue(@"__FILE__:__LINE__");
+                Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp_cond_fail_4");
+                Context.Continue(@"__FILE__:__LINE__");
+                Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp_cond_fail_5");
+
+                Context.Continue(@"__FILE__:__LINE__");
+            });
+
+        // Test continuation with an already exited thread.
+
+        using var timer = new Timer(_ => { }, null, 0, 1);
+        for (var k = 0; k < 500; k++)
+        {
+            var threads = Enumerable.Range(0, 8).Select(_ => new System.Threading.Thread(() => { })).ToList();
+            threads.ForEach(t => t.Start());
+            while (threads.Any(t => t.IsAlive)) { }
+            ;                                                Label.Breakpoint("bp6");
+        }
+
+        Label.Checkpoint("bp7_test", "finish",
+            (Object context) =>
+            {
+                Context Context = (Context)context;
+
+                for (var k = 0; k < 500; k++)
+                {
+                    Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp6");
+                    Context.Continue(@"__FILE__:__LINE__");
+                }
+
 
                 Context.Continue(@"__FILE__:__LINE__");
             });
