@@ -6,15 +6,17 @@
 // these tests are built and run on every platform (Windows, macOS, Linux). The environment variables,
 // their defaults and the allowed ranges are documented in docs/config_env.md.
 //
-// A rejected value is reported to the DAP client, so protocol/dap_events.cpp is replaced by the test
-// double below: the protocol layer is not part of the test binary.
+// A rejected value is reported to the DAP client with an output event, so the tests capture the protocol
+// stream that the debugger writes to the standard output stream (see protocol/dap_events.cpp).
 
+#include "../protocol/protocol_test_util.h"
 #include "config/config.h"
-#include "protocol/dap_events.h"
+#include "types/protocol.h"
 #include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <gtest/gtest.h>
+#include <json/json.hpp>
 #include <limits>
 #include <map>
 #include <optional>
@@ -25,36 +27,34 @@
 namespace
 {
 
+using nlohmann::json;
+
 using DNCDbg::OutputCategory;
 using DNCDbg::OutputEvent;
 
 namespace Config = DNCDbg::Config;
 
-// Output events that the debugger would send to the DAP client. They are recorded by the
-// EmitOutputEvent() replacement below.
-std::vector<OutputEvent> &RecordedOutputEvents()
+using ProtocolTestUtil::ParseMessages;
+using ProtocolTestUtil::ProtocolMessage;
+using ProtocolTestUtil::StdoutCapture;
+
+// Returns the output category of a DAP output event, or std::nullopt for an unknown category.
+std::optional<OutputCategory> ParseOutputCategory(std::string_view name)
 {
-    static std::vector<OutputEvent> outputEvents;
-    return outputEvents;
+    if (name == "console")
+    {
+        return OutputCategory::Console;
+    }
+    if (name == "stdout")
+    {
+        return OutputCategory::StdOut;
+    }
+    if (name == "stderr")
+    {
+        return OutputCategory::StdErr;
+    }
+    return std::nullopt;
 }
-
-} // unnamed namespace
-
-namespace DNCDbg::DAP
-{
-
-// Replaces protocol/dap_events.cpp, which is not part of the test binary. config/config.cpp reports a
-// rejected environment variable value to the DAP client with this function, so the event is collected
-// here instead of being written to the protocol stream.
-void EmitOutputEvent(const OutputEvent &event)
-{
-    RecordedOutputEvents().push_back(event);
-}
-
-} // namespace DNCDbg::DAP
-
-namespace
-{
 
 // The largest value of uint32_t, the upper bound of the settings that the debugger does not limit.
 constexpr uint32_t maxUint32Value = std::numeric_limits<uint32_t>::max();
@@ -210,27 +210,6 @@ std::string AboveMaximumMessage(std::string_view name)
            " exceeds the maximum allowed value, using the default value.\n";
 }
 
-// Checks that the rejected value produced exactly one standard error output event with the expected text
-// and consumes the recorded events.
-void ExpectReportedError(std::string_view expected)
-{
-    const std::vector<OutputEvent> &events = RecordedOutputEvents();
-    ASSERT_EQ(events.size(), 1U);
-    EXPECT_EQ(events.front().category, OutputCategory::StdErr);
-    EXPECT_EQ(events.front().output, expected);
-    RecordedOutputEvents().clear();
-}
-
-// Checks that the value was accepted, i.e. no output event was emitted, and consumes the recorded events.
-void ExpectNoReportedError()
-{
-    for (const OutputEvent &event : RecordedOutputEvents())
-    {
-        ADD_FAILURE() << "Unexpected output event: " << event.output;
-    }
-    RecordedOutputEvents().clear();
-}
-
 // Restores the debugger options, which are not part of the environment configuration, so that a test that
 // changed them does not affect the other tests.
 void ResetSessionOptions()
@@ -245,7 +224,7 @@ void ResetSessionOptions()
 
 // The configuration is global state and its baseline comes from the process environment (see
 // Config::Initialize()), so every test starts with the variables read by config/config.cpp removed, the settings
-// reset to their default values and no recorded output events. The process environment of the test run is
+// reset to their default values and no captured output events. The process environment of the test run is
 // restored afterwards.
 class ConfigTest : public ::testing::Test
 {
@@ -254,9 +233,12 @@ class ConfigTest : public ::testing::Test
     void SetUp() override
     {
         m_savedEnvironment = ClearProcessEnvironment();
+        // The capture is started before Config::Initialize(), because the baseline values read from the
+        // process environment may be rejected as well.
+        m_capture.Start();
         Config::Initialize();
         ResetSessionOptions();
-        RecordedOutputEvents().clear();
+        DiscardOutputEvents();
     }
 
     void TearDown() override
@@ -266,12 +248,68 @@ class ConfigTest : public ::testing::Test
         RestoreProcessEnvironment(m_savedEnvironment);
         Config::Initialize();
         ResetSessionOptions();
-        RecordedOutputEvents().clear();
+        DiscardOutputEvents();
+        static_cast<void>(m_capture.Stop());
+    }
+
+    // Output events that the debugger sent to the DAP client, parsed from the protocol messages written to the
+    // standard output stream since the previous call. The call consumes the captured messages.
+    std::vector<OutputEvent> TakeOutputEvents()
+    {
+        std::vector<OutputEvent> outputEvents;
+        const std::string streamText = m_capture.Stop();
+        m_capture.Start();
+        for (const ProtocolMessage &protocolMessage : ParseMessages(streamText))
+        {
+            const json &message = protocolMessage.message;
+            if (message.value("event", std::string()) != "output")
+            {
+                continue;
+            }
+
+            const json &body = message.at("body");
+            const std::string categoryName = body.value("category", std::string());
+            const std::optional<OutputCategory> category = ParseOutputCategory(categoryName);
+            if (!category.has_value())
+            {
+                ADD_FAILURE() << "Unknown output event category: " << categoryName;
+                continue;
+            }
+            outputEvents.emplace_back(*category, body.at("output").get<std::string>());
+        }
+        return outputEvents;
+    }
+
+    // Discards the output events that the debugger sent so far.
+    void DiscardOutputEvents()
+    {
+        TakeOutputEvents();
+    }
+
+    // Checks that the rejected value produced exactly one standard error output event with the expected text
+    // and consumes the captured events.
+    void ExpectReportedError(std::string_view expected)
+    {
+        const std::vector<OutputEvent> events = TakeOutputEvents();
+        ASSERT_EQ(events.size(), 1U);
+        EXPECT_EQ(events.front().category, OutputCategory::StdErr);
+        EXPECT_EQ(events.front().output, expected);
+    }
+
+    // Checks that the value was accepted, i.e. no output event was emitted, and consumes the captured events.
+    void ExpectNoReportedError()
+    {
+        const std::vector<OutputEvent> events = TakeOutputEvents();
+        for (const OutputEvent &event : events)
+        {
+            ADD_FAILURE() << "Unexpected output event: " << event.output;
+        }
     }
 
   private:
 
     SavedEnvironment m_savedEnvironment;
+    StdoutCapture m_capture;
 };
 
 // ---------------------------------------------------------------------------
@@ -518,7 +556,7 @@ TEST_F(ConfigTest, EveryRejectedVariableIsReported)
                         {"DNCDBG_REMOTECONSOLE_PORT", "0"},
                         {"DNCDBG_MEMBERS_PER_PAGE_LIMIT", "10"}});
 
-    const std::vector<OutputEvent> &events = RecordedOutputEvents();
+    const std::vector<OutputEvent> events = TakeOutputEvents();
     ASSERT_EQ(events.size(), 3U);
     // The session environment is a std::map, so the variables are applied in ascending order of their names.
     EXPECT_EQ(events.at(0).output, AboveMaximumMessage("DNCDBG_PDB_LOAD_POLICY"));
@@ -596,7 +634,7 @@ TEST_F(ConfigTest, BaselineIsKeptWhenSessionValueIsRejected)
     Config::Initialize();
 
     Config::Initialize({{"DNCDBG_STACKTRACE_LIMIT", "bogus"}});
-    RecordedOutputEvents().clear();
+    DiscardOutputEvents();
 
     // The session override was rejected, so the next session without the variable gets the process
     // environment value back.
@@ -610,7 +648,7 @@ TEST_F(ConfigTest, RejectedValueDoesNotAffectTheNextSession)
 {
     Config::Initialize({{"DNCDBG_STACKTRACE_LIMIT", "bogus"}});
     ASSERT_EQ(Config::GetStackTraceLimit(), GetSetting("DNCDBG_STACKTRACE_LIMIT").defaultValue);
-    RecordedOutputEvents().clear();
+    DiscardOutputEvents();
 
     Config::Initialize({{"DNCDBG_STACKTRACE_LIMIT", "100"}});
 

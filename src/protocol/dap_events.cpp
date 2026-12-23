@@ -67,7 +67,7 @@ void EmitStoppedEvent(const StoppedEvent &event)
             break;
     }
 
-    // Note, `description` not in use at this moment, provide `reason` only.
+    // Note, `description` is not used at the moment, only `reason` is provided.
 
     if (!event.text.empty())
     {
