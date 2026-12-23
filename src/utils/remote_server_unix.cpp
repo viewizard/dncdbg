@@ -6,7 +6,6 @@
 
 #include "utils/logger.h"
 #include "utils/remote_server.h"
-
 #include <cerrno>
 #include <csignal>
 #include <netinet/in.h>

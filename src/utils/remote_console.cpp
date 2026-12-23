@@ -4,7 +4,6 @@
 
 #include "utils/remote_console.h"
 #include "utils/logger.h"
-
 #include <exception>
 #include <utility>
 #include <vector>

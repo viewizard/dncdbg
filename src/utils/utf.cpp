@@ -4,7 +4,6 @@
 // See the LICENSE file in the project root for more information.
 
 #include "utils/utf.h"
-
 #include <cstddef>
 
 #ifdef _WIN32

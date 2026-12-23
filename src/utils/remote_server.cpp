@@ -4,7 +4,6 @@
 
 #include "utils/remote_server.h"
 #include "utils/logger.h"
-
 #include <exception>
 
 namespace DNCDbg
