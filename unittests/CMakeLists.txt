@@ -10,6 +10,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debuginfo/sourcefilemap.cpp
     ${PROJECT_SOURCE_DIR}/src/expressionparser/parser.cpp
     ${PROJECT_SOURCE_DIR}/src/main.cpp
+    ${PROJECT_SOURCE_DIR}/src/protocol/dap.cpp
     ${PROJECT_SOURCE_DIR}/src/protocol/dap_commands.cpp
     ${PROJECT_SOURCE_DIR}/src/protocol/dap_events.cpp
     ${PROJECT_SOURCE_DIR}/src/protocol/internal_helpers.cpp
@@ -29,6 +30,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     main_test.cpp
     protocol/dap_commands_test.cpp
     protocol/dap_events_test.cpp
+    protocol/dap_test.cpp
+    protocol/debugger_test_stub.cpp
     third-party/base64_test.cpp
     third-party/dnmd_pdb_test.cpp
     third-party/dnmd_test.cpp
