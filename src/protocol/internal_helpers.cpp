@@ -140,6 +140,28 @@ void LogInternal(std::string_view prefix, const std::string &text)
     protocolLog << prefix << text << '\n' << std::flush;
 }
 
+// Caller must hold GetOutMutex().
+void CloseProtocolLogFile()
+{
+    std::ofstream &protocolLog = GetProtocolLog();
+    if (protocolLog.is_open())
+    {
+        protocolLog.close();
+    }
+
+    // Clear the state flags left by a failed write or close, so that a stale error state
+    // is not carried over to the next log file.
+    protocolLog.clear();
+}
+
+// Caller must hold GetOutMutex().
+void OpenProtocolLogFile(const std::string &path)
+{
+    // A previously opened log is flushed and closed before the new file is opened.
+    CloseProtocolLogFile();
+    GetProtocolLog().open(path);
+}
+
 } // unnamed namespace
 
 void AddCapabilitiesTo(json &capabilities)
@@ -181,14 +203,22 @@ void AddCapabilitiesTo(json &capabilities)
     capabilities.emplace("supportsWriteMemoryRequest", true);
 }
 
-void SetupProtocolLoggingInternal(const std::string &path)
+void OpenProtocolLogInternal(const std::string &path)
 {
+    // An empty path is not treated as a request to close the log, so an already opened log stays open.
     if (path.empty())
     {
         return;
     }
 
-    GetProtocolLog().open(path);
+    const std::scoped_lock lock(GetOutMutex());
+    OpenProtocolLogFile(path);
+}
+
+void CloseProtocolLogInternal()
+{
+    const std::scoped_lock lock(GetOutMutex());
+    CloseProtocolLogFile();
 }
 
 void EmitEvent(std::string_view name, nlohmann::json &&body)

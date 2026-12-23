@@ -385,9 +385,9 @@ int
     _setmode(_fileno(stdout), _O_BINARY);
 #endif
 
-    if (parseResult.context.protocolLogFilePath.has_value() && !parseResult.context.protocolLogFilePath->empty())
+    if (parseResult.context.protocolLogFilePath.has_value())
     {
-        DNCDbg::DAP::SetupProtocolLogging(*parseResult.context.protocolLogFilePath);
+        DNCDbg::DAP::OpenProtocolLog(*parseResult.context.protocolLogFilePath);
     }
 
     try

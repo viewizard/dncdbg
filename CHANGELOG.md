@@ -1,6 +1,9 @@
 ## [Unreleased]
 Upcoming changes compared to the previous version.
 
+#### Changed
+- Changed the protocol log API: `SetupProtocolLogging()` is renamed to `OpenProtocolLog()`, which replaces a previously opened log, and the new `CloseProtocolLog()` flushes and closes the log file. Log file operations are now guarded by the output mutex.
+
 #### Fixed
 - Fixed `DbgShim` calling the OS library loader for an empty library path; an empty path is now rejected with `std::invalid_argument`.
 - Fixed Windows `DownloadSource()` not enforcing the request timeout while waiting for the response.

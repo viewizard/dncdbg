@@ -15,7 +15,13 @@ namespace DNCDbg::DAP
 // and emits responses. Returns after the "disconnect" command or when the input stream is closed.
 void CommandLoop();
 
-void SetupProtocolLogging(const std::string &path);
+// Opens the DAP protocol log file at `path`, replacing a previously opened log. An existing file is truncated; a
+// file that cannot be opened leaves protocol logging off. An empty path is ignored, so it never closes a log that
+// is already open.
+void OpenProtocolLog(const std::string &path);
+
+// Closes the DAP protocol log file, flushing the buffered messages. Calling it when no log is open is harmless.
+void CloseProtocolLog();
 
 } // namespace DNCDbg::DAP
 

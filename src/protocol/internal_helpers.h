@@ -86,7 +86,14 @@ constexpr bool IsBlank(char ch)
 
 void AddCapabilitiesTo(nlohmann::json &capabilities);
 
-void SetupProtocolLoggingInternal(const std::string &path);
+// Opens the protocol log file at `path`, replacing a previously opened log. An existing file is truncated; a file
+// that cannot be opened leaves protocol logging off. An empty path is ignored, so it never closes a log that is
+// already open.
+void OpenProtocolLogInternal(const std::string &path);
+
+// Closes the protocol log file, flushing the buffered messages. Calling it when no log is open is harmless.
+void CloseProtocolLogInternal();
+
 void EmitEvent(std::string_view name, nlohmann::json &&body);
 void EmitMessageWithLog(std::string_view messagePrefix, nlohmann::json &message);
 void Log(std::string_view prefix, const std::string &text);

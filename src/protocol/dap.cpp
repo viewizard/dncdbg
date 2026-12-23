@@ -838,9 +838,14 @@ void CommandLoop()
     }
 }
 
-void SetupProtocolLogging(const std::string &path)
+void OpenProtocolLog(const std::string &path)
 {
-    SetupProtocolLoggingInternal(path);
+    OpenProtocolLogInternal(path);
+}
+
+void CloseProtocolLog()
+{
+    CloseProtocolLogInternal();
 }
 
 } // namespace DNCDbg::DAP
