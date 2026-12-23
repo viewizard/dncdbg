@@ -176,16 +176,16 @@ void AddCapabilitiesTo(json &capabilities)
     capabilities.emplace("supportsCancelRequest", true);
     capabilities.emplace("supportsExceptionInfoRequest", true);
     capabilities.emplace("supportsExceptionFilterOptions", true);
-    json::array_t excFilters;
-    excFilters.reserve(exceptionFilters.size());
+    json::array_t filtersJson;
+    filtersJson.reserve(exceptionFilters.size());
     for (const auto &entry : exceptionFilters)
     {
-        json excFilter = json::object();
-        excFilter.emplace("filter", entry.name);
-        excFilter.emplace("label", entry.name);
-        excFilters.push_back(std::move(excFilter));
+        json filterJson = json::object();
+        filterJson.emplace("filter", entry.name);
+        filterJson.emplace("label", entry.name);
+        filtersJson.push_back(std::move(filterJson));
     }
-    capabilities.emplace("exceptionBreakpointFilters", std::move(excFilters));
+    capabilities.emplace("exceptionBreakpointFilters", std::move(filtersJson));
     capabilities.emplace("supportsExceptionOptions", false); // TODO add implementation
     capabilities.emplace("supportsHitConditionalBreakpoints", true);
     capabilities.emplace("supportsModulesRequest", true);

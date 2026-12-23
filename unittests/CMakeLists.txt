@@ -32,6 +32,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     protocol/dap_events_test.cpp
     protocol/dap_test.cpp
     protocol/debugger_test_stub.cpp
+    protocol/internal_helpers_test.cpp
     third-party/base64_test.cpp
     third-party/dnmd_pdb_test.cpp
     third-party/dnmd_test.cpp

@@ -84,6 +84,7 @@ constexpr bool IsBlank(char ch)
     return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\v' || ch == '\f' || ch == '\r';
 }
 
+// Adds the debugger capabilities to `capabilities`, used by the `initialize` response and `capabilities` event.
 void AddCapabilitiesTo(nlohmann::json &capabilities);
 
 // Opens the protocol log file at `path`, replacing a previously opened log. An existing file is truncated; a file
@@ -94,13 +95,18 @@ void OpenProtocolLogInternal(const std::string &path);
 // Closes the protocol log file, flushing the buffered messages. Calling it when no log is open is harmless.
 void CloseProtocolLogInternal();
 
+// Emits a DAP event with the given name and body. The body is moved into the message.
 void EmitEvent(std::string_view name, nlohmann::json &&body);
+
+// Assigns the next sequence number to `message`, writes it to the protocol stream, and logs it with `messagePrefix`.
 void EmitMessageWithLog(std::string_view messagePrefix, nlohmann::json &message);
+
+// Writes a line consisting of `prefix` and `text` to the protocol log. Does nothing when no protocol log is open.
 void Log(std::string_view prefix, const std::string &text);
 
 // Rebase internal line/column numbers (the internal numbering is always 1-based) into the
-// numbering base the client requested in the `initialize` request. Zero means an unknown
-// location and is returned unchanged.
+// numbering base the client requested in the `initialize` request. A non-positive value means
+// an unknown location and is returned unchanged.
 int32_t ToClientLine(int32_t line);
 int32_t ToClientColumn(int32_t column);
 
