@@ -3,24 +3,20 @@
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
+#include "main.h"
 #include "buildinfo.h"
-#include "config/config.h"
 #include "debugger/manageddebugger.h"
 #include "protocol/dap.h"
 #include "utils/logger.h"
 #include "utils/remote_server.h"
-
 #include <algorithm>
 #include <array>
 #include <charconv>
 #include <clocale>
-#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <iostream>
-#include <string>
-#include <string_view>
 #include <system_error>
 
 #ifdef _WIN32
@@ -32,26 +28,19 @@
 #include <langinfo.h>
 #endif
 
-namespace
+namespace DNCDbg::Main
 {
 
-constexpr uint32_t minAllowedServerPort = 1;
-constexpr uint32_t maxAllowedServerPort = 65535;
+namespace
+{
 
 constexpr std::string_view logProtocolPrefix = "--logProtocol=";
 constexpr std::string_view logPrefix = "--log=";
 constexpr std::string_view logLevelPrefix = "--loglevel=";
 constexpr std::string_view serverPrefix = "--server=";
 
-struct ParseContext
-{
-    std::string_view protocolLogFilePath;
-    bool serverMode = false;
-    uint32_t serverPort = DNCDbg::Config::GetServerPort();
-};
-
 using EntireArgumentHandler = void (*)(ParseContext &context);
-using PartialArgumentHandler = void (*)(ParseContext &context, std::string_view arg);
+using PartialArgumentHandler = void (*)(ParseContext &context, std::string_view arg, std::string &errorMessage);
 
 struct EntireArgument
 {
@@ -65,7 +54,143 @@ struct PartialArgument
     PartialArgumentHandler handler;
 };
 
-void PrintHelp()
+void HandleHelp(ParseContext &context)
+{
+    if (context.action == Action::Run)
+    {
+        context.action = Action::Help;
+    }
+}
+
+void HandleBuildinfo(ParseContext &context)
+{
+    if (context.action == Action::Run)
+    {
+        context.action = Action::BuildInfo;
+    }
+}
+
+void HandleVersion(ParseContext &context)
+{
+    if (context.action == Action::Run)
+    {
+        context.action = Action::Version;
+    }
+}
+
+void HandleServer(ParseContext &context)
+{
+    context.serverMode = true;
+    // The option explicitly selects the default port, so it also overrides a port given earlier.
+    context.serverPort = Config::defaultServerPort;
+}
+
+void HandleInterpreterVsCode(ParseContext &context)
+{
+    // The VS Code IDE adds this option silently, so it is not listed in the help text.
+    context.runningViaVsDbgUI = true;
+}
+
+void HandleLogProtocol(ParseContext &context, std::string_view arg, std::string & /*errorMessage*/)
+{
+    context.protocolLogFilePath = std::string(arg.substr(logProtocolPrefix.size()));
+}
+
+void HandleLog(ParseContext &context, std::string_view arg, std::string & /*errorMessage*/)
+{
+    context.logFilePath = std::string(arg.substr(logPrefix.size()));
+}
+
+void HandleLogLevel(ParseContext &context, std::string_view arg, std::string & /*errorMessage*/)
+{
+    context.logLevel = std::string(arg.substr(logLevelPrefix.size()));
+}
+
+void HandleServerPort(ParseContext &context, std::string_view arg, std::string &errorMessage)
+{
+    const std::string_view portText = arg.substr(serverPrefix.size());
+    uint32_t port = 0;
+    const auto result = std::from_chars(portText.data(), portText.data() + portText.size(), port);
+    if (result.ec != std::errc{} || result.ptr != portText.data() + portText.size())
+    {
+        errorMessage = "failed to parse '" + std::string(portText) + "' as a server port number.";
+        return;
+    }
+    if (port < minAllowedServerPort || port > maxAllowedServerPort)
+    {
+        errorMessage = "server port " +
+                       std::to_string(port) +
+                       " is out of range (" +
+                       std::to_string(minAllowedServerPort) +
+                       "-" +
+                       std::to_string(maxAllowedServerPort) +
+                       ").";
+        return;
+    }
+    context.serverPort = port;
+    context.serverMode = true;
+}
+
+// clang-format off
+constexpr std::array entireArguments{
+    EntireArgument{"--help", HandleHelp},
+    EntireArgument{"--buildinfo", HandleBuildinfo},
+    EntireArgument{"--version", HandleVersion},
+    EntireArgument{"--server", HandleServer},
+    EntireArgument{"--interpreter=vscode", HandleInterpreterVsCode}};
+
+constexpr std::array partialArguments{
+    PartialArgument{logProtocolPrefix, HandleLogProtocol},
+    PartialArgument{logPrefix, HandleLog},
+    PartialArgument{logLevelPrefix, HandleLogLevel},
+    PartialArgument{serverPrefix, HandleServerPort}};
+// clang-format on
+
+} // unnamed namespace
+
+ParseResult ParseCommandLine(const std::vector<std::string_view> &args)
+{
+    ParseResult result;
+    for (const std::string_view arg : args)
+    {
+        const auto findEntire =
+            std::find_if(entireArguments.cbegin(), entireArguments.cend(), [arg](const EntireArgument &entry)
+        {
+            return arg == entry.name;
+        });
+        if (findEntire != entireArguments.cend())
+        {
+            findEntire->handler(result.context);
+        }
+        else
+        {
+            const auto findPartial =
+                std::find_if(partialArguments.cbegin(), partialArguments.cend(), [arg](const PartialArgument &entry)
+            {
+                // starts_with() requires C++20, so compare the leading characters
+                // instead. substr() does not allocate and clamps the length to the
+                // argument size, so short arguments are handled safely.
+                return arg.substr(0, entry.prefix.size()) == entry.prefix;
+            });
+            if (findPartial != partialArguments.cend())
+            {
+                findPartial->handler(result.context, arg, result.errorMessage);
+                if (!result.Success())
+                {
+                    return result;
+                }
+            }
+            else
+            {
+                result.errorMessage = "Unknown option " + std::string(arg);
+                return result;
+            }
+        }
+    }
+    return result;
+}
+
+void PrintHelp(std::ostream &out)
 {
     constexpr std::string_view optionsText = R"(
 Options:
@@ -90,125 +215,45 @@ Options:
     constexpr std::string_view programName = "dncdbg";
 #endif
 
-    std::cout << "Usage: " << programName << " [options]\n" << optionsText;
+    out << "Usage: " << programName << " [options]\n" << optionsText;
 }
 
-void PrintBuildinfo()
+void PrintBuildinfo(std::ostream &out)
 {
-    std::cout << "DNCDbg version " << BuildInfo::version << "\n\n"
-              << "Build info:\n"
-              << "      Build type:  " << BuildInfo::buildType << "\n"
-              << "      Build date:  " << BuildInfo::date << " " << BuildInfo::time << "\n"
-              << "      Target OS:   " << BuildInfo::osName << "\n"
-              << "      Target arch: " << BuildInfo::cpuArch << "\n\n"
+    out << "DNCDbg version " << BuildInfo::version << "\n\n"
+        << "Build info:\n"
+        << "      Build type:  " << BuildInfo::buildType << "\n"
+        << "      Build date:  " << BuildInfo::date << " " << BuildInfo::time << "\n"
+        << "      Target OS:   " << BuildInfo::osName << "\n"
+        << "      Target arch: " << BuildInfo::cpuArch << "\n\n"
 
 #if defined(CASE_INSENSITIVE_FILENAME_COLLISION) || defined(CASE_SENSITIVE_FILENAME_COLLISION)
-              << "Compiled options:\n"
+        << "Compiled options:\n"
 #ifdef CASE_INSENSITIVE_FILENAME_COLLISION
-              << "      CASE_INSENSITIVE_FILENAME_COLLISION\n"
+        << "      CASE_INSENSITIVE_FILENAME_COLLISION\n"
 #endif
 #ifdef CASE_SENSITIVE_FILENAME_COLLISION
-              << "      CASE_SENSITIVE_FILENAME_COLLISION\n"
+        << "      CASE_SENSITIVE_FILENAME_COLLISION\n"
 #endif
-              << "\n"
+        << "\n"
 #endif
 
-              << "DNCDbg VCS info:   " << BuildInfo::dncdbgVcsInfo << "\n\n"
-              << "Copyright (c) 2017-2025 Samsung Electronics Co., Ltd.\n"
-              << "Copyright (c) 2026 Mikhail Kurinnoi\n"
-              << "Distributed under the MIT License.\n";
+        << "DNCDbg VCS info:   " << BuildInfo::dncdbgVcsInfo << "\n\n"
+        << "Copyright (c) 2017-2025 Samsung Electronics Co., Ltd.\n"
+        << "Copyright (c) 2026 Mikhail Kurinnoi\n"
+        << "Distributed under the MIT License.\n";
 }
 
-void PrintVersion()
+void PrintVersion(std::ostream &out)
 {
-    std::cout << "DNCDbg version " << BuildInfo::version << "\n";
+    out << "DNCDbg version " << BuildInfo::version << "\n";
 }
 
-[[noreturn]] void HandleHelp(ParseContext &)
-{
-    PrintHelp();
-    std::exit(EXIT_SUCCESS);
-}
+} // namespace DNCDbg::Main
 
-[[noreturn]] void HandleBuildinfo(ParseContext &)
-{
-    PrintBuildinfo();
-    std::exit(EXIT_SUCCESS);
-}
-
-[[noreturn]] void HandleVersion(ParseContext &)
-{
-    PrintVersion();
-    std::exit(EXIT_SUCCESS);
-}
-
-void HandleServer(ParseContext &context)
-{
-    context.serverMode = true;
-}
-
-void HandleInterpreterVsCode(ParseContext &)
-{
-    // The VS Code IDE adds this option silently, so it is not listed in the help text.
-    DNCDbg::Config::SetRunningViaVsDbgUI(true);
-}
-
-void HandleLogProtocol(ParseContext &context, std::string_view arg)
-{
-    // The view points into argv, which remains valid for the program lifetime.
-    context.protocolLogFilePath = arg.substr(logProtocolPrefix.size());
-}
-
-void HandleLog(ParseContext &, std::string_view arg)
-{
-    // argv strings are null-terminated, so the suffix can be passed directly
-    // without allocating a temporary std::string.
-    DNCDbg::Logger::OpenLogStream(arg.data() + logPrefix.size());
-}
-
-void HandleLogLevel(ParseContext &, std::string_view arg)
-{
-    // argv strings are null-terminated, so the suffix can be passed directly
-    // without allocating a temporary std::string.
-    DNCDbg::Logger::SetLogLevel(arg.data() + logLevelPrefix.size());
-}
-
-void HandleServerPort(ParseContext &context, std::string_view arg)
-{
-    const std::string_view portText = arg.substr(serverPrefix.size());
-    uint32_t port = 0;
-    const auto result = std::from_chars(portText.data(), portText.data() + portText.size(), port);
-    if (result.ec != std::errc{} || result.ptr != portText.data() + portText.size())
-    {
-        std::cerr << "Error: failed to parse '" << portText << "' as a server port number.\n";
-        std::exit(EXIT_FAILURE);
-    }
-    if (port < minAllowedServerPort || port > maxAllowedServerPort)
-    {
-        std::cerr << "Error: server port " << port << " is out of range (" << minAllowedServerPort << "-"
-                  << maxAllowedServerPort << ").\n";
-        std::exit(EXIT_FAILURE);
-    }
-    context.serverPort = port;
-    context.serverMode = true;
-}
-
-// clang-format off
-constexpr std::array entireArguments{
-    EntireArgument{"--help", HandleHelp},
-    EntireArgument{"--buildinfo", HandleBuildinfo},
-    EntireArgument{"--version", HandleVersion},
-    EntireArgument{"--server", HandleServer},
-    EntireArgument{"--interpreter=vscode", HandleInterpreterVsCode}};
-
-constexpr std::array partialArguments{
-    PartialArgument{logProtocolPrefix, HandleLogProtocol},
-    PartialArgument{logPrefix, HandleLog},
-    PartialArgument{logLevelPrefix, HandleLogLevel},
-    PartialArgument{serverPrefix, HandleServerPort}};
-// clang-format on
-
-} // unnamed namespace
+// The unit tests compile this file with DNCDBG_NO_MAIN to test the command-line handling above
+// without linking the debugger implementation.
+#ifndef DNCDBG_NO_MAIN
 
 int
 #if defined(_WIN32) && defined(_TARGET_X86_)
@@ -261,42 +306,54 @@ int
     // Prevent std::cout from being flushed by read operations on std::cin
     std::cin.tie(nullptr);
 
-    ParseContext context;
+    DNCDbg::Main::ParseResult parseResult;
     try
     {
+        std::vector<std::string_view> args;
+        if (argc > 1)
+        {
+            args.reserve(static_cast<size_t>(argc - 1));
+        }
         for (int i = 1; i < argc; ++i)
         {
-            const std::string_view arg(argv[i]);
-            const auto findEntire =
-                std::find_if(entireArguments.cbegin(), entireArguments.cend(), [arg](const EntireArgument &entry)
-            {
-                return arg == entry.name;
-            });
-            if (findEntire != entireArguments.cend())
-            {
-                findEntire->handler(context);
-            }
-            else
-            {
-                const auto it =
-                    std::find_if(partialArguments.cbegin(), partialArguments.cend(), [arg](const PartialArgument &entry)
-                {
-                    // starts_with() requires C++20, so compare the leading characters
-                    // instead. substr() does not allocate and clamps the length to the
-                    // argument size, so short arguments are handled safely.
-                    return arg.substr(0, entry.prefix.size()) == entry.prefix;
-                });
-                if (it != partialArguments.cend())
-                {
-                    it->handler(context, arg);
-                }
-                else
-                {
-                    std::cerr << "Error: Unknown option " << arg << "\n";
-                    std::exit(EXIT_FAILURE);
-                }
-            }
+            args.emplace_back(argv[i]);
         }
+
+        parseResult = DNCDbg::Main::ParseCommandLine(args);
+        if (!parseResult.Success())
+        {
+            std::cerr << "Error: " << parseResult.errorMessage << "\n";
+            return EXIT_FAILURE;
+        }
+
+        const DNCDbg::Main::ParseContext &context = parseResult.context;
+        if (context.action == DNCDbg::Main::Action::Help)
+        {
+            DNCDbg::Main::PrintHelp(std::cout);
+            return EXIT_SUCCESS;
+        }
+        if (context.action == DNCDbg::Main::Action::BuildInfo)
+        {
+            DNCDbg::Main::PrintBuildinfo(std::cout);
+            return EXIT_SUCCESS;
+        }
+        if (context.action == DNCDbg::Main::Action::Version)
+        {
+            DNCDbg::Main::PrintVersion(std::cout);
+            return EXIT_SUCCESS;
+        }
+
+        // Open the log file before setting the level, so a warning about an unknown level is
+        // written to the log file regardless of the order of the --log and --loglevel options.
+        if (context.logFilePath.has_value())
+        {
+            DNCDbg::Logger::OpenLogStream(context.logFilePath->c_str());
+        }
+        if (context.logLevel.has_value())
+        {
+            DNCDbg::Logger::SetLogLevel(context.logLevel->c_str());
+        }
+        DNCDbg::Config::SetRunningViaVsDbgUI(context.runningViaVsDbgUI);
 
         // Store the protocol server options in the configuration.
         DNCDbg::Config::SetServerMode(context.serverMode);
@@ -328,9 +385,9 @@ int
     _setmode(_fileno(stdout), _O_BINARY);
 #endif
 
-    if (!context.protocolLogFilePath.empty())
+    if (parseResult.context.protocolLogFilePath.has_value() && !parseResult.context.protocolLogFilePath->empty())
     {
-        DNCDbg::DAP::SetupProtocolLogging(std::string(context.protocolLogFilePath));
+        DNCDbg::DAP::SetupProtocolLogging(*parseResult.context.protocolLogFilePath);
     }
 
     try
@@ -376,3 +433,5 @@ int
 
     return EXIT_SUCCESS;
 }
+
+#endif // DNCDBG_NO_MAIN

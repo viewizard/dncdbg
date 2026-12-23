@@ -50,9 +50,6 @@ constexpr std::string_view remoteConsolePortName = "DNCDBG_REMOTECONSOLE_PORT";
 constexpr uint32_t defaultRemoteConsolePort = 22534;
 constexpr uint32_t minAllowedRemoteConsolePort = 1;
 constexpr uint32_t maxAllowedRemoteConsolePort = 65535;
-// Default TCP port of the protocol server. It can be overridden with the --server=port command-line option;
-// main.cpp validates the value.
-constexpr uint32_t defaultServerPort = 4711;
 
 // Parses a numeric environment variable value; returns std::nullopt if the value is not a valid
 // number (the entire value must be consumed, so trailing garbage is rejected).

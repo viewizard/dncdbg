@@ -19,6 +19,8 @@ Upcoming changes compared to the previous version.
 - Fixed `md_get_column_value_as_range()` in the vendored `dnmd` library reporting a wrapped row count when the next row of a list starts before the current row; the call now fails instead.
 - Fixed the debuggee continue aborting with `CORDBG_E_BAD_THREAD_STATE` on an already-exited thread; such threads are now skipped unless they are the single-thread continue target.
 - Fixed `std::out_of_range` on unknown bare names (e.g. `missingName == 1`); type lookup no longer uses an empty path or an empty identifier list.
+- Fixed command-line option handling depending on the option order: all options are now validated before `--help`, `--version` or `--buildinfo` is acted on, and `--log`/`--loglevel` are applied only after parsing succeeds (so a failed parse no longer creates a log file).
+- Fixed `--server` not resetting the protocol server port to the default port 4711 when it follows `--server=port`.
 
 <br>
 <br>

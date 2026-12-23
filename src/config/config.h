@@ -99,7 +99,9 @@ void SetSupportsMemoryReferences(bool state) noexcept;
 // is served over a loopback TCP connection (RemoteServer) instead of stdin/stdout.
 bool IsServerMode() noexcept;
 void SetServerMode(bool state) noexcept;
-// TCP port of the protocol server, set by the --server=port command-line option (4711 by default).
+// Default TCP port of the protocol server, used when the --server command-line option has no port.
+inline constexpr uint32_t defaultServerPort = 4711;
+// TCP port of the protocol server, set by the --server=port command-line option (defaultServerPort by default).
 uint32_t GetServerPort() noexcept;
 void SetServerPort(uint32_t port) noexcept;
 

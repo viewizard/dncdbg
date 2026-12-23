@@ -62,6 +62,8 @@ Do not reformat code unrelated to your change.
 
   A blank line may separate include blocks; mandatory platform prologue headers (for example `<cor.h>`/`<cordebug.h>`, and `<specstrings_undef.h>` after them) may form such a leading block before the related header.
 
+  The file's own header (for example `main.h` in `src/main.cpp`) is always the first include.
+
 ## Indentation
 
 - Use **four spaces** per indentation level.
