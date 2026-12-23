@@ -225,6 +225,13 @@ HRESULT FollowNestedFindValue(ICorDebugThread *pThread, FrameLevel frameLevel, c
         fullpath.assign(classIdentifiers.cbegin(), classIdentifiers.cend());
         fullpath.insert(fullpath.end(), identifiers.cbegin(), identifiers.cbegin() + typeIdentifiersCount);
 
+        // The trimmed class name can become empty. A single-identifier expression has no type
+        // identifiers left to look up, so the empty path is skipped instead of being passed to FindType().
+        if (fullpath.empty())
+        {
+            break;
+        }
+
         int nextClassIdentifier = 0;
         ToRelease<ICorDebugType> trType;
         if (FAILED(

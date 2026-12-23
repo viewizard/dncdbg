@@ -18,6 +18,7 @@ Upcoming changes compared to the previous version.
 - Fixed the expression parser rejecting a trailing line comment, such as `a + b // c`, by moving the semicolon and the closing braces to a new line so the comment cannot swallow them.
 - Fixed `md_get_column_value_as_range()` in the vendored `dnmd` library reporting a wrapped row count when the next row of a list starts before the current row; the call now fails instead.
 - Fixed the debuggee continue aborting with `CORDBG_E_BAD_THREAD_STATE` on an already-exited thread; such threads are now skipped unless they are the single-thread continue target.
+- Fixed `std::out_of_range` on unknown bare names (e.g. `missingName == 1`); type lookup no longer uses an empty path or an empty identifier list.
 
 <br>
 <br>

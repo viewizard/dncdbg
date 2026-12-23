@@ -242,6 +242,11 @@ HRESULT FindTypeTokenInAllModules(ICorDebugThread *pThread, std::vector<std::str
                                   const PDB::ImportsAndAliases &pdbImports, ToRelease<ICorDebugModule> &trTypeModule,
                                   int &nextIdentifier, mdTypeDef &typeToken)
 {
+    if (identifiers.empty())
+    {
+        return E_INVALIDARG;
+    }
+
     HRESULT hr = S_OK;
 
     ApplyNamespaceAlias(identifiers, nextIdentifier, pdbImports);
@@ -957,6 +962,11 @@ SigElementType GetSigElementTypeByDisplayTypeName(ICorDebugThread *pThread, cons
 HRESULT FindType(std::vector<std::string> &identifiers, int &nextIdentifier, ICorDebugThread *pThread,
                  ICorDebugModule *pModule, const PDB::ImportsAndAliases &pdbImports, ICorDebugType **ppType)
 {
+    if (identifiers.empty())
+    {
+        return E_INVALIDARG;
+    }
+
     HRESULT hr = S_OK;
 
     if (pModule != nullptr)
