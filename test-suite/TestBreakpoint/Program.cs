@@ -107,7 +107,7 @@ class Program
         ;                                       Label.Breakpoint("bp_cond_fail_3");
 
         var total = 0;
-        for (var j = 0; j < 3; j++)
+        for (var j = 0; j < 5; j++)
         {
             total += j;                         Label.Breakpoint("bp_cond_fail_4");
             ;                                   Label.Breakpoint("bp_cond_fail_5");
@@ -122,23 +122,15 @@ class Program
                 Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp_cond_fail_2");
                 Context.Continue(@"__FILE__:__LINE__");
                 Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp_cond_fail_3");
+                Context.Continue(@"__FILE__:__LINE__");
 
-                Context.Continue(@"__FILE__:__LINE__");
-                Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp_cond_fail_4");
-                Context.Continue(@"__FILE__:__LINE__");
-                Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp_cond_fail_5");
-
-                Context.Continue(@"__FILE__:__LINE__");
-                Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp_cond_fail_4");
-                Context.Continue(@"__FILE__:__LINE__");
-                Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp_cond_fail_5");
-
-                Context.Continue(@"__FILE__:__LINE__");
-                Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp_cond_fail_4");
-                Context.Continue(@"__FILE__:__LINE__");
-                Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp_cond_fail_5");
-
-                Context.Continue(@"__FILE__:__LINE__");
+                for (var j = 0; j < 5; j++)
+                {
+                    Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp_cond_fail_4");
+                    Context.Continue(@"__FILE__:__LINE__");
+                    Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp_cond_fail_5");
+                    Context.Continue(@"__FILE__:__LINE__");
+                }
             });
 
         // Test continuation with an already exited thread.
@@ -149,7 +141,7 @@ class Program
             var threads = Enumerable.Range(0, 8).Select(_ => new System.Threading.Thread(() => { })).ToList();
             threads.ForEach(t => t.Start());
             while (threads.Any(t => t.IsAlive)) { }
-            ;                                                Label.Breakpoint("bp6");
+            ;                                   Label.Breakpoint("bp6");
         }
 
         Label.Checkpoint("bp7_test", "finish",
@@ -162,9 +154,6 @@ class Program
                     Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp6");
                     Context.Continue(@"__FILE__:__LINE__");
                 }
-
-
-                Context.Continue(@"__FILE__:__LINE__");
             });
 
         Label.Checkpoint("finish", "",
