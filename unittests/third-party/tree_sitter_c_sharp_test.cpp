@@ -2,28 +2,39 @@
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
+// The tests verify that the trimmed C# grammar in third-party/tree-sitter-c-sharp/grammar.js matches
+// the parser in src/expressionparser/parser.cpp: removed node types are absent, every node type, field
+// name and token the parser relies on exists, and the visible grammar rules are present.
+
 #include "tree_sitter_test_util.h"
-#include <cstdint>
 #include <gtest/gtest.h>
-#include <string>
-#include <string_view>
-#include <tree_sitter/api.h>
 
 namespace
 {
 
+// Returns true when the C# language defines a symbol with the given name.
+bool HasSymbol(std::string_view name, bool isNamed)
+{
+    return ts_language_symbol_for_name(tree_sitter_c_sharp(), name.data(), static_cast<uint32_t>(name.size()),
+                                       isNamed) != 0;
+}
+
 // Returns true when the C# language defines a named node type with the given name.
 bool HasNamedSymbol(std::string_view name)
 {
-    return ts_language_symbol_for_name(tree_sitter_c_sharp(), name.data(), static_cast<uint32_t>(name.size()), true) !=
-           0;
+    return HasSymbol(name, true);
 }
 
 // Returns true when the C# language defines an anonymous token with the given text.
 bool HasAnonymousSymbol(std::string_view token)
 {
-    return ts_language_symbol_for_name(tree_sitter_c_sharp(), token.data(), static_cast<uint32_t>(token.size()),
-                                       false) != 0;
+    return HasSymbol(token, false);
+}
+
+// Returns true when the C# language defines a field with the given name.
+bool HasFieldName(std::string_view name)
+{
+    return ts_language_field_id_for_name(tree_sitter_c_sharp(), name.data(), static_cast<uint32_t>(name.size())) != 0;
 }
 
 // -----------------------------------------------------------------------------
@@ -33,8 +44,10 @@ bool HasAnonymousSymbol(std::string_view token)
 TEST(TreeSitterCSharpGrammarTest, RemovedStatementTypesAreAbsent)
 {
     for (const std::string_view name :
-         {"if_statement", "for_statement", "while_statement", "return_statement", "switch_statement", "try_statement",
-          "using_statement", "local_declaration_statement"})
+         {"break_statement", "continue_statement", "do_statement", "for_statement", "foreach_statement",
+          "goto_statement", "if_statement", "local_declaration_statement", "lock_statement", "return_statement",
+          "switch_statement", "throw_statement", "try_statement", "using_statement", "while_statement",
+          "yield_statement"})
     {
         EXPECT_FALSE(HasNamedSymbol(name)) << name;
     }
@@ -43,8 +56,10 @@ TEST(TreeSitterCSharpGrammarTest, RemovedStatementTypesAreAbsent)
 TEST(TreeSitterCSharpGrammarTest, RemovedDeclarationTypesAreAbsent)
 {
     for (const std::string_view name :
-         {"struct_declaration", "interface_declaration", "enum_declaration", "namespace_declaration",
-          "record_declaration", "property_declaration", "field_declaration", "constructor_declaration"})
+         {"constructor_declaration", "delegate_declaration", "destructor_declaration", "enum_declaration",
+          "event_declaration", "field_declaration", "indexer_declaration", "interface_declaration",
+          "namespace_declaration", "operator_declaration", "property_declaration", "record_declaration",
+          "struct_declaration"})
     {
         EXPECT_FALSE(HasNamedSymbol(name)) << name;
     }
@@ -53,30 +68,35 @@ TEST(TreeSitterCSharpGrammarTest, RemovedDeclarationTypesAreAbsent)
 TEST(TreeSitterCSharpGrammarTest, RemovedExpressionTypesAreAbsent)
 {
     for (const std::string_view name :
-         {"switch_expression", "with_expression", "range_expression", "collection_expression", "stackalloc_expression",
-          "anonymous_object_creation_expression", "implicit_array_creation_expression", "array_creation_expression"})
+         {"anonymous_object_creation_expression", "array_creation_expression", "collection_expression",
+          "default_expression", "implicit_array_creation_expression", "implicit_object_creation_expression",
+          "range_expression", "ref_expression", "stackalloc_expression", "switch_expression", "throw_expression",
+          "with_expression"})
     {
         EXPECT_FALSE(HasNamedSymbol(name)) << name;
     }
 }
 
-TEST(TreeSitterCSharpGrammarTest, RemovedPatternAndPreprocessorTypesAreAbsent)
+TEST(TreeSitterCSharpGrammarTest, RemovedPatternPreprocessorAndAttributeTypesAreAbsent)
 {
-    for (const std::string_view name : {"declaration_pattern", "recursive_pattern", "constant_pattern", "preproc_if",
-                                        "preproc_define", "attribute_list", "attribute"})
+    for (const std::string_view name :
+         {"attribute", "attribute_argument_list", "attribute_list", "constant_pattern", "declaration_pattern",
+          "list_pattern", "preproc_define", "preproc_elif", "preproc_else", "preproc_endif", "preproc_if",
+          "preproc_ifdef", "recursive_pattern", "relational_pattern", "slice_pattern", "type_pattern", "var_pattern"})
     {
         EXPECT_FALSE(HasNamedSymbol(name)) << name;
     }
 }
 
 // -----------------------------------------------------------------------------
-// Kept grammar: node types dispatched by src/expressionparser/parser.cpp must exist.
+// Kept grammar: node types, fields and tokens dispatched by parser.cpp must exist.
 // -----------------------------------------------------------------------------
 
-TEST(TreeSitterCSharpGrammarTest, EveryNodeTypeHandledByParserExists)
+TEST(TreeSitterCSharpGrammarTest, EveryNamedNodeTypeHandledByParserExists)
 {
     // Every named node type in the NodeTypeHandler table of parser.cpp, including the handlers that
-    // currently report "not implemented".
+    // currently report "not implemented". The `this`, `true` and `false` handlers match anonymous keyword
+    // tokens, which are checked separately below.
     for (const std::string_view name : {"alias_qualified_name",
                                         "argument",
                                         "as_expression",
@@ -116,6 +136,27 @@ TEST(TreeSitterCSharpGrammarTest, EveryNodeTypeHandledByParserExists)
     }
 }
 
+TEST(TreeSitterCSharpGrammarTest, FieldNamesUsedByParserExist)
+{
+    // Field names used by parser.cpp to address node children, so that comments between children cannot break lookup.
+    for (const std::string_view name : {"arguments", "condition", "expression", "function", "initializer", "left",
+                                        "name", "operator", "qualifier", "right", "subscript", "type"})
+    {
+        EXPECT_TRUE(HasFieldName(name)) << name;
+    }
+}
+
+TEST(TreeSitterCSharpGrammarTest, ExternalAndAliasedSymbolsExist)
+{
+    // Named symbols generated for aliases and external scanner tokens in grammar.js.
+    for (const std::string_view name :
+         {"implicit_parameter", "interpolation_brace", "interpolation_quote", "interpolation_start",
+          "raw_string_content", "raw_string_end", "raw_string_start", "string_content"})
+    {
+        EXPECT_TRUE(HasNamedSymbol(name)) << name;
+    }
+}
+
 TEST(TreeSitterCSharpGrammarTest, EveryVisibleGrammarRuleExists)
 {
     // Visible rules of the trimmed grammar.js (rules starting with '_' are hidden and not listed).
@@ -135,8 +176,10 @@ TEST(TreeSitterCSharpGrammarTest, EveryVisibleGrammarRuleExists)
                                         "bracketed_argument_list",
                                         "cast_expression",
                                         "character_literal",
+                                        "character_literal_content",
                                         "checked_expression",
                                         "class_declaration",
+                                        "comment",
                                         "compilation_unit",
                                         "conditional_access_expression",
                                         "conditional_expression",
@@ -204,12 +247,23 @@ TEST(TreeSitterCSharpGrammarTest, KeywordLiteralsAreAnonymousTokens)
 {
     // The keyword-based handlers (`this`, `true`, `false`) match anonymous keyword tokens. `null` is
     // not a separate token: `null_literal` is a named node whose only content is the keyword.
-    for (const std::string_view keyword : {"this", "true", "false"})
+    for (const std::string_view keyword : {"false", "this", "true"})
     {
         EXPECT_TRUE(HasAnonymousSymbol(keyword)) << keyword;
+        EXPECT_FALSE(HasNamedSymbol(keyword)) << keyword;
     }
     EXPECT_FALSE(HasAnonymousSymbol("null"));
     EXPECT_TRUE(HasNamedSymbol("null_literal"));
+}
+
+TEST(TreeSitterCSharpGrammarTest, KeywordTokensUsedByParserExist)
+{
+    // Keyword tokens matched by expression handlers or compared as argument modifiers in parser.cpp.
+    for (const std::string_view keyword :
+         {"as", "await", "checked", "in", "is", "new", "out", "ref", "sizeof", "typeof", "unchecked"})
+    {
+        EXPECT_TRUE(HasAnonymousSymbol(keyword)) << keyword;
+    }
 }
 
 TEST(TreeSitterCSharpGrammarTest, OperatorTokensUsedByParserExist)
