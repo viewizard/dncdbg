@@ -22,6 +22,7 @@ Upcoming changes compared to the previous version.
 - Fixed command-line option handling depending on the option order: all options are now validated before `--help`, `--version` or `--buildinfo` is acted on, and `--log`/`--loglevel` are applied only after parsing succeeds (so a failed parse no longer creates a log file).
 - Fixed `--server` not resetting the protocol server port to the default port 4711 when it follows `--server=port`.
 - Fixed the `KnownFrames` key generator (`IndexedStorage::NextId()`) wrapping to the wrong key on unsigned overflow; wrapping now uses the full `0..Max` range.
+- Fixed `Config::Initialize()` keeping the value read by a previous call for an environment variable that is no longer set; the setting now falls back to its default value.
 
 <br>
 <br>

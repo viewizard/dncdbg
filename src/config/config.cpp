@@ -321,7 +321,12 @@ void Initialize()
     for (const EnvSetting &envSetting : GetEnvSettings())
     {
         // The names are string literals, so data() is null-terminated and can be passed to std::getenv.
-        if (const char *pEnvVal = std::getenv(envSetting.name.data()))
+        const char *pEnvVal = std::getenv(envSetting.name.data());
+        if (pEnvVal == nullptr)
+        {
+            envSetting.pState->current = envSetting.defaultValue;
+        }
+        else
         {
             envSetting.pState->SetFromEnv(pEnvVal, envSetting.name, envSetting.defaultValue, envSetting.minAllowedValue,
                                           envSetting.maxAllowedValue);
