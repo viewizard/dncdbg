@@ -50,7 +50,7 @@ void AddMethodRange(std::map<size_t, std::set<PDB::MethodRange>> &methodRanges, 
         // Copy the entry, since emplace_back() below may reallocate the queue storage.
         const MethodRangeWithLevel currentRange = methodRangeQueue.at(head);
 
-        // if we are here, we need at least one nested level for sure
+        // There are no levels yet, so create the first one.
         if (methodRanges.empty())
         {
             methodRanges.emplace(0, std::set<PDB::MethodRange>{currentRange.entry});
@@ -96,14 +96,15 @@ void AddMethodRange(std::map<size_t, std::set<PDB::MethodRange>> &methodRanges, 
             continue;
         }
 
-        // case with only one element on nested level, NestedInto() was already called and entry checked
+        // The entry is placed at the start of the level: there are no previously added ranges to move to the next
+        // level.
         if (it == levelMethodRange.begin())
         {
             levelMethodRange.emplace(currentRange.entry);
             continue;
         }
 
-        // move all previously added nested elements for the new entry to the level above
+        // Move all previously added ranges that are nested into the new entry to the next level.
         while (it != levelMethodRange.begin())
         {
             it = std::prev(it);
@@ -118,7 +119,7 @@ void AddMethodRange(std::map<size_t, std::set<PDB::MethodRange>> &methodRanges, 
             {
                 break;
             }
-        };
+        }
 
         levelMethodRange.emplace(currentRange.entry);
     }
@@ -161,7 +162,7 @@ void CompactConstructorRanges(std::map<size_t, std::set<PDB::MethodRange>> &inpu
 
 bool GetMethodTokensByLineAndColumn(const PDB::MethodRanges &methodBpData, int32_t lineNum, int32_t columnNum,
                                     int32_t &correctedLineNum, int32_t &correctedColumnNum,
-                                    std::vector<mdMethodDef> &Tokens, mdMethodDef &closestNestedToken)
+                                    std::vector<mdMethodDef> &methodTokens, mdMethodDef &closestNestedToken)
 {
     const PDB::MethodRange *pResult = nullptr;
     closestNestedToken = 0;
@@ -173,10 +174,10 @@ bool GetMethodTokensByLineAndColumn(const PDB::MethodRanges &methodBpData, int32
         const auto lower = std::lower_bound(it->cbegin(), it->cend(), correctedLineNum);
         if (lower == it->cend())
         {
-            break; // point after last method for this nested level
+            break; // point after the last method of this nested level
         }
 
-        // case with first line of method, for example:
+        // Case of the first line of a method, for example:
         // void Method(){
         //            void Method(){ void Method(){...  <- breakpoint at this line
         if (correctedLineNum == lower->startLine)
@@ -192,7 +193,7 @@ bool GetMethodTokensByLineAndColumn(const PDB::MethodRanges &methodBpData, int32
                 if (lower->isCtor) // part of constructor
                 {
                     assert(pResult->isCtor); // also must be part of constructor
-                    Tokens.emplace_back(pResult->methodToken);
+                    methodTokens.emplace_back(pResult->methodToken);
                     pResult = &(*lower);
                     continue; // need check nested level (if available)
                 }
@@ -227,13 +228,13 @@ bool GetMethodTokensByLineAndColumn(const PDB::MethodRanges &methodBpData, int32
             if (pResult != nullptr && lower->isCtor) // part of constructor
             {
                 assert(pResult->isCtor); // also must be part of constructor
-                Tokens.emplace_back(pResult->methodToken);
+                methodTokens.emplace_back(pResult->methodToken);
             }
 
             pResult = &(*lower);
             continue; // need check nested level (if available)
         }
-        // out of first-level method lines - forced move line to first method below, for example:
+        // The line is outside the first-level method lines, so it is moved to the first method below, for example:
         //  <-- breakpoint at line without code (out of any methods)
         // void Method() {...}
         else if (it == methodBpData.cbegin() && correctedLineNum < lower->startLine)
@@ -247,8 +248,8 @@ bool GetMethodTokensByLineAndColumn(const PDB::MethodRanges &methodBpData, int32
                 continue; // need check nested level (if available)
             }
         }
-        // pResult was found on previous loop, check for closest nested method
-        // need it in case of breakpoint setup at lines without code and before nested method, for example:
+        // pResult was found on the previous iteration: check for the closest nested method. This is needed for
+        // a breakpoint set on a line without code that is placed before a nested method, for example:
         // {
         //  <-- breakpoint at line without code (inside method)
         //     void Method() {...}
@@ -263,13 +264,13 @@ bool GetMethodTokensByLineAndColumn(const PDB::MethodRanges &methodBpData, int32
 
     if (pResult != nullptr)
     {
-        Tokens.emplace_back(pResult->methodToken);
+        methodTokens.emplace_back(pResult->methodToken);
     }
 
     return (pResult != nullptr);
 }
 
-HRESULT GetModuleConstructors(ICorDebugModule *pModule, std::unordered_set<uint32_t> &constrTokens)
+HRESULT GetModuleConstructors(ICorDebugModule *pModule, std::unordered_set<mdMethodDef> &constrTokens)
 {
     HRESULT hr = S_OK;
     ToRelease<IMetaDataImport> trMDImport;
@@ -309,9 +310,10 @@ HRESULT GetModuleConstructors(ICorDebugModule *pModule, std::unordered_set<uint3
 HRESULT FillMethodRanges(ICorDebugModule *pModule, mdhandle_t pdbHandle, PDB::SourceMethodRanges &sourceMethodRanges)
 {
     HRESULT hr = S_OK;
+    sourceMethodRanges.clear();
 
-    // Array of tokens for constructors (.ctor/.cctor), which could have segmented code.
-    std::unordered_set<uint32_t> constrTokens;
+    // Tokens of the constructors (.ctor/.cctor), which could have segmented code.
+    std::unordered_set<mdMethodDef> constrTokens;
     IfFailRet(GetModuleConstructors(pModule, constrTokens));
 
     std::unordered_map<uint32_t, std::vector<PDB::MethodRange>> pdbMethodRanges;
@@ -321,7 +323,6 @@ HRESULT FillMethodRanges(ICorDebugModule *pModule, mdhandle_t pdbHandle, PDB::So
         return S_OK;
     }
 
-    sourceMethodRanges.clear();
     sourceMethodRanges.reserve(pdbMethodRanges.size());
 
     // Work queue shared by all AddMethodRange() calls, so its storage is allocated once.
