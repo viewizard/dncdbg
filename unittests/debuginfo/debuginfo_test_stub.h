@@ -9,9 +9,9 @@
 //
 // The debug info layer reads the PDB identity and the embedded PDB of a module from the module image through
 // the managed debugging API, and reads the PDB data through the PDB reader layer. The doubles of this stub
-// replace the PDB reader, the debug sources and the source reference layers, and the managed debugging API is
-// replaced with the fakes of debuginfo_test_util.h, which serve a PE image that a test builds. A test controls
-// the PDB content of every module and checks what the layers above requested.
+// replace the PDB reader and the source reference layers, and the managed debugging API is replaced with the
+// fakes of debuginfo_test_util.h, which serve a PE image that a test builds. A test controls the PDB content of
+// every module and checks what the layers above requested.
 //
 // The stub state and the loaded symbols are global, so every test starts and ends with the state cleared. The
 // module objects are owned by the stub, because the loaded symbols keep a reference to the module and a PDB
@@ -24,6 +24,7 @@
 #include <deque>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace DebugInfoTestUtil
@@ -58,9 +59,6 @@ struct StubPdbFile
     // the call, like a document index that the PDB does not have.
     std::vector<StubSourceFile> sourceFiles;
 };
-
-// The method token of the breakpoint that DebugSources::ResolveBreakpoints() reports as resolved.
-inline constexpr mdMethodDef resolvedMethodToken = 0x06000010U;
 
 // The state of the test doubles of the layers below the debug info layer. The doubles record the requests of
 // the debug info layer and return the values stored here, so a test can check which module, method, document
@@ -144,29 +142,45 @@ struct DebugInfoStub
     std::vector<BreakpointLocationsRequest> getBreakpointLocationsRequests;
 
     // -------------------------------------------------------------------------
-    // Debug sources doubles
+    // PDB reader doubles of the method ranges and of the breakpoint resolution
     // -------------------------------------------------------------------------
 
-    HRESULT fillMethodRangesResult{S_OK};
-    HRESULT resolveBreakpointsResult{S_OK};
-    HRESULT findMethodsInRangeResult{S_OK};
-    // Whether DebugSources::ResolveBreakpoints() reports the breakpoint as resolved.
-    bool resolveBreakpointEnabled{false};
-    // The method tokens that DebugSources::FindMethodsInRange() reports.
-    std::vector<mdMethodDef> methodTokensInRange;
+    HRESULT getMethodsRangesResult{S_OK};
+    // The method ranges of the source files returned by GetMethodsRanges().
+    std::unordered_map<uint32_t, std::vector<DNCDbg::PDB::MethodRange>> pdbMethodRanges;
+    // The PDB handles and constructor tokens passed to GetMethodsRanges(), in call order.
+    struct GetMethodsRangesRequest
+    {
+        mdhandle_t pdbHandle{nullptr};
+        std::unordered_set<mdMethodDef> constrTokens;
+    };
+    std::vector<GetMethodsRangesRequest> getMethodsRangesRequests;
 
-    // The requests of DebugSources::ResolveBreakpoints(), in call order.
+    HRESULT resolveBreakpointsResult{S_OK};
+    // The breakpoints that PDBReader::ResolveBreakpoints() reports as resolved.
+    struct PdbResolvedBreakpoint
+    {
+        mdMethodDef methodToken{mdMethodDefNil};
+        int32_t startLine{0};
+        int32_t startColumn{0};
+        int32_t endLine{0};
+        int32_t endColumn{0};
+        uint32_t ilOffset{0};
+    };
+    std::vector<PdbResolvedBreakpoint> pdbResolvedBreakpoints;
+    // The requests of PDBReader::ResolveBreakpoints(), in call order.
     struct ResolveBreakpointsRequest
     {
-        ICorDebugModule *pModule{nullptr};
+        mdhandle_t pdbHandle{nullptr};
+        std::vector<mdMethodDef> methodTokens;
+        // The token of the closest nested method, or 0 when the breakpoint belongs to no nested method (the resolver
+        // reports 0, not mdMethodDefNil, in that case).
+        mdMethodDef nestedMethodToken{0};
         uint32_t sourceFileIndex{0};
         int32_t sourceLine{0};
         int32_t sourceColumn{0};
     };
     std::vector<ResolveBreakpointsRequest> resolveBreakpointsRequests;
-
-    // The document indices that DebugSources::FindMethodsInRange() was called with, in call order.
-    std::vector<uint32_t> findMethodsInRangeSourceIndices;
 
     // -------------------------------------------------------------------------
     // Source reference doubles
@@ -227,6 +241,9 @@ struct DebugInfoStub
     // because the loaded symbols keep a reference to the module.
     std::deque<FakeProcess> processes;
     std::deque<FakeModule> modules;
+    // The metadata of the fake modules. A module has no type definitions and no methods until a test adds them to
+    // this metadata, so the debug sources layer finds no constructors of the module by default.
+    FakeMetaDataImport metaDataImport;
 };
 
 // Returns the state of the test doubles.
@@ -253,7 +270,8 @@ std::vector<uint8_t> MakeEmbeddedPdbModuleImage(const std::vector<uint8_t> &pdbI
 
 // Creates a fake process with the module image and a module of the process. The objects live until the stub is
 // reset. The module is a loaded PE image (loaded layout) when `inMemory` is set and a PE image as a file (file
-// layout) otherwise.
+// layout) otherwise. The metadata of the module is the empty metadata of the stub, so a test that needs type
+// definitions and methods adds them to GetStub().metaDataImport.
 FakeModule &AddModule(std::vector<uint8_t> image, CORDB_ADDRESS baseAddress, bool inMemory);
 
 // Loads the symbols of the module through DebugInfo::TryLoadModuleSymbols(), the way the debugger does it.

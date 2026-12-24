@@ -10,13 +10,15 @@
 // The debug info layer reads the PDB identity and the embedded PDB of a module from the memory image of the
 // module, which it reads through ICorDebugProcess::ReadMemory(). The doubles below serve the image from memory,
 // so a test builds the module image it needs (see PeImageBuilder) and checks how the debug info layer
-// interprets it. The frame doubles provide the stack frames of the stepping functions.
+// interprets it. The frame doubles provide the stack frames of the stepping functions. The metadata import
+// double provides the type definitions and the methods of a module, which the debug sources layer enumerates
+// to find the constructors of the module.
 //
 // The doubles are created and owned by the debuggee state of the tests (see debuginfo_test_stub.h). The member
 // variables of a double are public, so a test sets up the state of the debuggee directly and checks what the code
 // under test requested. The IUnknown methods keep the reference count of the object, because the code under test
 // keeps a reference to ICorDebugModule while the module symbols are loaded, but a double is never destroyed by a
-// release of the last reference, so a test can keep using it. The interface methods that the debug info layer does
+// release of the last reference, so a test can keep using it. The interface methods that the code under test does
 // not use return E_NOTIMPL.
 
 #include <cor.h>
@@ -25,11 +27,13 @@
 #include <specstrings_undef.h>
 #endif
 
+#include "utils/utf.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <deque>
 #include <optional>
 #include <string>
 #include <type_traits>
@@ -612,9 +616,555 @@ class FakeProcess final : public ICorDebugProcess
     ULONG m_refCount{1};
 };
 
+// Metadata import of a fake module. The double serves the type definitions of the module and the methods of a
+// type, so a test controls the methods that the debug sources layer enumerates. The methods of IMetaDataImport
+// that the debug sources layer does not use return E_NOTIMPL, the same way as the other doubles; IsValidToken()
+// reports FALSE, because the method returns a flag instead of an HRESULT.
+class FakeMetaDataImport final : public IMetaDataImport
+{
+  public:
+
+    // A method of a type definition: the token of the method, the type definition that owns it and the name of
+    // the method, for example, ".ctor".
+    struct Method
+    {
+        mdMethodDef token{mdMethodDefNil};
+        mdTypeDef owner{mdTypeDefNil};
+        DNCDbg::WSTRING name;
+    };
+
+    // Adds a type definition to the module.
+    void AddType(mdTypeDef typeDef)
+    {
+        typeDefs.push_back(typeDef);
+    }
+
+    // Adds a method with the given name to a type definition.
+    void AddMethod(mdTypeDef owner, mdMethodDef token, const DNCDbg::WSTRING &name)
+    {
+        methods.push_back(Method{token, owner, name});
+    }
+
+    // IUnknown
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppvObject) override
+    {
+        if (ppvObject == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (riid == unknownIid || riid == IID_IMetaDataImport)
+        {
+            *ppvObject = static_cast<IMetaDataImport *>(this);
+            AddRef();
+            return S_OK;
+        }
+
+        *ppvObject = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override
+    {
+        return ++m_refCount;
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override
+    {
+        if (m_refCount > 0)
+        {
+            --m_refCount;
+        }
+
+        return m_refCount;
+    }
+
+    // IMetaDataImport
+
+    void STDMETHODCALLTYPE CloseEnum(HCORENUM hEnum) override
+    {
+        const auto findIt = std::find_if(enumerations.begin(), enumerations.end(), [&](const Enumeration &enumeration)
+        {
+            return static_cast<const void *>(&enumeration) == hEnum;
+        });
+        if (findIt != enumerations.end())
+        {
+            enumerations.erase(findIt);
+        }
+    }
+
+    HRESULT STDMETHODCALLTYPE CountEnum(HCORENUM /*hEnum*/, ULONG * /*pulCount*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE ResetEnum(HCORENUM /*hEnum*/, ULONG /*ulPos*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumTypeDefs(HCORENUM *phEnum, mdTypeDef rTypeDefs[], ULONG cMax,
+                                           ULONG *pcTypeDefs) override
+    {
+        if (phEnum == nullptr || pcTypeDefs == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (*phEnum == nullptr)
+        {
+            *phEnum = CreateEnumeration(std::vector<mdToken>(typeDefs.cbegin(), typeDefs.cend()));
+        }
+
+        *pcTypeDefs = NextBatch(*phEnum, rTypeDefs, cMax);
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumInterfaceImpls(HCORENUM * /*phEnum*/, mdTypeDef /*td*/, mdInterfaceImpl * /*rImpls*/,
+                                                 ULONG /*cMax*/, ULONG * /*pcImpls*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumTypeRefs(HCORENUM * /*phEnum*/, mdTypeRef * /*rTypeRefs*/, ULONG /*cMax*/,
+                                           ULONG * /*pcTypeRefs*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE FindTypeDefByName(LPCWSTR /*szTypeDef*/, mdToken /*tkEnclosingClass*/,
+                                                mdTypeDef * /*ptd*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetScopeProps(LPWSTR /*szName*/, ULONG /*cchName*/, ULONG * /*pchName*/,
+                                            GUID * /*pmvid*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetModuleFromScope(mdModule * /*pmd*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetTypeDefProps(mdTypeDef /*td*/, LPWSTR /*szTypeDef*/, ULONG /*cchTypeDef*/,
+                                              ULONG * /*pchTypeDef*/, DWORD * /*pdwTypeDefFlags*/,
+                                              mdToken * /*ptkExtends*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetInterfaceImplProps(mdInterfaceImpl /*iiImpl*/, mdTypeDef * /*pClass*/,
+                                                    mdToken * /*ptkIface*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetTypeRefProps(mdTypeRef /*tr*/, mdToken * /*ptkResolutionScope*/, LPWSTR /*szName*/,
+                                              ULONG /*cchName*/, ULONG * /*pchName*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE ResolveTypeRef(mdTypeRef /*tr*/, REFIID /*riid*/, IUnknown ** /*ppIScope*/,
+                                             mdTypeDef * /*ptd*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumMembers(HCORENUM * /*phEnum*/, mdTypeDef /*cl*/, mdToken * /*rMembers*/,
+                                          ULONG /*cMax*/, ULONG * /*pcTokens*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumMembersWithName(HCORENUM * /*phEnum*/, mdTypeDef /*cl*/, LPCWSTR /*szName*/,
+                                                  mdToken * /*rMembers*/, ULONG /*cMax*/, ULONG * /*pcTokens*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumMethods(HCORENUM * /*phEnum*/, mdTypeDef /*cl*/, mdMethodDef * /*rMethods*/,
+                                          ULONG /*cMax*/, ULONG * /*pcTokens*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumMethodsWithName(HCORENUM *phEnum, mdTypeDef cl, LPCWSTR szName,
+                                                  mdMethodDef rMethods[], ULONG cMax, ULONG *pcTokens) override
+    {
+        if (phEnum == nullptr || pcTokens == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (*phEnum == nullptr)
+        {
+            std::vector<mdToken> tokens;
+            if (szName != nullptr)
+            {
+                for (const Method &method : methods)
+                {
+                    if (method.owner == cl && method.name == szName)
+                    {
+                        tokens.push_back(method.token);
+                    }
+                }
+            }
+            *phEnum = CreateEnumeration(std::move(tokens));
+        }
+
+        *pcTokens = NextBatch(*phEnum, rMethods, cMax);
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumFields(HCORENUM * /*phEnum*/, mdTypeDef /*cl*/, mdFieldDef * /*rFields*/,
+                                         ULONG /*cMax*/, ULONG * /*pcTokens*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumFieldsWithName(HCORENUM * /*phEnum*/, mdTypeDef /*cl*/, LPCWSTR /*szName*/,
+                                                 mdFieldDef * /*rFields*/, ULONG /*cMax*/,
+                                                 ULONG * /*pcTokens*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumParams(HCORENUM * /*phEnum*/, mdMethodDef /*mb*/, mdParamDef * /*rParams*/,
+                                         ULONG /*cMax*/, ULONG * /*pcTokens*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumMemberRefs(HCORENUM * /*phEnum*/, mdToken /*tkParent*/, mdMemberRef * /*rMemberRefs*/,
+                                             ULONG /*cMax*/, ULONG * /*pcTokens*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumMethodImpls(HCORENUM * /*phEnum*/, mdTypeDef /*td*/, mdToken * /*rMethodBody*/,
+                                              mdToken * /*rMethodDecl*/, ULONG /*cMax*/, ULONG * /*pcTokens*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumPermissionSets(HCORENUM * /*phEnum*/, mdToken /*tk*/, DWORD /*dwActions*/,
+                                                 mdPermission * /*rPermission*/, ULONG /*cMax*/,
+                                                 ULONG * /*pcTokens*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE FindMember(mdTypeDef /*td*/, LPCWSTR /*szName*/, PCCOR_SIGNATURE /*pvSigBlob*/,
+                                         ULONG /*cbSigBlob*/, mdToken * /*pmb*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE FindMethod(mdTypeDef /*td*/, LPCWSTR /*szName*/, PCCOR_SIGNATURE /*pvSigBlob*/,
+                                         ULONG /*cbSigBlob*/, mdMethodDef * /*pmb*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE FindField(mdTypeDef /*td*/, LPCWSTR /*szName*/, PCCOR_SIGNATURE /*pvSigBlob*/,
+                                        ULONG /*cbSigBlob*/, mdFieldDef * /*pmb*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE FindMemberRef(mdTypeRef /*td*/, LPCWSTR /*szName*/, PCCOR_SIGNATURE /*pvSigBlob*/,
+                                            ULONG /*cbSigBlob*/, mdMemberRef * /*pmr*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetMethodProps(mdMethodDef /*mb*/, mdTypeDef * /*pClass*/, LPWSTR /*szMethod*/,
+                                             ULONG /*cchMethod*/, ULONG * /*pchMethod*/, DWORD * /*pdwAttr*/,
+                                             PCCOR_SIGNATURE * /*ppvSigBlob*/, ULONG * /*pcbSigBlob*/,
+                                             ULONG * /*pulCodeRVA*/, DWORD * /*pdwImplFlags*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetMemberRefProps(mdMemberRef /*mr*/, mdToken * /*ptk*/, LPWSTR /*szMember*/,
+                                                ULONG /*cchMember*/, ULONG * /*pchMember*/,
+                                                PCCOR_SIGNATURE * /*ppvSigBlob*/, ULONG * /*pbSig*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumProperties(HCORENUM * /*phEnum*/, mdTypeDef /*td*/, mdProperty * /*rProperties*/,
+                                             ULONG /*cMax*/, ULONG * /*pcProperties*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumEvents(HCORENUM * /*phEnum*/, mdTypeDef /*td*/, mdEvent * /*rEvents*/, ULONG /*cMax*/,
+                                         ULONG * /*pcEvents*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetEventProps(mdEvent /*ev*/, mdTypeDef * /*pClass*/, LPCWSTR /*szEvent*/,
+                                            ULONG /*cchEvent*/, ULONG * /*pchEvent*/, DWORD * /*pdwEventFlags*/,
+                                            mdToken * /*ptkEventType*/, mdMethodDef * /*pmdAddOn*/,
+                                            mdMethodDef * /*pmdRemoveOn*/, mdMethodDef * /*pmdFire*/,
+                                            mdMethodDef * /*rmdOtherMethod*/, ULONG /*cMax*/,
+                                            ULONG * /*pcOtherMethod*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumMethodSemantics(HCORENUM * /*phEnum*/, mdMethodDef /*mb*/, mdToken * /*rEventProp*/,
+                                                  ULONG /*cMax*/, ULONG * /*pcEventProp*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetMethodSemantics(mdMethodDef /*mb*/, mdToken /*tkEventProp*/,
+                                                 DWORD * /*pdwSemanticsFlags*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetClassLayout(mdTypeDef /*td*/, DWORD * /*pdwPackSize*/,
+                                             COR_FIELD_OFFSET * /*rFieldOffset*/, ULONG /*cMax*/,
+                                             ULONG * /*pcFieldOffset*/, ULONG * /*pulClassSize*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetFieldMarshal(mdToken /*tk*/, PCCOR_SIGNATURE * /*ppvNativeType*/,
+                                              ULONG * /*pcbNativeType*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetRVA(mdToken /*tk*/, ULONG * /*pulCodeRVA*/, DWORD * /*pdwImplFlags*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetPermissionSetProps(mdPermission /*pm*/, DWORD * /*pdwAction*/,
+                                                    const void ** /*ppvPermission*/, ULONG * /*pcbPermission*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetSigFromToken(mdSignature /*mdSig*/, PCCOR_SIGNATURE * /*ppvSig*/,
+                                              ULONG * /*pcbSig*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetModuleRefProps(mdModuleRef /*mur*/, LPWSTR /*szName*/, ULONG /*cchName*/,
+                                                ULONG * /*pchName*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumModuleRefs(HCORENUM * /*phEnum*/, mdModuleRef * /*rModuleRefs*/, ULONG /*cmax*/,
+                                             ULONG * /*pcModuleRefs*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetTypeSpecFromToken(mdTypeSpec /*typespec*/, PCCOR_SIGNATURE * /*ppvSig*/,
+                                                   ULONG * /*pcbSig*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetNameFromToken(mdToken /*tk*/, MDUTF8CSTR * /*pszUtf8NamePtr*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumUnresolvedMethods(HCORENUM * /*phEnum*/, mdToken * /*rMethods*/, ULONG /*cMax*/,
+                                                    ULONG * /*pcTokens*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetUserString(mdString /*stk*/, LPWSTR /*szString*/, ULONG /*cchString*/,
+                                            ULONG * /*pchString*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetPinvokeMap(mdToken /*tk*/, DWORD * /*pdwMappingFlags*/, LPWSTR /*szImportName*/,
+                                            ULONG /*cchImportName*/, ULONG * /*pchImportName*/,
+                                            mdModuleRef * /*pmrImportDLL*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumSignatures(HCORENUM * /*phEnum*/, mdSignature * /*rSignatures*/, ULONG /*cmax*/,
+                                             ULONG * /*pcSignatures*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumTypeSpecs(HCORENUM * /*phEnum*/, mdTypeSpec * /*rTypeSpecs*/, ULONG /*cmax*/,
+                                            ULONG * /*pcTypeSpecs*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumUserStrings(HCORENUM * /*phEnum*/, mdString * /*rStrings*/, ULONG /*cmax*/,
+                                              ULONG * /*pcStrings*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetParamForMethodIndex(mdMethodDef /*md*/, ULONG /*ulParamSeq*/,
+                                                     mdParamDef * /*ppd*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumCustomAttributes(HCORENUM * /*phEnum*/, mdToken /*tk*/, mdToken /*tkType*/,
+                                                   mdCustomAttribute * /*rCustomAttributes*/, ULONG /*cMax*/,
+                                                   ULONG * /*pcCustomAttributes*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetCustomAttributeProps(mdCustomAttribute /*cv*/, mdToken * /*ptkObj*/,
+                                                      mdToken * /*ptkType*/, const void ** /*ppBlob*/,
+                                                      ULONG * /*pcbSize*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE FindTypeRef(mdToken /*tkResolutionScope*/, LPCWSTR /*szName*/,
+                                          mdTypeRef * /*ptr*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetMemberProps(mdToken /*mb*/, mdTypeDef * /*pClass*/, LPWSTR /*szMember*/,
+                                             ULONG /*cchMember*/, ULONG * /*pchMember*/, DWORD * /*pdwAttr*/,
+                                             PCCOR_SIGNATURE * /*ppvSigBlob*/, ULONG * /*pcbSigBlob*/,
+                                             ULONG * /*pulCodeRVA*/, DWORD * /*pdwImplFlags*/,
+                                             DWORD * /*pdwCPlusTypeFlag*/, UVCP_CONSTANT * /*ppValue*/,
+                                             ULONG * /*pcchValue*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetFieldProps(mdFieldDef /*mb*/, mdTypeDef * /*pClass*/, LPWSTR /*szField*/,
+                                            ULONG /*cchField*/, ULONG * /*pchField*/, DWORD * /*pdwAttr*/,
+                                            PCCOR_SIGNATURE * /*ppvSigBlob*/, ULONG * /*pcbSigBlob*/,
+                                            DWORD * /*pdwCPlusTypeFlag*/, UVCP_CONSTANT * /*ppValue*/,
+                                            ULONG * /*pcchValue*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetPropertyProps(mdProperty /*prop*/, mdTypeDef * /*pClass*/, LPCWSTR /*szProperty*/,
+                                               ULONG /*cchProperty*/, ULONG * /*pchProperty*/, DWORD * /*pdwPropFlags*/,
+                                               PCCOR_SIGNATURE * /*ppvSig*/, ULONG * /*pbSig*/,
+                                               DWORD * /*pdwCPlusTypeFlag*/, UVCP_CONSTANT * /*ppDefaultValue*/,
+                                               ULONG * /*pcchDefaultValue*/, mdMethodDef * /*pmdSetter*/,
+                                               mdMethodDef * /*pmdGetter*/, mdMethodDef * /*rmdOtherMethod*/,
+                                               ULONG /*cMax*/, ULONG * /*pcOtherMethod*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetParamProps(mdParamDef /*tk*/, mdMethodDef * /*pmd*/, ULONG * /*pulSequence*/,
+                                            LPWSTR /*szName*/, ULONG /*cchName*/, ULONG * /*pchName*/,
+                                            DWORD * /*pdwAttr*/, DWORD * /*pdwCPlusTypeFlag*/,
+                                            UVCP_CONSTANT * /*ppValue*/, ULONG * /*pcchValue*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetCustomAttributeByName(mdToken /*tkObj*/, LPCWSTR /*szName*/, const void ** /*ppData*/,
+                                                       ULONG * /*pcbData*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    BOOL STDMETHODCALLTYPE IsValidToken(mdToken /*tk*/) override
+    {
+        return FALSE;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetNestedClassProps(mdTypeDef /*tdNestedClass*/,
+                                                  mdTypeDef * /*ptdEnclosingClass*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetNativeCallConvFromSig(const void * /*pvSig*/, ULONG /*cbSig*/,
+                                                       ULONG * /*pCallConv*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE IsGlobal(mdToken /*pd*/, int * /*pbGlobal*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    // The metadata of the module: the type definitions and the methods of the types.
+    std::vector<mdTypeDef> typeDefs;
+    std::vector<Method> methods;
+
+    // The number of references to the object.
+    ULONG m_refCount{1};
+
+  private:
+
+    // An open enumeration: the pending tokens and the position of the next token to return. The handle of an
+    // enumeration is the address of its state, and CloseEnum() removes the state.
+    struct Enumeration
+    {
+        std::vector<mdToken> tokens;
+        size_t next{0};
+    };
+
+    // Creates an enumeration that returns the given tokens, and returns its handle.
+    HCORENUM CreateEnumeration(std::vector<mdToken> &&tokens)
+    {
+        enumerations.push_back(Enumeration{std::move(tokens), 0});
+        return &enumerations.back();
+    }
+
+    // Stores the next batch of the tokens of the enumeration in `pTokens` and returns the number of tokens stored.
+    [[nodiscard]] static ULONG NextBatch(HCORENUM hEnum, mdToken *pTokens, ULONG maxCount)
+    {
+        Enumeration &enumeration = *static_cast<Enumeration *>(hEnum);
+        ULONG count = 0;
+        while (count < maxCount && enumeration.next < enumeration.tokens.size())
+        {
+            if (pTokens != nullptr)
+            {
+                pTokens[count] = enumeration.tokens.at(enumeration.next);
+            }
+            ++count;
+            ++enumeration.next;
+        }
+
+        return count;
+    }
+
+    // The open enumerations. The states are kept in a std::deque, because the handle of an enumeration is the
+    // address of its state and the other states must not move when an enumeration is added or closed.
+    std::deque<Enumeration> enumerations;
+};
+
 // Module of a fake debuggee process. The image of the module is read through the memory of the process at the
-// module base address, so the module and the process share the image. The result members inject failures of
-// the methods that the debug info layer calls.
+// module base address, so the module and the process share the image. The metadata of the module is served by the
+// metadata import assigned to pMetaDataImport, and a module without a metadata import reports that it has no
+// metadata. The result members inject failures of the methods that the debug info layer calls.
 class FakeModule final : public ICorDebugModule
 {
   public:
@@ -764,9 +1314,29 @@ class FakeModule final : public ICorDebugModule
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetMetaDataInterface(REFIID /*riid*/, IUnknown ** /*ppObj*/) override
+    HRESULT STDMETHODCALLTYPE GetMetaDataInterface(REFIID riid, IUnknown **ppObj) override
     {
-        return E_NOTIMPL;
+        if (FAILED(metaDataInterfaceResult))
+        {
+            return metaDataInterfaceResult;
+        }
+
+        if (ppObj == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        // A module without a metadata import has no metadata to return, and only the metadata import interface is
+        // served.
+        if (pMetaDataImport == nullptr || riid != IID_IMetaDataImport)
+        {
+            *ppObj = nullptr;
+            return E_NOINTERFACE;
+        }
+
+        *ppObj = static_cast<IUnknown *>(pMetaDataImport);
+        pMetaDataImport->AddRef();
+        return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE GetToken(mdModule * /*pToken*/) override
@@ -793,12 +1363,15 @@ class FakeModule final : public ICorDebugModule
     CORDB_ADDRESS baseAddress{0};
     // Whether the module is a loaded PE image (loaded layout) or a PE image as a file (file layout).
     bool inMemory{false};
+    // The metadata import that GetMetaDataInterface() returns, or nullptr when the module has no metadata.
+    FakeMetaDataImport *pMetaDataImport{nullptr};
 
     // Results of the methods that a test can force to fail. The GetBaseAddress() results are consumed by the
     // calls in order, so a test can make the second call fail; a call after the last result succeeds.
     HRESULT processResult{S_OK};
     std::vector<HRESULT> baseAddressResults;
     HRESULT isInMemoryResult{S_OK};
+    HRESULT metaDataInterfaceResult{S_OK};
 
     // Returns the number of references that the code under test holds to the module.
     [[nodiscard]] ULONG RefCount() const noexcept

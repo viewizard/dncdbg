@@ -6,7 +6,6 @@
 // See debuginfo_test_stub.h for the description of the stub state and of the doubles.
 
 #include "unittests/debuginfo/debuginfo_test_stub.h"
-#include "debuginfo/debugsources.h"
 #include "debuginfo/pdbreader.h"
 #include "debuginfo/sourcereference.h"
 #include "unittests/third-party/dnmd_test_util.h"
@@ -108,7 +107,9 @@ FakeModule &AddModule(std::vector<uint8_t> image, CORDB_ADDRESS baseAddress, boo
     process.imageBase = baseAddress;
 
     stub.modules.emplace_back(process, baseAddress, inMemory);
-    return stub.modules.back();
+    FakeModule &module = stub.modules.back();
+    module.pMetaDataImport = &stub.metaDataImport;
+    return module;
 }
 
 DNCDbg::Module LoadModuleSymbols(ICorDebugModule *pModule, const std::string &modulePath)
@@ -357,66 +358,50 @@ HRESULT GetBreakpointLocations(mdhandle_t /*pdbHandle*/, const std::vector<mdMet
     return S_OK;
 }
 
-} // namespace DNCDbg::PDBReader
-
-// -----------------------------------------------------------------------------
-// Test doubles of the debug sources layer
-// -----------------------------------------------------------------------------
-
-namespace DNCDbg::DebugSources
+HRESULT GetMethodsRanges(mdhandle_t pdbHandle, const std::unordered_set<mdMethodDef> &constrTokens,
+                         std::unordered_map<uint32_t, std::vector<PDB::MethodRange>> &srcMethodRanges)
 {
+    DebugInfoStub &stub = GetStub();
+    stub.getMethodsRangesRequests.push_back(DebugInfoStub::GetMethodsRangesRequest{pdbHandle, constrTokens});
 
-using DebugInfoTestUtil::DebugInfoStub;
-using DebugInfoTestUtil::GetStub;
-using DebugInfoTestUtil::resolvedMethodToken;
+    // Like the real function, the output is cleared before the PDB is read.
+    srcMethodRanges.clear();
+    if (FAILED(stub.getMethodsRangesResult))
+    {
+        return stub.getMethodsRangesResult;
+    }
 
-HRESULT FillMethodRanges(ICorDebugModule * /*pModule*/, mdhandle_t /*pdbHandle*/,
-                         PDB::SourceMethodRanges & /*sourceMethodRanges*/)
-{
-    return GetStub().fillMethodRangesResult;
+    srcMethodRanges = stub.pdbMethodRanges;
+    return S_OK;
 }
 
-HRESULT ResolveBreakpoints(const PDBInfo &pdbInfo, uint32_t sourceFileIndex, int32_t sourceLine, int32_t sourceColumn,
-                           std::vector<PDB::ResolvedBreakpoint> &resolvedPoints,
-                           PDBReader::SequencePointsBuffer & /*seqPointsBuffer*/)
+HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> &methodTokens,
+                           mdMethodDef nestedMethodToken, uint32_t sourceFileIndex, int32_t sourceLine,
+                           int32_t sourceColumn, std::vector<PDB::ResolvedBreakpoint> &resolvedBreakpoints,
+                           SequencePointsBuffer & /*seqPointsBuffer*/)
 {
     DebugInfoStub &stub = GetStub();
     stub.resolveBreakpointsRequests.push_back(DebugInfoStub::ResolveBreakpointsRequest{
-        pdbInfo.m_trModule.GetPtr(), sourceFileIndex, sourceLine, sourceColumn});
-    resolvedPoints.clear();
+        pdbHandle, methodTokens, nestedMethodToken, sourceFileIndex, sourceLine, sourceColumn});
+
+    // Like the real function, the output is cleared before the PDB is read.
+    resolvedBreakpoints.clear();
     if (FAILED(stub.resolveBreakpointsResult))
     {
         return stub.resolveBreakpointsResult;
     }
 
-    if (stub.resolveBreakpointEnabled)
+    for (const DebugInfoStub::PdbResolvedBreakpoint &breakpoint : stub.pdbResolvedBreakpoints)
     {
-        // Like the real function, the resolved breakpoint holds a reference to the module of the PDB info.
-        PDB::ResolvedBreakpoint point{resolvedMethodToken, sourceLine, sourceColumn, sourceLine, sourceColumn, 0};
-        pdbInfo.m_trModule->AddRef();
-        point.trModule = pdbInfo.m_trModule.GetPtr();
-        resolvedPoints.push_back(std::move(point));
+        resolvedBreakpoints.emplace_back(breakpoint.methodToken, breakpoint.startLine, breakpoint.startColumn,
+                                         breakpoint.endLine, breakpoint.endColumn, breakpoint.ilOffset);
     }
 
-    return S_OK;
+    // Like the real function, a breakpoint that was not found in the PDB is an error.
+    return resolvedBreakpoints.empty() ? E_FAIL : S_OK;
 }
 
-HRESULT FindMethodsInRange(const PDBInfo & /*pdbInfo*/, uint32_t sourceFileIndex,
-                           const BreakpointLocation & /*rangeToSearch*/, std::vector<mdMethodDef> &methodTokens)
-{
-    DebugInfoStub &stub = GetStub();
-    stub.findMethodsInRangeSourceIndices.push_back(sourceFileIndex);
-    methodTokens.clear();
-    if (FAILED(stub.findMethodsInRangeResult))
-    {
-        return stub.findMethodsInRangeResult;
-    }
-
-    methodTokens = stub.methodTokensInRange;
-    return S_OK;
-}
-
-} // namespace DNCDbg::DebugSources
+} // namespace DNCDbg::PDBReader
 
 // -----------------------------------------------------------------------------
 // Test doubles of the source reference layer

@@ -9,6 +9,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/config/config.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/asyncinfo.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/debuginfo.cpp
+    ${PROJECT_SOURCE_DIR}/src/debuginfo/debugsources.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/sourcefilemap.cpp
     ${PROJECT_SOURCE_DIR}/src/expressionparser/helpers.cpp
     ${PROJECT_SOURCE_DIR}/src/expressionparser/parser.cpp
@@ -31,6 +32,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debuginfo/asyncinfo_test.cpp
     debuginfo/debuginfo_test.cpp
     debuginfo/debuginfo_test_stub.cpp
+    debuginfo/debugsources_test.cpp
     debuginfo/sourcefilemap_test.cpp
     expressionparser/helpers_test.cpp
     expressionparser/parser_test.cpp
