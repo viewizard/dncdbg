@@ -12,6 +12,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debuginfo/debugsources.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/pdbreader.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/sourcefilemap.cpp
+    ${PROJECT_SOURCE_DIR}/src/debuginfo/sourcereference.cpp
     ${PROJECT_SOURCE_DIR}/src/expressionparser/helpers.cpp
     ${PROJECT_SOURCE_DIR}/src/expressionparser/parser.cpp
     ${PROJECT_SOURCE_DIR}/src/main.cpp
@@ -36,6 +37,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debuginfo/debugsources_test.cpp
     debuginfo/pdbreader_test.cpp
     debuginfo/sourcefilemap_test.cpp
+    debuginfo/sourcereference_test.cpp
     expressionparser/helpers_test.cpp
     expressionparser/parser_test.cpp
     main_test.cpp
@@ -90,6 +92,18 @@ set_source_files_properties(
     ${PROJECT_SOURCE_DIR}/src/debuginfo/pdbreader.cpp
     debuginfo/pdbreader_test.cpp
     PROPERTIES COMPILE_DEFINITIONS "PDBReader=PDBReaderTest"
+)
+
+# The source reference tests run the source reference layer against the real PDB reader, which is compiled under the
+# PDBReaderTest namespace (see above). The layer and its tests are compiled under the SourceReferenceTest namespace,
+# so the tests exercise the real layer instead of the source reference doubles of debuginfo_test_stub.cpp.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debuginfo/sourcereference.cpp
+    PROPERTIES COMPILE_DEFINITIONS "SourceReference=SourceReferenceTest;PDBReader=PDBReaderTest"
+)
+set_source_files_properties(
+    debuginfo/sourcereference_test.cpp
+    PROPERTIES COMPILE_DEFINITIONS "SourceReference=SourceReferenceTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
