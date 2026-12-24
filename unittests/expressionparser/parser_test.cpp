@@ -59,9 +59,8 @@ TEST(ExpressionParserTest, AsyncIsAcceptedAsIdentifier)
     // `async` is a contextual keyword, so it is an identifier in an expression such as an argument.
     const ProgramResult result = Generate("F(async)");
     ASSERT_EQ(result.hr, S_OK) << result.output;
-    EXPECT_EQ(KindsOf(result.program),
-              (std::list<SyntaxKind>{SyntaxKind::IdentifierName, SyntaxKind::IdentifierName,
-                                     SyntaxKind::InvocationExpression}));
+    EXPECT_EQ(KindsOf(result.program), (std::list<SyntaxKind>{SyntaxKind::IdentifierName, SyntaxKind::IdentifierName,
+                                                              SyntaxKind::InvocationExpression}));
     EXPECT_EQ(result.program.front().str, "F");
     EXPECT_EQ(result.program.back().count, 1U);
 }
