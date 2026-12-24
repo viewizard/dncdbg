@@ -8,6 +8,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/buildinfo.cpp
     ${PROJECT_SOURCE_DIR}/src/config/config.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/sourcefilemap.cpp
+    ${PROJECT_SOURCE_DIR}/src/expressionparser/helpers.cpp
     ${PROJECT_SOURCE_DIR}/src/expressionparser/parser.cpp
     ${PROJECT_SOURCE_DIR}/src/main.cpp
     ${PROJECT_SOURCE_DIR}/src/protocol/dap.cpp
@@ -26,6 +27,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/utils/utf.cpp
     config/config_test.cpp
     debuginfo/sourcefilemap_test.cpp
+    expressionparser/helpers_test.cpp
     expressionparser/parser_test.cpp
     main_test.cpp
     protocol/dap_commands_test.cpp
