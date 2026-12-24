@@ -205,7 +205,7 @@ std::vector<Source> LoadModule(mdhandle_t pdbHandle, CORDB_ADDRESS modAddress)
     {
         for (const auto &[index, filePath, urlStr] : sourceFileIndexWithNameAndURL)
         {
-            // Skip sources that were already added as embedded sources.
+            // Skip sources that have an EmbeddedSource record.
             if (embeddedSourceIndexes.find(index) != embeddedSourceIndexes.cend())
             {
                 continue;
@@ -226,13 +226,21 @@ std::vector<Source> LoadModule(mdhandle_t pdbHandle, CORDB_ADDRESS modAddress)
     auto &sourceURLMap = GetSourceURLMap();
 
     // Register each source and add its description to newSources. A non-empty URL means that the
-    // source must be downloaded (SourceLink), so the URL is remembered in the URL map.
+    // source must be downloaded (SourceLink), so the URL is remembered in the URL map. Sources that
+    // are already registered are skipped, for example, when the PDB has more than one EmbeddedSource
+    // record for the same document, or when the sources of the module are loaded again.
     for (const auto &[sourceFileIndex, urlStr] : pendingSources)
     {
-        int32_t &sourceReferenceId = GetSourceReferenceId();
-        sourceReferenceId++;
-        globalIndexMap.emplace(PDB::GlobalFileIndex{modAddress, sourceFileIndex}, sourceReferenceId);
-        sourceReferenceMap.emplace(sourceReferenceId, PDB::GlobalFileIndex{modAddress, sourceFileIndex});
+        const PDB::GlobalFileIndex globalIndex{modAddress, sourceFileIndex};
+        const auto [itGlobalIndex, isNewSource] = globalIndexMap.try_emplace(globalIndex);
+        if (!isNewSource)
+        {
+            continue;
+        }
+
+        const int32_t sourceReferenceId = ++GetSourceReferenceId();
+        itGlobalIndex->second = sourceReferenceId;
+        sourceReferenceMap.emplace(sourceReferenceId, globalIndex);
 
         if (!urlStr.empty())
         {

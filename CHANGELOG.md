@@ -38,6 +38,7 @@ Upcoming changes compared to the previous version.
 - Fixed `PDBReader::GetMethodsRanges()`, `PDBReader::GetSequencePointByILOffset()`, `PDBReader::ResolveBreakpoints()`, `PDBReader::GetGotoTarget()` and `PDBReader::GetBreakpointLocations()` reporting a document index `0xFFFFFFFF` for a method without a document; the method is now skipped or the call returns an error.
 - Fixed `PDBReader::ResolveBreakpoints()` reporting a line 0 breakpoint for a method with no sequence point at or after the requested position; it is now skipped.
 - Fixed `PDBReader::GetGotoTarget()` reporting no executable code for a column before a multi-line sequence point start; the closest sequence point is now reported.
+- Fixed the source reference layer registering a source twice for duplicate `EmbeddedSource` records or a repeated module load; stale references stayed resolvable after unload.
 
 <br>
 <br>
