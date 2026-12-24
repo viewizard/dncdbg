@@ -2,6 +2,7 @@
 Upcoming changes compared to the previous version.
 
 #### Changed
+- Updated tree-sitter-c-sharp version to 0.25.1.
 - Changed the protocol log API: `SetupProtocolLogging()` is renamed to `OpenProtocolLog()`, which replaces a previously opened log, and the new `CloseProtocolLog()` flushes and closes the log file. Log file operations are now guarded by the output mutex.
 
 #### Fixed

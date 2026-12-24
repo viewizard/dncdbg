@@ -19,6 +19,7 @@ enum TokenType {
     RAW_STRING_END,
     RAW_STRING_CONTENT,
     LAMBDA_PAREN_OPEN,
+    INTERPOLATION_FORMAT_TEXT,
 };
 
 typedef enum {
@@ -57,6 +58,11 @@ static inline bool is_id_start(int32_t c) {
 
 static inline bool is_id_continue(int32_t c) {
     return c == '_' || iswalnum((wint_t)c);
+}
+
+// C# line terminators.
+static inline bool is_line_break(int32_t c) {
+    return c == '\n' || c == '\r' || c == 0x85 || c == 0x2028 || c == 0x2029;
 }
 
 // Skip whitespace, line comments (//...), and block comments (/* ... */).
@@ -276,10 +282,13 @@ static LambdaScanResult scan_lambda_paren_open(TSLexer *lexer) {
         bool consumed_name = false;
         while (!consumed_name) {
             skip_ws_and_comments(lexer);
+            bool verbatim = lexer->lookahead == '@';  // `@ref` is a name, not a modifier
+            if (verbatim) advance(lexer);
             if (!is_id_start(lexer->lookahead)) BAIL;
 
             char buf[9];  // "readonly" is 8 chars
             size_t n = consume_identifier_into(lexer, buf, sizeof(buf));
+            if (verbatim) break;
 
             bool is_hard_modifier = (n <= 8) && (
                 buf_equals(buf, n, "ref") ||
@@ -305,6 +314,26 @@ static LambdaScanResult scan_lambda_paren_open(TSLexer *lexer) {
     }
 }
 #undef BAIL
+
+static bool scan_interpolation_format_text(TSLexer *lexer, Interpolation *interpolation) {
+    bool found = false;
+    while (!lexer->eof(lexer) && lexer->lookahead != '}') {
+        if (is_regular(interpolation) && is_line_break(lexer->lookahead)) break;
+        int32_t c = lexer->lookahead;
+        if (c == '"' && !is_verbatim(interpolation)) break;
+        advance(lexer);
+        if (c == '"') {
+            if (lexer->lookahead != '"') break;
+            advance(lexer);
+        } else if (c == '\\' && is_regular(interpolation)) {
+            if (lexer->lookahead == '"' || lexer->lookahead == '\\') advance(lexer);
+        }
+        lexer->mark_end(lexer);
+        found = true;
+    }
+    lexer->result_symbol = INTERPOLATION_FORMAT_TEXT;
+    return found;
+}
 
 bool tree_sitter_c_sharp_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
     Scanner *scanner = (Scanner *)payload;
@@ -334,8 +363,15 @@ bool tree_sitter_c_sharp_external_scanner_scan(void *payload, TSLexer *lexer, co
     }
 
     // error recovery, gives better trees this way
-    if (valid_symbols[OPT_SEMI] && valid_symbols[INTERPOLATION_REGULAR_START]) {
+    bool error_recovery = valid_symbols[OPT_SEMI] && valid_symbols[INTERPOLATION_REGULAR_START];
+    if (error_recovery) {
         return false;
+    }
+
+    // Format text ends at `}`, or at a `"` that is not escaped. A clause can also be empty.
+    if (valid_symbols[INTERPOLATION_FORMAT_TEXT] && scanner->interpolation_stack.size > 0) {
+        if (scan_interpolation_format_text(lexer, array_back(&scanner->interpolation_stack))) return true;
+        if (lexer->lookahead != '}') return false;
     }
 
     if (valid_symbols[OPT_SEMI]) {

@@ -81,7 +81,7 @@ The tree-sitter source also includes Unicode data and software notices in [`thir
 ## tree-sitter-c-sharp
 
 - **Project:** [tree-sitter-c-sharp](https://github.com/tree-sitter/tree-sitter-c-sharp)
-- **Included version:** `0.25.0`
+- **Included version:** `0.25.1`
 - **Included in:** [`third-party/tree-sitter-c-sharp`](third-party/tree-sitter-c-sharp/)
 - **License:** MIT License
 - **Copyright:** © 2014–2023 Max Brunsfeld, Damien Guard, Amaan Qureshi, and contributors

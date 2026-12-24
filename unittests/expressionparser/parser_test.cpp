@@ -54,6 +54,18 @@ TEST(ExpressionParserTest, IdentifierProducesIdentifierName)
     EXPECT_EQ(result.program.front().str, "abc");
 }
 
+TEST(ExpressionParserTest, AsyncIsAcceptedAsIdentifier)
+{
+    // `async` is a contextual keyword, so it is an identifier in an expression such as an argument.
+    const ProgramResult result = Generate("F(async)");
+    ASSERT_EQ(result.hr, S_OK) << result.output;
+    EXPECT_EQ(KindsOf(result.program),
+              (std::list<SyntaxKind>{SyntaxKind::IdentifierName, SyntaxKind::IdentifierName,
+                                     SyntaxKind::InvocationExpression}));
+    EXPECT_EQ(result.program.front().str, "F");
+    EXPECT_EQ(result.program.back().count, 1U);
+}
+
 TEST(ExpressionParserTest, TrueAndFalseProduceBooleanLiterals)
 {
     const ProgramResult trueResult = Generate("true");
@@ -268,6 +280,26 @@ TEST(ExpressionParserTest, ParenthesizedExpressionIsTransparent)
                                      SyntaxKind::AddExpression, SyntaxKind::MultiplyExpression}));
 }
 
+TEST(ExpressionParserTest, ParenthesizedNameBeforeOperatorIsNotACast)
+{
+    // As in C#, a name in parentheses is a binary operand when an operator follows it: `(a) - 1`
+    // subtracts, and `(a) * b` multiplies, instead of casting the unary expression.
+    const std::list<std::pair<std::string_view, std::list<SyntaxKind>>> cases = {
+        {"(a) - 1", {SyntaxKind::IdentifierName, SyntaxKind::NumericLiteralExpression, SyntaxKind::SubtractExpression}},
+        {"(a) + b", {SyntaxKind::IdentifierName, SyntaxKind::IdentifierName, SyntaxKind::AddExpression}},
+        {"(a) * b", {SyntaxKind::IdentifierName, SyntaxKind::IdentifierName, SyntaxKind::MultiplyExpression}},
+        {"(a) & b", {SyntaxKind::IdentifierName, SyntaxKind::IdentifierName, SyntaxKind::BitwiseAndExpression}},
+        {"(a) ^ b", {SyntaxKind::IdentifierName, SyntaxKind::IdentifierName, SyntaxKind::ExclusiveOrExpression}},
+    };
+
+    for (const auto &[expression, expected] : cases)
+    {
+        const ProgramResult result = Generate(expression);
+        ASSERT_EQ(result.hr, S_OK) << expression << ": " << result.output;
+        EXPECT_EQ(KindsOf(result.program), expected) << expression;
+    }
+}
+
 TEST(ExpressionParserTest, CoalesceAssociatesToTheRight)
 {
     // a ?? b ?? c is a ?? (b ?? c), so the inner coalesce is emitted before the outer one.
@@ -352,6 +384,25 @@ TEST(ExpressionParserTest, DereferenceAndAddressOfAreRejected)
     const ProgramResult addr = Generate("&x");
     EXPECT_EQ(addr.hr, E_INVALIDARG);
     EXPECT_EQ(addr.output, "Unknown prefix unary expression: &x");
+}
+
+TEST(ExpressionParserTest, DereferenceAndAddressOfIncrementAreRejected)
+{
+    // Postfix and prefix increment bind tighter than `*` and `&`, so `*p++` is `*(p++)`, `*++p`
+    // is `*(++p)` and `&a++` is `&(a++)`: the outer node is the unknown prefix operator.
+    const std::list<std::pair<std::string_view, std::string_view>> cases = {
+        {"*p++", "Unknown prefix unary expression: *p++"},
+        {"*++p", "Unknown prefix unary expression: *++p"},
+        {"&a++", "Unknown prefix unary expression: &a++"},
+    };
+
+    for (const auto &[expression, expected] : cases)
+    {
+        const ProgramResult result = Generate(expression);
+        EXPECT_EQ(result.hr, E_INVALIDARG) << expression;
+        EXPECT_EQ(result.output, expected) << expression;
+        EXPECT_TRUE(result.program.empty()) << expression;
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -480,6 +531,16 @@ TEST(ExpressionParserTest, ElementAccessEmitsIndexesAndCount)
               (std::list<SyntaxKind>{SyntaxKind::IdentifierName, SyntaxKind::NumericLiteralExpression,
                                      SyntaxKind::NumericLiteralExpression, SyntaxKind::ElementAccessExpression}));
     EXPECT_EQ(result.program.back().count, 2U);
+}
+
+TEST(ExpressionParserTest, ParenthesizedExpressionElementAccessIsNotACast)
+{
+    // `(a)[0]` indexes the parenthesized expression; it is not a cast of an element binding.
+    const ProgramResult result = Generate("(a)[0]");
+    ASSERT_EQ(result.hr, S_OK) << result.output;
+    EXPECT_EQ(KindsOf(result.program),
+              (std::list<SyntaxKind>{SyntaxKind::IdentifierName, SyntaxKind::NumericLiteralExpression,
+                                     SyntaxKind::ElementAccessExpression}));
 }
 
 TEST(ExpressionParserTest, ConditionalAccessWithIndexKeepsEveryIndex)
@@ -631,6 +692,34 @@ TEST(ExpressionParserTest, CastAsAndIsAreNotImplemented)
     EXPECT_TRUE(isResult.program.empty());
 }
 
+TEST(ExpressionParserTest, ParenthesizedTypeBeforeOperatorIsStillACast)
+{
+    // A predefined type cannot be an expression, so `(int) - 1` stays a cast of the unary expression.
+    const ProgramResult result = Generate("(int) - 1");
+    EXPECT_EQ(result.hr, E_NOTIMPL);
+    EXPECT_EQ(result.output, "Cast expression not implemented.");
+    EXPECT_TRUE(result.program.empty());
+}
+
+TEST(ExpressionParserTest, GenericTypeInParenthesesBeforeIndexIsACast)
+{
+    // As in C#, `(A<B>)[0]` is a cast, not an element access of the parenthesized generic name.
+    const ProgramResult result = Generate("(A<B>)[0]");
+    EXPECT_EQ(result.hr, E_NOTIMPL);
+    EXPECT_EQ(result.output, "Cast expression not implemented.");
+    EXPECT_TRUE(result.program.empty());
+}
+
+TEST(ExpressionParserTest, GenericTypeInParenthesesBeforeOperatorIsNotACast)
+{
+    // `(A<B>) - 1` subtracts: the generic name is an expression operand, not a cast type.
+    const ProgramResult result = Generate("(A<B>) - 1");
+    ASSERT_EQ(result.hr, S_OK) << result.output;
+    EXPECT_EQ(KindsOf(result.program),
+              (std::list<SyntaxKind>{SyntaxKind::IdentifierName, SyntaxKind::GenericName,
+                                     SyntaxKind::NumericLiteralExpression, SyntaxKind::SubtractExpression}));
+}
+
 TEST(ExpressionParserTest, CheckedAndUncheckedAreNotImplemented)
 {
     for (const std::string_view expression : {"checked(a)", "unchecked(a)"})
@@ -644,7 +733,7 @@ TEST(ExpressionParserTest, CheckedAndUncheckedAreNotImplemented)
 
 TEST(ExpressionParserTest, LambdaAndQueryAreNotImplemented)
 {
-    for (const std::string_view expression : {"x => x", "() => 1"})
+    for (const std::string_view expression : {"x => x", "() => 1", "(ref @class) => 1", "(out x, @ref) => 1"})
     {
         const ProgramResult result = Generate(expression);
         EXPECT_EQ(result.hr, E_NOTIMPL) << expression;
@@ -707,6 +796,8 @@ TEST(ExpressionParserTest, UnsupportedNodeTypeIsRejected)
 {
     const std::list<std::pair<std::string_view, std::string_view>> cases = {
         {R"($"x")", "interpolated_string_expression"},
+        {R"($"{b://c}")", "interpolated_string_expression"},
+        {R"($"{b:}")", "interpolated_string_expression"},
         {R"("""raw""")", "raw_string_literal"},
         {"await x", "await_expression"},
     };

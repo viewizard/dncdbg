@@ -72,6 +72,7 @@ export default grammar({
 
   conflicts: $ => [
     [$._simple_name, $.generic_name],
+    [$._simple_name, $._generic_cast_type],
     [$.lvalue_expression, $._name],
     // C# 14 null-conditional assignment: `obj?.x = v` requires
     // `conditional_access_expression` to appear in both lvalue and
@@ -102,6 +103,9 @@ export default grammar({
     // simple-lambda parameter list (at least one element has a parameter
     // modifier) closed by ')=>'.
     $._lambda_paren_open,
+    // The text of an interpolation's format clause, up to its `}`. Read by the scanner because
+    // only it knows whether a `"` is escaped, and so that `//` does not start a comment.
+    $._interpolation_format_text,
   ],
 
   extras: $ => [
@@ -345,11 +349,15 @@ export default grammar({
     ),
 
     lvalue_expression: $ => choice(
+      // `async` is a declaration modifier, but it is also a valid identifier in an expression,
+      // such as an argument (`F(async)`).
+      prec(-2, alias('async', $.identifier)),
       'this',
       $.member_access_expression,
       $._simple_name,
       $.element_access_expression,
-      alias($.bracketed_argument_list, $.element_binding_expression),
+      // Keeps `(a)[0]` an element access rather than a cast (see `cast_expression`).
+      prec.dynamic(-5, alias($.bracketed_argument_list, $.element_binding_expression)),
       alias($._pointer_indirection_expression, $.prefix_unary_expression),
       alias($._parenthesized_lvalue_expression, $.parenthesized_expression),
       // C# 14 null-conditional assignment: `obj?.x = v`, `obj?[i] = v`.
@@ -428,7 +436,8 @@ export default grammar({
     ),
 
     postfix_unary_expression: $ => prec(PREC.POSTFIX, seq(
-      $.expression,
+      // An lvalue operand continues the access after `*`: `*p++` is `*(p++)`.
+      choice($.expression, $.lvalue_expression),
       choice('++', '--', '!'),
     )),
 
@@ -440,21 +449,33 @@ export default grammar({
       //           restricted to lvalue, surfaced in `lvalue_expression`)
       // Both are aliased back to `prefix_unary_expression` so the
       // public AST is unaffected.
-      choice('++', '--', '+', '-', '!', '~', '^'),
+      //
+      // `+`, `-` and `^` are also binary operators. As in Roslyn, they are binary
+      // after a name in parentheses: `(a) - 1` subtracts. A type that cannot be an
+      // expression is still a cast: `(int) - 1`.
+      choice('++', '--', prec.dynamic(-6, choice('+', '-', '^')), '!', '~'),
       $.expression,
     )),
 
-    _pointer_indirection_expression: $ => prec.right(PREC.UNARY, seq(
+    // The negative dynamic precedence keeps `(a) * b` a multiplication rather than
+    // a cast of a dereference.
+    _pointer_indirection_expression: $ => prec.dynamic(-6, prec.right(PREC.UNARY, seq(
       '*',
       choice(
         $.lvalue_expression,
         // `*(p + 1)` and `*(T*)p`. The operand is not an lvalue, so the #413
-        // restriction above shut them out. They stay legal here, but with a
-        // negative dynamic precedence so `(a) * (b + c)` still reads as a
-        // multiplication rather than a cast of a dereference.
-        prec.dynamic(-2, $.parenthesized_expression),
-        prec.dynamic(-2, alias($._pointer_cast_expression, $.cast_expression)),
+        // restriction above shut them out.
+        $.parenthesized_expression,
+        $.postfix_unary_expression,
+        alias($._pointer_step_expression, $.prefix_unary_expression),
+        alias($._pointer_cast_expression, $.cast_expression),
       ),
+    ))),
+
+    // `*++p`. The operand is an lvalue, so that `*++p = x` assigns to the dereference.
+    _pointer_step_expression: $ => prec.right(PREC.UNARY, seq(
+      choice('++', '--'),
+      $.lvalue_expression,
     )),
 
     _pointer_cast_expression: $ => prec(PREC.CAST, seq(
@@ -481,10 +502,13 @@ export default grammar({
     // `(b > 0)` is not — so the cast interpretation can no longer
     // consume the trailing parenthesized expression and `&&` must
     // be emitted as a single token for the binary path to succeed.
-    _address_of_expression: $ => prec.right(PREC.UNARY, seq(
+    //
+    // The negative dynamic precedence keeps `(a) & b` a binary expression.
+    _address_of_expression: $ => prec.dynamic(-6, prec.right(PREC.UNARY, seq(
       '&',
-      $.lvalue_expression,
-    )),
+      // `&a++` is not valid C#, but the compiler parses it as `&(a++)`.
+      choice($.lvalue_expression, $.postfix_unary_expression),
+    ))),
 
     conditional_expression: $ => prec.right(PREC.CONDITIONAL, seq(
       field('condition', $.expression),
@@ -517,10 +541,26 @@ export default grammar({
 
     cast_expression: $ => prec(PREC.CAST, prec.dynamic(1, seq(
       '(',
-      field('type', $.type),
+      choice(
+        field('type', $.type),
+        // As in Roslyn, `(A<B>)[0]` is a cast although `(a)[0]` is an element access.
+        // `(A<B>) - 1` is still a subtraction.
+        field('type', $._generic_cast_type),
+      ),
       ')',
       field('value', $.expression),
     ))),
+
+    _generic_cast_type: $ => prec.dynamic(4, choice(
+      $.generic_name,
+      alias($._qualified_generic_name, $.qualified_name),
+    )),
+
+    _qualified_generic_name: $ => prec(PREC.DOT, seq(
+      field('qualifier', $._name),
+      '.',
+      field('name', $.generic_name),
+    )),
 
     checked_expression: $ => seq(
       choice('checked', 'unchecked'),
@@ -586,7 +626,13 @@ export default grammar({
 
     interpolation_alignment_clause: $ => seq(',', $.expression),
 
-    interpolation_format_clause: _ => seq(':', /[^}"]+/),
+    // The scanner's token always wins. The pattern stays as an alternative because of what it does
+    // to the generated lexer: without it, the CLI groups lexer states in a way that parses all
+    // code about 15% slower.
+    interpolation_format_clause: $ => seq(
+      ':',
+      optional(choice($._interpolation_format_text, /[^}"]+/)),
+    ),
 
     member_access_expression: $ => prec(PREC.DOT, seq(
       field('expression', choice($.expression, $.predefined_type, $._name)),
