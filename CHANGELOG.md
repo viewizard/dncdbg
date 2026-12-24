@@ -34,6 +34,10 @@ Upcoming changes compared to the previous version.
 - Fixed the type of an unsuffixed base-10 integer literal above `int.MaxValue`: it is now `uint` instead of `long`, and a literal above `long.MaxValue` is now `ulong` instead of a conversion error, as the C# rules for integer literal types require.
 - Fixed a comma being accepted as the decimal point of a `System.Decimal` literal; a comma is now reported as an invalid character, as in C#.
 - Fixed the async info cache reporting the initial and the cleaned state as a successful lookup of the nil module address and method token; the default lookup result is now an error.
+- Fixed `PDBReader::GetSourceFile()` reporting the first document for a document index outside of the Document table; the call now fails.
+- Fixed `PDBReader::GetMethodsRanges()`, `PDBReader::GetSequencePointByILOffset()`, `PDBReader::ResolveBreakpoints()`, `PDBReader::GetGotoTarget()` and `PDBReader::GetBreakpointLocations()` reporting a document index `0xFFFFFFFF` for a method without a document; the method is now skipped or the call returns an error.
+- Fixed `PDBReader::ResolveBreakpoints()` reporting a line 0 breakpoint for a method with no sequence point at or after the requested position; it is now skipped.
+- Fixed `PDBReader::GetGotoTarget()` reporting no executable code for a column before a multi-line sequence point start; the closest sequence point is now reported.
 
 <br>
 <br>

@@ -336,6 +336,11 @@ HRESULT GetSourceFile(mdhandle_t pdbHandle, uint32_t sourceFileIndex, std::strin
         return E_FAIL;
     }
 
+    if (sourceFileIndex >= docCount)
+    {
+        return E_FAIL;
+    }
+
     if (sourceFileIndex != 0)
     {
         md_cursor_move(&docCursor, static_cast<int32_t>(sourceFileIndex));
@@ -609,7 +614,7 @@ HRESULT GetMethodsRanges(mdhandle_t pdbHandle, const std::unordered_set<mdMethod
         mdToken docToken{};
         uint32_t docIndex = 0;
 
-        if (!md_cursor_to_token(pSeqPoints->document, &docToken))
+        if (!md_cursor_to_token(pSeqPoints->document, &docToken) || IsNilToken(docToken))
         {
             // Document might be null for methods without source
             md_cursor_move(&mdiCursor, 1);
@@ -1052,6 +1057,11 @@ HRESULT GetLastIlOffset(mdhandle_t pdbHandle, mdMethodDef methodToken, uint32_t 
         return E_FAIL;
     }
 
+    if (IsNilToken(methodToken))
+    {
+        return E_INVALIDARG;
+    }
+
     const uint32_t methodIndex = RidFromToken(methodToken) - 1;
     if (methodIndex >= mdiCount)
     {
@@ -1134,6 +1144,11 @@ HRESULT GetSequencePointByILOffset(mdhandle_t pdbHandle, mdMethodDef methodToken
         return E_FAIL;
     }
 
+    if (IsNilToken(methodToken))
+    {
+        return E_INVALIDARG;
+    }
+
     const uint32_t methodIndex = RidFromToken(methodToken) - 1;
     if (methodIndex >= mdiCount)
     {
@@ -1179,7 +1194,7 @@ HRESULT GetSequencePointByILOffset(mdhandle_t pdbHandle, mdMethodDef methodToken
     mdToken docToken{};
     uint32_t docIndex = 0;
 
-    if (!md_cursor_to_token(pSeqPoints->document, &docToken))
+    if (!md_cursor_to_token(pSeqPoints->document, &docToken) || IsNilToken(docToken))
     {
         // Document might be null for methods without source
         return E_FAIL;
@@ -1248,6 +1263,11 @@ HRESULT GetNextUserCodeILOffset(mdhandle_t pdbHandle, mdMethodDef methodToken, u
     if (!md_create_cursor(pdbHandle, mdtid_MethodDebugInformation, &mdiCursor, &mdiCount))
     {
         return E_FAIL;
+    }
+
+    if (IsNilToken(methodToken))
+    {
+        return E_INVALIDARG;
     }
 
     const uint32_t methodIndex = RidFromToken(methodToken) - 1;
@@ -1331,6 +1351,11 @@ HRESULT GetStepRangeFromILOffset(mdhandle_t pdbHandle, mdMethodDef methodToken, 
     if (!md_create_cursor(pdbHandle, mdtid_MethodDebugInformation, &mdiCursor, &mdiCount))
     {
         return E_FAIL;
+    }
+
+    if (IsNilToken(methodToken))
+    {
+        return E_INVALIDARG;
     }
 
     const uint32_t methodIndex = RidFromToken(methodToken) - 1;
@@ -1440,6 +1465,11 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
     {
         mdcursor_t mdiCursor = mdiBaseCursor;
 
+        if (IsNilToken(methodToken))
+        {
+            return E_INVALIDARG;
+        }
+
         const uint32_t methodIndex = RidFromToken(methodToken) - 1;
         if (methodIndex >= mdiCount)
         {
@@ -1486,7 +1516,7 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
         mdToken docToken{};
         uint32_t docIndex = 0;
 
-        if (!md_cursor_to_token(pSeqPoints->document, &docToken))
+        if (!md_cursor_to_token(pSeqPoints->document, &docToken) || IsNilToken(docToken))
         {
             // Document might be null for methods without source
             return E_FAIL;
@@ -1580,7 +1610,9 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
             nearestSP.sourceFileIndex = docIndex;
         }
 
-        return S_OK;
+        // A method that has no sequence point of the requested source file at or after the requested position
+        // cannot be resolved, so the caller does not report a breakpoint for it.
+        return found ? S_OK : E_FAIL;
     };
 
     for (const auto &token : methodTokens)
@@ -1591,27 +1623,22 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
             continue;
         }
 
-        // Note, we don't check whether currentSP was found or not, since we know for sure that sourceLine can be
-        // resolved in the method. Same idea for the nested SequencePoint below: if we have nestedMethodToken - it will
-        // be resolved for sure.
-
-        if (nestedMethodToken != 0 && nestedMethodToken != mdMethodDefNil)
+        // Check if nestedMethodToken is within range of currentSP. Example -
+        //     await Parallel.ForEachAsync(userHandlers, parallelOptions, async (uri, token) =>   <- breakpoint at
+        //     this line
+        //     {
+        //        await new HttpClient().GetAsync("https://google.com");
+        //     });
+        // nestedMethodToken here is the anonymous async func, and having a breakpoint at the 1st line should
+        // break on the outer call. A nested method without a sequence point at the requested position does not
+        // take the breakpoint, so the outer method keeps it.
+        PDB::SequencePoint nestedStartSP;
+        PDB::SequencePoint nestedEndSP;
+        if (nestedMethodToken != 0 &&
+            nestedMethodToken != mdMethodDefNil &&
+            SUCCEEDED(SequencePointForSourceLine(Position::First, nestedMethodToken, nestedStartSP)) &&
+            SUCCEEDED(SequencePointForSourceLine(Position::Last, nestedMethodToken, nestedEndSP)))
         {
-            // Check if nestedMethodToken is within range of currentSP. Example -
-            //     await Parallel.ForEachAsync(userHandlers, parallelOptions, async (uri, token) =>   <- breakpoint at
-            //     this line
-            //     {
-            //        await new HttpClient().GetAsync("https://google.com");
-            //     });
-            // nestedMethodToken here is the anonymous async func, and having a breakpoint at the 1st line should
-            // break on the outer call.
-            PDB::SequencePoint nestedStartSP;
-            PDB::SequencePoint nestedEndSP;
-            if (FAILED(SequencePointForSourceLine(Position::First, nestedMethodToken, nestedStartSP)) ||
-                FAILED(SequencePointForSourceLine(Position::Last, nestedMethodToken, nestedEndSP)))
-            {
-                continue;
-            }
             const bool nestedWithinOuter =
                 (nestedStartSP.startLine > currentSP.startLine ||
                  (nestedStartSP.startLine == currentSP.startLine &&
@@ -1959,6 +1986,11 @@ HRESULT GetGotoTarget(mdhandle_t pdbHandle, mdMethodDef methodToken, int32_t lin
         return E_FAIL;
     }
 
+    if (IsNilToken(methodToken))
+    {
+        return E_INVALIDARG;
+    }
+
     const uint32_t methodIndex = RidFromToken(methodToken) - 1;
     if (methodIndex >= mdiCount)
     {
@@ -2004,7 +2036,7 @@ HRESULT GetGotoTarget(mdhandle_t pdbHandle, mdMethodDef methodToken, int32_t lin
     mdToken docToken{};
     uint32_t docIndex = 0;
 
-    if (!md_cursor_to_token(pSeqPoints->document, &docToken))
+    if (!md_cursor_to_token(pSeqPoints->document, &docToken) || IsNilToken(docToken))
     {
         // Document might be null for methods without source
         return E_FAIL;
@@ -2060,7 +2092,7 @@ HRESULT GetGotoTarget(mdhandle_t pdbHandle, mdMethodDef methodToken, int32_t lin
             break;
         }
 
-        if (startColumn - column > sequencePoint.startColumn - column)
+        if (sequencePoint.startLine != 0 && startColumn > sequencePoint.startColumn)
         {
             continue;
         }
@@ -2222,7 +2254,8 @@ HRESULT ListEmbeddedSources(mdhandle_t pdbHandle, SourceFileIndexWithName &sourc
         // skip entries with a parent outside of the Document table
         mdToken cdiParentToken = mdTokenNil;
         if (!md_get_column_value_as_token(cdiCursor, mdtCustomDebugInformation_Parent, &cdiParentToken) ||
-            TypeFromToken(cdiParentToken) != documentTokenType)
+            TypeFromToken(cdiParentToken) != documentTokenType ||
+            IsNilToken(cdiParentToken))
         {
             md_cursor_move(&cdiCursor, 1);
             continue;
@@ -2532,6 +2565,11 @@ HRESULT GetBreakpointLocations(mdhandle_t pdbHandle, const std::vector<mdMethodD
     {
         mdcursor_t mdiCursor = mdiBaseCursor;
 
+        if (IsNilToken(methodToken))
+        {
+            continue;
+        }
+
         const uint32_t methodIndex = RidFromToken(methodToken) - 1;
         if (methodIndex >= mdiCount)
         {
@@ -2578,7 +2616,7 @@ HRESULT GetBreakpointLocations(mdhandle_t pdbHandle, const std::vector<mdMethodD
         mdToken docToken{};
         uint32_t docIndex = 0;
 
-        if (!md_cursor_to_token(pSeqPoints->document, &docToken))
+        if (!md_cursor_to_token(pSeqPoints->document, &docToken) || IsNilToken(docToken))
         {
             // Document might be null for methods without source
             continue;
