@@ -31,6 +31,8 @@ Upcoming changes compared to the previous version.
 - Fixed the `writeMemory` request reporting a missing or non-string `data` option as a failure with the raw JSON library error text; the option is now validated like the other request options.
 - Fixed a DAP request with a zero-length body forcing a disconnect of the debug session; such a request is now answered with a failed response for the malformed request.
 - Fixed the DAP protocol loop waiting for another request after the `disconnect` command; the loop now stops as soon as `disconnect` completes.
+- Fixed the type of an unsuffixed base-10 integer literal above `int.MaxValue`: it is now `uint` instead of `long`, and a literal above `long.MaxValue` is now `ulong` instead of a conversion error, as the C# rules for integer literal types require.
+- Fixed a comma being accepted as the decimal point of a `System.Decimal` literal; a comma is now reported as an invalid character, as in C#.
 
 <br>
 <br>

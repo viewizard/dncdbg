@@ -8,6 +8,7 @@
 #include <cctype>
 #include <cerrno>
 #include <charconv>
+#include <cstdint>
 #include <cstdlib>
 #include <limits>
 #include <system_error>
@@ -31,13 +32,13 @@ struct DotNetDecimal
 };
 constexpr uint8_t bitShift32 = 32;
 constexpr uint32_t decimalBase = 10;
-constexpr int maxDecimalScale = 28;
+constexpr uint32_t maxDecimalScale = 28;
 constexpr uint8_t scaleShiftBits = 16;
 constexpr uint8_t signShiftBits = 31;
 
 // Multiplies a 96-bit integer (lo, mid, hi) by a uint32_t multiplier.
 // Returns false if the result does not fit into 96 bits.
-bool multiply96(uint32_t &lo, uint32_t &mid, uint32_t &hi, uint32_t multiplier)
+bool Multiply96(uint32_t &lo, uint32_t &mid, uint32_t &hi, uint32_t multiplier)
 {
     uint64_t carry = static_cast<uint64_t>(lo) * multiplier;
     lo = static_cast<uint32_t>(carry);
@@ -56,7 +57,7 @@ bool multiply96(uint32_t &lo, uint32_t &mid, uint32_t &hi, uint32_t multiplier)
 
 // Adds a uint32_t value to a 96-bit integer.
 // Returns false if the result does not fit into 96 bits.
-bool add96(uint32_t &lo, uint32_t &mid, uint32_t &hi, uint32_t value)
+bool Add96(uint32_t &lo, uint32_t &mid, uint32_t &hi, uint32_t value)
 {
     uint64_t carry = static_cast<uint64_t>(lo) + value;
     lo = static_cast<uint32_t>(carry);
@@ -75,14 +76,14 @@ bool add96(uint32_t &lo, uint32_t &mid, uint32_t &hi, uint32_t value)
 
 // Stores the object representation of `value` into `data`.
 template <typename T>
-void storeValue(std::vector<uint8_t> &data, const T &value)
+void StoreValue(std::vector<uint8_t> &data, const T &value)
 {
     const auto *pBytes = reinterpret_cast<const uint8_t *>(&value);
     data.assign(pBytes, pBytes + sizeof(T));
 }
 
 // Splits off an optional leading sign from the text.
-std::string_view parseSign(std::string_view text, bool &isNegative)
+std::string_view ParseSign(std::string_view text, bool &isNegative)
 {
     isNegative = false;
     if (!text.empty() && (text.front() == '-' || text.front() == '+'))
@@ -93,7 +94,8 @@ std::string_view parseSign(std::string_view text, bool &isNegative)
     return text;
 }
 
-HRESULT parseDecimal(std::string_view upperText, std::vector<uint8_t> &data, std::string &output)
+HRESULT ParseDecimal(std::string_view upperText, CorElementType &elemType, std::vector<uint8_t> &data,
+                     std::string &output)
 {
     if (!upperText.empty() && upperText.back() == 'M')
     {
@@ -107,18 +109,18 @@ HRESULT parseDecimal(std::string_view upperText, std::vector<uint8_t> &data, std
     }
 
     bool isNegative = false;
-    const std::string_view numericPart = parseSign(upperText, isNegative);
+    const std::string_view numericPart = ParseSign(upperText, isNegative);
 
     uint32_t hi = 0;
     uint32_t mid = 0;
     uint32_t lo = 0;
-    int scale = 0;
+    uint32_t scale = 0;
     bool seenDot = false;
     bool hasDigits = false;
 
     for (const char ch : numericPart)
     {
-        if (ch == '.' || ch == ',')
+        if (ch == '.')
         {
             if (seenDot)
             {
@@ -136,7 +138,7 @@ HRESULT parseDecimal(std::string_view upperText, std::vector<uint8_t> &data, std
         }
 
         hasDigits = true;
-        if (!multiply96(lo, mid, hi, decimalBase) || !add96(lo, mid, hi, static_cast<uint32_t>(ch - '0')))
+        if (!Multiply96(lo, mid, hi, decimalBase) || !Add96(lo, mid, hi, static_cast<uint32_t>(ch - '0')))
         {
             output = "Conversion error: value is too large for .NET Decimal (96-bit mantissa overflow).";
             return E_INVALIDARG;
@@ -160,19 +162,20 @@ HRESULT parseDecimal(std::string_view upperText, std::vector<uint8_t> &data, std
     }
 
     // Build the 32-bit flags field.
-    uint32_t flags = static_cast<uint32_t>(scale) << scaleShiftBits;
+    uint32_t flags = scale << scaleShiftBits;
     if (isNegative)
     {
         flags |= (1U << signShiftBits);
     }
 
-    storeValue(data, DotNetDecimal{flags, hi, lo, mid});
+    elemType = ELEMENT_TYPE_VALUETYPE;
+    StoreValue(data, DotNetDecimal{flags, hi, lo, mid});
     return S_OK;
 }
 
 // Uppercases the literal and drops '_' digit separators, so that the suffix and prefix checks
 // and the conversion functions work on a uniform string.
-std::string normalizeLiteral(std::string_view text)
+std::string NormalizeLiteral(std::string_view text)
 {
     std::string result;
     result.reserve(text.size());
@@ -192,8 +195,7 @@ HRESULT DetermineRealLiteralTypeAndData(std::string &text, CorElementType &elemT
 {
     if (text.back() == 'M') // decimal
     {
-        elemType = ELEMENT_TYPE_VALUETYPE;
-        return parseDecimal(text, data, output);
+        return ParseDecimal(text, elemType, data, output);
     }
 
     // Strip the type suffix. c_str() always returns a NUL-terminated string, so the text can be
@@ -210,7 +212,6 @@ HRESULT DetermineRealLiteralTypeAndData(std::string &text, CorElementType &elemT
 
     if (isFloat)
     {
-        elemType = ELEMENT_TYPE_R4;
         const float value = std::strtof(pBegin, &pEnd);
         if (pEnd == pBegin || *pEnd != '\0')
         {
@@ -222,12 +223,12 @@ HRESULT DetermineRealLiteralTypeAndData(std::string &text, CorElementType &elemT
             output = "Conversion error: value is out of range for a float.";
             return E_INVALIDARG;
         }
-        storeValue(data, value);
+        elemType = ELEMENT_TYPE_R4;
+        StoreValue(data, value);
         return S_OK;
     }
 
     // double (default for real literals)
-    elemType = ELEMENT_TYPE_R8;
     const double value = std::strtod(pBegin, &pEnd);
     if (pEnd == pBegin || *pEnd != '\0')
     {
@@ -239,7 +240,8 @@ HRESULT DetermineRealLiteralTypeAndData(std::string &text, CorElementType &elemT
         output = "Conversion error: value is out of range for a double.";
         return E_INVALIDARG;
     }
-    storeValue(data, value);
+    elemType = ELEMENT_TYPE_R8;
+    StoreValue(data, value);
     return S_OK;
 }
 
@@ -297,45 +299,38 @@ HRESULT DetermineIntegerLiteralTypeAndData(std::string &text, CorElementType &el
         return E_INVALIDARG;
     }
 
-    // Candidate types follow C# literal typing; the first candidate that can hold the value is used.
-    // Unsuffixed decimal: int, long. Unsuffixed hexadecimal or binary: int, uint, long, ulong.
-    // "U": uint, ulong. "L": long, ulong. "UL": ulong.
+    // Candidate types follow the C# rules for integer literals; the first candidate that can hold the
+    // value is used. Unsuffixed: int, uint, long, ulong. "U": uint, ulong. "L": long, ulong. "UL": ulong.
     const bool hasSuffix = isUnsigned || isLong;
     const bool allowsInt32 = !hasSuffix;
-    const bool allowsUInt32 = !isLong && (isUnsigned || base != decimalRadix);
+    const bool allowsUInt32 = !isLong;
     const bool allowsInt64 = !isUnsigned;
-    const bool allowsUInt64 = hasSuffix || base != decimalRadix;
 
     if (allowsInt32 && value <= static_cast<uint64_t>(std::numeric_limits<int32_t>::max()))
     {
         elemType = ELEMENT_TYPE_I4;
-        storeValue(data, static_cast<int32_t>(value));
+        StoreValue(data, static_cast<int32_t>(value));
         return S_OK;
     }
 
-    if (allowsUInt32 && value <= std::numeric_limits<uint32_t>::max())
+    if (allowsUInt32 && value <= static_cast<uint64_t>(std::numeric_limits<uint32_t>::max()))
     {
         elemType = ELEMENT_TYPE_U4;
-        storeValue(data, static_cast<uint32_t>(value));
+        StoreValue(data, static_cast<uint32_t>(value));
         return S_OK;
     }
 
     if (allowsInt64 && value <= static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
     {
         elemType = ELEMENT_TYPE_I8;
-        storeValue(data, static_cast<int64_t>(value));
+        StoreValue(data, static_cast<int64_t>(value));
         return S_OK;
     }
 
-    if (allowsUInt64)
-    {
-        elemType = ELEMENT_TYPE_U8;
-        storeValue(data, value);
-        return S_OK;
-    }
-
-    output = "Conversion error: value is out of range for Int64.";
-    return E_INVALIDARG;
+    // ulong is the last candidate for every suffix combination, and `value` is already a uint64_t.
+    elemType = ELEMENT_TYPE_U8;
+    StoreValue(data, value);
+    return S_OK;
 }
 
 struct PredefinedTypeEntry
@@ -379,7 +374,7 @@ static_assert(IsPredefinedTypeTableSorted(), "The predefined type table must be 
 HRESULT DetermineNumericTypeAndData(std::string_view text, bool realLiteral, CorElementType &elemType,
                                     std::vector<uint8_t> &data, std::string &output)
 {
-    std::string normalized = normalizeLiteral(text);
+    std::string normalized = NormalizeLiteral(text);
     if (normalized.empty())
     {
         output = "Conversion error: empty numeric literal.";
