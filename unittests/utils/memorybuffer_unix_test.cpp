@@ -5,7 +5,7 @@
 // POSIX implementation of MemoryBuffer (utils/memorybuffer_unix.cpp) is used on macOS and Linux.
 #if defined(__APPLE__) || defined(__linux__)
 
-#include "memorybuffer_test_util.h"
+#include "unittests/utils/memorybuffer_test_util.h"
 #include <cstdint>
 #include <limits>
 #include <unistd.h>

@@ -6,7 +6,7 @@
 // child inherits the redirected standard handles the way the debugger uses them.
 #ifdef _WIN32
 
-#include "ioredirect_test_util.h"
+#include "unittests/utils/ioredirect_test_util.h"
 #include "utils/ioredirect.h"
 #include <cwchar>
 #include <stdexcept>

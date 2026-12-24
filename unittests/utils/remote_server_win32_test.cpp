@@ -6,7 +6,7 @@
 // The file is built and run on Windows only.
 #ifdef _WIN32
 
-#include "remote_server_test_util.h"
+#include "unittests/utils/remote_server_test_util.h"
 #include <thread>
 
 namespace

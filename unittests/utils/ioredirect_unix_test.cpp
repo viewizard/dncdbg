@@ -6,7 +6,7 @@
 // (/bin/sh) inside Exec(), so the pipes are checked the way the debugger uses them.
 #if defined(__APPLE__) || defined(__linux__)
 
-#include "ioredirect_test_util.h"
+#include "unittests/utils/ioredirect_test_util.h"
 #include "utils/ioredirect.h"
 #include <cerrno>
 #include <csignal>

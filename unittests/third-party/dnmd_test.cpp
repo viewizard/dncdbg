@@ -6,7 +6,7 @@
 // heaps streams, cursor movement and column access. Every metadata image is assembled in memory
 // from the ECMA-335 definitions, so the tests do not depend on precompiled fixtures.
 
-#include "dnmd_test_util.h"
+#include "unittests/third-party/dnmd_test_util.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>

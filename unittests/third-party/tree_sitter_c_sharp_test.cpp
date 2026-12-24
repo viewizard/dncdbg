@@ -6,7 +6,7 @@
 // the parser in src/expressionparser/parser.cpp: removed node types are absent, every node type, field
 // name and token the parser relies on exists, and the visible grammar rules are present.
 
-#include "tree_sitter_test_util.h"
+#include "unittests/third-party/tree_sitter_test_util.h"
 #include <gtest/gtest.h>
 
 namespace

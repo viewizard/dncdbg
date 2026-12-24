@@ -9,9 +9,9 @@
 // A rejected value is reported to the DAP client with an output event, so the tests capture the protocol
 // stream that the debugger writes to the standard output stream (see protocol/dap_events.cpp).
 
-#include "../protocol/protocol_test_util.h"
 #include "config/config.h"
 #include "types/protocol.h"
+#include "unittests/protocol/protocol_test_util.h"
 #include <algorithm>
 #include <array>
 #include <cstdlib>

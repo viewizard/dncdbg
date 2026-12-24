@@ -6,7 +6,7 @@
 // are covered in remote_server_unix_test.cpp (macOS, Linux) and remote_server_win32_test.cpp
 // (Windows).
 
-#include "remote_server_test_util.h"
+#include "unittests/utils/remote_server_test_util.h"
 #include <array>
 #include <limits>
 #include <memory>

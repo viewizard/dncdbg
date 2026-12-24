@@ -11,12 +11,12 @@
 // protocol helpers that the request handlers rely on (protocol/internal_helpers.cpp and protocol/to_json.cpp)
 // are compiled into the test binary as is.
 
-#include "../utils/filesystem_test_util.h"
 #include "config/config.h"
 #include "debugger/manageddebugger.h"
-#include "debugger_test_stub.h"
 #include "protocol/dap_commands.h"
 #include "protocol/internal_helpers.h"
+#include "unittests/protocol/debugger_test_stub.h"
+#include "unittests/utils/filesystem_test_util.h"
 #include "utils/filesystem.h"
 #include <array>
 #include <cstdint>

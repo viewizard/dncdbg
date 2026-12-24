@@ -7,7 +7,7 @@
 // The file is built and run on macOS and Linux only.
 #if defined(__APPLE__) || defined(__linux__)
 
-#include "logger_test_util.h"
+#include "unittests/utils/logger_test_util.h"
 #include <thread>
 #include <unistd.h>
 

@@ -6,7 +6,7 @@
 // behavior that only the Windows implementation has. Shared behavior is in downloader_test.cpp.
 #ifdef _WIN32
 
-#include "downloader_test_util.h"
+#include "unittests/utils/downloader_test_util.h"
 #include "utils/downloader.h"
 
 namespace

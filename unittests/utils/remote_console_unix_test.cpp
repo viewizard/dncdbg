@@ -6,7 +6,7 @@
 // The file is built and run on macOS and Linux only.
 #if defined(__APPLE__) || defined(__linux__)
 
-#include "remote_console_test_util.h"
+#include "unittests/utils/remote_console_test_util.h"
 #include <array>
 #include <cctype>
 #include <fcntl.h>

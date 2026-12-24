@@ -11,7 +11,7 @@
 
 #include "config/config.h"
 #include "protocol/dap_events.h"
-#include "protocol_test_util.h"
+#include "unittests/protocol/protocol_test_util.h"
 #include <array>
 #include <climits>
 #include <cstdint>

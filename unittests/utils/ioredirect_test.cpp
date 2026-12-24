@@ -5,7 +5,7 @@
 // Behavior of IORedirect that must be the same on every platform. The child process tests are in
 // ioredirect_unix_test.cpp (macOS, Linux) and ioredirect_win32_test.cpp (Windows).
 
-#include "ioredirect_test_util.h"
+#include "unittests/utils/ioredirect_test_util.h"
 #include "utils/ioredirect.h"
 #include <stdexcept>
 

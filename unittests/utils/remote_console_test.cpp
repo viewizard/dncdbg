@@ -6,7 +6,7 @@
 // parts are covered in remote_console_unix_test.cpp (macOS, Linux) and remote_console_win32_test.cpp
 // (Windows).
 
-#include "remote_console_test_util.h"
+#include "unittests/utils/remote_console_test_util.h"
 #include <atomic>
 #include <future>
 #include <stdexcept>

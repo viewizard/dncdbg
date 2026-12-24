@@ -6,7 +6,7 @@
 // and GetCurrentThreadId(), and the log file is opened in text mode, so each line break is written as CRLF.
 #ifdef _WIN32
 
-#include "logger_test_util.h"
+#include "unittests/utils/logger_test_util.h"
 #include <cstddef>
 #include <thread>
 #include <windows.h>

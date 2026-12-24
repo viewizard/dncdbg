@@ -6,7 +6,7 @@
 // (process and thread identifiers, line endings) are tested in logger_unix_test.cpp (macOS, Linux) and
 // logger_win32_test.cpp (Windows).
 
-#include "logger_test_util.h"
+#include "unittests/utils/logger_test_util.h"
 #include <charconv>
 #include <cstddef>
 #include <iomanip>

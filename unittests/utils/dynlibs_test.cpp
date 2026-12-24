@@ -6,7 +6,7 @@
 // Loading a real library and resolving its symbols depend on the OS API and are tested in dynlibs_unix_test.cpp
 // (macOS, Linux) and dynlibs_win32_test.cpp (Windows).
 
-#include "filesystem_test_util.h"
+#include "unittests/utils/filesystem_test_util.h"
 #include "utils/dynlibs.h"
 
 namespace

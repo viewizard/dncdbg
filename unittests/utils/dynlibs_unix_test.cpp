@@ -5,7 +5,7 @@
 // The POSIX implementation of utils/dynlibs_unix.cpp is used on macOS and Linux.
 #if defined(__APPLE__) || defined(__linux__)
 
-#include "filesystem_test_util.h"
+#include "unittests/utils/filesystem_test_util.h"
 #include "utils/dynlibs.h"
 #include <cstdio>
 #include <dlfcn.h>

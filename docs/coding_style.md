@@ -64,6 +64,8 @@ Do not reformat code unrelated to your change.
 
   The file's own header (for example `main.h` in `src/main.cpp`) is always the first include.
 
+  Headers under `src/` are included relative to `src/` (`#include "utils/logger.h"`), and headers under `unittests/` are included relative to the project root (`#include "unittests/utils/filesystem_test_util.h"`).
+
 ## Indentation
 
 - Use **four spaces** per indentation level.

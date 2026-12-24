@@ -77,6 +77,9 @@ set_source_files_properties(${PROJECT_SOURCE_DIR}/src/main.cpp PROPERTIES COMPIL
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
 
 target_include_directories(dncdbg_unittests PRIVATE
+    # The project root lets the tests include the test helper headers as "unittests/...", mirroring
+    # how the sources under src/ include their own headers relative to src/.
+    ${PROJECT_SOURCE_DIR}
     ${PROJECT_SOURCE_DIR}/src
     ${PROJECT_SOURCE_DIR}/third-party
     # buildinfo_vcs.h is generated in the src build directory for src/buildinfo.cpp.

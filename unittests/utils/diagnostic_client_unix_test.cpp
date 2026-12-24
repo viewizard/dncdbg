@@ -8,7 +8,7 @@
 // payload handling.
 #if defined(__APPLE__) || defined(__linux__)
 
-#include "diagnostic_client_test_util.h"
+#include "unittests/utils/diagnostic_client_test_util.h"
 #include "utils/diagnostic_client.h"
 #include <cerrno>
 #include <chrono>

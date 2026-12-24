@@ -7,7 +7,7 @@
 // API of the debuggee process. The doubles below replace it: every double records the arguments it receives
 // in the shared DebuggerStub and returns the values stored there.
 
-#include "debugger_test_stub.h"
+#include "unittests/protocol/debugger_test_stub.h"
 #include <gsl/span>
 #include <utility>
 

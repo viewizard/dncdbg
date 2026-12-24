@@ -64,6 +64,8 @@ The test files listed in [CMakeLists.txt](CMakeLists.txt) are compiled into `dnc
     } // unnamed namespace
 ```
 
+- headers of the test helpers from `unittests/` are included relative to the project root, for example `#include "unittests/utils/filesystem_test_util.h"`, the same way the headers from `src/` are included relative to `src/` (for example `#include "utils/filesystem.h"`);
+
 - add the source file to `DNCDBG_UNIT_TEST_SOURCES` in [CMakeLists.txt](CMakeLists.txt). If the test or the code under test is specific to one platform, add it in the matching `if(WIN32)`, `elseif(APPLE)`, or `elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")` block instead;
 
 - if the code under test is not already compiled into `dncdbg_unittests`, add its source file (from `${PROJECT_SOURCE_DIR}/src` or `${PROJECT_SOURCE_DIR}/third-party`) to the same list, following the existing entries;

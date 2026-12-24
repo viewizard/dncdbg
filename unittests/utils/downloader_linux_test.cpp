@@ -6,7 +6,7 @@
 // that only the Linux implementation has. Shared behavior is in downloader_test.cpp.
 #if defined(FEATURE_PAL) && !defined(__APPLE__)
 
-#include "downloader_test_util.h"
+#include "unittests/utils/downloader_test_util.h"
 #include "utils/downloader.h"
 
 namespace

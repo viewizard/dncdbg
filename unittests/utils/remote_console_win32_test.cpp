@@ -6,7 +6,7 @@
 // The file is built and run on Windows only.
 #ifdef _WIN32
 
-#include "remote_console_test_util.h"
+#include "unittests/utils/remote_console_test_util.h"
 
 namespace
 {

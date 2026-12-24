@@ -7,7 +7,7 @@
 // same way for the cases below. OS-specific behavior is tested in downloader_win32_test.cpp,
 // downloader_macos_test.cpp and downloader_linux_test.cpp.
 
-#include "downloader_test_util.h"
+#include "unittests/utils/downloader_test_util.h"
 #include "utils/downloader.h"
 #include <vector>
 

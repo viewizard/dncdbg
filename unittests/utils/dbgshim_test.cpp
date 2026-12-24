@@ -9,8 +9,8 @@
 // DLOpen() and DLSym() from utils/dynlibs_unix.cpp, and the Windows tests use LoadLibraryExA() and
 // GetProcAddress() from utils/dynlibs_win32.cpp.
 
-#include "dbgshim_test_util.h"
-#include "filesystem_test_util.h"
+#include "unittests/utils/dbgshim_test_util.h"
+#include "unittests/utils/filesystem_test_util.h"
 #include "utils/dbgshim.h"
 #include "utils/dynlibs.h"
 #include <array>

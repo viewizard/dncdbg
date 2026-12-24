@@ -9,10 +9,10 @@
 // The tests that emit protocol messages capture the standard output stream, which the protocol layer uses in the
 // normal (non-server) mode. The tests that check the protocol log write the log file into a temporary directory.
 
-#include "../utils/filesystem_test_util.h"
 #include "config/config.h"
 #include "protocol/internal_helpers.h"
-#include "protocol_test_util.h"
+#include "unittests/protocol/protocol_test_util.h"
+#include "unittests/utils/filesystem_test_util.h"
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>

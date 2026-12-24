@@ -5,7 +5,7 @@
 // Windows implementation of MemoryBuffer (utils/memorybuffer_win32.cpp).
 #ifdef _WIN32
 
-#include "memorybuffer_test_util.h"
+#include "unittests/utils/memorybuffer_test_util.h"
 #include <cstdint>
 #include <limits>
 #include <windows.h>

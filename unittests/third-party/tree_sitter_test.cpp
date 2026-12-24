@@ -6,7 +6,7 @@
 // metadata, parser lifecycle, trees, nodes and field access, tree cursors and queries. The grammar
 // content checks are in tree_sitter_c_sharp_test.cpp, and the shared helpers are in tree_sitter_test_util.h.
 
-#include "tree_sitter_test_util.h"
+#include "unittests/third-party/tree_sitter_test_util.h"
 #include <gtest/gtest.h>
 
 namespace

@@ -5,7 +5,7 @@
 // Behavior of MemoryBuffer that must be the same on every platform. The implementation details of each
 // platform are covered in memorybuffer_unix_test.cpp (macOS, Linux) and memorybuffer_win32_test.cpp (Windows).
 
-#include "memorybuffer_test_util.h"
+#include "unittests/utils/memorybuffer_test_util.h"
 #include <type_traits>
 #include <utility>
 

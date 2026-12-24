@@ -8,7 +8,7 @@
 // and payload handling.
 #ifdef _WIN32
 
-#include "diagnostic_client_test_util.h"
+#include "unittests/utils/diagnostic_client_test_util.h"
 #include "utils/diagnostic_client.h"
 #include <chrono>
 #include <future>

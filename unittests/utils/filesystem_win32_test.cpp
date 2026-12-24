@@ -5,7 +5,7 @@
 // Windows implementation of utils/filesystem_win32.cpp.
 #ifdef _WIN32
 
-#include "filesystem_test_util.h"
+#include "unittests/utils/filesystem_test_util.h"
 #include "utils/filesystem.h"
 #include <cstddef>
 #include <windows.h>

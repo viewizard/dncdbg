@@ -6,13 +6,13 @@
 // the standard input stream and check the messages written to the standard output stream. The debugger is
 // represented by the shared ManagedDebugger test double (protocol/debugger_test_stub.h).
 
-#include "../utils/filesystem_test_util.h"
-#include "../utils/remote_server_test_util.h"
 #include "config/config.h"
-#include "debugger_test_stub.h"
 #include "protocol/dap.h"
 #include "protocol/internal_helpers.h"
-#include "protocol_test_util.h"
+#include "unittests/protocol/debugger_test_stub.h"
+#include "unittests/protocol/protocol_test_util.h"
+#include "unittests/utils/filesystem_test_util.h"
+#include "unittests/utils/remote_server_test_util.h"
 #include "utils/print.h"
 #include "utils/remote_server.h"
 #include <algorithm>
