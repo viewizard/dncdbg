@@ -20,7 +20,9 @@ struct AsyncMethodInfo
 {
     CORDB_ADDRESS modAddress{0};
     mdMethodDef methodToken{mdMethodDefNil};
-    HRESULT hr{S_OK};
+    // The result of the last PDB read. The default value is an invalid argument, because the nil key
+    // is not a valid lookup, so the initial and the cleaned cache never report a successful lookup for it.
+    HRESULT hr{E_INVALIDARG};
 
     std::vector<PDB::AsyncAwaitInfoBlock> awaits;
     // Part of the NotifyDebuggerOfWaitCompletion magic, see AsyncStepper::SetupStep().
@@ -83,8 +85,9 @@ bool IsMethodHaveAwait(CORDB_ADDRESS modAddress, mdMethodDef methodToken)
 }
 
 // Find an await block after the IL offset in a particular async method and return the await info, if present.
-// For async stepping, we need await info from the PDB to set up breakpoints in the proper places (yield and resume
-// offsets). [in] modAddress - module address; [in] methodToken - method token (from module with address modAddress).
+// The async stepping needs the await info from the PDB to set up breakpoints at the yield and resume offsets.
+// [in] modAddress - module address;
+// [in] methodToken - method token (from module with address modAddress).
 // [in] ipOffset - IL offset;
 // [out] awaitInfo - result, next await info.
 bool FindNextAwaitInfo(CORDB_ADDRESS modAddress, mdMethodDef methodToken, uint32_t ipOffset,

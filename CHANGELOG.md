@@ -33,6 +33,7 @@ Upcoming changes compared to the previous version.
 - Fixed the DAP protocol loop waiting for another request after the `disconnect` command; the loop now stops as soon as `disconnect` completes.
 - Fixed the type of an unsuffixed base-10 integer literal above `int.MaxValue`: it is now `uint` instead of `long`, and a literal above `long.MaxValue` is now `ulong` instead of a conversion error, as the C# rules for integer literal types require.
 - Fixed a comma being accepted as the decimal point of a `System.Decimal` literal; a comma is now reported as an invalid character, as in C#.
+- Fixed the async info cache reporting the initial and the cleaned state as a successful lookup of the nil module address and method token; the default lookup result is now an error.
 
 <br>
 <br>
