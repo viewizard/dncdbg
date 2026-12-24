@@ -10,6 +10,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debuginfo/asyncinfo.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/debuginfo.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/debugsources.cpp
+    ${PROJECT_SOURCE_DIR}/src/debuginfo/pdbreader.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/sourcefilemap.cpp
     ${PROJECT_SOURCE_DIR}/src/expressionparser/helpers.cpp
     ${PROJECT_SOURCE_DIR}/src/expressionparser/parser.cpp
@@ -33,6 +34,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debuginfo/debuginfo_test.cpp
     debuginfo/debuginfo_test_stub.cpp
     debuginfo/debugsources_test.cpp
+    debuginfo/pdbreader_test.cpp
     debuginfo/sourcefilemap_test.cpp
     expressionparser/helpers_test.cpp
     expressionparser/parser_test.cpp
@@ -80,6 +82,15 @@ set_source_files_properties(${PROJECT_SOURCE_DIR}/src/buildinfo.cpp
 # The tests compile src/main.cpp to cover its command-line handling, but main() itself is excluded:
 # the test executable has its own entry point (gtest_main or gtest_main_win32_x86.cpp).
 set_source_files_properties(${PROJECT_SOURCE_DIR}/src/main.cpp PROPERTIES COMPILE_DEFINITIONS "DNCDBG_NO_MAIN")
+
+# The PDB reader doubles in debuginfo_test_stub.cpp and the real PDB reader define the same functions, so the real
+# PDB reader and its tests are compiled under a different namespace, which lets both be linked into the test
+# executable.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debuginfo/pdbreader.cpp
+    debuginfo/pdbreader_test.cpp
+    PROPERTIES COMPILE_DEFINITIONS "PDBReader=PDBReaderTest"
+)
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
 
