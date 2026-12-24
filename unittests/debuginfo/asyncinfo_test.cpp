@@ -4,15 +4,14 @@
 
 // Async method stepping information (src/debuginfo/asyncinfo.cpp).
 // The AsyncInfo namespace reads the await blocks and the last user code IL offset of an async method from the
-// Portable PDB of the module, and keeps the result for the last requested method. The debug info layer and the
-// PDB reader are replaced by the test doubles below, so the tests control the PDB content of every module and
-// method and can check how many times the PDB was requested. The cached data and the test double state are
-// global, so every test starts and ends with an empty state.
+// Portable PDB of the module, and keeps the result for the last requested method. The debug info layer of the
+// tests is the real one (see debuginfo_test_stub.h), and the PDB reader is replaced by the doubles of the stub,
+// so the tests control the PDB content of every module and method and can check how often the PDB was
+// requested. The cached data and the stub state are global, so every test starts and ends with an empty state.
 
 #include "debuginfo/asyncinfo.h"
 #include "debuginfo/debuginfo.h"
-#include "debuginfo/pdbreader.h"
-#include "utils/hresult.h"
+#include "unittests/debuginfo/debuginfo_test_stub.h"
 #include <array>
 #include <gtest/gtest.h>
 #include <limits>
@@ -21,13 +20,17 @@
 namespace
 {
 
+using DebugInfoTestUtil::AddLoadedModule;
+using DebugInfoTestUtil::DebugInfoStub;
+using DebugInfoTestUtil::firstModAddress;
+using DebugInfoTestUtil::GetStub;
+using DebugInfoTestUtil::secondModAddress;
+
 using DNCDbg::PDB::AsyncAwaitInfoBlock;
 
 namespace AsyncInfo = DNCDbg::AsyncInfo;
 
-// Module addresses and method tokens used by the tests.
-constexpr CORDB_ADDRESS firstModAddress = 0x10000000U;
-constexpr CORDB_ADDRESS secondModAddress = 0x20000000U;
+// Method tokens used by the tests. The module addresses are declared in debuginfo_test_stub.h.
 constexpr mdMethodDef asyncMethodToken = 0x06000001U;
 constexpr mdMethodDef otherMethodToken = 0x06000002U;
 
@@ -48,36 +51,6 @@ constexpr uint32_t sentinelYieldOffset = 100;
 constexpr uint32_t sentinelResumeOffset = 200;
 constexpr uint32_t sentinelIlOffset = 300;
 
-// The state of the debug info test double (see the doubles in DNCDbg::DebugInfo and DNCDbg::PDBReader below).
-// asyncinfo.cpp asks DebugInfo::GetPDBInfo() for the PDB handle of a module and reads the async method data of
-// that handle through the PDBReader functions. The doubles record every request and return the values stored
-// here, so a test can check which module and method were requested and how the AsyncInfo namespace processed
-// the result.
-struct DebugInfoStub
-{
-    // Results returned by the doubles. By default the module has a PDB and the method is a normal (not async)
-    // method.
-    HRESULT pdbInfoResult{S_OK};
-    HRESULT steppingInfoResult{E_FAIL};
-    HRESULT lastIlOffsetResult{S_OK};
-
-    // The await blocks and the last user code IL offset returned for the method.
-    std::vector<AsyncAwaitInfoBlock> awaits;
-    uint32_t lastIlOffset{0};
-
-    // The module addresses passed to DebugInfo::GetPDBInfo() and the method tokens passed to the PDB reader
-    // doubles, in call order.
-    std::vector<CORDB_ADDRESS> pdbInfoRequests;
-    std::vector<mdMethodDef> steppingInfoRequests;
-    std::vector<mdMethodDef> lastIlOffsetRequests;
-};
-
-DebugInfoStub &GetStub()
-{
-    static DebugInfoStub debugInfoStub;
-    return debugInfoStub;
-}
-
 // Returns the await blocks of the async method under test, in the order stored in the PDB.
 std::vector<AsyncAwaitInfoBlock> MakeAwaitBlocks()
 {
@@ -86,15 +59,14 @@ std::vector<AsyncAwaitInfoBlock> MakeAwaitBlocks()
             AsyncAwaitInfoBlock{thirdYieldOffset, thirdResumeOffset}};
 }
 
-// Prepares the doubles for a method of a module with a PDB: the PDB reader returns the given await blocks and
+// Prepares the PDB reader doubles for a method of a module with a PDB: they return the given await blocks and
 // last user code IL offset. An empty list of await blocks describes a normal method, which the PDB reader
 // reports as an error.
 void SetMethod(const std::vector<AsyncAwaitInfoBlock> &awaits, uint32_t lastIlOffset)
 {
     DebugInfoStub &stub = GetStub();
-    stub.pdbInfoResult = S_OK;
-    stub.steppingInfoResult = awaits.empty() ? E_FAIL : S_OK;
-    stub.lastIlOffsetResult = S_OK;
+    stub.getAsyncMethodSteppingInfoResult = awaits.empty() ? E_FAIL : S_OK;
+    stub.getLastIlOffsetResult = S_OK;
     stub.awaits = awaits;
     stub.lastIlOffset = lastIlOffset;
 }
@@ -110,9 +82,9 @@ void ExpectAwaitInfo(const AsyncAwaitInfoBlock &awaitInfo, uint32_t yieldOffset,
 // expected yield offset of 0 means that the call must report that there is no await block.
 struct NextAwaitCase
 {
-    uint32_t ipOffset;
-    uint32_t expectedYieldOffset;
-    uint32_t expectedResumeOffset;
+    uint32_t ipOffset{0};
+    uint32_t expectedYieldOffset{0};
+    uint32_t expectedResumeOffset{0};
 };
 
 // The IL offsets around the await blocks of MakeAwaitBlocks(): the offsets before the first await block, the
@@ -138,85 +110,30 @@ constexpr std::array nextAwaitCases{
     NextAwaitCase{std::numeric_limits<uint32_t>::max(), 0, 0},
 };
 
-} // unnamed namespace
-
-// The doubles replace the debug info layer, which requires the managed debugging API. The tests control the PDB
-// data of a module through them and check what the AsyncInfo namespace requests from it.
-namespace DNCDbg::DebugInfo
-{
-
-HRESULT GetPDBInfo(CORDB_ADDRESS modAddress, PDBInfoCallback cb)
-{
-    DebugInfoStub &stub = GetStub();
-    stub.pdbInfoRequests.emplace_back(modAddress);
-    if (FAILED(stub.pdbInfoResult))
-    {
-        return stub.pdbInfoResult;
-    }
-
-    // The PDB reader doubles ignore the handle, so no real PDB handle is needed here. PDBInfo destroys its
-    // handle in the destructor, so the handle must stay nullptr.
-    const PDBInfo pdbInfo{};
-    return cb(pdbInfo);
-}
-
-} // namespace DNCDbg::DebugInfo
-
-namespace DNCDbg::PDBReader
-{
-
-HRESULT GetAsyncMethodSteppingInfo(mdhandle_t /*pdbHandle*/, mdMethodDef methodToken,
-                                   std::vector<PDB::AsyncAwaitInfoBlock> &awaitInfos)
-{
-    DebugInfoStub &stub = GetStub();
-    stub.steppingInfoRequests.emplace_back(methodToken);
-
-    // Like the real function, clears the output and reports an error for a method without await blocks.
-    awaitInfos.clear();
-    if (FAILED(stub.steppingInfoResult))
-    {
-        return stub.steppingInfoResult;
-    }
-    awaitInfos = stub.awaits;
-    return S_OK;
-}
-
-HRESULT GetLastIlOffset(mdhandle_t /*pdbHandle*/, mdMethodDef methodToken, uint32_t &lastIlOffset)
-{
-    DebugInfoStub &stub = GetStub();
-    stub.lastIlOffsetRequests.emplace_back(methodToken);
-
-    // Like the real function, resets the output before reading it.
-    lastIlOffset = 0;
-    if (FAILED(stub.lastIlOffsetResult))
-    {
-        return stub.lastIlOffsetResult;
-    }
-    lastIlOffset = stub.lastIlOffset;
-    return S_OK;
-}
-
-} // namespace DNCDbg::PDBReader
-
-namespace
-{
-
-// The cached data and the test double state are global, so every test starts and ends with an empty cache and
-// default double results.
+// The cached data and the stub state are global, so every test starts and ends with an empty cache and the
+// default PDB reader double results. The module symbols are loaded through the debug info layer, and they are
+// released before the stub drops the PDB images of the modules.
 class AsyncInfoTest : public ::testing::Test
 {
   protected:
 
     void SetUp() override
     {
-        AsyncInfo::Cleanup();
         GetStub() = DebugInfoStub{};
+        DNCDbg::DebugInfo::Initialize();
     }
 
     void TearDown() override
     {
-        AsyncInfo::Cleanup();
+        DNCDbg::DebugInfo::Cleanup();
         GetStub() = DebugInfoStub{};
+    }
+
+    // Loads the symbols of a module at `modAddress`, so the async info layer reads the PDB data of the module
+    // through the PDB reader doubles.
+    static void AddModuleWithPdb(CORDB_ADDRESS modAddress)
+    {
+        AddLoadedModule("/pdbs/asyncinfo.pdb", {}, modAddress);
     }
 };
 
@@ -226,6 +143,7 @@ class AsyncInfoTest : public ::testing::Test
 
 TEST_F(AsyncInfoTest, IsMethodHaveAwaitIsTrueForAsyncMethod)
 {
+    AddModuleWithPdb(firstModAddress);
     SetMethod(MakeAwaitBlocks(), lastUserIlOffset);
 
     EXPECT_TRUE(AsyncInfo::IsMethodHaveAwait(firstModAddress, asyncMethodToken));
@@ -233,6 +151,7 @@ TEST_F(AsyncInfoTest, IsMethodHaveAwaitIsTrueForAsyncMethod)
 
 TEST_F(AsyncInfoTest, IsMethodHaveAwaitIsFalseForNormalMethod)
 {
+    AddModuleWithPdb(firstModAddress);
     SetMethod({}, lastUserIlOffset);
 
     EXPECT_FALSE(AsyncInfo::IsMethodHaveAwait(firstModAddress, asyncMethodToken));
@@ -240,33 +159,35 @@ TEST_F(AsyncInfoTest, IsMethodHaveAwaitIsFalseForNormalMethod)
 
 TEST_F(AsyncInfoTest, IsMethodHaveAwaitIsFalseWhenModuleHasNoPdb)
 {
+    // The symbols of the module are not loaded, so the debug info layer has no PDB data for the module.
     SetMethod(MakeAwaitBlocks(), lastUserIlOffset);
-    GetStub().pdbInfoResult = E_FAIL;
 
     EXPECT_FALSE(AsyncInfo::IsMethodHaveAwait(firstModAddress, asyncMethodToken));
     // The PDB reader is not called when the debug info of the module is not available.
-    EXPECT_TRUE(GetStub().steppingInfoRequests.empty());
-    EXPECT_TRUE(GetStub().lastIlOffsetRequests.empty());
+    EXPECT_TRUE(GetStub().getAsyncMethodSteppingInfoRequests.empty());
+    EXPECT_TRUE(GetStub().getLastIlOffsetRequests.empty());
 }
 
 TEST_F(AsyncInfoTest, IsMethodHaveAwaitStopsAtMissingAwaits)
 {
+    AddModuleWithPdb(firstModAddress);
     SetMethod({}, lastUserIlOffset);
 
     EXPECT_FALSE(AsyncInfo::IsMethodHaveAwait(firstModAddress, asyncMethodToken));
     // The method is not async, so the last user code IL offset is not requested.
-    ASSERT_EQ(GetStub().steppingInfoRequests.size(), 1U);
-    EXPECT_TRUE(GetStub().lastIlOffsetRequests.empty());
+    ASSERT_EQ(GetStub().getAsyncMethodSteppingInfoRequests.size(), 1U);
+    EXPECT_TRUE(GetStub().getLastIlOffsetRequests.empty());
 }
 
 TEST_F(AsyncInfoTest, IsMethodHaveAwaitIsFalseWhenLastIlOffsetIsUnavailable)
 {
+    AddModuleWithPdb(firstModAddress);
     SetMethod(MakeAwaitBlocks(), lastUserIlOffset);
-    GetStub().lastIlOffsetResult = E_FAIL;
+    GetStub().getLastIlOffsetResult = E_FAIL;
 
     EXPECT_FALSE(AsyncInfo::IsMethodHaveAwait(firstModAddress, asyncMethodToken));
-    ASSERT_EQ(GetStub().steppingInfoRequests.size(), 1U);
-    ASSERT_EQ(GetStub().lastIlOffsetRequests.size(), 1U);
+    ASSERT_EQ(GetStub().getAsyncMethodSteppingInfoRequests.size(), 1U);
+    ASSERT_EQ(GetStub().getLastIlOffsetRequests.size(), 1U);
 }
 
 // ---------------------------------------------------------------------------
@@ -275,6 +196,7 @@ TEST_F(AsyncInfoTest, IsMethodHaveAwaitIsFalseWhenLastIlOffsetIsUnavailable)
 
 TEST_F(AsyncInfoTest, FindNextAwaitInfoReturnsExpectedAwaitBlock)
 {
+    AddModuleWithPdb(firstModAddress);
     SetMethod(MakeAwaitBlocks(), lastUserIlOffset);
 
     for (const NextAwaitCase &testCase : nextAwaitCases)
@@ -298,6 +220,7 @@ TEST_F(AsyncInfoTest, FindNextAwaitInfoReturnsExpectedAwaitBlock)
 
 TEST_F(AsyncInfoTest, FindNextAwaitInfoReturnsFalseForNormalMethod)
 {
+    AddModuleWithPdb(firstModAddress);
     SetMethod({}, lastUserIlOffset);
 
     AsyncAwaitInfoBlock awaitInfo{sentinelYieldOffset, sentinelResumeOffset};
@@ -307,8 +230,8 @@ TEST_F(AsyncInfoTest, FindNextAwaitInfoReturnsFalseForNormalMethod)
 
 TEST_F(AsyncInfoTest, FindNextAwaitInfoReturnsFalseWhenModuleHasNoPdb)
 {
+    // The symbols of the module are not loaded, so the debug info layer has no PDB data for the module.
     SetMethod(MakeAwaitBlocks(), lastUserIlOffset);
-    GetStub().pdbInfoResult = E_FAIL;
 
     AsyncAwaitInfoBlock awaitInfo{sentinelYieldOffset, sentinelResumeOffset};
     EXPECT_FALSE(AsyncInfo::FindNextAwaitInfo(firstModAddress, asyncMethodToken, 0, awaitInfo));
@@ -317,8 +240,9 @@ TEST_F(AsyncInfoTest, FindNextAwaitInfoReturnsFalseWhenModuleHasNoPdb)
 
 TEST_F(AsyncInfoTest, FindNextAwaitInfoReturnsFalseWhenLastIlOffsetIsUnavailable)
 {
+    AddModuleWithPdb(firstModAddress);
     SetMethod(MakeAwaitBlocks(), lastUserIlOffset);
-    GetStub().lastIlOffsetResult = E_FAIL;
+    GetStub().getLastIlOffsetResult = E_FAIL;
 
     // The await blocks and the last user code IL offset are read as one result, so an error in the last IL
     // offset lookup makes the await blocks unavailable as well.
@@ -333,6 +257,7 @@ TEST_F(AsyncInfoTest, FindNextAwaitInfoReturnsFalseWhenLastIlOffsetIsUnavailable
 
 TEST_F(AsyncInfoTest, FindLastIlOffsetAwaitInfoReturnsLastUserCodeOffset)
 {
+    AddModuleWithPdb(firstModAddress);
     SetMethod(MakeAwaitBlocks(), lastUserIlOffset);
 
     uint32_t lastIlOffset = sentinelIlOffset;
@@ -342,6 +267,7 @@ TEST_F(AsyncInfoTest, FindLastIlOffsetAwaitInfoReturnsLastUserCodeOffset)
 
 TEST_F(AsyncInfoTest, FindLastIlOffsetAwaitInfoReportsZeroOffset)
 {
+    AddModuleWithPdb(firstModAddress);
     // The last user code IL offset can be 0, which is still a valid result.
     SetMethod(MakeAwaitBlocks(), 0);
 
@@ -352,6 +278,7 @@ TEST_F(AsyncInfoTest, FindLastIlOffsetAwaitInfoReportsZeroOffset)
 
 TEST_F(AsyncInfoTest, FindLastIlOffsetAwaitInfoReturnsFalseForNormalMethod)
 {
+    AddModuleWithPdb(firstModAddress);
     SetMethod({}, lastUserIlOffset);
 
     uint32_t lastIlOffset = sentinelIlOffset;
@@ -361,8 +288,8 @@ TEST_F(AsyncInfoTest, FindLastIlOffsetAwaitInfoReturnsFalseForNormalMethod)
 
 TEST_F(AsyncInfoTest, FindLastIlOffsetAwaitInfoReturnsFalseWhenModuleHasNoPdb)
 {
+    // The symbols of the module are not loaded, so the debug info layer has no PDB data for the module.
     SetMethod(MakeAwaitBlocks(), lastUserIlOffset);
-    GetStub().pdbInfoResult = E_FAIL;
 
     uint32_t lastIlOffset = sentinelIlOffset;
     EXPECT_FALSE(AsyncInfo::FindLastIlOffsetAwaitInfo(firstModAddress, asyncMethodToken, lastIlOffset));
@@ -371,8 +298,9 @@ TEST_F(AsyncInfoTest, FindLastIlOffsetAwaitInfoReturnsFalseWhenModuleHasNoPdb)
 
 TEST_F(AsyncInfoTest, FindLastIlOffsetAwaitInfoReturnsFalseWhenLastIlOffsetIsUnavailable)
 {
+    AddModuleWithPdb(firstModAddress);
     SetMethod(MakeAwaitBlocks(), lastUserIlOffset);
-    GetStub().lastIlOffsetResult = E_FAIL;
+    GetStub().getLastIlOffsetResult = E_FAIL;
 
     uint32_t lastIlOffset = sentinelIlOffset;
     EXPECT_FALSE(AsyncInfo::FindLastIlOffsetAwaitInfo(firstModAddress, asyncMethodToken, lastIlOffset));
@@ -385,6 +313,7 @@ TEST_F(AsyncInfoTest, FindLastIlOffsetAwaitInfoReturnsFalseWhenLastIlOffsetIsUna
 
 TEST_F(AsyncInfoTest, PdbIsReadOnceForTheSameMethod)
 {
+    AddModuleWithPdb(firstModAddress);
     SetMethod(MakeAwaitBlocks(), lastUserIlOffset);
 
     ASSERT_TRUE(AsyncInfo::IsMethodHaveAwait(firstModAddress, asyncMethodToken));
@@ -398,13 +327,13 @@ TEST_F(AsyncInfoTest, PdbIsReadOnceForTheSameMethod)
     EXPECT_EQ(lastIlOffset, lastUserIlOffset);
 
     // All queries of the method share the PDB data that was read for the first of them.
-    EXPECT_EQ(GetStub().pdbInfoRequests, std::vector<CORDB_ADDRESS>{firstModAddress});
-    EXPECT_EQ(GetStub().steppingInfoRequests, std::vector<mdMethodDef>{asyncMethodToken});
-    EXPECT_EQ(GetStub().lastIlOffsetRequests, std::vector<mdMethodDef>{asyncMethodToken});
+    EXPECT_EQ(GetStub().getAsyncMethodSteppingInfoRequests, std::vector<mdMethodDef>{asyncMethodToken});
+    EXPECT_EQ(GetStub().getLastIlOffsetRequests, std::vector<mdMethodDef>{asyncMethodToken});
 }
 
 TEST_F(AsyncInfoTest, ChangingMethodTokenDiscardsCachedMethod)
 {
+    AddModuleWithPdb(firstModAddress);
     SetMethod(MakeAwaitBlocks(), lastUserIlOffset);
     ASSERT_TRUE(AsyncInfo::IsMethodHaveAwait(firstModAddress, asyncMethodToken));
 
@@ -421,33 +350,36 @@ TEST_F(AsyncInfoTest, ChangingMethodTokenDiscardsCachedMethod)
     EXPECT_FALSE(AsyncInfo::FindLastIlOffsetAwaitInfo(firstModAddress, otherMethodToken, lastIlOffset));
     EXPECT_EQ(lastIlOffset, sentinelIlOffset);
 
-    ASSERT_EQ(GetStub().pdbInfoRequests.size(), 2U);
-    ASSERT_EQ(GetStub().steppingInfoRequests.size(), 2U);
-    EXPECT_EQ(GetStub().steppingInfoRequests.at(0), asyncMethodToken);
-    EXPECT_EQ(GetStub().steppingInfoRequests.at(1), otherMethodToken);
+    ASSERT_EQ(GetStub().getAsyncMethodSteppingInfoRequests.size(), 2U);
+    EXPECT_EQ(GetStub().getAsyncMethodSteppingInfoRequests.at(0), asyncMethodToken);
+    EXPECT_EQ(GetStub().getAsyncMethodSteppingInfoRequests.at(1), otherMethodToken);
 }
 
 TEST_F(AsyncInfoTest, ChangingModuleAddressReadsPdbAgain)
 {
+    AddModuleWithPdb(firstModAddress);
+    AddModuleWithPdb(secondModAddress);
     SetMethod(MakeAwaitBlocks(), lastUserIlOffset);
     ASSERT_TRUE(AsyncInfo::IsMethodHaveAwait(firstModAddress, asyncMethodToken));
     ASSERT_TRUE(AsyncInfo::IsMethodHaveAwait(secondModAddress, asyncMethodToken));
 
-    ASSERT_EQ(GetStub().pdbInfoRequests.size(), 2U);
-    EXPECT_EQ(GetStub().pdbInfoRequests.at(0), firstModAddress);
-    EXPECT_EQ(GetStub().pdbInfoRequests.at(1), secondModAddress);
+    // The cached method belongs to the first module, so the method of the second module is read again.
+    ASSERT_EQ(GetStub().getAsyncMethodSteppingInfoRequests.size(), 2U);
+    EXPECT_EQ(GetStub().getAsyncMethodSteppingInfoRequests.at(0), asyncMethodToken);
+    EXPECT_EQ(GetStub().getAsyncMethodSteppingInfoRequests.at(1), asyncMethodToken);
 }
 
 TEST_F(AsyncInfoTest, FailedLookupIsCachedForTheSameMethod)
 {
+    // The symbols of the module are not loaded, so the first query fails.
     SetMethod(MakeAwaitBlocks(), lastUserIlOffset);
-    GetStub().pdbInfoResult = E_FAIL;
     ASSERT_FALSE(AsyncInfo::IsMethodHaveAwait(firstModAddress, asyncMethodToken));
 
-    // The error is part of the cached result of the method, so the PDB is not requested again.
-    SetMethod(MakeAwaitBlocks(), lastUserIlOffset);
+    // The error is part of the cached result of the method, so the PDB is not requested again after the symbols
+    // of the module are loaded.
+    AddModuleWithPdb(firstModAddress);
     EXPECT_FALSE(AsyncInfo::IsMethodHaveAwait(firstModAddress, asyncMethodToken));
-    EXPECT_EQ(GetStub().pdbInfoRequests.size(), 1U);
+    EXPECT_TRUE(GetStub().getAsyncMethodSteppingInfoRequests.empty());
 }
 
 // ---------------------------------------------------------------------------
@@ -456,17 +388,17 @@ TEST_F(AsyncInfoTest, FailedLookupIsCachedForTheSameMethod)
 
 TEST_F(AsyncInfoTest, CleanupDiscardsCachedMethod)
 {
+    AddModuleWithPdb(firstModAddress);
     SetMethod(MakeAwaitBlocks(), lastUserIlOffset);
     ASSERT_TRUE(AsyncInfo::IsMethodHaveAwait(firstModAddress, asyncMethodToken));
 
     AsyncInfo::Cleanup();
     AsyncInfo::Cleanup();
 
-    // Cleanup() must not keep the old result, so the same method is looked up again. The stub reports no PDB
-    // for the module, so the lookup fails.
-    GetStub().pdbInfoResult = E_FAIL;
-    EXPECT_FALSE(AsyncInfo::IsMethodHaveAwait(firstModAddress, asyncMethodToken));
-    EXPECT_EQ(GetStub().pdbInfoRequests.size(), 2U);
+    // Cleanup() must not keep the old result, so the PDB data of the same method is read again.
+    EXPECT_TRUE(AsyncInfo::IsMethodHaveAwait(firstModAddress, asyncMethodToken));
+    EXPECT_EQ(GetStub().getAsyncMethodSteppingInfoRequests.size(), 2U);
+    EXPECT_EQ(GetStub().getLastIlOffsetRequests.size(), 2U);
 }
 
 TEST_F(AsyncInfoTest, CleanedStateDoesNotReportCachedAwaitForNilKey)
@@ -480,7 +412,8 @@ TEST_F(AsyncInfoTest, CleanedStateDoesNotReportCachedAwaitForNilKey)
     EXPECT_EQ(lastIlOffset, sentinelIlOffset);
 
     // The nil key is a cached failure, so the PDB is not requested for it.
-    EXPECT_TRUE(GetStub().pdbInfoRequests.empty());
+    EXPECT_TRUE(GetStub().getAsyncMethodSteppingInfoRequests.empty());
+    EXPECT_TRUE(GetStub().getLastIlOffsetRequests.empty());
 }
 
 } // unnamed namespace

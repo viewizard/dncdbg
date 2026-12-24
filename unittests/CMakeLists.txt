@@ -8,6 +8,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/buildinfo.cpp
     ${PROJECT_SOURCE_DIR}/src/config/config.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/asyncinfo.cpp
+    ${PROJECT_SOURCE_DIR}/src/debuginfo/debuginfo.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/sourcefilemap.cpp
     ${PROJECT_SOURCE_DIR}/src/expressionparser/helpers.cpp
     ${PROJECT_SOURCE_DIR}/src/expressionparser/parser.cpp
@@ -28,6 +29,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/utils/utf.cpp
     config/config_test.cpp
     debuginfo/asyncinfo_test.cpp
+    debuginfo/debuginfo_test.cpp
+    debuginfo/debuginfo_test_stub.cpp
     debuginfo/sourcefilemap_test.cpp
     expressionparser/helpers_test.cpp
     expressionparser/parser_test.cpp
@@ -97,6 +100,9 @@ else()
 endif()
 
 target_link_libraries(dncdbg_unittests PRIVATE
+    # The managed debugging API test doubles compare the requested interface ID with the IID constants, which
+    # corguids provides (same library as the dncdbg target in src/CMakeLists.txt).
+    corguids
     dnmd_pdb
     miniz
     tree-sitter-csharp
