@@ -43,6 +43,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debuginfo/sourcereference_test.cpp
     expressionparser/helpers_test.cpp
     expressionparser/parser_test.cpp
+    gtest_main.cpp
     main_test.cpp
     metadata/attributes_test.cpp
     metadata/corhelpers_test.cpp
@@ -87,7 +88,7 @@ set_source_files_properties(${PROJECT_SOURCE_DIR}/src/buildinfo.cpp
 )
 
 # The tests compile src/main.cpp to cover its command-line handling, but main() itself is excluded:
-# the test executable has its own entry point (gtest_main or gtest_main_win32_x86.cpp).
+# the test executable has its own entry point (gtest_main.cpp).
 set_source_files_properties(${PROJECT_SOURCE_DIR}/src/main.cpp PROPERTIES COMPILE_DEFINITIONS "DNCDBG_NO_MAIN")
 
 # The PDB reader doubles in debuginfo_test_stub.cpp and the real PDB reader define the same functions, so the real
@@ -147,13 +148,10 @@ add_dependencies(dncdbg_unittests dbgshim)
 add_dependencies(dncdbg_unittests buildinfo)
 target_compile_definitions(dncdbg_unittests PRIVATE DNCDBG_DBGSHIM_PATH="$<TARGET_FILE:dbgshim>")
 
-if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
-    # 32-bit Windows: use our own main() (explicit __cdecl) instead of googletest's gtest_main.
-    target_sources(dncdbg_unittests PRIVATE gtest_main_win32_x86.cpp)
-    target_link_libraries(dncdbg_unittests PRIVATE GTest::gtest)
-else()
-    target_link_libraries(dncdbg_unittests PRIVATE GTest::gtest_main)
-endif()
+# The test executable provides its own main() (gtest_main.cpp) instead of googletest's gtest_main:
+# main() starts the watchdog that limits every test execution to 10 seconds. On 32-bit Windows it is
+# also declared explicitly as __cdecl, see the comment in gtest_main.cpp.
+target_link_libraries(dncdbg_unittests PRIVATE GTest::gtest)
 
 if(WIN32)
     # utils/dbgshim.h includes <palclr.h> and <cor.h>, and utils/utf.h uses the PAL types.

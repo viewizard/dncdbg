@@ -349,13 +349,9 @@ if(DNCDBG_UNIT_TESTS)
         list(FILTER DNCDBG_GTEST_COMPILE_OPTIONS EXCLUDE REGEX "source-charset")
         set_directory_properties(PROPERTIES COMPILE_OPTIONS "${DNCDBG_GTEST_COMPILE_OPTIONS}")
     endif()
-    if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
-        # 32-bit Windows: unittests/ uses its own main() (gtest_main_win32_x86.cpp) and links GTest::gtest,
-        # so googletest's gtest_main must not be built.
-        add_subdirectory(third-party/googletest EXCLUDE_FROM_ALL)
-    else()
-        add_subdirectory(third-party/googletest)
-    endif()
+    # unittests/ uses its own main() (gtest_main.cpp) and links GTest::gtest, so googletest's
+    # gtest_main is not needed.
+    add_subdirectory(third-party/googletest EXCLUDE_FROM_ALL)
     if(MSVC)
         set_directory_properties(PROPERTIES COMPILE_OPTIONS "${DNCDBG_SAVED_COMPILE_OPTIONS}")
     endif()

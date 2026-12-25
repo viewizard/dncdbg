@@ -44,6 +44,10 @@ The exact output folder depends on the Visual Studio generator; check the build 
 
 The test files listed in [CMakeLists.txt](CMakeLists.txt) are compiled into `dncdbg_unittests`, and the tests inside them are registered automatically by the `TEST` and `TEST_F` macros. Platform-specific tests are compiled only on the platform they target (Windows, macOS, or Linux), so the set of tests differs between systems.
 
+# Per-test timeout
+
+GoogleTest has no per-test timeout, so the test executable provides its own `main()` in [gtest_main.cpp](gtest_main.cpp) instead of linking GoogleTest's `gtest_main`. A watchdog thread limits every individual test execution (the `TEST` or `TEST_F` body together with the fixture constructor, `SetUp()`, `TearDown()` and the fixture destructor) to 10 seconds. When a test exceeds the limit, the watchdog prints a `FAILED` line with the test name to stderr and terminates the test executable with a non-zero exit code, so a hanging test does not block the whole test run. The tests that would have run after the hung test are not executed; run the affected test alone with `--gtest_filter` to investigate.
+
 # How to add a new unit test
 
 - create a test source file in a subdirectory of `unittests/` that mirrors the location of the code under test in `src/` (or `third-party/` for bundled libraries), named `<component>_test.cpp`. Check the existing files in `unittests/` and the list in [CMakeLists.txt](CMakeLists.txt) to see the current layout;
