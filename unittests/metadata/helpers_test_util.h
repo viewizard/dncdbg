@@ -5,24 +5,26 @@
 #ifndef UNITTESTS_METADATA_HELPERS_TEST_UTIL_H
 #define UNITTESTS_METADATA_HELPERS_TEST_UTIL_H
 
-// Test doubles of the managed debugging API (ICorDebug*), used by the metadata helpers tests.
+// Test doubles of the managed debugging API (ICorDebug*), used by the metadata tests.
 //
-// The metadata helpers resolve the names of types and generic arguments through the managed debugging API: they
-// walk the type wrappers (arrays, pointers and by-ref types), read the generic arguments of types and stack frames
-// and read the metadata import of a module. The doubles below serve that data from the members that a test sets, so
-// a test builds the type graph it needs and checks how the helpers interpret it. The metadata import that a module
-// double serves is MetadataTestUtil::FakeMetaDataImport or MetadataTestUtil::FakeMetaDataImport2 (see
-// metadata_test_util.h).
+// The metadata layer resolves the names of types and generic arguments through the managed debugging API: it walks
+// the type wrappers (arrays, pointers and by-ref types), reads the generic arguments of types and stack frames,
+// reads the metadata import of a module and turns off the JMC status of the objects that are not user code. The
+// doubles below serve that data from the members that a test sets, so a test builds the type graph or the module it
+// needs and checks how the metadata layer interprets it. The metadata import that a module double serves is
+// MetadataTestUtil::FakeMetaDataImport or MetadataTestUtil::FakeMetaDataImport2 (see metadata_test_util.h).
 //
 // The doubles are created and owned by the tests. The IUnknown methods keep the reference count of the object, but
 // a double is never destroyed by a release of the last reference, so a test can keep using it. The interface
-// methods that the helpers do not use return E_NOTIMPL.
+// methods that the metadata layer does not use return E_NOTIMPL.
 
 #include "unittests/metadata/metadata_test_util.h"
 
 namespace MetadataTestUtil
 {
 
+class FakeClass;
+class FakeFunction;
 class FakeType;
 
 // Enumeration of the generic type parameters of a fake type or the generic arguments of a fake stack frame. The
@@ -185,21 +187,14 @@ class FakeModule final : public ICorDebugModule
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetFunctionFromToken(mdMethodDef /*methodDef*/,
-                                                   ICorDebugFunction ** /*ppFunction*/) override
-    {
-        return E_NOTIMPL;
-    }
+    HRESULT STDMETHODCALLTYPE GetFunctionFromToken(mdMethodDef methodDef, ICorDebugFunction **ppFunction) override;
 
     HRESULT STDMETHODCALLTYPE GetFunctionFromRVA(CORDB_ADDRESS /*rva*/, ICorDebugFunction ** /*ppFunction*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetClassFromToken(mdTypeDef /*typeDef*/, ICorDebugClass ** /*ppClass*/) override
-    {
-        return E_NOTIMPL;
-    }
+    HRESULT STDMETHODCALLTYPE GetClassFromToken(mdTypeDef typeDef, ICorDebugClass **ppClass) override;
 
     HRESULT STDMETHODCALLTYPE CreateBreakpoint(ICorDebugModuleBreakpoint ** /*ppBreakpoint*/) override
     {
@@ -224,8 +219,8 @@ class FakeModule final : public ICorDebugModule
             return E_INVALIDARG;
         }
 
-        // A module without a metadata import has no metadata to return, and only the interface that the helpers
-        // request is served.
+        // A module without a metadata import has no metadata to return, and only the interface that the metadata
+        // layer requests is served.
         if (pMetaDataImport == nullptr || riid != IID_IMetaDataImport)
         {
             *ppObj = nullptr;
@@ -265,8 +260,94 @@ class FakeModule final : public ICorDebugModule
     // The metadata import that GetMetaDataInterface() returns, or nullptr when the module has no metadata.
     IMetaDataImport *pMetaDataImport{nullptr};
 
-    // Result of the method that a test can force to fail.
+    // The functions that GetFunctionFromToken() resolves and the classes that GetClassFromToken() resolves, keyed
+    // by the token of the method definition or the type definition. The objects are owned by the test; the module
+    // does not release them.
+    std::map<mdMethodDef, FakeFunction *> functions;
+    std::map<mdTypeDef, FakeClass *> classes;
+
+    // The tokens passed to GetFunctionFromToken() and GetClassFromToken(), in call order.
+    std::vector<mdMethodDef> requestedFunctionTokens;
+    std::vector<mdTypeDef> requestedClassTokens;
+
+    // Results of the methods that a test can force to fail.
     HRESULT metaDataInterfaceResult{S_OK};
+    HRESULT getFunctionFromTokenResult{S_OK};
+    HRESULT getClassFromTokenResult{S_OK};
+
+    // The number of references to the object.
+    ULONG m_refCount{1};
+};
+
+// The ICorDebugClass2 interface of a fake class. The interface keeps the JMC status of the class, which the JMC
+// setup turns off for the classes that are not user code.
+class FakeClass2 final : public ICorDebugClass2
+{
+  public:
+
+    // IUnknown
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppvObject) override
+    {
+        if (ppvObject == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (riid == unknownIid || riid == IID_ICorDebugClass2)
+        {
+            *ppvObject = static_cast<ICorDebugClass2 *>(this);
+            AddRef();
+            return S_OK;
+        }
+
+        *ppvObject = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override
+    {
+        return ++m_refCount;
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override
+    {
+        if (m_refCount > 0)
+        {
+            --m_refCount;
+        }
+
+        return m_refCount;
+    }
+
+    // ICorDebugClass2
+
+    HRESULT STDMETHODCALLTYPE GetParameterizedType(CorElementType /*elementType*/, ULONG32 /*nTypeArgs*/,
+                                                   ICorDebugType * /*ppTypeArgs*/[],
+                                                   ICorDebugType ** /*ppType*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE SetJMCStatus(BOOL bIsJustMyCode) override
+    {
+        setJMCStatusCalls.push_back(bIsJustMyCode);
+
+        if (FAILED(setJMCStatusResult))
+        {
+            return setJMCStatusResult;
+        }
+
+        jmcStatus = bIsJustMyCode;
+        return S_OK;
+    }
+
+    // The JMC status of the class and the status values passed to SetJMCStatus(), in call order.
+    BOOL jmcStatus{FALSE};
+    std::vector<BOOL> setJMCStatusCalls;
+
+    // Result of the method that a test can force to fail.
+    HRESULT setJMCStatusResult{S_OK};
 
     // The number of references to the object.
     ULONG m_refCount{1};
@@ -290,6 +371,13 @@ class FakeClass final : public ICorDebugClass
         {
             *ppvObject = static_cast<ICorDebugClass *>(this);
             AddRef();
+            return S_OK;
+        }
+
+        if (riid == IID_ICorDebugClass2 && supportClass2)
+        {
+            *ppvObject = static_cast<ICorDebugClass2 *>(&class2);
+            class2.AddRef();
             return S_OK;
         }
 
@@ -361,6 +449,11 @@ class FakeClass final : public ICorDebugClass
     // The module that declares the type and the type definition token of the type.
     FakeModule *pModule{nullptr};
     mdTypeDef token{mdTypeDefNil};
+
+    // The ICorDebugClass2 interface of the class and whether QueryInterface() returns that interface to the code
+    // under test.
+    FakeClass2 class2;
+    bool supportClass2{true};
 
     // Results of the methods that a test can force to fail.
     HRESULT getModuleResult{S_OK};
@@ -733,6 +826,100 @@ class FakeCode final : public ICorDebugCode
     ULONG m_refCount{1};
 };
 
+// The ICorDebugFunction2 interface of a fake function. The interface serves the JMC status of the function, which
+// the JMC setup turns off for the functions that are not user code.
+class FakeFunction2 final : public ICorDebugFunction2
+{
+  public:
+
+    // IUnknown
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppvObject) override
+    {
+        if (ppvObject == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (riid == unknownIid || riid == IID_ICorDebugFunction2)
+        {
+            *ppvObject = static_cast<ICorDebugFunction2 *>(this);
+            AddRef();
+            return S_OK;
+        }
+
+        *ppvObject = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override
+    {
+        return ++m_refCount;
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override
+    {
+        if (m_refCount > 0)
+        {
+            --m_refCount;
+        }
+
+        return m_refCount;
+    }
+
+    // ICorDebugFunction2
+
+    HRESULT STDMETHODCALLTYPE SetJMCStatus(BOOL bIsJustMyCode) override
+    {
+        setJMCStatusCalls.push_back(bIsJustMyCode);
+
+        if (FAILED(setJMCStatusResult))
+        {
+            return setJMCStatusResult;
+        }
+
+        jmcStatus = bIsJustMyCode;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetJMCStatus(BOOL *pbIsJustMyCode) override
+    {
+        if (FAILED(getJMCStatusResult))
+        {
+            return getJMCStatusResult;
+        }
+
+        if (pbIsJustMyCode == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        *pbIsJustMyCode = jmcStatus;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumerateNativeCode(ICorDebugCodeEnum ** /*ppCodeEnum*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetVersionNumber(ULONG32 * /*pnVersion*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    // The JMC status of the function and the status values passed to SetJMCStatus(), in call order.
+    BOOL jmcStatus{FALSE};
+    std::vector<BOOL> setJMCStatusCalls;
+
+    // Results of the methods that a test can force to fail.
+    HRESULT setJMCStatusResult{S_OK};
+    HRESULT getJMCStatusResult{S_OK};
+
+    // The number of references to the object.
+    ULONG m_refCount{1};
+};
+
 // Function of a fake module. The function links the module that declares it and its native code.
 class FakeFunction final : public ICorDebugFunction
 {
@@ -751,6 +938,13 @@ class FakeFunction final : public ICorDebugFunction
         {
             *ppvObject = static_cast<ICorDebugFunction *>(this);
             AddRef();
+            return S_OK;
+        }
+
+        if (riid == IID_ICorDebugFunction2 && supportFunction2)
+        {
+            *ppvObject = static_cast<ICorDebugFunction2 *>(&function2);
+            function2.AddRef();
             return S_OK;
         }
 
@@ -853,6 +1047,11 @@ class FakeFunction final : public ICorDebugFunction
     FakeModule *pModule{nullptr};
     FakeCode *pNativeCode{nullptr};
 
+    // The ICorDebugFunction2 interface of the function and whether QueryInterface() returns that interface to the
+    // code under test.
+    FakeFunction2 function2;
+    bool supportFunction2{true};
+
     // Results of the methods that a test can force to fail.
     HRESULT getModuleResult{S_OK};
     HRESULT getNativeCodeResult{S_OK};
@@ -861,8 +1060,64 @@ class FakeFunction final : public ICorDebugFunction
     ULONG m_refCount{1};
 };
 
+// Mirrors ICorDebugModule::GetFunctionFromToken(): records the request, resolves the token to the fake function of
+// the module and returns a reference to it. The module fails the call when the test forces the result or when the
+// function of the token is not set.
+inline HRESULT STDMETHODCALLTYPE FakeModule::GetFunctionFromToken(mdMethodDef methodDef, ICorDebugFunction **ppFunction)
+{
+    requestedFunctionTokens.push_back(methodDef);
+
+    if (FAILED(getFunctionFromTokenResult))
+    {
+        return getFunctionFromTokenResult;
+    }
+
+    if (ppFunction == nullptr)
+    {
+        return E_INVALIDARG;
+    }
+
+    const auto findIt = functions.find(methodDef);
+    if (findIt == functions.end() || findIt->second == nullptr)
+    {
+        return E_FAIL;
+    }
+
+    *ppFunction = findIt->second;
+    findIt->second->AddRef();
+    return S_OK;
+}
+
+// Mirrors ICorDebugModule::GetClassFromToken(): records the request, resolves the token to the fake class of the
+// module and returns a reference to it. The module fails the call when the test forces the result or when the class
+// of the token is not set.
+inline HRESULT STDMETHODCALLTYPE FakeModule::GetClassFromToken(mdTypeDef typeDef, ICorDebugClass **ppClass)
+{
+    requestedClassTokens.push_back(typeDef);
+
+    if (FAILED(getClassFromTokenResult))
+    {
+        return getClassFromTokenResult;
+    }
+
+    if (ppClass == nullptr)
+    {
+        return E_INVALIDARG;
+    }
+
+    const auto findIt = classes.find(typeDef);
+    if (findIt == classes.end() || findIt->second == nullptr)
+    {
+        return E_FAIL;
+    }
+
+    *ppClass = findIt->second;
+    findIt->second->AddRef();
+    return S_OK;
+}
+
 // The ICorDebugILFrame2 interface of a fake stack frame. The interface serves the generic type and method
-// arguments of the frame, which the helpers read to resolve the generic argument names of the frame.
+// arguments of the frame, which the metadata layer reads to resolve the generic argument names of the frame.
 class FakeILFrame2 final : public ICorDebugILFrame2
 {
   public:
@@ -949,8 +1204,8 @@ class FakeILFrame2 final : public ICorDebugILFrame2
     std::vector<FakeType *> typeParameters;
     FakeTypeEnum typeEnum;
 
-    // The number of EnumerateTypeParameters() calls, which tells the test whether the helpers fetch the generic
-    // arguments of the frame at all.
+    // The number of EnumerateTypeParameters() calls, which tells the test whether the metadata layer fetches the
+    // generic arguments of the frame at all.
     size_t enumerateTypeParametersCalls{0};
 
     // Result of the method that a test can force to fail.

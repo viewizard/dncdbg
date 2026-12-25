@@ -18,6 +18,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/main.cpp
     ${PROJECT_SOURCE_DIR}/src/metadata/attributes.cpp
     ${PROJECT_SOURCE_DIR}/src/metadata/helpers.cpp
+    ${PROJECT_SOURCE_DIR}/src/metadata/jmc.cpp
     ${PROJECT_SOURCE_DIR}/src/metadata/sigparse.cpp
     ${PROJECT_SOURCE_DIR}/src/protocol/dap.cpp
     ${PROJECT_SOURCE_DIR}/src/protocol/dap_commands.cpp
@@ -49,6 +50,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     metadata/corhelpers_test.cpp
     metadata/enumerations_test.cpp
     metadata/helpers_test.cpp
+    metadata/jmc_test.cpp
     protocol/dap_commands_test.cpp
     protocol/dap_events_test.cpp
     protocol/dap_test.cpp
