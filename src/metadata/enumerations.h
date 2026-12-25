@@ -30,8 +30,9 @@ namespace Detail
 // Generic driver for metadata enumerations.
 // EnumFn is invoked as enumFn(HCORENUM *, Item *, ULONG batchSize, ULONG *pCount).
 // Callbacks may return S_CAN_EXIT to stop the enumeration early.
-// S_FALSE returned by the metadata API is a success code that can accompany a partial batch,
-// so only failures and S_CAN_EXIT stop the enumeration.
+// The metadata API signals the end of an enumeration with S_FALSE and an empty batch. S_FALSE is a success code,
+// so the driver also checks the batch count. It stops when a call fails or returns no items,
+// or when a callback fails or returns S_CAN_EXIT.
 template <typename Item, ULONG BatchSize, typename Owner, typename EnumFn, typename Callback>
 HRESULT ForEachEnum(Owner *pOwner, const EnumFn &enumFn, const Callback &cb)
 {
