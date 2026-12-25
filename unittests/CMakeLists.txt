@@ -16,6 +16,9 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/expressionparser/helpers.cpp
     ${PROJECT_SOURCE_DIR}/src/expressionparser/parser.cpp
     ${PROJECT_SOURCE_DIR}/src/main.cpp
+    ${PROJECT_SOURCE_DIR}/src/metadata/attributes.cpp
+    ${PROJECT_SOURCE_DIR}/src/metadata/helpers.cpp
+    ${PROJECT_SOURCE_DIR}/src/metadata/sigparse.cpp
     ${PROJECT_SOURCE_DIR}/src/protocol/dap.cpp
     ${PROJECT_SOURCE_DIR}/src/protocol/dap_commands.cpp
     ${PROJECT_SOURCE_DIR}/src/protocol/dap_events.cpp
@@ -41,6 +44,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     expressionparser/helpers_test.cpp
     expressionparser/parser_test.cpp
     main_test.cpp
+    metadata/attributes_test.cpp
     protocol/dap_commands_test.cpp
     protocol/dap_events_test.cpp
     protocol/dap_test.cpp
