@@ -8,12 +8,12 @@
 // Test doubles of the metadata import API (IMetaDataImport and IMetaDataImport2), used by the metadata tests.
 //
 // The metadata layer reads the names of types and members, the custom attributes of the metadata tokens, the
-// members declared by the types and the generic parameters they declare through the metadata import API. The
-// doubles below serve that metadata from the data that a test adds with the Add*() methods, so a test builds the
-// metadata it needs and checks how the metadata layer interprets it. The doubles are not metadata readers: type
-// definitions are served with or without an enclosing type, type references without resolution scopes, type
-// specifications with the signature bytes the test provides, and enumerated tokens in token order, the same way as
-// the tables of a real module.
+// members declared by the types, the generic parameters declared by the types and methods, and the parameters of
+// the methods through the metadata import API. The doubles below serve that metadata from the data that a test adds
+// with the Add*() methods, so a test builds the metadata it needs and checks how the metadata layer interprets
+// it. The doubles are not metadata readers: type definitions are served with or without an enclosing type, type
+// references without resolution scopes, type specifications with the signature bytes the test provides, and
+// enumerated tokens in token order, the same way as the tables of a real module.
 //
 // FakeMetaDataImportBase holds the implementation that both doubles share. FakeMetaDataImport implements
 // IMetaDataImport, and FakeMetaDataImport2 implements IMetaDataImport2, which adds the generic parameter
@@ -50,9 +50,9 @@ inline constexpr GUID unknownIid{0x00000000U, 0x0000U, 0x0000U, {0xC0, 0x00, 0x0
 
 // Metadata import of a fake module, the implementation that the IMetaDataImport and IMetaDataImport2 doubles
 // share. The double serves the names of type references, type definitions, member references and methods, the
-// custom attributes of the tokens and the members declared by the types. The metadata is added by the tests (see
-// the Add*() methods). The member variables of the double are public, so a test reads the requests of the code
-// under test and makes selected calls fail.
+// custom attributes of the tokens, the members declared by the types and the parameters of the methods. The
+// metadata is added by the tests (see the Add*() methods). The member variables of the double are public, so a
+// test reads the requests of the code under test and makes selected calls fail.
 // `ImportInterface` is the interface that the double implements: IMetaDataImport or IMetaDataImport2.
 template <typename ImportInterface>
 class FakeMetaDataImportBase : public ImportInterface
@@ -91,6 +91,17 @@ class FakeMetaDataImportBase : public ImportInterface
     {
         std::vector<mdToken> tokens;
         size_t next{0};
+    };
+
+    // A row of the Param table: a parameter of a method. `parent` is the token of the method that declares the
+    // parameter, `sequence` is the 1-based sequence number of the parameter (sequence 0 holds the return value),
+    // `flags` are the parameter attributes (pdIn, pdOut) and `name` is the parameter name.
+    struct Param
+    {
+        mdMethodDef parent{mdMethodDefNil};
+        ULONG sequence{0};
+        DWORD flags{0};
+        WSTRING name;
     };
 
     // The double is a base class of the metadata import doubles, so its destructor is virtual. The double is not
@@ -188,6 +199,16 @@ class FakeMetaDataImportBase : public ImportInterface
         return token;
     }
 
+    // Adds a parameter to the Param table of the method with token `methodDef` and returns its token. `sequence` is
+    // the 1-based sequence number of the parameter, `flags` are the parameter attributes (pdIn, pdOut) and `name` is
+    // the parameter name.
+    mdParamDef AddParamDef(mdMethodDef methodDef, ULONG sequence, DWORD flags, const WSTRING &name = WSTRING())
+    {
+        const mdParamDef token = MakeToken(m_params.size() + 1, mdtParamDef);
+        m_params.emplace(token, Param{methodDef, sequence, flags, name});
+        return token;
+    }
+
     // Adds a custom attribute to the object with token `objectToken`. `typeToken` is the token of the attribute
     // type, i.e. the constructor of the attribute (a member reference or a method definition), and `blob` is the
     // value of the attribute. Returns the token of the added custom attribute.
@@ -199,7 +220,7 @@ class FakeMetaDataImportBase : public ImportInterface
     }
 
     // -------------------------------------------------------------------------
-    // Names, attributes and enumerations requested by the code under test
+    // Names, attributes, parameters and enumerations requested by the code under test
     // -------------------------------------------------------------------------
 
     // The names passed to GetCustomAttributeByName(), in call order.
@@ -210,6 +231,12 @@ class FakeMetaDataImportBase : public ImportInterface
 
     // The custom attribute tokens passed to GetCustomAttributeProps(), in call order.
     std::vector<mdCustomAttribute> requestedCustomAttributes;
+
+    // The parameter sequence numbers passed to GetParamForMethodIndex(), in call order.
+    std::vector<ULONG> requestedParamSequences;
+
+    // The parameter tokens passed to GetParamProps(), in call order.
+    std::vector<mdParamDef> requestedParams;
 
     // The batch sizes passed to the enumeration functions, in call order.
     std::vector<ULONG> requestedEnumBatchSizes;
@@ -230,6 +257,8 @@ class FakeMetaDataImportBase : public ImportInterface
     HRESULT getCustomAttributePropsResult{S_OK};
     HRESULT getMemberPropsResult{S_OK};
     HRESULT getNestedClassPropsResult{S_OK};
+    HRESULT getParamForMethodIndexResult{S_OK};
+    HRESULT getParamPropsResult{S_OK};
     HRESULT getScopePropsResult{S_OK};
     HRESULT getTypeDefPropsResult{S_OK};
     HRESULT getTypeRefPropsResult{S_OK};
@@ -686,10 +715,33 @@ class FakeMetaDataImportBase : public ImportInterface
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetParamForMethodIndex(mdMethodDef /*md*/, ULONG /*ulParamSeq*/,
-                                                     mdParamDef * /*ppd*/) override
+    // Serves the Param rows that a test adds with AddParamDef(): the row is looked up by the token of the method
+    // and by the 1-based sequence number of the parameter.
+    HRESULT STDMETHODCALLTYPE GetParamForMethodIndex(mdMethodDef md, ULONG ulParamSeq, mdParamDef *ppd) override
     {
-        return E_NOTIMPL;
+        if (ppd == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        requestedParamSequences.push_back(ulParamSeq);
+
+        if (FAILED(getParamForMethodIndexResult))
+        {
+            return getParamForMethodIndexResult;
+        }
+
+        for (const auto &entry : m_params)
+        {
+            if (entry.second.parent == md && entry.second.sequence == ulParamSeq)
+            {
+                *ppd = entry.first;
+                return S_OK;
+            }
+        }
+
+        *ppd = mdParamDefNil;
+        return E_INVALIDARG;
     }
 
     // The double ignores `tkType`: the attributes of a token are enumerated without a type filter.
@@ -818,12 +870,38 @@ class FakeMetaDataImportBase : public ImportInterface
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetParamProps(mdParamDef /*tk*/, mdMethodDef * /*pmd*/, ULONG * /*pulSequence*/,
-                                            LPWSTR /*szName*/, ULONG /*cchName*/, ULONG * /*pchName*/,
-                                            DWORD * /*pdwAttr*/, DWORD * /*pdwCPlusTypeFlag*/,
+    HRESULT STDMETHODCALLTYPE GetParamProps(mdParamDef tk, mdMethodDef *pmd, ULONG *pulSequence, LPWSTR szName,
+                                            ULONG cchName, ULONG *pchName, DWORD *pdwAttr, DWORD * /*pdwCPlusTypeFlag*/,
                                             UVCP_CONSTANT * /*ppValue*/, ULONG * /*pcchValue*/) override
     {
-        return E_NOTIMPL;
+        requestedParams.push_back(tk);
+
+        if (FAILED(getParamPropsResult))
+        {
+            return getParamPropsResult;
+        }
+
+        const auto findIt = m_params.find(tk);
+        if (findIt == m_params.end())
+        {
+            return E_INVALIDARG;
+        }
+
+        const Param &param = findIt->second;
+        if (pmd != nullptr)
+        {
+            *pmd = param.parent;
+        }
+        if (pulSequence != nullptr)
+        {
+            *pulSequence = param.sequence;
+        }
+        if (pdwAttr != nullptr)
+        {
+            *pdwAttr = param.flags;
+        }
+
+        return WriteName(param.name, szName, cchName, pchName);
     }
 
     HRESULT STDMETHODCALLTYPE GetCustomAttributeByName(mdToken tkObj, LPCWSTR szName, const void **ppData,
@@ -927,13 +1005,14 @@ class FakeMetaDataImportBase : public ImportInterface
     // The signatures of the type specifications served by the double, keyed by the specification token.
     std::map<mdTypeSpec, std::vector<uint8_t>> m_typeSpecs;
 
-    // The fields, properties, interface implementations and generic parameters served by the double. The token of
-    // an item is assigned in the order the items are added, so iterating the map returns the items in token order,
-    // the same way as the tables of a real module.
+    // The fields, properties, interface implementations, generic parameters and method parameters served by the
+    // double. The token of an item is assigned in the order the items are added, so iterating the map returns the
+    // items in token order, the same way as the tables of a real module.
     std::map<mdFieldDef, Member> m_fieldDefs;
     std::map<mdProperty, Member> m_propertyDefs;
     std::map<mdInterfaceImpl, InterfaceImpl> m_interfaceImpls;
     std::map<mdGenericParam, Member> m_genericParams;
+    std::map<mdParamDef, Param> m_params;
 
     // The custom attributes served by the double. The token of an attribute is assigned in the order the
     // attributes are added, so iterating the map returns the attributes in the order they were added.

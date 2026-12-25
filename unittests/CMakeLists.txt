@@ -54,6 +54,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     metadata/jmc_test.cpp
     metadata/metadataname_test.cpp
     metadata/modules_test.cpp
+    metadata/sigparse_test.cpp
     protocol/dap_commands_test.cpp
     protocol/dap_events_test.cpp
     protocol/dap_test.cpp
