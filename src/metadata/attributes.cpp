@@ -62,9 +62,7 @@ inline size_t RemainingBytes(const uint8_t *pCursor, const uint8_t *pEnd)
 
 bool UncompressUint(const uint8_t *&pBlob, const uint8_t *pEnd, uint32_t &length)
 {
-    // ECMA-335 compressed unsigned integer encoding constants
-    constexpr uint8_t compressedUintSentinelMarker = 0xFF;
-    constexpr uint32_t compressedUintSentinelValue = 0xFFFFFFFF;
+    // ECMA-335 compressed unsigned integer encoding constants (II.23.2)
     constexpr uint8_t compressedUint1ByteMask = 0x80;
     constexpr uint8_t compressedUint2ByteMask = 0xC0;
     constexpr uint8_t compressedUint2ByteMarker = 0x80;
@@ -75,6 +73,10 @@ bool UncompressUint(const uint8_t *&pBlob, const uint8_t *pEnd, uint32_t &length
     constexpr uint8_t bitShift1Byte = 8;
     constexpr uint8_t bitShift2Bytes = 16;
     constexpr uint8_t bitShift3Bytes = 24;
+    // The string encoding (II.23.3) encodes a null string as 0xFF in place of the compressed length. The length is
+    // reported as a value that no blob can hold, so the string readers reject a null string.
+    constexpr uint8_t compressedUintSentinelMarker = 0xFF;
+    constexpr uint32_t compressedUintSentinelValue = 0xFFFFFFFF;
 
     if (pBlob >= pEnd)
     {
@@ -250,8 +252,8 @@ DebuggerBrowsableState GetDebuggerBrowsableAttributeState(IMetaDataImport *pMDIm
 
     // In case of DebuggerBrowsableAttribute, blob size must be 8 bytes:
     // 2 bytes - blob prolog 0x0001
-    // 4 bytes - data (DebuggerBrowsableAttribute::State), default enum type in C# (int)
-    // 2 bytes - alignment
+    // 4 bytes - data (DebuggerBrowsableState), a C# enum with the default int underlying type
+    // 2 bytes - named arguments count (0, since the attribute has no named arguments)
     constexpr ULONG debuggerBrowsableAttributeBlobSize = 8;
     if (cbBlob != debuggerBrowsableAttributeBlobSize)
     {
