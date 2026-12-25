@@ -45,6 +45,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     expressionparser/parser_test.cpp
     main_test.cpp
     metadata/attributes_test.cpp
+    metadata/corhelpers_test.cpp
     protocol/dap_commands_test.cpp
     protocol/dap_events_test.cpp
     protocol/dap_test.cpp
