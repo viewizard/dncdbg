@@ -22,9 +22,10 @@ namespace
 {
 
 // https://github.com/dotnet/runtime/blob/57bfe474518ab5b7cfe6bf7424a79ce3af9d6657/docs/design/coreclr/profiling/davbr-blog-archive/samples/sigparse.cpp
-constexpr ULONG SIG_METHOD_VARARG = 0x5;   // vararg calling convention
-constexpr ULONG SIG_FIELD = 0x6;           // field calling convention
-constexpr ULONG SIG_METHOD_GENERIC = 0x10; // used to indicate that the method has one or more generic parameters.
+constexpr ULONG sigCallingConvMask = 0xF; // the lowest 4 bits hold the calling convention kind
+constexpr ULONG sigMethodVararg = 0x5;    // vararg calling convention
+constexpr ULONG sigField = 0x6;           // field calling convention
+constexpr ULONG sigMethodGeneric = 0x10;  // used to indicate that the method has one or more generic parameters.
 
 // Skip array shape data in the signature (rank, sizes, lower bounds) and return the rank.
 HRESULT SkipArrayShape(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd, ULONG &rank)
@@ -179,12 +180,14 @@ HRESULT SkipElementType(std::vector<int> &work, PCCOR_SIGNATURE &pSig, PCCOR_SIG
     return S_OK;
 }
 
-// Append the collected array suffixes (SZARRAY/ARRAY wrappers) to `name` in place,
+// Insert the collected array suffixes (SZARRAY/ARRAY wrappers) into `name` in place,
 // so no per-wrapper strings are created.
-// Wrappers are collected outermost-first (so the innermost wrapper is pushed
-// last), and the array shape data in the signature appears right after the
-// wrapped type (innermost shape first), so reverse iteration matches the
-// signature layout.
+// Wrappers are collected outermost-first, while the array shape data in the signature
+// appears right after the wrapped type (innermost shape first), so the shape data is
+// read in reverse wrapper order. Each suffix is inserted right after the wrapped type
+// name, so the already inserted (inner) suffixes are shifted to the right; the resulting
+// outermost-first order matches C# type syntax, for example "int[,][]" for a
+// two-dimensional array of single-dimensional arrays.
 HRESULT ApplyTypeWrappers(const std::vector<CorElementType> &wrappers, PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd,
                           std::string &name)
 {
@@ -195,23 +198,26 @@ HRESULT ApplyTypeWrappers(const std::vector<CorElementType> &wrappers, PCCOR_SIG
     // https://learn.microsoft.com/en-us/cpp/extensions/arrays-cpp-component-extensions
     constexpr ULONG maxArrayRank = 32;
 
-    for (auto it = wrappers.rbegin(); it != wrappers.rend(); ++it)
+    const size_t baseSize = name.size();
+    for (size_t i = wrappers.size(); i > 0; --i)
     {
-        if (*it == ELEMENT_TYPE_ARRAY)
+        const CorElementType wrapper = wrappers.at(i - 1);
+        if (wrapper == ELEMENT_TYPE_SZARRAY)
+        {
+            // Single-dimensional zero-based array.
+            name.insert(baseSize, "[]");
+        }
+        else if (wrapper == ELEMENT_TYPE_ARRAY)
         {
             ULONG rank = 0;
             IfFailRet(SkipArrayShape(pSig, pSigEnd, rank));
             if (rank != 0)
             {
-                name += '[';
-                name.append(std::min(rank - 1, maxArrayRank - 1), ',');
-                name += ']';
+                const size_t commas = std::min(rank - 1, maxArrayRank - 1);
+                name.insert(baseSize, "[");
+                name.insert(baseSize + 1, commas, ',');
+                name.insert(baseSize + 1 + commas, "]");
             }
-        }
-        else if (*it == ELEMENT_TYPE_SZARRAY)
-        {
-            // Single-dimensional zero-based array.
-            name += "[]";
         }
     }
 
@@ -423,6 +429,8 @@ HRESULT ParseGenTypeDisplayName(IMetaDataImport *pMDImport, PCCOR_SIGNATURE &pSi
 
 // Replace a VAR/MVAR reference in `methodArg` with the corresponding entry of
 // `genericParameters` (indexed by the parameter number).
+// An array wrapper around the generic parameter is kept, so for example `T[]`
+// with `T` replaced by `string[]` becomes `string[][]`.
 HRESULT ApplyGenericParameters(const std::vector<SigElementType> &genericParameters, CorElementType genericElemType,
                                SigElementType &methodArg)
 {
@@ -437,8 +445,45 @@ HRESULT ApplyGenericParameters(const std::vector<SigElementType> &genericParamet
     }
 
     const SigElementType &replacement = genericParameters.at(methodArg.varNum);
-    methodArg.elemType = replacement.elemType;
-    methodArg.metadataTypeName = replacement.metadataTypeName;
+
+    // ParseElementType() stores an array wrapper around the generic parameter in `elemType` (the outermost wrapper
+    // type) and its suffix chain in `metadataTypeName`, so the replacement name must be inserted before the wrapper
+    // suffix chain.
+    if (methodArg.elemType != ELEMENT_TYPE_SZARRAY && methodArg.elemType != ELEMENT_TYPE_ARRAY)
+    {
+        methodArg.elemType = replacement.elemType;
+        methodArg.metadataTypeName = replacement.metadataTypeName;
+        methodArg.genericElemType = ELEMENT_TYPE_END;
+        methodArg.varNum = 0;
+        return S_OK;
+    }
+
+    // The replacement may be an array itself, so its own suffix chain follows the chain of the wrapper.
+    const std::string &replacementName = replacement.metadataTypeName;
+    size_t suffixPos = replacementName.size();
+    while (suffixPos > 0 && replacementName.at(suffixPos - 1) == ']')
+    {
+        // Brackets of generic arguments (for example, "List<int[]>") are not part of the suffix chain,
+        // so the chain is found by walking back over the trailing "[...]" groups only.
+        const size_t openPos = replacementName.rfind('[', suffixPos - 1);
+        if (openPos == std::string::npos)
+        {
+            break;
+        }
+        suffixPos = openPos;
+    }
+
+    std::string metadataTypeName(replacementName, 0, suffixPos);
+    if (metadataTypeName.empty())
+    {
+        // Built-in element types carry no name in the debugger type data, so the C# keyword is used for the name.
+        // If the element type has no built-in name either, the empty base name is kept and only the suffix is added.
+        MetadataHelpers::GetBuiltInTypeName(replacement.elemType, metadataTypeName);
+    }
+    metadataTypeName += methodArg.metadataTypeName;
+    metadataTypeName.append(replacementName, suffixPos, std::string::npos);
+
+    methodArg.metadataTypeName = std::move(metadataTypeName);
     methodArg.genericElemType = ELEMENT_TYPE_END;
     methodArg.varNum = 0;
     return S_OK;
@@ -733,19 +778,23 @@ HRESULT ParseMethodSig(IMetaDataImport *pMDImport, mdMethodDef methodDef, PCCOR_
 
     returnElementType.Clear();
     argElementTypes.clear();
+    if (pMethodGenParamCount != nullptr)
+    {
+        *pMethodGenParamCount = 0;
+    }
 
     // 1. calling convention for MethodDefSig:
     // [[HASTHIS] [EXPLICITTHIS]] (DEFAULT|VARARG|GENERIC GenParamCount)
     IfFailRet(CorSigUncompressCallingConv_EndPtr(pSig, pSigEnd, convFlags));
 
     // TODO add VARARG methods support.
-    if ((convFlags & SIG_METHOD_VARARG) != 0U)
+    if ((convFlags & sigCallingConvMask) == sigMethodVararg)
     {
         return E_NOTIMPL;
     }
 
     // 2. count of generics if any
-    if ((convFlags & SIG_METHOD_GENERIC) != 0U)
+    if ((convFlags & sigMethodGeneric) != 0U)
     {
         IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, gParams));
         if (pMethodGenParamCount != nullptr)
@@ -796,7 +845,7 @@ HRESULT ParseFieldSig(IMetaDataImport *pMDImport, PCCOR_SIGNATURE pSig, PCCOR_SI
     // 1. calling convention for FieldSig: FIELD
     ULONG convFlags = 0;
     IfFailRet(CorSigUncompressCallingConv_EndPtr(pSig, pSigEnd, convFlags));
-    if ((convFlags & SIG_FIELD) == 0U)
+    if (convFlags != sigField)
     {
         return E_INVALIDARG;
     }
@@ -875,13 +924,13 @@ HRESULT GetMethodArgCount(PCCOR_SIGNATURE pSig, PCCOR_SIGNATURE pSigEnd, uint32_
     IfFailRet(CorSigUncompressCallingConv_EndPtr(pSig, pSigEnd, convFlags));
 
     // TODO add VARARG methods support.
-    if ((convFlags & SIG_METHOD_VARARG) != 0U)
+    if ((convFlags & sigCallingConvMask) == sigMethodVararg)
     {
         return E_NOTIMPL;
     }
 
     // 2. skip count of generics if any
-    if ((convFlags & SIG_METHOD_GENERIC) != 0U)
+    if ((convFlags & sigMethodGeneric) != 0U)
     {
         ULONG gParams = 0; // Count of signature generics
         IfFailRet(CorSigUncompressData_EndPtr(pSig, pSigEnd, gParams));

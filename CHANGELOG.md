@@ -48,6 +48,10 @@ Upcoming changes compared to the previous version.
 - Fixed `ReadName()` repeating a failed metadata name read and passing a null `pNeeded` to the heap read, so the length reported by the heap read was ignored; the name is now clamped to the heap buffer size.
 - Fixed `LoadModuleMetadata()` reporting a module compiled with optimizations enabled (`CORDEBUG_JIT_DEFAULT`) as not optimized.
 - Fixed `ForEachModule()` ignoring assembly enumeration failures and returning the last callback status instead of `S_OK` when the walk completes.
+- Fixed signature parsing appending array suffixes innermost-first, so nested array types now use C# order, for example `int[][,]` instead of `int[,][]`.
+- Fixed calling convention checks in field and method signature parsing: field signatures require exactly `FIELD`, and vararg methods are detected by the low nibble.
+- Fixed `ApplyGenericTypeParameters()` losing array suffixes of generic parameters, so `T[]` now keeps its array type after replacement (for example `string[][]`).
+- Fixed `ParseMethodSig()` leaving the generic parameter count output unchanged for non-generic methods; it is now reset to zero before parsing.
 
 <br>
 <br>
