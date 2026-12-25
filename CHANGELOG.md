@@ -45,6 +45,7 @@ Upcoming changes compared to the previous version.
 - Fixed `SplitFQDisplayTypeName()` keeping top-level array brackets in the identifier name when no rank collector is given; the brackets are now dropped in that case as well.
 - Fixed `GetGenericArgs()` ignoring a failure to resolve a generic argument type; the failure is now returned to the caller, and the arguments resolved before the failure are kept.
 - Fixed `DisableJMCByAttributes()` reporting success when the method enumeration of a type failed; the enumeration failure is now returned to the caller.
+- Fixed `ReadName()` repeating a failed metadata name read and passing a null `pNeeded` to the heap read, so the length reported by the heap read was ignored; the name is now clamped to the heap buffer size.
 
 <br>
 <br>

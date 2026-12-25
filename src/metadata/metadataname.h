@@ -13,6 +13,7 @@
 
 #include "utils/hresult.h"
 #include "utils/utf.h"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 
@@ -23,29 +24,31 @@ namespace DNCDbg::MetadataName
 // include the null terminator. `readFn(WCHAR *pBuffer, ULONG size, ULONG *pNeeded)` must call the metadata API with the
 // given buffer and size, and report the required length (including the null terminator) through `pNeeded`.
 // Most names fit into the stack buffer, so the common case needs a single metadata call and no heap allocation.
-// A longer name is read once more into a heap buffer of the exact size.
+// A longer name is read once more into a heap buffer of the reported size.
 template <typename ReadFn, typename ConsumeFn>
 HRESULT ReadName(const ReadFn &readFn, const ConsumeFn &consume)
 {
     constexpr ULONG stackNameChars = 128;
 
+    HRESULT hr = S_OK;
     std::array<WCHAR, stackNameChars> stackName{};
     ULONG nameLen = 0; // Length including the null terminator.
-    HRESULT hr = readFn(stackName.data(), stackNameChars, &nameLen);
+    IfFailRet(readFn(stackName.data(), stackNameChars, &nameLen));
     if (nameLen <= stackNameChars)
     {
-        if (FAILED(hr))
-        {
-            return hr;
-        }
         // The reported length includes the null terminator, which is not part of the name.
         consume(stackName.data(), nameLen > 0 ? nameLen - 1 : 0);
         return S_OK;
     }
 
+    // The name does not fit into the stack buffer, so it is read again into a buffer of the reported size.
     WSTRING heapName(nameLen, '\0');
-    IfFailRet(readFn(heapName.data(), nameLen, nullptr));
-    consume(heapName.data(), nameLen - 1);
+    ULONG heapNameLen = 0;
+    IfFailRet(readFn(heapName.data(), nameLen, &heapNameLen));
+    // The reported length includes the null terminator and is clamped to the buffer size, because the name could
+    // change between the calls.
+    const size_t length = heapNameLen > 0 ? std::min<size_t>(heapNameLen, heapName.size()) - 1 : 0;
+    consume(heapName.data(), length);
     return S_OK;
 }
 
