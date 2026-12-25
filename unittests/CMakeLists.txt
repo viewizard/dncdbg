@@ -47,6 +47,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     main_test.cpp
     metadata/attributes_test.cpp
     metadata/corhelpers_test.cpp
+    metadata/enumerations_test.cpp
     protocol/dap_commands_test.cpp
     protocol/dap_events_test.cpp
     protocol/dap_test.cpp
