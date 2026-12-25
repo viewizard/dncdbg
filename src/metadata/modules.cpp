@@ -44,15 +44,15 @@ std::list<Module> &GetModuleList()
 
 } // unnamed namespace
 
-HRESULT GetModuleMvid(ICorDebugModule *pModule, std::string &strMvid)
+HRESULT GetModuleMvid(ICorDebugModule *pModule, std::string &mvid)
 {
     HRESULT hr = S_OK;
 
     ToRelease<IMetaDataImport> trMDImport;
     IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
-    GUID mvid;
-    IfFailRet(trMDImport->GetScopeProps(nullptr, 0, nullptr, &mvid));
-    strMvid = PrintGUID(mvid);
+    GUID scopeMvid;
+    IfFailRet(trMDImport->GetScopeProps(nullptr, 0, nullptr, &scopeMvid));
+    mvid = PrintGUID(scopeMvid);
     return S_OK;
 }
 
@@ -82,8 +82,8 @@ std::string GetModuleFilePath(ICorDebugModule *pModule)
 
     std::string moduleName = ToUtf8(pModName);
 
-    // On Tizen platform module path may look like /proc/self/fd/8/bin/Xamarin.Forms.Platform.dll
-    // This path is invalid in debugger process, we should change `self` to `<debugee process id>`
+    // On the Tizen platform, a module path may look like /proc/self/fd/8/bin/Xamarin.Forms.Platform.dll.
+    // Such a path is valid only inside the debuggee process, so `self` is replaced with the debuggee process ID.
     constexpr std::string_view selfPrefix("/proc/self/");
     constexpr std::string_view pidPrefix("/proc/");
 
@@ -133,15 +133,15 @@ void LoadModuleMetadata(ICorDebugModule *pModule, Module &module)
             trModule2->SetJITCompilerFlags(CORDEBUG_JIT_DISABLE_OPTIMIZATION);
 
             HRESULT hr = S_OK;
-            // Note, JMC status should be set regardless of the JustMyCode setting value.
-            // If we can't enable JMC for module, there is no reason to disable JMC on module's types/methods.
+            // Note, the JMC status should be set regardless of the JustMyCode setting value. If JMC can't be
+            // enabled for the module, there is no reason to disable JMC on the module's types and methods.
             if (SUCCEEDED(hr = trModule2->SetJMCStatus(TRUE, 0, nullptr)))
             {
                 module.isUserCode = true;
 
-                // Note, we use JMC in runtime all the time (same behavior as MS vsdbg and MSVS debugger have),
-                // since this is the only way provide good speed for stepping in case "JMC disabled".
-                // But in case "JMC disabled", debugger must care about different logic for
+                // Note, we use JMC in the runtime all the time (the same behavior as the MS vsdbg and MSVS
+                // debuggers have), since this is the only way to provide good stepping speed when "JMC disabled".
+                // But when "JMC disabled", the debugger must use different logic for
                 // exceptions/stepping/breakpoints.
 
                 // https://docs.microsoft.com/en-us/visualstudio/debugger/just-my-code
@@ -176,10 +176,14 @@ void LoadModuleMetadata(ICorDebugModule *pModule, Module &module)
         }
     }
 
-    DWORD dwFlags = 0;
-    if (haveModule2 && SUCCEEDED(trModule2->GetJITCompilerFlags(&dwFlags)))
+    DWORD jitCompilerFlags = 0;
+    if (haveModule2 && SUCCEEDED(trModule2->GetJITCompilerFlags(&jitCompilerFlags)))
     {
-        module.isOptimized = (dwFlags & static_cast<DWORD>(CORDEBUG_JIT_DISABLE_OPTIMIZATION)) == 0U;
+        // CORDEBUG_JIT_DEFAULT (0x1) keeps the optimization enabled. CORDEBUG_JIT_DISABLE_OPTIMIZATION (0x3)
+        // and CORDEBUG_JIT_ENABLE_ENC (0x7) have all the CORDEBUG_JIT_DISABLE_OPTIMIZATION bits set, which
+        // disables the optimization. The module is optimized only when not all of those bits are set.
+        constexpr auto disableOptimizationFlags = static_cast<DWORD>(CORDEBUG_JIT_DISABLE_OPTIMIZATION);
+        module.isOptimized = (jitCompilerFlags & disableOptimizationFlags) != disableOptimizationFlags;
     }
 
     if (FAILED(GetModuleMvid(pModule, module.id)))
@@ -283,8 +287,14 @@ HRESULT ForEachModule(ICorDebugThread *pThread, ModuleCallback cb)
 
     ICorDebugAssembly *pCurAssembly = nullptr;
     ULONG assemblyFetched = 0;
-    while (SUCCEEDED(trAssemblyEnum->Next(1, &pCurAssembly, &assemblyFetched)) && assemblyFetched == 1)
+    while (true)
     {
+        IfFailRet(trAssemblyEnum->Next(1, &pCurAssembly, &assemblyFetched));
+        if (assemblyFetched != 1)
+        {
+            break;
+        }
+
         ToRelease<ICorDebugAssembly> trAssembly(pCurAssembly);
         // Only one module per assembly is supported.
         ToRelease<ICorDebugModuleEnum> trModuleEnum;
@@ -294,18 +304,18 @@ HRESULT ForEachModule(ICorDebugThread *pThread, ModuleCallback cb)
         IfFailRet(trModuleEnum->Next(1, &trModule, &moduleFetched));
         IfFailRet(moduleFetched == 1 ? S_OK : E_FAIL);
 
-        if (FAILED(hr = cb(trModule)))
+        const HRESULT callbackStatus = cb(trModule);
+        if (FAILED(callbackStatus))
         {
-            break;
+            return callbackStatus;
         }
-        else if (hr == S_CAN_EXIT)
+        if (callbackStatus == S_CAN_EXIT)
         {
-            hr = S_OK;
             break;
         }
     }
 
-    return hr;
+    return S_OK;
 }
 
 HRESULT GetModuleWithName(ICorDebugThread *pThread, const std::string &moduleFileName, ICorDebugModule **ppModule)

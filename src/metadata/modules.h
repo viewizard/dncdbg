@@ -23,7 +23,7 @@ namespace DNCDbg::Modules
 
 using ModuleCallback = FunctionRef<HRESULT(ICorDebugModule *)>;
 
-HRESULT GetModuleMvid(ICorDebugModule *pModule, std::string &strMvid);
+HRESULT GetModuleMvid(ICorDebugModule *pModule, std::string &mvid);
 std::string GetModuleFilePath(ICorDebugModule *pModule);
 void LoadModuleMetadata(ICorDebugModule *pModule, Module &module);
 
@@ -32,7 +32,8 @@ HRESULT RemoveModule(ICorDebugModule *pModule, Module &removedModule);
 void GetModules(int startModule, int moduleCount, std::vector<Module> &modules, size_t &totalModules);
 
 // Calls `cb` for each module in the thread's application domain. The walk stops when `cb` returns
-// a failure code, which is returned to the caller, or S_CAN_EXIT, which stops the walk and returns S_OK.
+// a failure code or when an enumeration fails, and that failure code is returned to the caller. The walk
+// also stops when `cb` returns S_CAN_EXIT, which makes the function return S_OK.
 HRESULT ForEachModule(ICorDebugThread *pThread, ModuleCallback cb);
 
 HRESULT GetModuleWithName(ICorDebugThread *pThread, const std::string &moduleFileName, ICorDebugModule **ppModule);

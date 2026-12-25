@@ -46,6 +46,8 @@ Upcoming changes compared to the previous version.
 - Fixed `GetGenericArgs()` ignoring a failure to resolve a generic argument type; the failure is now returned to the caller, and the arguments resolved before the failure are kept.
 - Fixed `DisableJMCByAttributes()` reporting success when the method enumeration of a type failed; the enumeration failure is now returned to the caller.
 - Fixed `ReadName()` repeating a failed metadata name read and passing a null `pNeeded` to the heap read, so the length reported by the heap read was ignored; the name is now clamped to the heap buffer size.
+- Fixed `LoadModuleMetadata()` reporting a module compiled with optimizations enabled (`CORDEBUG_JIT_DEFAULT`) as not optimized.
+- Fixed `ForEachModule()` ignoring assembly enumeration failures and returning the last callback status instead of `S_OK` when the walk completes.
 
 <br>
 <br>
