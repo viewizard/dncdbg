@@ -65,12 +65,9 @@ HRESULT GetNonJMCClassesAndMethods(ICorDebugModule *pModule, std::vector<mdToken
         if (HasAttribute(trMDImport, typeDef, GetTypeAttrNames()))
         {
             excludeTokens.push_back(typeDef);
+            return S_OK;
         }
-        else
-        {
-            GetNonJMCMethodsForTypeDef(trMDImport, typeDef, excludeTokens);
-        }
-        return S_OK;
+        return GetNonJMCMethodsForTypeDef(trMDImport, typeDef, excludeTokens);
     }));
 
     return S_OK;
@@ -135,7 +132,7 @@ HRESULT DisableJMCByAttributes(ICorDebugModule *pModule, const std::unordered_se
 
     for (const mdMethodDef methodToken : methodTokens)
     {
-        // Note, in case of a method, we need to check the class attributes first, since the class could also have them.
+        // Note, for a method we need to check the class attributes first, since the class could have them as well.
         mdToken typeToken = mdTokenNil;
         IfFailRet(trMDImport->GetMethodProps(methodToken, &typeToken, nullptr, 0, nullptr, nullptr, nullptr, nullptr,
                                              nullptr, nullptr));
@@ -143,8 +140,8 @@ HRESULT DisableJMCByAttributes(ICorDebugModule *pModule, const std::unordered_se
         auto [typeIt, isNewType] = typeIsNonUserCode.try_emplace(typeToken, false);
         if (isNewType)
         {
-            // In case the class has a "non-user code" related attribute, there is no reason to set JMC to false for
-            // each method; setting it on the class will be enough.
+            // In case the class has an attribute related to "non-user code", there is no reason to set JMC to false
+            // for each method; setting it on the class will be enough.
             typeIt->second = HasAttribute(trMDImport, typeToken, GetTypeAttrNames());
             if (typeIt->second)
             {

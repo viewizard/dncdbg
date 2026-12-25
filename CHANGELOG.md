@@ -44,6 +44,7 @@ Upcoming changes compared to the previous version.
 - Fixed `ConvertDisplayToMetadataName()` returning an incomplete generic argument list for a malformed name with a `>` before the first `<`; the rest of the name from the first `<` is now processed.
 - Fixed `SplitFQDisplayTypeName()` keeping top-level array brackets in the identifier name when no rank collector is given; the brackets are now dropped in that case as well.
 - Fixed `GetGenericArgs()` ignoring a failure to resolve a generic argument type; the failure is now returned to the caller, and the arguments resolved before the failure are kept.
+- Fixed `DisableJMCByAttributes()` reporting success when the method enumeration of a type failed; the enumeration failure is now returned to the caller.
 
 <br>
 <br>
