@@ -10,8 +10,10 @@
 // The metadata layer resolves the names of types and generic arguments through the managed debugging API: it walks
 // the type wrappers (arrays, pointers and by-ref types), reads the generic arguments of types and stack frames,
 // reads the metadata import of a module and turns off the JMC status of the objects that are not user code. The
-// doubles below serve that data from the members that a test sets, so a test builds the type graph or the module it
-// needs and checks how the metadata layer interprets it. The metadata import that a module double serves is
+// module layer walks the process, application domain, assembly and module hierarchy of the debuggee and reads and
+// sets the JIT compiler flags and the JMC status of a module. The doubles below serve that data from the members
+// that a test sets, so a test builds the type graph, the module hierarchy or the module it needs and checks how the
+// metadata layer interprets it. The metadata import that a module double serves is
 // MetadataTestUtil::FakeMetaDataImport or MetadataTestUtil::FakeMetaDataImport2 (see metadata_test_util.h).
 //
 // The doubles are created and owned by the tests. The IUnknown methods keep the reference count of the object, but
@@ -115,7 +117,120 @@ class FakeTypeEnum final : public ICorDebugTypeEnum
     ULONG m_refCount{1};
 };
 
-// Module of a fake debuggee. The module serves one metadata import through GetMetaDataInterface().
+// The ICorDebugModule2 interface of a fake module. The interface serves the JIT compiler flags and the JMC status of
+// the module, which the module metadata load sets and reads.
+class FakeModule2 final : public ICorDebugModule2
+{
+  public:
+
+    // IUnknown
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppvObject) override
+    {
+        if (ppvObject == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (riid == unknownIid || riid == IID_ICorDebugModule2)
+        {
+            *ppvObject = static_cast<ICorDebugModule2 *>(this);
+            AddRef();
+            return S_OK;
+        }
+
+        *ppvObject = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override
+    {
+        return ++m_refCount;
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override
+    {
+        if (m_refCount > 0)
+        {
+            --m_refCount;
+        }
+
+        return m_refCount;
+    }
+
+    // ICorDebugModule2
+
+    HRESULT STDMETHODCALLTYPE SetJMCStatus(BOOL bIsJustMyCode, ULONG32 /*cTokens*/, mdToken /*pTokens*/[]) override
+    {
+        setJMCStatusCalls.push_back(bIsJustMyCode);
+
+        if (FAILED(setJMCStatusResult))
+        {
+            return setJMCStatusResult;
+        }
+
+        jmcStatus = bIsJustMyCode;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE ApplyChanges(ULONG /*cbMetadata*/, BYTE /*pbMetadata*/[], ULONG /*cbIL*/,
+                                           BYTE /*pbIL*/[]) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE SetJITCompilerFlags(DWORD dwFlags) override
+    {
+        setJITCompilerFlagsCalls.push_back(dwFlags);
+
+        if (FAILED(setJITCompilerFlagsResult))
+        {
+            return setJITCompilerFlagsResult;
+        }
+
+        jitCompilerFlags = dwFlags;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetJITCompilerFlags(DWORD *pdwFlags) override
+    {
+        if (FAILED(getJITCompilerFlagsResult))
+        {
+            return getJITCompilerFlagsResult;
+        }
+
+        if (pdwFlags == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        *pdwFlags = jitCompilerFlags;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE ResolveAssembly(mdToken /*tkAssemblyRef*/, ICorDebugAssembly ** /*ppAssembly*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    // The JIT compiler flags of the module, which start with the optimization enabled, and the JMC status of the
+    // module. The values passed to SetJITCompilerFlags() and SetJMCStatus() are recorded in call order.
+    DWORD jitCompilerFlags{static_cast<DWORD>(CORDEBUG_JIT_DEFAULT)};
+    BOOL jmcStatus{FALSE};
+    std::vector<DWORD> setJITCompilerFlagsCalls;
+    std::vector<BOOL> setJMCStatusCalls;
+
+    // Results of the methods that a test can force to fail.
+    HRESULT setJMCStatusResult{S_OK};
+    HRESULT setJITCompilerFlagsResult{S_OK};
+    HRESULT getJITCompilerFlagsResult{S_OK};
+
+    // The number of references to the object.
+    ULONG m_refCount{1};
+};
+
+// Module of a fake debuggee. The module serves its file path, its native image range, the process that loads it and
+// the metadata import that GetMetaDataInterface() returns.
 class FakeModule final : public ICorDebugModule
 {
   public:
@@ -133,6 +248,13 @@ class FakeModule final : public ICorDebugModule
         {
             *ppvObject = static_cast<ICorDebugModule *>(this);
             AddRef();
+            return S_OK;
+        }
+
+        if (riid == IID_ICorDebugModule2 && supportModule2)
+        {
+            *ppvObject = static_cast<ICorDebugModule2 *>(&module2);
+            module2.AddRef();
             return S_OK;
         }
 
@@ -157,14 +279,42 @@ class FakeModule final : public ICorDebugModule
 
     // ICorDebugModule
 
-    HRESULT STDMETHODCALLTYPE GetProcess(ICorDebugProcess ** /*ppProcess*/) override
+    HRESULT STDMETHODCALLTYPE GetProcess(ICorDebugProcess **ppProcess) override
     {
-        return E_NOTIMPL;
+        if (FAILED(getProcessResult))
+        {
+            return getProcessResult;
+        }
+
+        if (ppProcess == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (pProcess == nullptr)
+        {
+            return E_FAIL;
+        }
+
+        *ppProcess = pProcess;
+        pProcess->AddRef();
+        return S_OK;
     }
 
-    HRESULT STDMETHODCALLTYPE GetBaseAddress(CORDB_ADDRESS * /*pAddress*/) override
+    HRESULT STDMETHODCALLTYPE GetBaseAddress(CORDB_ADDRESS *pAddress) override
     {
-        return E_NOTIMPL;
+        if (FAILED(getBaseAddressResult))
+        {
+            return getBaseAddressResult;
+        }
+
+        if (pAddress == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        *pAddress = baseAddress;
+        return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE GetAssembly(ICorDebugAssembly ** /*ppAssembly*/) override
@@ -172,9 +322,48 @@ class FakeModule final : public ICorDebugModule
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetName(ULONG32 /*cchName*/, ULONG32 * /*pcchName*/, WCHAR /*szName*/[]) override
+    // Mirrors ICorDebugModule::GetName(): a call without a buffer reports the required length, including the null
+    // terminator, through `pcchName`, and a call with a buffer copies the name, truncated to fit the buffer and
+    // null-terminated.
+    HRESULT STDMETHODCALLTYPE GetName(ULONG32 cchName, ULONG32 *pcchName, WCHAR szName[]) override
     {
-        return E_NOTIMPL;
+        if (FAILED(getNameResult))
+        {
+            return getNameResult;
+        }
+
+        const ULONG32 requiredSize = static_cast<ULONG32>(name.size()) + 1;
+        if (cchName == 0)
+        {
+            if (szName != nullptr || pcchName == nullptr)
+            {
+                return E_INVALIDARG;
+            }
+
+            *pcchName = requiredSize;
+            return S_OK;
+        }
+
+        if (szName == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (FAILED(getNameFetchResult))
+        {
+            return getNameFetchResult;
+        }
+
+        const size_t copySize = std::min<size_t>(name.size(), static_cast<size_t>(cchName) - 1);
+        std::copy_n(name.data(), copySize, szName);
+        szName[copySize] = 0;
+
+        if (pcchName != nullptr)
+        {
+            *pcchName = requiredSize;
+        }
+
+        return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE EnableJITDebugging(BOOL /*bTrackJITInfo*/, BOOL /*bAllowJitOpts*/) override
@@ -247,9 +436,20 @@ class FakeModule final : public ICorDebugModule
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetSize(ULONG32 * /*pcBytes*/) override
+    HRESULT STDMETHODCALLTYPE GetSize(ULONG32 *pcBytes) override
     {
-        return E_NOTIMPL;
+        if (FAILED(getSizeResult))
+        {
+            return getSizeResult;
+        }
+
+        if (pcBytes == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        *pcBytes = static_cast<ULONG32>(size);
+        return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE IsInMemory(BOOL * /*pInMemory*/) override
@@ -257,8 +457,23 @@ class FakeModule final : public ICorDebugModule
         return E_NOTIMPL;
     }
 
+    // The file path of the module, served by GetName().
+    WSTRING name;
+
+    // The base address and the size of the native image of the module, served by GetBaseAddress() and GetSize().
+    CORDB_ADDRESS baseAddress{0};
+    uint32_t size{0};
+
+    // The process that loads the module, served by GetProcess().
+    ICorDebugProcess *pProcess{nullptr};
+
     // The metadata import that GetMetaDataInterface() returns, or nullptr when the module has no metadata.
     IMetaDataImport *pMetaDataImport{nullptr};
+
+    // The ICorDebugModule2 interface of the module and whether QueryInterface() returns that interface to the code
+    // under test.
+    FakeModule2 module2;
+    bool supportModule2{true};
 
     // The functions that GetFunctionFromToken() resolves and the classes that GetClassFromToken() resolves, keyed
     // by the token of the method definition or the type definition. The objects are owned by the test; the module
@@ -270,8 +485,14 @@ class FakeModule final : public ICorDebugModule
     std::vector<mdMethodDef> requestedFunctionTokens;
     std::vector<mdTypeDef> requestedClassTokens;
 
-    // Results of the methods that a test can force to fail.
+    // Results of the methods that a test can force to fail. getNameFetchResult applies to the GetName() call that
+    // passes the name buffer (the call that reads the name).
     HRESULT metaDataInterfaceResult{S_OK};
+    HRESULT getNameResult{S_OK};
+    HRESULT getNameFetchResult{S_OK};
+    HRESULT getProcessResult{S_OK};
+    HRESULT getBaseAddressResult{S_OK};
+    HRESULT getSizeResult{S_OK};
     HRESULT getFunctionFromTokenResult{S_OK};
     HRESULT getClassFromTokenResult{S_OK};
 
@@ -1484,6 +1705,971 @@ class FakeValue final : public ICorDebugValue
 
     // Whether QueryInterface() returns the ICorDebugValue2 interface of the value.
     bool supportValue2{true};
+
+    // The number of references to the object.
+    ULONG m_refCount{1};
+};
+
+// Enumeration of the modules of a fake assembly. The enumeration serves the modules that a test puts in
+// `modules`, in enumeration order, and follows the enumeration protocol of the debugging API: Next() returns a
+// reference to each module it serves and reports S_FALSE when it has no more modules.
+class FakeModuleEnum final : public ICorDebugModuleEnum
+{
+  public:
+
+    // IUnknown
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppvObject) override
+    {
+        if (ppvObject == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (riid == unknownIid || riid == IID_ICorDebugModuleEnum)
+        {
+            *ppvObject = static_cast<ICorDebugModuleEnum *>(this);
+            AddRef();
+            return S_OK;
+        }
+
+        *ppvObject = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override
+    {
+        return ++m_refCount;
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override
+    {
+        if (m_refCount > 0)
+        {
+            --m_refCount;
+        }
+
+        return m_refCount;
+    }
+
+    // ICorDebugEnum
+
+    HRESULT STDMETHODCALLTYPE Skip(ULONG /*celt*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE Reset() override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE Clone(ICorDebugEnum ** /*ppEnum*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetCount(ULONG * /*pcelt*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    // ICorDebugModuleEnum
+
+    HRESULT STDMETHODCALLTYPE Next(ULONG celt, ICorDebugModule *values[], ULONG *pceltFetched) override
+    {
+        if (FAILED(nextResult))
+        {
+            return nextResult;
+        }
+
+        if (pceltFetched == nullptr || (celt != 0 && values == nullptr))
+        {
+            return E_INVALIDARG;
+        }
+
+        *pceltFetched = 0;
+        while (*pceltFetched < celt && next < modules.size())
+        {
+            ICorDebugModule *pModule = modules.at(next);
+            if (pModule == nullptr)
+            {
+                return E_FAIL;
+            }
+
+            pModule->AddRef();
+            values[*pceltFetched] = pModule;
+            ++*pceltFetched;
+            ++next;
+        }
+
+        return (*pceltFetched == celt) ? S_OK : S_FALSE;
+    }
+
+    // The modules that the enumeration serves, in enumeration order, and the position of the next module.
+    std::vector<ICorDebugModule *> modules;
+    size_t next{0};
+
+    // Result of the method that a test can force to fail.
+    HRESULT nextResult{S_OK};
+
+    // The number of references to the object.
+    ULONG m_refCount{1};
+};
+
+// Assembly of a fake debuggee. The assembly serves the module enumeration that a test fills through
+// moduleEnum.modules.
+class FakeAssembly final : public ICorDebugAssembly
+{
+  public:
+
+    // IUnknown
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppvObject) override
+    {
+        if (ppvObject == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (riid == unknownIid || riid == IID_ICorDebugAssembly)
+        {
+            *ppvObject = static_cast<ICorDebugAssembly *>(this);
+            AddRef();
+            return S_OK;
+        }
+
+        *ppvObject = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override
+    {
+        return ++m_refCount;
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override
+    {
+        if (m_refCount > 0)
+        {
+            --m_refCount;
+        }
+
+        return m_refCount;
+    }
+
+    // ICorDebugAssembly
+
+    HRESULT STDMETHODCALLTYPE GetProcess(ICorDebugProcess ** /*ppProcess*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetAppDomain(ICorDebugAppDomain ** /*ppAppDomain*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumerateModules(ICorDebugModuleEnum **ppModules) override
+    {
+        if (FAILED(enumerateModulesResult))
+        {
+            return enumerateModulesResult;
+        }
+
+        if (ppModules == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        // Each call returns a new enumeration, which starts from the first module.
+        moduleEnum.next = 0;
+
+        *ppModules = static_cast<ICorDebugModuleEnum *>(&moduleEnum);
+        moduleEnum.AddRef();
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetCodeBase(ULONG32 /*cchName*/, ULONG32 * /*pcchName*/, WCHAR /*szName*/[]) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetName(ULONG32 /*cchName*/, ULONG32 * /*pcchName*/, WCHAR /*szName*/[]) override
+    {
+        return E_NOTIMPL;
+    }
+
+    // The module enumeration of the assembly, which EnumerateModules() restarts.
+    FakeModuleEnum moduleEnum;
+
+    // Result of the method that a test can force to fail.
+    HRESULT enumerateModulesResult{S_OK};
+
+    // The number of references to the object.
+    ULONG m_refCount{1};
+};
+
+// Enumeration of the assemblies of a fake application domain. The enumeration serves the assemblies that a test
+// puts in `assemblies`, in enumeration order, and follows the enumeration protocol of the debugging API: Next()
+// returns a reference to each assembly it serves and reports S_FALSE when it has no more assemblies.
+class FakeAssemblyEnum final : public ICorDebugAssemblyEnum
+{
+  public:
+
+    // IUnknown
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppvObject) override
+    {
+        if (ppvObject == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (riid == unknownIid || riid == IID_ICorDebugAssemblyEnum)
+        {
+            *ppvObject = static_cast<ICorDebugAssemblyEnum *>(this);
+            AddRef();
+            return S_OK;
+        }
+
+        *ppvObject = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override
+    {
+        return ++m_refCount;
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override
+    {
+        if (m_refCount > 0)
+        {
+            --m_refCount;
+        }
+
+        return m_refCount;
+    }
+
+    // ICorDebugEnum
+
+    HRESULT STDMETHODCALLTYPE Skip(ULONG /*celt*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE Reset() override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE Clone(ICorDebugEnum ** /*ppEnum*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetCount(ULONG * /*pcelt*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    // ICorDebugAssemblyEnum
+
+    HRESULT STDMETHODCALLTYPE Next(ULONG celt, ICorDebugAssembly *values[], ULONG *pceltFetched) override
+    {
+        if (FAILED(nextResult))
+        {
+            return nextResult;
+        }
+
+        if (pceltFetched == nullptr || (celt != 0 && values == nullptr))
+        {
+            return E_INVALIDARG;
+        }
+
+        *pceltFetched = 0;
+        while (*pceltFetched < celt && next < assemblies.size())
+        {
+            ICorDebugAssembly *pAssembly = assemblies.at(next);
+            if (pAssembly == nullptr)
+            {
+                return E_FAIL;
+            }
+
+            pAssembly->AddRef();
+            values[*pceltFetched] = pAssembly;
+            ++*pceltFetched;
+            ++next;
+        }
+
+        return (*pceltFetched == celt) ? S_OK : S_FALSE;
+    }
+
+    // The assemblies that the enumeration serves, in enumeration order, and the position of the next assembly.
+    std::vector<ICorDebugAssembly *> assemblies;
+    size_t next{0};
+
+    // Result of the method that a test can force to fail.
+    HRESULT nextResult{S_OK};
+
+    // The number of references to the object.
+    ULONG m_refCount{1};
+};
+
+// Application domain of a fake debuggee. The domain serves the assembly enumeration that a test fills through
+// assemblyEnum.assemblies.
+class FakeAppDomain final : public ICorDebugAppDomain
+{
+  public:
+
+    // IUnknown
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppvObject) override
+    {
+        if (ppvObject == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (riid == unknownIid || riid == IID_ICorDebugAppDomain)
+        {
+            *ppvObject = static_cast<ICorDebugAppDomain *>(this);
+            AddRef();
+            return S_OK;
+        }
+
+        *ppvObject = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override
+    {
+        return ++m_refCount;
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override
+    {
+        if (m_refCount > 0)
+        {
+            --m_refCount;
+        }
+
+        return m_refCount;
+    }
+
+    // ICorDebugAppDomain
+
+    HRESULT STDMETHODCALLTYPE GetProcess(ICorDebugProcess ** /*ppProcess*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumerateAssemblies(ICorDebugAssemblyEnum **ppAssemblies) override
+    {
+        if (FAILED(enumerateAssembliesResult))
+        {
+            return enumerateAssembliesResult;
+        }
+
+        if (ppAssemblies == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        // Each call returns a new enumeration, which starts from the first assembly.
+        assemblyEnum.next = 0;
+
+        *ppAssemblies = static_cast<ICorDebugAssemblyEnum *>(&assemblyEnum);
+        assemblyEnum.AddRef();
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetModuleFromMetaDataInterface(IUnknown * /*pIMetaData*/,
+                                                             ICorDebugModule ** /*ppModule*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumerateBreakpoints(ICorDebugBreakpointEnum ** /*ppBreakpoints*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumerateSteppers(ICorDebugStepperEnum ** /*ppSteppers*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE IsAttached(BOOL * /*pbAttached*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetName(ULONG32 /*cchName*/, ULONG32 * /*pcchName*/, WCHAR /*szName*/[]) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetObject(ICorDebugValue ** /*ppObject*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE Attach() override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetID(ULONG32 * /*pId*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    // ICorDebugController
+
+    HRESULT STDMETHODCALLTYPE Stop(DWORD /*dwTimeoutIgnored*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE Continue(BOOL /*fIsOutOfBand*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE IsRunning(BOOL * /*pbRunning*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE HasQueuedCallbacks(ICorDebugThread * /*pThread*/, BOOL * /*pbQueued*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumerateThreads(ICorDebugThreadEnum ** /*ppThreads*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE SetAllThreadsDebugState(CorDebugThreadState /*state*/,
+                                                      ICorDebugThread * /*pExceptThisThread*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE Detach() override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE Terminate(UINT /*exitCode*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE CanCommitChanges(ULONG /*cSnapshots*/,
+                                               ICorDebugEditAndContinueSnapshot * /*pSnapshots*/[],
+                                               ICorDebugErrorInfoEnum ** /*pError*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE CommitChanges(ULONG /*cSnapshots*/, ICorDebugEditAndContinueSnapshot * /*pSnapshots*/[],
+                                            ICorDebugErrorInfoEnum ** /*pError*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    // The assembly enumeration of the application domain, which EnumerateAssemblies() restarts.
+    FakeAssemblyEnum assemblyEnum;
+
+    // Result of the method that a test can force to fail.
+    HRESULT enumerateAssembliesResult{S_OK};
+
+    // The number of references to the object.
+    ULONG m_refCount{1};
+};
+
+// Enumeration of the application domains of a fake process. The enumeration serves the domains that a test puts
+// in `appDomains`, in enumeration order, and follows the enumeration protocol of the debugging API: Next()
+// returns a reference to each domain it serves and reports S_FALSE when it has no more domains.
+class FakeAppDomainEnum final : public ICorDebugAppDomainEnum
+{
+  public:
+
+    // IUnknown
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppvObject) override
+    {
+        if (ppvObject == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (riid == unknownIid || riid == IID_ICorDebugAppDomainEnum)
+        {
+            *ppvObject = static_cast<ICorDebugAppDomainEnum *>(this);
+            AddRef();
+            return S_OK;
+        }
+
+        *ppvObject = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override
+    {
+        return ++m_refCount;
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override
+    {
+        if (m_refCount > 0)
+        {
+            --m_refCount;
+        }
+
+        return m_refCount;
+    }
+
+    // ICorDebugEnum
+
+    HRESULT STDMETHODCALLTYPE Skip(ULONG /*celt*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE Reset() override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE Clone(ICorDebugEnum ** /*ppEnum*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetCount(ULONG * /*pcelt*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    // ICorDebugAppDomainEnum
+
+    HRESULT STDMETHODCALLTYPE Next(ULONG celt, ICorDebugAppDomain *values[], ULONG *pceltFetched) override
+    {
+        if (FAILED(nextResult))
+        {
+            return nextResult;
+        }
+
+        if (pceltFetched == nullptr || (celt != 0 && values == nullptr))
+        {
+            return E_INVALIDARG;
+        }
+
+        *pceltFetched = 0;
+        while (*pceltFetched < celt && next < appDomains.size())
+        {
+            ICorDebugAppDomain *pAppDomain = appDomains.at(next);
+            if (pAppDomain == nullptr)
+            {
+                return E_FAIL;
+            }
+
+            pAppDomain->AddRef();
+            values[*pceltFetched] = pAppDomain;
+            ++*pceltFetched;
+            ++next;
+        }
+
+        return (*pceltFetched == celt) ? S_OK : S_FALSE;
+    }
+
+    // The application domains that the enumeration serves, in enumeration order, and the position of the next
+    // domain.
+    std::vector<ICorDebugAppDomain *> appDomains;
+    size_t next{0};
+
+    // Result of the method that a test can force to fail.
+    HRESULT nextResult{S_OK};
+
+    // The number of references to the object.
+    ULONG m_refCount{1};
+};
+
+// Process of a fake debuggee. The process serves the process identifier and the application domain enumeration that
+// a test fills through appDomainEnum.appDomains.
+class FakeProcess final : public ICorDebugProcess
+{
+  public:
+
+    // IUnknown
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppvObject) override
+    {
+        if (ppvObject == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (riid == unknownIid || riid == IID_ICorDebugProcess)
+        {
+            *ppvObject = static_cast<ICorDebugProcess *>(this);
+            AddRef();
+            return S_OK;
+        }
+
+        *ppvObject = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override
+    {
+        return ++m_refCount;
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override
+    {
+        if (m_refCount > 0)
+        {
+            --m_refCount;
+        }
+
+        return m_refCount;
+    }
+
+    // ICorDebugProcess
+
+    HRESULT STDMETHODCALLTYPE GetID(DWORD *pdwProcessId) override
+    {
+        if (FAILED(getIDResult))
+        {
+            return getIDResult;
+        }
+
+        if (pdwProcessId == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        *pdwProcessId = processId;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetHandle(HPROCESS * /*phProcessHandle*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetThread(DWORD /*dwThreadId*/, ICorDebugThread ** /*ppThread*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumerateObjects(ICorDebugObjectEnum ** /*ppObjects*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE IsTransitionStub(CORDB_ADDRESS /*address*/, BOOL * /*pbTransitionStub*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE IsOSSuspended(DWORD /*threadID*/, BOOL * /*pbSuspended*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetThreadContext(DWORD /*threadID*/, ULONG32 /*contextSize*/, BYTE /*context*/[]) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE SetThreadContext(DWORD /*threadID*/, ULONG32 /*contextSize*/, BYTE /*context*/[]) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE ReadMemory(CORDB_ADDRESS /*address*/, DWORD /*size*/, BYTE /*buffer*/[],
+                                         SIZE_T * /*read*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE WriteMemory(CORDB_ADDRESS /*address*/, DWORD /*size*/, BYTE /*buffer*/[],
+                                          SIZE_T * /*written*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE ClearCurrentException(DWORD /*threadID*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnableLogMessages(BOOL /*fOnOff*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE ModifyLogSwitch(WCHAR * /*pLogSwitchName*/, LONG /*lLevel*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumerateAppDomains(ICorDebugAppDomainEnum **ppAppDomains) override
+    {
+        if (FAILED(enumerateAppDomainsResult))
+        {
+            return enumerateAppDomainsResult;
+        }
+
+        if (ppAppDomains == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        // Each call returns a new enumeration, which starts from the first application domain.
+        appDomainEnum.next = 0;
+
+        *ppAppDomains = static_cast<ICorDebugAppDomainEnum *>(&appDomainEnum);
+        appDomainEnum.AddRef();
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetObject(ICorDebugValue ** /*ppObject*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE ThreadForFiberCookie(DWORD /*fiberCookie*/, ICorDebugThread ** /*ppThread*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetHelperThreadID(DWORD * /*pThreadID*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    // ICorDebugController
+
+    HRESULT STDMETHODCALLTYPE Stop(DWORD /*dwTimeoutIgnored*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE Continue(BOOL /*fIsOutOfBand*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE IsRunning(BOOL * /*pbRunning*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE HasQueuedCallbacks(ICorDebugThread * /*pThread*/, BOOL * /*pbQueued*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumerateThreads(ICorDebugThreadEnum ** /*ppThreads*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE SetAllThreadsDebugState(CorDebugThreadState /*state*/,
+                                                      ICorDebugThread * /*pExceptThisThread*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE Detach() override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE Terminate(UINT /*exitCode*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE CanCommitChanges(ULONG /*cSnapshots*/,
+                                               ICorDebugEditAndContinueSnapshot * /*pSnapshots*/[],
+                                               ICorDebugErrorInfoEnum ** /*pError*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE CommitChanges(ULONG /*cSnapshots*/, ICorDebugEditAndContinueSnapshot * /*pSnapshots*/[],
+                                            ICorDebugErrorInfoEnum ** /*pError*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    // The process identifier, served by GetID().
+    DWORD processId{0};
+
+    // The application domain enumeration of the process, which EnumerateAppDomains() restarts.
+    FakeAppDomainEnum appDomainEnum;
+
+    // Results of the methods that a test can force to fail.
+    HRESULT getIDResult{S_OK};
+    HRESULT enumerateAppDomainsResult{S_OK};
+
+    // The number of references to the object.
+    ULONG m_refCount{1};
+};
+
+// Thread of a fake debuggee. The thread serves the process whose application domains the module walk traverses.
+class FakeThread final : public ICorDebugThread
+{
+  public:
+
+    // IUnknown
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppvObject) override
+    {
+        if (ppvObject == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (riid == unknownIid || riid == IID_ICorDebugThread)
+        {
+            *ppvObject = static_cast<ICorDebugThread *>(this);
+            AddRef();
+            return S_OK;
+        }
+
+        *ppvObject = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override
+    {
+        return ++m_refCount;
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override
+    {
+        if (m_refCount > 0)
+        {
+            --m_refCount;
+        }
+
+        return m_refCount;
+    }
+
+    // ICorDebugThread
+
+    HRESULT STDMETHODCALLTYPE GetProcess(ICorDebugProcess **ppProcess) override
+    {
+        if (FAILED(getProcessResult))
+        {
+            return getProcessResult;
+        }
+
+        if (ppProcess == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (pProcess == nullptr)
+        {
+            return E_FAIL;
+        }
+
+        *ppProcess = pProcess;
+        pProcess->AddRef();
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetID(DWORD * /*pdwThreadId*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetHandle(HTHREAD * /*phThreadHandle*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetAppDomain(ICorDebugAppDomain ** /*ppAppDomain*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE SetDebugState(CorDebugThreadState /*state*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetDebugState(CorDebugThreadState * /*pState*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetUserState(CorDebugUserState * /*pState*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetCurrentException(ICorDebugValue ** /*ppExceptionObject*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE ClearCurrentException() override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE CreateStepper(ICorDebugStepper ** /*ppStepper*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumerateChains(ICorDebugChainEnum ** /*ppChains*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetActiveChain(ICorDebugChain ** /*ppChain*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetActiveFrame(ICorDebugFrame ** /*ppFrame*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetRegisterSet(ICorDebugRegisterSet ** /*ppRegisters*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE CreateEval(ICorDebugEval ** /*ppEval*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetObject(ICorDebugValue ** /*ppObject*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    // The process that contains the thread, served by GetProcess().
+    ICorDebugProcess *pProcess{nullptr};
+
+    // Result of the method that a test can force to fail.
+    HRESULT getProcessResult{S_OK};
 
     // The number of references to the object.
     ULONG m_refCount{1};

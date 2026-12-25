@@ -230,6 +230,7 @@ class FakeMetaDataImportBase : public ImportInterface
     HRESULT getCustomAttributePropsResult{S_OK};
     HRESULT getMemberPropsResult{S_OK};
     HRESULT getNestedClassPropsResult{S_OK};
+    HRESULT getScopePropsResult{S_OK};
     HRESULT getTypeDefPropsResult{S_OK};
     HRESULT getTypeRefPropsResult{S_OK};
     HRESULT getTypeSpecFromTokenResult{S_OK};
@@ -326,10 +327,31 @@ class FakeMetaDataImportBase : public ImportInterface
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetScopeProps(LPWSTR /*szName*/, ULONG /*cchName*/, ULONG * /*pchName*/,
-                                            GUID * /*pmvid*/) override
+    // Mirrors IMetaDataImport::GetScopeProps(): the double serves the MVID of the metadata scope. The scope name
+    // is always empty, so a call reports the length of an empty string, including the null terminator.
+    HRESULT STDMETHODCALLTYPE GetScopeProps(LPWSTR szName, ULONG cchName, ULONG *pchName, GUID *pmvid) override
     {
-        return E_NOTIMPL;
+        if (FAILED(getScopePropsResult))
+        {
+            return getScopePropsResult;
+        }
+
+        if (pmvid != nullptr)
+        {
+            *pmvid = mvid;
+        }
+
+        if (pchName != nullptr)
+        {
+            *pchName = 1;
+        }
+
+        if (szName != nullptr && cchName > 0)
+        {
+            szName[0] = 0;
+        }
+
+        return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE GetModuleFromScope(mdModule * /*pmd*/) override
@@ -890,6 +912,9 @@ class FakeMetaDataImportBase : public ImportInterface
     // -------------------------------------------------------------------------
     // Metadata served by the double
     // -------------------------------------------------------------------------
+
+    // The MVID of the metadata scope, served by GetScopeProps().
+    GUID mvid{};
 
     // The names of the types and members served by the double. The enclosing type of each nested type definition is
     // stored in the enclosing type map, which also marks the type definition as nested.
