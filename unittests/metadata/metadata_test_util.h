@@ -7,12 +7,13 @@
 
 // Test doubles of the metadata import API (IMetaDataImport and IMetaDataImport2), used by the metadata tests.
 //
-// The metadata layer reads the names of types and members, the custom attributes of the metadata tokens and the
-// members declared by the types through the metadata import API. The doubles below serve that metadata from the
-// data that a test adds with the Add*() methods, so a test builds the metadata it needs and checks how the
-// metadata layer interprets it. The doubles are not metadata readers: they serve flat type definitions (a type
-// definition is never nested), type references without resolution scopes or signatures, and enumerated tokens in
-// token order, the same way as the tables of a real module.
+// The metadata layer reads the names of types and members, the custom attributes of the metadata tokens, the
+// members declared by the types and the generic parameters they declare through the metadata import API. The
+// doubles below serve that metadata from the data that a test adds with the Add*() methods, so a test builds the
+// metadata it needs and checks how the metadata layer interprets it. The doubles are not metadata readers: type
+// definitions are served with or without an enclosing type, type references without resolution scopes, type
+// specifications with the signature bytes the test provides, and enumerated tokens in token order, the same way as
+// the tables of a real module.
 //
 // FakeMetaDataImportBase holds the implementation that both doubles share. FakeMetaDataImport implements
 // IMetaDataImport, and FakeMetaDataImport2 implements IMetaDataImport2, which adds the generic parameter
@@ -117,6 +118,24 @@ class FakeMetaDataImportBase : public ImportInterface
         return token;
     }
 
+    // Adds a type definition with the given name nested inside the type definition with token `enclosingType` and
+    // returns its token. The name is the simple type name, as the metadata API reports nested type definitions.
+    mdTypeDef AddNestedTypeDef(const WSTRING &name, mdTypeDef enclosingType)
+    {
+        const mdTypeDef token = MakeToken(m_typeDefNames.size() + 1, mdtTypeDef);
+        m_typeDefNames.emplace(token, name);
+        m_enclosingTypes.emplace(token, enclosingType);
+        return token;
+    }
+
+    // Adds a type specification with the given signature bytes and returns its token.
+    mdTypeSpec AddTypeSpec(std::vector<uint8_t> signature)
+    {
+        const mdTypeSpec token = MakeToken(m_typeSpecs.size() + 1, mdtTypeSpec);
+        m_typeSpecs.emplace(token, std::move(signature));
+        return token;
+    }
+
     // Adds a member reference with the given name to the type with token `parentType` (for example, the ".ctor"
     // constructor of an attribute type) and returns its token.
     mdMemberRef AddMemberRef(mdToken parentType, const WSTRING &name)
@@ -186,6 +205,9 @@ class FakeMetaDataImportBase : public ImportInterface
     // The names passed to GetCustomAttributeByName(), in call order.
     std::vector<WSTRING> requestedAttributeNames;
 
+    // The object tokens passed to GetCustomAttributeByName(), in call order.
+    std::vector<mdToken> requestedAttributeObjects;
+
     // The custom attribute tokens passed to GetCustomAttributeProps(), in call order.
     std::vector<mdCustomAttribute> requestedCustomAttributes;
 
@@ -206,6 +228,11 @@ class FakeMetaDataImportBase : public ImportInterface
     HRESULT enumCustomAttributesResult{S_OK};
     HRESULT enumGenericParamsResult{S_OK};
     HRESULT getCustomAttributePropsResult{S_OK};
+    HRESULT getMemberPropsResult{S_OK};
+    HRESULT getNestedClassPropsResult{S_OK};
+    HRESULT getTypeDefPropsResult{S_OK};
+    HRESULT getTypeRefPropsResult{S_OK};
+    HRESULT getTypeSpecFromTokenResult{S_OK};
 
     // IUnknown
 
@@ -313,6 +340,11 @@ class FakeMetaDataImportBase : public ImportInterface
     HRESULT STDMETHODCALLTYPE GetTypeDefProps(mdTypeDef td, LPWSTR szTypeDef, ULONG cchTypeDef, ULONG *pchTypeDef,
                                               DWORD *pdwTypeDefFlags, mdToken * /*ptkExtends*/) override
     {
+        if (FAILED(getTypeDefPropsResult))
+        {
+            return getTypeDefPropsResult;
+        }
+
         const auto findIt = m_typeDefNames.find(td);
         if (findIt == m_typeDefNames.end())
         {
@@ -321,7 +353,8 @@ class FakeMetaDataImportBase : public ImportInterface
 
         if (pdwTypeDefFlags != nullptr)
         {
-            *pdwTypeDefFlags = 0; // The double serves type definitions without visibility flags.
+            // A nested type definition is reported as a nested type with public visibility, so IsTdNested() is true.
+            *pdwTypeDefFlags = (m_enclosingTypes.find(td) != m_enclosingTypes.end()) ? tdNestedPublic : 0;
         }
 
         return WriteName(findIt->second, szTypeDef, cchTypeDef, pchTypeDef);
@@ -336,6 +369,11 @@ class FakeMetaDataImportBase : public ImportInterface
     HRESULT STDMETHODCALLTYPE GetTypeRefProps(mdTypeRef tr, mdToken * /*ptkResolutionScope*/, LPWSTR szName,
                                               ULONG cchName, ULONG *pchName) override
     {
+        if (FAILED(getTypeRefPropsResult))
+        {
+            return getTypeRefPropsResult;
+        }
+
         const auto findIt = m_typeRefNames.find(tr);
         if (findIt == m_typeRefNames.end())
         {
@@ -559,10 +597,29 @@ class FakeMetaDataImportBase : public ImportInterface
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetTypeSpecFromToken(mdTypeSpec /*typespec*/, PCCOR_SIGNATURE * /*ppvSig*/,
-                                                   ULONG * /*pcbSig*/) override
+    HRESULT STDMETHODCALLTYPE GetTypeSpecFromToken(mdTypeSpec typespec, PCCOR_SIGNATURE *ppvSig, ULONG *pcbSig) override
     {
-        return E_NOTIMPL;
+        if (FAILED(getTypeSpecFromTokenResult))
+        {
+            return getTypeSpecFromTokenResult;
+        }
+
+        const auto findIt = m_typeSpecs.find(typespec);
+        if (findIt == m_typeSpecs.end())
+        {
+            return E_INVALIDARG;
+        }
+
+        if (ppvSig != nullptr)
+        {
+            *ppvSig = findIt->second.data();
+        }
+        if (pcbSig != nullptr)
+        {
+            *pcbSig = static_cast<ULONG>(findIt->second.size());
+        }
+
+        return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE GetNameFromToken(mdToken /*tk*/, MDUTF8CSTR * /*pszUtf8NamePtr*/) override
@@ -676,14 +733,47 @@ class FakeMetaDataImportBase : public ImportInterface
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetMemberProps(mdToken /*mb*/, mdTypeDef * /*pClass*/, LPWSTR /*szMember*/,
-                                             ULONG /*cchMember*/, ULONG * /*pchMember*/, DWORD * /*pdwAttr*/,
-                                             PCCOR_SIGNATURE * /*ppvSigBlob*/, ULONG * /*pcbSigBlob*/,
-                                             ULONG * /*pulCodeRVA*/, DWORD * /*pdwImplFlags*/,
+    HRESULT STDMETHODCALLTYPE GetMemberProps(mdToken mb, mdTypeDef *pClass, LPWSTR szMember, ULONG cchMember,
+                                             ULONG *pchMember, DWORD * /*pdwAttr*/, PCCOR_SIGNATURE * /*ppvSigBlob*/,
+                                             ULONG * /*pcbSigBlob*/, ULONG * /*pulCodeRVA*/, DWORD * /*pdwImplFlags*/,
                                              DWORD * /*pdwCPlusTypeFlag*/, UVCP_CONSTANT * /*ppValue*/,
                                              ULONG * /*pcchValue*/) override
     {
-        return E_NOTIMPL;
+        if (FAILED(getMemberPropsResult))
+        {
+            return getMemberPropsResult;
+        }
+
+        // The double serves the fields and methods it tracks; other member tables are not tracked.
+        const Member *pMember = nullptr;
+        if (TypeFromToken(mb) == mdtFieldDef)
+        {
+            const auto findIt = m_fieldDefs.find(mb);
+            if (findIt != m_fieldDefs.end())
+            {
+                pMember = &findIt->second;
+            }
+        }
+        else if (TypeFromToken(mb) == mdtMethodDef)
+        {
+            const auto findIt = m_methodDefs.find(mb);
+            if (findIt != m_methodDefs.end())
+            {
+                pMember = &findIt->second;
+            }
+        }
+
+        if (pMember == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (pClass != nullptr)
+        {
+            *pClass = pMember->parent;
+        }
+
+        return WriteName(pMember->name, szMember, cchMember, pchMember);
     }
 
     HRESULT STDMETHODCALLTYPE GetFieldProps(mdFieldDef /*mb*/, mdTypeDef * /*pClass*/, LPWSTR /*szField*/,
@@ -722,6 +812,7 @@ class FakeMetaDataImportBase : public ImportInterface
             return E_INVALIDARG;
         }
 
+        requestedAttributeObjects.push_back(tkObj);
         requestedAttributeNames.emplace_back(szName);
 
         for (const auto &entry : m_attributes)
@@ -758,10 +849,31 @@ class FakeMetaDataImportBase : public ImportInterface
         return IsNilToken(tk) ? FALSE : TRUE;
     }
 
-    HRESULT STDMETHODCALLTYPE GetNestedClassProps(mdTypeDef /*tdNestedClass*/,
-                                                  mdTypeDef * /*ptdEnclosingClass*/) override
+    HRESULT STDMETHODCALLTYPE GetNestedClassProps(mdTypeDef tdNestedClass, mdTypeDef *ptdEnclosingClass) override
     {
-        return E_NOTIMPL;
+        if (FAILED(getNestedClassPropsResult))
+        {
+            return getNestedClassPropsResult;
+        }
+
+        if (ptdEnclosingClass == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (m_typeDefNames.find(tdNestedClass) == m_typeDefNames.end())
+        {
+            return E_INVALIDARG;
+        }
+
+        const auto findIt = m_enclosingTypes.find(tdNestedClass);
+        if (findIt == m_enclosingTypes.end())
+        {
+            return E_FAIL; // The type definition is not nested.
+        }
+
+        *ptdEnclosingClass = findIt->second;
+        return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE GetNativeCallConvFromSig(void const * /*pvSig*/, ULONG /*cbSig*/,
@@ -779,11 +891,16 @@ class FakeMetaDataImportBase : public ImportInterface
     // Metadata served by the double
     // -------------------------------------------------------------------------
 
-    // The names of the types and members served by the double.
+    // The names of the types and members served by the double. The enclosing type of each nested type definition is
+    // stored in the enclosing type map, which also marks the type definition as nested.
     std::map<mdTypeRef, WSTRING> m_typeRefNames;
     std::map<mdTypeDef, WSTRING> m_typeDefNames;
+    std::map<mdTypeDef, mdTypeDef> m_enclosingTypes;
     std::map<mdMemberRef, Member> m_memberRefs;
     std::map<mdMethodDef, Member> m_methodDefs;
+
+    // The signatures of the type specifications served by the double, keyed by the specification token.
+    std::map<mdTypeSpec, std::vector<uint8_t>> m_typeSpecs;
 
     // The fields, properties, interface implementations and generic parameters served by the double. The token of
     // an item is assigned in the order the items are added, so iterating the map returns the items in token order,
@@ -987,6 +1104,9 @@ class FakeMetaDataImport2 final : public FakeMetaDataImportBase<IMetaDataImport2
 {
   public:
 
+    // Result of GetGenericParamProps() that a test can force to fail.
+    HRESULT getGenericParamPropsResult{S_OK};
+
     // IUnknown
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppvObject) override
@@ -1015,6 +1135,11 @@ class FakeMetaDataImport2 final : public FakeMetaDataImportBase<IMetaDataImport2
                                                    DWORD * /*reserved*/, LPWSTR wzname, ULONG cchName,
                                                    ULONG *pchName) override
     {
+        if (FAILED(getGenericParamPropsResult))
+        {
+            return getGenericParamPropsResult;
+        }
+
         const auto findIt = m_genericParams.find(gp);
         if (findIt == m_genericParams.end())
         {
