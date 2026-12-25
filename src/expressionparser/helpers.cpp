@@ -390,11 +390,9 @@ HRESULT DetermineNumericTypeAndData(std::string_view text, bool realLiteral, Cor
 
 HRESULT ParsePredefinedType(std::string_view typeName, CorElementType &elemType, std::string &output)
 {
-    const auto findType = std::lower_bound(predefinedTypes.cbegin(), predefinedTypes.cend(), typeName,
-                                           [](const PredefinedTypeEntry &entry, std::string_view name)
-    {
-        return entry.name < name;
-    });
+    const auto findType =
+        std::lower_bound(predefinedTypes.cbegin(), predefinedTypes.cend(), typeName,
+                         [](const PredefinedTypeEntry &entry, std::string_view name) { return entry.name < name; });
     if (findType == predefinedTypes.cend() || findType->name != typeName)
     {
         output = "Unknown predefined type: ";

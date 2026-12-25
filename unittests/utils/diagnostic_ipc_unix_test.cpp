@@ -697,10 +697,8 @@ TEST_F(DiagnosticIpcUnixTest, WriteAllDeliversLargePayloadWhilePeerReads)
     ASSERT_GE(peer.Get(), 0);
 
     const std::string payload = MakePayload(largePayloadSize);
-    auto reader = std::async(std::launch::async, [fd = peer.Get(), size = payload.size()]
-    {
-        return ReadBytes(fd, size);
-    });
+    auto reader =
+        std::async(std::launch::async, [fd = peer.Get(), size = payload.size()] { return ReadBytes(fd, size); });
 
     EXPECT_EQ(ipc::IpcStreamWriteAll(handle, reinterpret_cast<const uint8_t *>(payload.data()), payload.size()), S_OK);
     const std::string received = reader.get();

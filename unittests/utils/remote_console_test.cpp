@@ -142,9 +142,7 @@ TEST_F(RemoteConsoleTest, CloseReleasesCallbackState)
     auto token = std::make_shared<int>(0);
     const std::weak_ptr<int> observer = token;
 
-    ASSERT_TRUE(Server().Initialize(FindFreePort(), [token](gsl::span<char>)
-    {
-    }));
+    ASSERT_TRUE(Server().Initialize(FindFreePort(), [token](gsl::span<char>) {}));
     token.reset();
 
     // The server keeps the callback (and what it captured) alive while it is initialized.
@@ -192,10 +190,7 @@ TEST_F(RemoteConsoleTest, CloseWhileWaitingForClientReturnsPromptly)
 {
     StartServer();
 
-    std::future<bool> closed = std::async(std::launch::async, [this]
-    {
-        return Server().Close();
-    });
+    std::future<bool> closed = std::async(std::launch::async, [this] { return Server().Close(); });
     ASSERT_EQ(closed.wait_for(ioTimeout), std::future_status::ready);
     EXPECT_TRUE(closed.get());
 }
@@ -207,10 +202,7 @@ TEST_F(RemoteConsoleTest, CloseWithIdleConnectedClientReturnsPromptlyAndEndsClie
     ASSERT_TRUE(WaitForConnection(Server()));
 
     // The worker is blocked in recv() on the idle client; Close() must still return.
-    std::future<bool> closed = std::async(std::launch::async, [this]
-    {
-        return Server().Close();
-    });
+    std::future<bool> closed = std::async(std::launch::async, [this] { return Server().Close(); });
     ASSERT_EQ(closed.wait_for(ioTimeout), std::future_status::ready);
     EXPECT_TRUE(closed.get());
 
@@ -251,9 +243,7 @@ TEST(RemoteConsoleLifetimeTest, DestructorClosesServerWhileClientIsConnected)
 {
     const uint16_t port = FindFreePort();
     auto scoped = std::make_unique<RemoteConsoleServer>();
-    ASSERT_TRUE(scoped->Initialize(port, [](gsl::span<char>)
-    {
-    }));
+    ASSERT_TRUE(scoped->Initialize(port, [](gsl::span<char>) {}));
 
     const TestClient client(port);
     ASSERT_TRUE(WaitForConnection(*scoped));
@@ -463,10 +453,7 @@ TEST_F(RemoteConsoleTest, ThrowingNonStdCallbackDoesNotStopDelivery)
 TEST_F(RemoteConsoleTest, CallbackMaySendDataBackReentrantly)
 {
     // Echo server: the callback writes the received bytes back to the same client.
-    const uint16_t port = StartServer([this](gsl::span<char> text)
-    {
-        Server().SendData(text);
-    });
+    const uint16_t port = StartServer([this](gsl::span<char> text) { Server().SendData(text); });
 
     constexpr std::string_view text = "echo";
     const TestClient client(port);
@@ -489,10 +476,7 @@ TEST_F(RemoteConsoleTest, CloseWaitsForBlockedCallbackToReturn)
 
     const TestClient client(port);
     client.Send("x");
-    if (!WaitUntil([&entered]
-    {
-        return entered->load();
-    }))
+    if (!WaitUntil([&entered] { return entered->load(); }))
     {
         // Release the worker so that the fixture's Close() cannot hang on the join.
         release->set_value();
@@ -500,10 +484,7 @@ TEST_F(RemoteConsoleTest, CloseWaitsForBlockedCallbackToReturn)
     }
 
     // Close() joins the worker, so it cannot finish while the callback is still blocked.
-    std::future<bool> closed = std::async(std::launch::async, [this]
-    {
-        return Server().Close();
-    });
+    std::future<bool> closed = std::async(std::launch::async, [this] { return Server().Close(); });
     EXPECT_EQ(closed.wait_for(quietPeriod), std::future_status::timeout);
 
     release->set_value();
@@ -594,10 +575,8 @@ TEST_F(RemoteConsoleTest, SendDataLargePayloadIsDeliveredCompletely)
 
     // Several megabytes, so send() has to loop over partial writes.
     const std::string payload = MakePayload(4 * 1024 * 1024 + 7);
-    std::future<std::string> received = std::async(std::launch::async, [&client, &payload]
-    {
-        return client.Receive(payload.size());
-    });
+    std::future<std::string> received =
+        std::async(std::launch::async, [&client, &payload] { return client.Receive(payload.size()); });
 
     EXPECT_TRUE(Server().SendData(AsSpan(payload)));
     ASSERT_EQ(received.wait_for(ioTimeout), std::future_status::ready);
@@ -668,10 +647,7 @@ TEST_F(RemoteConsoleTest, SendDataFromMultipleThreadsDoesNotInterleaveWithinCall
     static constexpr size_t recordsPerWriter = 50;
     static constexpr size_t total = countWriters * recordsPerWriter * recordSize;
 
-    std::future<std::string> received = std::async(std::launch::async, [&client]
-    {
-        return client.Receive(total);
-    });
+    std::future<std::string> received = std::async(std::launch::async, [&client] { return client.Receive(total); });
 
     std::vector<std::future<void>> writers;
     writers.reserve(countWriters);
@@ -733,10 +709,7 @@ TEST_F(RemoteConsoleTest, CloseConcurrentWithSendDataDoesNotHang)
         }
     });
 
-    std::future<bool> closed = std::async(std::launch::async, [this]
-    {
-        return Server().Close();
-    });
+    std::future<bool> closed = std::async(std::launch::async, [this] { return Server().Close(); });
     ASSERT_EQ(closed.wait_for(ioTimeout), std::future_status::ready);
     EXPECT_TRUE(closed.get());
 

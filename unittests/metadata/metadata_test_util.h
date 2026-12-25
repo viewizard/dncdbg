@@ -177,9 +177,7 @@ class FakeMetaDataImport final : public IMetaDataImport
     {
         const auto findIt =
             std::find_if(m_enumerations.begin(), m_enumerations.end(), [&](const Enumeration &enumeration)
-        {
-            return static_cast<const void *>(&enumeration) == hEnum;
-        });
+        { return static_cast<const void *>(&enumeration) == hEnum; });
         if (findIt != m_enumerations.end())
         {
             m_enumerations.erase(findIt);

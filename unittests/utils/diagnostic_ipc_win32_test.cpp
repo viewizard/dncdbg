@@ -213,10 +213,7 @@ TEST(DiagnosticIpcWin32Test, StreamOpenWaitsForBusyPipeInstanceToBecomeFree)
     ASSERT_TRUE(server.WaitForClient());
 
     IpcHandle second = invalidIpcHandle;
-    auto pending = std::async(std::launch::async, [&name, &second]
-    {
-        return ipc::IpcStreamOpen(name, second);
-    });
+    auto pending = std::async(std::launch::async, [&name, &second] { return ipc::IpcStreamOpen(name, second); });
 
     // The second open must still be blocked while the only pipe instance is held by the first client.
     EXPECT_EQ(pending.wait_for(quietPeriod), std::future_status::timeout);

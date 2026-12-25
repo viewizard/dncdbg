@@ -290,10 +290,8 @@ HRESULT CreateICorValue(ICorDebugThread *pThread, PrimitiveValue &primValue, ICo
     }
 
     const CorElementType elemType = GetCorElementType(primValue);
-    return std::visit([&](auto &arg) -> HRESULT
-    {
-        return CreateICorValue(pThread, elemType, &arg, ppValue);
-    }, primValue);
+    return std::visit([&](auto &arg) -> HRESULT { return CreateICorValue(pThread, elemType, &arg, ppValue); },
+                      primValue);
 }
 
 } // namespace DNCDbg::PrimitiveTypes

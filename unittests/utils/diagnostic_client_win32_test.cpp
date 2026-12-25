@@ -194,10 +194,7 @@ HRESULT Resume(const ServerScript &script, std::string *pReceivedRequest = nullp
         return E_FAIL;
     }
 
-    auto pending = std::async(std::launch::async, [&server, &script]
-    {
-        return RunServer(server, script);
-    });
+    auto pending = std::async(std::launch::async, [&server, &script] { return RunServer(server, script); });
 
     const HRESULT hr = client::ResumeRuntime(testPid);
     std::string request = pending.get();

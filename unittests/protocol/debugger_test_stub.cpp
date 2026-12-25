@@ -115,10 +115,7 @@ HRESULT SetSourceBreakpoints(const Source &source, const std::vector<SourceBreak
     if (const auto &pBlocker = stub.blocker; pBlocker != nullptr)
     {
         std::unique_lock lock(pBlocker->mutex);
-        pBlocker->condition.wait(lock, [&pBlocker]
-        {
-            return !pBlocker->blockSetSourceBreakpoints;
-        });
+        pBlocker->condition.wait(lock, [&pBlocker] { return !pBlocker->blockSetSourceBreakpoints; });
     }
 
     stub.source = source;

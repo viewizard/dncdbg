@@ -282,9 +282,7 @@ HRESULT IsModulePlainILImage(ICorDebugModule *pModule)
     const auto loadedLayout = [&]() -> HRESULT
     {
         return inspectCor20Header([&moduleBaseAddress](uint32_t rva) -> CORDB_ADDRESS
-        {
-            return moduleBaseAddress + rva;
-        });
+        { return moduleBaseAddress + rva; });
     };
 
     // File layout (plain IL images are mapped as a raw file): convert RVA to file offset via the section table.
@@ -588,11 +586,9 @@ HRESULT RecreateAsPrimitiveValue(ICorDebugThread *pThread, ICorDebugValue *pValu
     IfFailRet(MetadataHelpers::GetFQMDTypeNameByICorValue(pValue, metadataTypeName));
 
     const std::string_view metadataTypeView(metadataTypeName);
-    const auto typeIter = std::lower_bound(primitiveTypes.cbegin(), primitiveTypes.cend(), metadataTypeView,
-                                           [](const PrimitiveTypeEntry &entry, std::string_view name)
-    {
-        return entry.name < name;
-    });
+    const auto typeIter =
+        std::lower_bound(primitiveTypes.cbegin(), primitiveTypes.cend(), metadataTypeView,
+                         [](const PrimitiveTypeEntry &entry, std::string_view name) { return entry.name < name; });
     if (typeIter == primitiveTypes.cend() || typeIter->name != metadataTypeView)
     {
         pValue->AddRef();

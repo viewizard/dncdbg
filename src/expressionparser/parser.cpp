@@ -930,9 +930,7 @@ HRESULT GenerateExecutionSteps(TSNode startNode, std::string_view source, std::l
             const std::string_view type = ts_node_type(node);
             const auto findHandler = std::lower_bound(nodeTypeHandlers.cbegin(), nodeTypeHandlers.cend(), type,
                                                       [](const NodeTypeHandler &entry, std::string_view nodeType)
-            {
-                return entry.type < nodeType;
-            });
+            { return entry.type < nodeType; });
             if (findHandler == nodeTypeHandlers.cend() || findHandler->type != type)
             {
                 output = "Failed to parse node type: '";

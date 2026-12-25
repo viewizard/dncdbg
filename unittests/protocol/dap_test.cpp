@@ -131,9 +131,7 @@ class StdoutCapture : public std::streambuf
     {
         std::unique_lock lock(m_mutex);
         return m_condition.wait_for(lock, timeout, [this, text]
-        {
-            return std::string_view(m_text).find(text) != std::string_view::npos;
-        });
+        { return std::string_view(m_text).find(text) != std::string_view::npos; });
     }
 
   protected:
@@ -251,10 +249,7 @@ class BlockingInputBuffer : public std::streambuf
     int_type underflow() override
     {
         std::unique_lock lock(m_mutex);
-        m_condition.wait(lock, [this]
-        {
-            return m_position < m_text.size() || m_closed;
-        });
+        m_condition.wait(lock, [this] { return m_position < m_text.size() || m_closed; });
         if (m_position >= m_text.size())
         {
             return traits_type::eof();
@@ -265,10 +260,7 @@ class BlockingInputBuffer : public std::streambuf
     int_type uflow() override
     {
         std::unique_lock lock(m_mutex);
-        m_condition.wait(lock, [this]
-        {
-            return m_position < m_text.size() || m_closed;
-        });
+        m_condition.wait(lock, [this] { return m_position < m_text.size() || m_closed; });
         if (m_position >= m_text.size())
         {
             return traits_type::eof();
@@ -287,10 +279,7 @@ class BlockingInputBuffer : public std::streambuf
         std::streamsize copied = 0;
         while (copied < count)
         {
-            m_condition.wait(lock, [this]
-            {
-                return m_position < m_text.size() || m_closed;
-            });
+            m_condition.wait(lock, [this] { return m_position < m_text.size() || m_closed; });
             const size_t available = m_text.size() - m_position;
             if (available == 0)
             {
@@ -485,10 +474,8 @@ std::vector<int32_t> ReadLoggedResponseSeqs(const std::string &logText)
 bool WaitForCancelHandling(const std::shared_ptr<DebuggerCallBlocker> &pBlocker)
 {
     std::unique_lock lock(pBlocker->mutex);
-    const bool signaled = pBlocker->condition.wait_for(lock, testTimeout, [&pBlocker]
-    {
-        return pBlocker->cancelEvalRunningCalled;
-    });
+    const bool signaled =
+        pBlocker->condition.wait_for(lock, testTimeout, [&pBlocker] { return pBlocker->cancelEvalRunningCalled; });
     pBlocker->blockSetSourceBreakpoints = false;
     lock.unlock();
     pBlocker->condition.notify_all();
@@ -605,10 +592,7 @@ class DapTest : public ::testing::Test
     {
         Stub().blocker = pBlocker;
         StdinRedirect redirect(input);
-        std::thread commandLoopThread([]
-        {
-            DAP::CommandLoop();
-        });
+        std::thread commandLoopThread([] { DAP::CommandLoop(); });
 
         const bool signaled = WaitForCancelHandling(pBlocker);
         commandLoopThread.join();
@@ -1072,10 +1056,7 @@ TEST_F(DapTest, DisconnectFailureStillStopsCommandLoop)
 TEST_F(DapTest, InitializeEmitsCapabilitiesBeforeResponseAndInitializedAfter)
 {
     BlockingStdin input;
-    std::thread commandLoopThread([]
-    {
-        DAP::CommandLoop();
-    });
+    std::thread commandLoopThread([] { DAP::CommandLoop(); });
 
     input.Send(SendRequest(1, "initialize"));
     const bool initialized = WaitForCapturedText("\"event\":\"initialized\"");
@@ -1179,10 +1160,7 @@ TEST_F(DapTest, PauseFailureEmitsNoStoppedEvent)
 TEST_F(DapTest, LaunchBeforeConfigurationDoneIsProcessedAfterConfigurationDone)
 {
     BlockingStdin input;
-    std::thread commandLoopThread([]
-    {
-        DAP::CommandLoop();
-    });
+    std::thread commandLoopThread([] { DAP::CommandLoop(); });
 
     // The client sends the launch request after the initialize response and the initialized event.
     input.Send(SendRequest(1, "initialize"));
@@ -1218,10 +1196,7 @@ TEST_F(DapTest, LaunchBeforeConfigurationDoneIsProcessedAfterConfigurationDone)
 TEST_F(DapTest, AttachBeforeConfigurationDoneIsProcessedAfterConfigurationDone)
 {
     BlockingStdin input;
-    std::thread commandLoopThread([]
-    {
-        DAP::CommandLoop();
-    });
+    std::thread commandLoopThread([] { DAP::CommandLoop(); });
 
     // The client sends the attach request after the initialize response and the initialized event.
     input.Send(SendRequest(1, "initialize"));
@@ -1267,10 +1242,7 @@ TEST_F(DapTest, LaunchBeforeInitializeIsRejected)
 TEST_F(DapTest, PendingLaunchIsDiscardedOnDisconnect)
 {
     BlockingStdin input;
-    std::thread commandLoopThread([]
-    {
-        DAP::CommandLoop();
-    });
+    std::thread commandLoopThread([] { DAP::CommandLoop(); });
 
     input.Send(SendRequest(1, "initialize"));
     const bool initialized = WaitForCapturedText("\"event\":\"initialized\"");
@@ -1304,10 +1276,7 @@ TEST_F(DapTest, PendingLaunchIsDiscardedOnDisconnect)
 TEST_F(DapTest, PendingLaunchIsDiscardedOnEndOfInput)
 {
     BlockingStdin input;
-    std::thread commandLoopThread([]
-    {
-        DAP::CommandLoop();
-    });
+    std::thread commandLoopThread([] { DAP::CommandLoop(); });
 
     input.Send(SendRequest(1, "initialize"));
     const bool initialized = WaitForCapturedText("\"event\":\"initialized\"");
@@ -1447,10 +1416,7 @@ TEST_F(DapTest, CommandExecutionTimeoutReportsFailure)
     Stub().blocker = pBlocker;
     StdinRedirect redirect(SendRequest(1, "setBreakpoints", MakeSourceBreakpointsArguments()) +
                            SendRequest(2, "configurationDone"));
-    std::thread commandLoopThread([]
-    {
-        DAP::CommandLoop();
-    });
+    std::thread commandLoopThread([] { DAP::CommandLoop(); });
 
     const bool timedOut = WaitForCapturedText("Command execution timed out.");
     {
@@ -1483,10 +1449,7 @@ TEST_F(DapTest, ServerModeServesProtocolOverTcp)
     const uint16_t port = RemoteServerTestUtil::FindFreePort();
     ASSERT_TRUE(server.Initialize(port));
 
-    std::future<void> loopDone = std::async(std::launch::async, []
-    {
-        DAP::CommandLoop();
-    });
+    std::future<void> loopDone = std::async(std::launch::async, [] { DAP::CommandLoop(); });
 
     RemoteServerTestUtil::TestClient client(port);
     client.Send(SendRequest(1, "disconnect"));

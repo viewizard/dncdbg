@@ -134,10 +134,7 @@ class ShellChild
 ShellChild ExecShell(IORedirect &redirect, std::string_view script)
 {
     pid_t pid = -1;
-    redirect.Exec([&pid, script]
-    {
-        pid = StartShell(script);
-    });
+    redirect.Exec([&pid, script] { pid = StartShell(script); });
     return ShellChild(pid);
 }
 
@@ -329,10 +326,7 @@ TEST_F(IORedirectUnixTest, LargeOutputIsDeliveredInChunksWithoutLoss)
 
     const std::string output = Recorder()->Stdout();
     EXPECT_EQ(output.size(), largeOutputSize);
-    EXPECT_TRUE(std::all_of(output.begin(), output.end(), [](char c)
-    {
-        return c == 'x';
-    }));
+    EXPECT_TRUE(std::all_of(output.begin(), output.end(), [](char c) { return c == 'x'; }));
     // The data does not fit into one read, so it must arrive in several chunks, none larger than the buffer.
     EXPECT_GT(Recorder()->CallbackCount(), 1U);
     EXPECT_LE(Recorder()->MaxChunkSize(), maxReadChunkSize);
@@ -349,10 +343,7 @@ TEST_F(IORedirectUnixTest, ChildExitStatusIsReturnedAndResetIsPrompt)
     EXPECT_EQ(WEXITSTATUS(status), 42);
 
     // The child has exited, so its pipe ends are closed and the workers finish at EOF.
-    const auto elapsed = ElapsedTime([&redirect]
-    {
-        redirect.Reset();
-    });
+    const auto elapsed = ElapsedTime([&redirect] { redirect.Reset(); });
     EXPECT_LT(elapsed, resetTimeout);
 }
 
@@ -363,10 +354,7 @@ TEST_F(IORedirectUnixTest, ResetDoesNotWaitForChildHoldingPipesOpen)
     // without the wakeup. Reset() must still return promptly.
     const ShellChild child = ExecShell(redirect, "exec sleep 600");
 
-    const auto elapsed = ElapsedTime([&redirect]
-    {
-        redirect.Reset();
-    });
+    const auto elapsed = ElapsedTime([&redirect] { redirect.Reset(); });
 
     EXPECT_LT(elapsed, resetTimeout);
 }
@@ -377,13 +365,7 @@ TEST_F(IORedirectUnixTest, ExecReplacesSessionWhoseChildHoldsPipesOpen)
     const ShellChild blocked = ExecShell(redirect, "exec sleep 600");
 
     // The second Exec() must finish the first session without waiting for the blocked child.
-    const auto elapsed = ElapsedTime([&redirect]
-    {
-        redirect.Exec([]
-        {
-            WriteStdoutBytes("next");
-        });
-    });
+    const auto elapsed = ElapsedTime([&redirect] { redirect.Exec([] { WriteStdoutBytes("next"); }); });
     EXPECT_LT(elapsed, resetTimeout);
 
     ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 4, outputTimeout));
@@ -397,10 +379,7 @@ TEST_F(IORedirectUnixTest, DestructorDoesNotWaitForChildHoldingPipesOpen)
     pid_t pid = -1;
     {
         IORedirect redirect(RecordOutput(Recorder()));
-        redirect.Exec([&pid]
-        {
-            pid = StartShell("exec sleep 600");
-        });
+        redirect.Exec([&pid] { pid = StartShell("exec sleep 600"); });
     }
     ShellChild child(pid);
 
@@ -423,20 +402,14 @@ TEST_F(IORedirectUnixTest, ExecDoesNotCallFunctionWhenPipesCannotBeCreated)
 
     {
         const ScopedFdLimit limit(noFreeDescriptorLimit);
-        redirect.Exec([&called]
-        {
-            called = true;
-        });
+        redirect.Exec([&called] { called = true; });
     }
 
     EXPECT_FALSE(called);
     // The object is still usable after the failed session.
     EXPECT_EQ(redirect.WriteStdin(AsBytes("data")), 0);
 
-    redirect.Exec([]
-    {
-        WriteStdoutBytes("after failure");
-    });
+    redirect.Exec([] { WriteStdoutBytes("after failure"); });
     ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 13, outputTimeout));
     EXPECT_EQ(Recorder()->Stdout(), "after failure");
 }
@@ -452,10 +425,7 @@ TEST_F(IORedirectUnixTest, ResetDoesNotWaitForStdinWriteBlockedByChild)
     const ShellChild child = ExecShell(redirect, "exec sleep 600");
 
     const std::string input(largeInputSize, 'x');
-    std::thread writer([&redirect, &input]
-    {
-        redirect.WriteStdin(AsBytes(input));
-    });
+    std::thread writer([&redirect, &input] { redirect.WriteStdin(AsBytes(input)); });
     // The write cannot be observed while it is blocked, so a short pause lets the writer fill the pipe.
     std::this_thread::sleep_for(writeBlockDelay);
 
@@ -465,10 +435,7 @@ TEST_F(IORedirectUnixTest, ResetDoesNotWaitForStdinWriteBlockedByChild)
         redirect.Reset();
         resetDone = true;
     });
-    const bool finished = WaitUntil([&resetDone]
-    {
-        return resetDone.load();
-    }, resetTimeout);
+    const bool finished = WaitUntil([&resetDone] { return resetDone.load(); }, resetTimeout);
     EXPECT_TRUE(finished) << "Reset() is blocked by a stdin write that waits for the child";
 
     // Killing the child closes its stdin read end, so the blocked write fails and the threads can finish.

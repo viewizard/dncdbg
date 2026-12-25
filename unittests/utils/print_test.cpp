@@ -154,10 +154,7 @@ INSTANTIATE_TEST_SUITE_P(
         FloatCase{"NegativeNaNPrintsAsNaN", -std::numeric_limits<float>::quiet_NaN(), "NaN"},
         FloatCase{"PositiveInfinity", std::numeric_limits<float>::infinity(), "Infinity"},
         FloatCase{"NegativeInfinity", -std::numeric_limits<float>::infinity(), "-Infinity"}),
-    [](const ::testing::TestParamInfo<FloatCase> &info)
-{
-    return info.param.pName;
-});
+    [](const ::testing::TestParamInfo<FloatCase> &info) { return info.param.pName; });
 
 class PrintDoubleTest : public ::testing::TestWithParam<DoubleCase>
 {
@@ -201,10 +198,7 @@ INSTANTIATE_TEST_SUITE_P(
                       DoubleCase{"NegativeNaNPrintsAsNaN", -std::numeric_limits<double>::quiet_NaN(), "NaN"},
                       DoubleCase{"PositiveInfinity", std::numeric_limits<double>::infinity(), "Infinity"},
                       DoubleCase{"NegativeInfinity", -std::numeric_limits<double>::infinity(), "-Infinity"}),
-    [](const ::testing::TestParamInfo<DoubleCase> &info)
-{
-    return info.param.pName;
-});
+    [](const ::testing::TestParamInfo<DoubleCase> &info) { return info.param.pName; });
 
 // The printed text is the shortest decimal representation that keeps the value, so parsing the
 // whole text back must give the original value.
@@ -284,10 +278,7 @@ INSTANTIATE_TEST_SUITE_P(HResultCases, FormatHexErrorCodeTest,
                                            HResultCase{"MaximumPositiveValue", 0x7FFFFFFF, "0x7fffffff"},
                                            HResultCase{"AllBitsSetIsNegativeOne", 0xFFFFFFFF, "0xffffffff"},
                                            HResultCase{"MixedDigitsAreLowercase", 0xDEADBEEF, "0xdeadbeef"}),
-                         [](const ::testing::TestParamInfo<HResultCase> &info)
-{
-    return info.param.pName;
-});
+                         [](const ::testing::TestParamInfo<HResultCase> &info) { return info.param.pName; });
 
 TEST(FormatHexErrorCodeTest, NegativeHResultMatchesItsBitPattern)
 {

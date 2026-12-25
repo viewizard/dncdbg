@@ -106,9 +106,7 @@ INSTANTIATE_TEST_SUITE_P(NumericLevels, SetLogLevelNumberTest,
                          ::testing::Values(std::pair{"0", LogLevel::DBG}, std::pair{"1", LogLevel::INF},
                                            std::pair{"2", LogLevel::WRN}, std::pair{"3", LogLevel::ERR}),
                          [](const ::testing::TestParamInfo<std::pair<const char *, LogLevel>> &info)
-{
-    return std::string("Level") + info.param.first;
-});
+{ return std::string("Level") + info.param.first; });
 
 class SetLogLevelNameTest : public LoggerFileTest,
                             public ::testing::WithParamInterface<std::pair<const char *, LogLevel>>
@@ -131,9 +129,7 @@ INSTANTIATE_TEST_SUITE_P(LevelNames, SetLogLevelNameTest,
                                            std::pair{"Warning", LogLevel::WRN}, std::pair{"ERROR", LogLevel::ERR},
                                            std::pair{"error", LogLevel::ERR}, std::pair{"eRrOr", LogLevel::ERR}),
                          [](const ::testing::TestParamInfo<std::pair<const char *, LogLevel>> &info)
-{
-    return std::string("Name") + info.param.first;
-});
+{ return std::string("Name") + info.param.first; });
 
 TEST_F(LoggerFileTest, NullLevelIsIgnored)
 {
@@ -480,10 +476,8 @@ TEST_F(LoggerFormatTest, UnknownLevelWritesInfoSymbol)
     // underlying type, so every uint8_t value is a valid value of the enum.
     constexpr uint8_t unknownLevel = 42;
     // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
-    Logger::LogPrint(static_cast<LogLevel>(unknownLevel), "f.cpp", 1, "func", [](std::ostream &log)
-    {
-        log << "unknown level";
-    });
+    Logger::LogPrint(static_cast<LogLevel>(unknownLevel), "f.cpp", 1, "func",
+                     [](std::ostream &log) { log << "unknown level"; });
 
     const LogRecord record = ParseSingleLine();
     EXPECT_EQ(record.level, 'I');
@@ -556,10 +550,7 @@ TEST_F(LoggerFileTest, LogPrintIsNoOpBelowMinimumLevel)
     Logger::SetLogLevel("ERROR");
 
     bool called = false;
-    Logger::LogPrint(LogLevel::INF, "file.cpp", 1, "func", [&](std::ostream &)
-    {
-        called = true;
-    });
+    Logger::LogPrint(LogLevel::INF, "file.cpp", 1, "func", [&](std::ostream &) { called = true; });
     EXPECT_FALSE(called);
     EXPECT_TRUE(ReadLog().empty());
 }
@@ -567,10 +558,7 @@ TEST_F(LoggerFileTest, LogPrintIsNoOpBelowMinimumLevel)
 TEST_F(LoggerFileTest, LogPrintIsNoOpWithoutStream)
 {
     bool called = false;
-    Logger::LogPrint(LogLevel::ERR, "file.cpp", 1, "func", [&](std::ostream &)
-    {
-        called = true;
-    });
+    Logger::LogPrint(LogLevel::ERR, "file.cpp", 1, "func", [&](std::ostream &) { called = true; });
     EXPECT_FALSE(called);
 }
 
@@ -578,10 +566,8 @@ TEST_F(LoggerFileTest, LogPrintUsesGivenFileLineAndFunction)
 {
     OpenLog();
     constexpr int customLine = 77;
-    Logger::LogPrint(LogLevel::WRN, "custom.cpp", customLine, "customFunc", [](std::ostream &log)
-    {
-        log << "explicit";
-    });
+    Logger::LogPrint(LogLevel::WRN, "custom.cpp", customLine, "customFunc",
+                     [](std::ostream &log) { log << "explicit"; });
 
     const std::vector<std::string> lines = ReadLog();
     ASSERT_EQ(lines.size(), 1U);
@@ -597,10 +583,7 @@ TEST_F(LoggerFileTest, LogPrintUsesGivenFileLineAndFunction)
 TEST_F(LoggerFileTest, CallbackWithFailedStreamWritesNoNewline)
 {
     OpenLog();
-    Logger::LogPrint(LogLevel::ERR, "f.cpp", 1, "func", [](std::ostream &log)
-    {
-        log.setstate(std::ios::badbit);
-    });
+    Logger::LogPrint(LogLevel::ERR, "f.cpp", 1, "func", [](std::ostream &log) { log.setstate(std::ios::badbit); });
 
     // The stream is unusable after the failure, so logging is disabled and the next message is not written.
     EXPECT_FALSE(Logger::IsEnabled(LogLevel::ERR));
@@ -619,10 +602,7 @@ TEST_F(LoggerFileTest, CallbackWithFailedStreamWritesNoNewline)
 TEST_F(LoggerFileTest, ReopenAfterStreamFailureRestoresLogging)
 {
     OpenLog();
-    Logger::LogPrint(LogLevel::ERR, "f.cpp", 1, "func", [](std::ostream &log)
-    {
-        log.setstate(std::ios::badbit);
-    });
+    Logger::LogPrint(LogLevel::ERR, "f.cpp", 1, "func", [](std::ostream &log) { log.setstate(std::ios::badbit); });
     ASSERT_FALSE(Logger::IsEnabled(LogLevel::ERR));
 
     // Opening the log file again resets the stream state, so the following messages are written.

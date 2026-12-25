@@ -190,10 +190,7 @@ class ExitRecorder
     [[nodiscard]] bool WaitForCount(size_t count, std::chrono::milliseconds timeout)
     {
         std::unique_lock mutexGuard(m_mutex);
-        return m_condition.wait_for(mutexGuard, timeout, [&]
-        {
-            return m_exitCodes.size() >= count;
-        });
+        return m_condition.wait_for(mutexGuard, timeout, [&] { return m_exitCodes.size() >= count; });
     }
 
     [[nodiscard]] std::vector<int> ExitCodes() const
@@ -621,9 +618,7 @@ TEST_F(WaitpidTest, CallbackMayCallBackIntoModuleWithoutDeadlock)
     // The exit code is stored before the callback is invoked, and the callback runs without the
     // interlock held, so the callback can call GetExitCode() without deadlocking.
     DNCDbg::WaitpidHook::SetupTrackingHook(child.Pid(), [recorder](int /*exitCode*/)
-    {
-        recorder->Record(DNCDbg::WaitpidHook::GetExitCode());
-    });
+    { recorder->Record(DNCDbg::WaitpidHook::GetExitCode()); });
     child.Release();
 
     ASSERT_TRUE(recorder->WaitForCount(1, callbackTimeout));

@@ -188,10 +188,7 @@ void RemoteServer::CloseClient()
     // then wait for an in-flight SendToClient() to finish, so a recycled descriptor value can
     // never be used by recv() or send(). The lock order is always m_recvMutex, then m_sendMutex.
     std::unique_lock recvLock(m_recvMutex);
-    m_recvCv.wait(recvLock, [this]
-    {
-        return m_recvInFlight == 0;
-    });
+    m_recvCv.wait(recvLock, [this] { return m_recvInFlight == 0; });
     const std::scoped_lock sendGuard(m_sendMutex);
     ::closesocket(client);
 }

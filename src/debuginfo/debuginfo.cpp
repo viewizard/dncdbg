@@ -568,10 +568,8 @@ void FindPDBInfoAndSourceIndex(const Source &source, CORDB_ADDRESS modAddress, c
         }
 
         // Sort by module address so the result does not depend on hash map iteration order.
-        std::sort(candidates.begin(), candidates.end(), [](const Candidate &a, const Candidate &b) -> bool
-        {
-            return a.modAddr < b.modAddr;
-        });
+        std::sort(candidates.begin(), candidates.end(),
+                  [](const Candidate &a, const Candidate &b) -> bool { return a.modAddr < b.modAddr; });
     }
 
     if (candidates.empty())
@@ -583,10 +581,8 @@ void FindPDBInfoAndSourceIndex(const Source &source, CORDB_ADDRESS modAddress, c
 
     // Checked once for all candidates: true if the request carries at least one complete checksum.
     const bool hasRequestedChecksum =
-        std::any_of(source.checksums.cbegin(), source.checksums.cend(), [](const Checksum &entry) -> bool
-    {
-        return !entry.algorithm.empty() && !entry.checksum.empty();
-    });
+        std::any_of(source.checksums.cbegin(), source.checksums.cend(),
+                    [](const Checksum &entry) -> bool { return !entry.algorithm.empty() && !entry.checksum.empty(); });
 
     // Buffers are declared outside the loops so their capacity is reused by every GetSourceFile() call.
     std::string sourceFilePath;
@@ -626,9 +622,7 @@ void FindPDBInfoAndSourceIndex(const Source &source, CORDB_ADDRESS modAddress, c
                 // Entries with an empty algorithm or checksum never match a non-empty PDB checksum.
                 const auto checksumIt =
                     std::find_if(source.checksums.cbegin(), source.checksums.cend(), [&](const Checksum &entry) -> bool
-                {
-                    return entry.algorithm == algorithm && entry.checksum == checksum;
-                });
+                { return entry.algorithm == algorithm && entry.checksum == checksum; });
                 if (checksumIt != source.checksums.cend())
                 {
                     setMatch(sourceIndex, modAddr, pdbInfo);
@@ -861,9 +855,7 @@ HRESULT GetFrameNamedLocalVariable(ICorDebugModule *pModule, mdMethodDef methodT
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 
     IfFailRet(GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
-    {
-        return PDBReader::GetLocalVariableName(pdbInfo.m_pdbHandle, methodToken, ilOffset, localIndex, localName);
-    }));
+    { return PDBReader::GetLocalVariableName(pdbInfo.m_pdbHandle, methodToken, ilOffset, localIndex, localName); }));
 
     return S_OK;
 }
@@ -895,9 +887,7 @@ HRESULT GetNextUserCodeILOffset(ICorDebugModule *pModule, mdMethodDef methodToke
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 
     return GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
-    {
-        return PDBReader::GetNextUserCodeILOffset(pdbInfo.m_pdbHandle, methodToken, ilOffset, ilNextOffset);
-    });
+    { return PDBReader::GetNextUserCodeILOffset(pdbInfo.m_pdbHandle, methodToken, ilOffset, ilNextOffset); });
 }
 
 HRESULT GetNextUserCodeILOffset(ICorDebugFrame *pFrame, uint32_t &ilOffset, uint32_t &ilNextOffset)
@@ -940,9 +930,7 @@ HRESULT GetSequencePointByILOffset(CORDB_ADDRESS modAddress, mdMethodDef methodT
                                    PDB::SequencePoint &sequencePoint)
 {
     return GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
-    {
-        return PDBReader::GetSequencePointByILOffset(pdbInfo.m_pdbHandle, methodToken, ilOffset, sequencePoint);
-    });
+    { return PDBReader::GetSequencePointByILOffset(pdbInfo.m_pdbHandle, methodToken, ilOffset, sequencePoint); });
 }
 
 HRESULT GetSequencePointByFrame(ICorDebugFrame *pFrame, PDB::SequencePoint &sequencePoint,
@@ -1030,9 +1018,7 @@ HRESULT GetLocalConstants(ICorDebugModule *pModule, mdMethodDef methodToken, uin
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 
     return GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
-    {
-        return PDBReader::GetLocalConstants(pdbInfo.m_pdbHandle, methodToken, ilOffset, constants);
-    });
+    { return PDBReader::GetLocalConstants(pdbInfo.m_pdbHandle, methodToken, ilOffset, constants); });
 }
 
 bool IsStateMachineKickoffMethod(ICorDebugFunction *pFunction)
@@ -1086,9 +1072,7 @@ HRESULT GetImportsAndAliases(ICorDebugModule *pModule, mdMethodDef methodToken, 
     IfFailRet(pModule->GetBaseAddress(&modAddress));
 
     return GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
-    {
-        return PDBReader::GetImportsAndAliases(pdbInfo.m_pdbHandle, methodToken, ilOffset, pdbImports);
-    });
+    { return PDBReader::GetImportsAndAliases(pdbInfo.m_pdbHandle, methodToken, ilOffset, pdbImports); });
 }
 
 HRESULT GetSourceContent(const Source &source, std::string &sourceContent)
@@ -1108,9 +1092,7 @@ HRESULT GetSourceContent(const Source &source, std::string &sourceContent)
         }
 
         return GetPDBInfo(globalFileIndex.modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
-        {
-            return PDBReader::GetEmbeddedSource(pdbInfo.m_pdbHandle, globalFileIndex.sourceFileIndex, sourceContent);
-        });
+        { return PDBReader::GetEmbeddedSource(pdbInfo.m_pdbHandle, globalFileIndex.sourceFileIndex, sourceContent); });
     }
 
     if (source.path.empty())

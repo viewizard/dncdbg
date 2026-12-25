@@ -110,10 +110,8 @@ void ResetEvalState(EvalState &evalState)
 bool WaitForEvalCompletion(uint32_t timeoutMs)
 {
     std::unique_lock lock(GetEvalStateMutex());
-    return GetEvalStateCV().wait_for(lock, std::chrono::milliseconds(timeoutMs), []
-    {
-        return GetEvalState().isCompleted;
-    });
+    return GetEvalStateCV().wait_for(lock, std::chrono::milliseconds(timeoutMs),
+                                     [] { return GetEvalState().isCompleted; });
 }
 
 // Finds the eval that is currently running for the thread. Returns nullptr if there is none.

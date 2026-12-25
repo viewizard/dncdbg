@@ -22,10 +22,8 @@ std::string ToUppercase(std::string_view input)
     // Fast path: pure-ASCII input (the common case for source file paths) is
     // uppercased directly, without creating any CoreFoundation objects.
     constexpr unsigned char asciiLimit = 0x80;
-    const bool isAscii = std::all_of(input.cbegin(), input.cend(), [](char ch)
-    {
-        return static_cast<unsigned char>(ch) < asciiLimit;
-    });
+    const bool isAscii =
+        std::all_of(input.cbegin(), input.cend(), [](char ch) { return static_cast<unsigned char>(ch) < asciiLimit; });
 
     if (isAscii)
     {

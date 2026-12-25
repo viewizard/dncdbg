@@ -91,9 +91,7 @@ bool IsDirExists(const char *const pPath)
 bool EqualCaseInsensitive(std::string_view lhs, std::string_view rhs)
 {
     return lhs.size() == rhs.size() && std::equal(lhs.cbegin(), lhs.cend(), rhs.cbegin(), [](char lhsChar, char rhsChar)
-    {
-        return std::tolower(static_cast<unsigned char>(lhsChar)) == std::tolower(static_cast<unsigned char>(rhsChar));
-    });
+    { return std::tolower(static_cast<unsigned char>(lhsChar)) == std::tolower(static_cast<unsigned char>(rhsChar)); });
 }
 
 // Returns true if the system environment block contains the `key` variable. The block is a list of
@@ -282,9 +280,7 @@ void PrepareSystemEnvironmentArg(const std::map<std::string, std::string> &env, 
             // The client environment is usually small, so a linear scan is cheaper than building a lookup table.
             const auto overrideIt =
                 std::find_if(env.cbegin(), env.cend(), [key](const std::pair<const std::string, std::string> &pair)
-            {
-                return pair.first == key;
-            });
+            { return pair.first == key; });
             if (overrideIt != env.cend())
             {
                 appendAdjustedEnvEntry(key, overrideIt->second);
@@ -408,10 +404,8 @@ std::map<std::string, std::string> &GetEnv()
 
 std::unique_ptr<ManagedCallback> &GetManagedCallback()
 {
-    static std::unique_ptr<ManagedCallback> uniqueManagedCallback = std::make_unique<ManagedCallback>([]
-    {
-        NotifyProcessExited();
-    });
+    static std::unique_ptr<ManagedCallback> uniqueManagedCallback =
+        std::make_unique<ManagedCallback>([] { NotifyProcessExited(); });
     return uniqueManagedCallback;
 }
 
@@ -453,10 +447,7 @@ DbgShim &GetDbgShim()
 
 IORedirect &GetIORedirect()
 {
-    static IORedirect ioredirect([](IORedirect::StreamType type, gsl::span<char> text)
-    {
-        InputCallback(type, text);
-    });
+    static IORedirect ioredirect([](IORedirect::StreamType type, gsl::span<char> text) { InputCallback(type, text); });
     return ioredirect;
 }
 
@@ -800,10 +791,8 @@ HRESULT LaunchProcess(const std::string &fileExec, const std::vector<std::string
     IfFailRet(ResumeProcessAndCloseHandle(resumeHandle));
 
     std::unique_lock lockAttachedMutex(GetProcessAttachedMutex());
-    if (!GetProcessAttachedCV().wait_for(lockAttachedMutex, std::chrono::milliseconds(Config::GetStartupTimeoutMs()), []
-    {
-        return GetProcessAttachedState() == ProcessAttachedState::Attached;
-    }))
+    if (!GetProcessAttachedCV().wait_for(lockAttachedMutex, std::chrono::milliseconds(Config::GetStartupTimeoutMs()),
+                                         [] { return GetProcessAttachedState() == ProcessAttachedState::Attached; }))
     {
         IfFailRet(GetStartupCallbackHR());
         return E_FAIL;
@@ -830,10 +819,8 @@ HRESULT AttachToProcess()
     DAP::EmitProcessEvent(GetProcessId(), "dotnet", GetStartMethod());
 
     std::unique_lock lockAttachedMutex(GetProcessAttachedMutex());
-    if (!GetProcessAttachedCV().wait_for(lockAttachedMutex, std::chrono::milliseconds(Config::GetStartupTimeoutMs()), []
-    {
-        return GetProcessAttachedState() == ProcessAttachedState::Attached;
-    }))
+    if (!GetProcessAttachedCV().wait_for(lockAttachedMutex, std::chrono::milliseconds(Config::GetStartupTimeoutMs()),
+                                         [] { return GetProcessAttachedState() == ProcessAttachedState::Attached; }))
     {
         IfFailRet(GetStartupCallbackHR());
         return E_FAIL;
@@ -951,9 +938,7 @@ HRESULT TerminateProcess()
 
         if (!GetProcessAttachedCV().wait_for(lockAttachedMutex,
                                              std::chrono::milliseconds(Config::GetTerminationTimeoutMs()), []
-        {
-            return GetProcessAttachedState() == ProcessAttachedState::Unattached;
-        }))
+        { return GetProcessAttachedState() == ProcessAttachedState::Unattached; }))
         {
             // The ICorDebugManagedCallback::ExitProcess callback did not arrive in time; since we
             // free the process object anyway, reset the process attached state (see the session
@@ -1001,10 +986,7 @@ void Initialize()
     GetIORedirect();
     GetRemoteConsoleServer();
     GetManagedCallback();
-    CallbacksQueue::Initialize([]
-    {
-        NotifyProcessCreated();
-    });
+    CallbacksQueue::Initialize([] { NotifyProcessCreated(); });
 }
 
 void Shutdown()
@@ -1175,9 +1157,7 @@ HRESULT Disconnect(DisconnectAction action)
             std::unique_lock lockAttachedMutex(GetProcessAttachedMutex());
             if (!GetProcessAttachedCV().wait_for(lockAttachedMutex,
                                                  std::chrono::milliseconds(Config::GetTerminationTimeoutMs()), []
-            {
-                return GetProcessAttachedState() == ProcessAttachedState::Unattached;
-            }))
+            { return GetProcessAttachedState() == ProcessAttachedState::Unattached; }))
             {
                 // Note, the lock must be released before the watcher cleanup, since an in-flight
                 // watcher callback may need this mutex to report the process exit.
@@ -1436,10 +1416,7 @@ void WriteStdin(gsl::span<const char> text)
 
 bool InitializeRemoteConsoleServer(uint32_t port)
 {
-    return GetRemoteConsoleServer().Initialize(port, [](gsl::span<char> text)
-    {
-        GetIORedirect().WriteStdin(text);
-    });
+    return GetRemoteConsoleServer().Initialize(port, [](gsl::span<char> text) { GetIORedirect().WriteStdin(text); });
 }
 
 bool CloseRemoteConsoleServer()
@@ -1470,10 +1447,7 @@ HRESULT Goto(ThreadId threadId, uint32_t targetId, std::string &output)
 {
     const std::vector<Goto::TargetInternal> &intTargets{GetIntTargets()};
     const auto targetIt{std::find_if(intTargets.cbegin(), intTargets.cend(),
-                                     [targetId](const Goto::TargetInternal &target)
-    {
-        return target.id == targetId;
-    })};
+                                     [targetId](const Goto::TargetInternal &target) { return target.id == targetId; })};
     if (targetIt == intTargets.cend())
     {
         return E_INVALIDARG;

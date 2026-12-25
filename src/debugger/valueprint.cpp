@@ -241,10 +241,8 @@ HRESULT PrintEnumValue(ICorDebugValue *pInputValue, const void *pEnumValue, std:
     // Don't lose data; provide the number as-is instead.
     if (!orderedFlags.empty() && (remainingValue == 0U))
     {
-        std::sort(orderedFlags.begin(), orderedFlags.end(), [](const auto &lhs, const auto &rhs)
-        {
-            return lhs.first < rhs.first;
-        });
+        std::sort(orderedFlags.begin(), orderedFlags.end(),
+                  [](const auto &lhs, const auto &rhs) { return lhs.first < rhs.first; });
 
         output.clear();
         const char *pSeparator = "";

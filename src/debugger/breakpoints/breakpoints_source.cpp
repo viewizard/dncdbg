@@ -1056,15 +1056,10 @@ HRESULT SetSourceBreakpoints(bool haveProcess, const Source &source,
         breakpointsInSourceMap.emplace_back(LineColumn(sb.line, sb.column), nullptr);
     }
     std::sort(breakpointsInSourceMap.begin(), breakpointsInSourceMap.end(),
-              [](const RequestedBreakpoint &lhs, const RequestedBreakpoint &rhs)
-    {
-        return lhs.first < rhs.first;
-    });
+              [](const RequestedBreakpoint &lhs, const RequestedBreakpoint &rhs) { return lhs.first < rhs.first; });
     breakpointsInSourceMap.erase(std::unique(breakpointsInSourceMap.begin(), breakpointsInSourceMap.end(),
                                              [](const RequestedBreakpoint &lhs, const RequestedBreakpoint &rhs)
-    {
-        return lhs.first == rhs.first;
-    }),
+    { return lhs.first == rhs.first; }),
                                  breakpointsInSourceMap.end());
 
     const auto findRequested =
@@ -1072,9 +1067,7 @@ HRESULT SetSourceBreakpoints(bool haveProcess, const Source &source,
     {
         const auto it = std::lower_bound(breakpointsInSourceMap.begin(), breakpointsInSourceMap.end(), key,
                                          [](const RequestedBreakpoint &entry, const LineColumn &value)
-        {
-            return entry.first < value;
-        });
+        { return entry.first < value; });
         return (it != breakpointsInSourceMap.end() && it->first == key) ? it : breakpointsInSourceMap.end();
     };
 

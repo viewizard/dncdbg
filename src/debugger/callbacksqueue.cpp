@@ -204,10 +204,7 @@ void CallbacksWorker()
     {
         // Note, the mutex is unlocked during wait(), while the worker waits for a notify_one() call that
         // follows an entry being added to the queue (see std::condition_variable documentation for more info).
-        callbacksCV.wait(lock, [&]
-        {
-            return finishWorker || (!callbacksQueue.empty() && !stopEventInProcess);
-        });
+        callbacksCV.wait(lock, [&] { return finishWorker || (!callbacksQueue.empty() && !stopEventInProcess); });
 
         // Shutdown() request: there is nothing to dispatch.
         if (finishWorker)
@@ -565,10 +562,8 @@ HRESULT Pause(ICorDebugProcess *pProcess, ThreadId lastStoppedThread)
     Threads::GetThreads(threads);
 
     // In case of DAP, command provides "pause" thread id.
-    const auto lastStoppedIt = std::find_if(threads.begin(), threads.end(), [&](const Thread &t)
-    {
-        return t.id == lastStoppedThread;
-    });
+    const auto lastStoppedIt =
+        std::find_if(threads.begin(), threads.end(), [&](const Thread &t) { return t.id == lastStoppedThread; });
     if (lastStoppedIt == threads.end())
     {
         // Fatal error during stop (command provides wrong thread id), just fail Pause request and don't stop process.

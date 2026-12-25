@@ -53,10 +53,7 @@ HRESULT ReadName(const ReadFn &readFn, const ConsumeFn &consume)
 template <typename ReadFn>
 HRESULT ReadUtf8(const ReadFn &readFn, std::string &nameUtf8)
 {
-    return ReadName(readFn, [&nameUtf8](const WCHAR *pName, size_t /*length*/)
-    {
-        nameUtf8 = ToUtf8(pName);
-    });
+    return ReadName(readFn, [&nameUtf8](const WCHAR *pName, size_t /*length*/) { nameUtf8 = ToUtf8(pName); });
 }
 
 // Reads a metadata name into `name`, keeping the native UTF-16 representation. See ReadName() for the `readFn`
@@ -64,10 +61,7 @@ HRESULT ReadUtf8(const ReadFn &readFn, std::string &nameUtf8)
 template <typename ReadFn>
 HRESULT ReadWString(const ReadFn &readFn, WSTRING &name)
 {
-    return ReadName(readFn, [&name](const WCHAR *pNameChars, size_t length)
-    {
-        name.assign(pNameChars, length);
-    });
+    return ReadName(readFn, [&name](const WCHAR *pNameChars, size_t length) { name.assign(pNameChars, length); });
 }
 
 } // namespace DNCDbg::MetadataName

@@ -261,10 +261,7 @@ TEST(FunctionRefTest, LambdaTemporaryIsValidForFullExpression)
 {
     // The temporary lambda passed as an argument is destroyed only at the end of the full expression,
     // so it outlives the FunctionRef that refers to it during the call.
-    const int result = ApplyToValue([](int value)
-    {
-        return value + 1;
-    }, 3);
+    const int result = ApplyToValue([](int value) { return value + 1; }, 3);
     EXPECT_EQ(result, 4);
 }
 

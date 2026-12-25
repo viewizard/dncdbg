@@ -637,11 +637,9 @@ static_assert(IsTypeNameTableSorted(system2cs),
 void RenameToSystem(std::string &typeName)
 {
     const std::string_view nameView(typeName);
-    const auto renamed = std::lower_bound(cs2system.cbegin(), cs2system.cend(), nameView,
-                                          [](const TypeNamePair &entry, std::string_view name)
-    {
-        return entry.first < name;
-    });
+    const auto renamed =
+        std::lower_bound(cs2system.cbegin(), cs2system.cend(), nameView,
+                         [](const TypeNamePair &entry, std::string_view name) { return entry.first < name; });
     if (renamed != cs2system.cend() && renamed->first == nameView)
     {
         typeName.assign(renamed->second.data(), renamed->second.size());
@@ -651,11 +649,9 @@ void RenameToSystem(std::string &typeName)
 void RenameToCSharp(std::string &typeName)
 {
     const std::string_view nameView(typeName);
-    const auto renamed = std::lower_bound(system2cs.cbegin(), system2cs.cend(), nameView,
-                                          [](const TypeNamePair &entry, std::string_view name)
-    {
-        return entry.first < name;
-    });
+    const auto renamed =
+        std::lower_bound(system2cs.cbegin(), system2cs.cend(), nameView,
+                         [](const TypeNamePair &entry, std::string_view name) { return entry.first < name; });
     if (renamed != system2cs.cend() && renamed->first == nameView)
     {
         typeName.assign(renamed->second.data(), renamed->second.size());

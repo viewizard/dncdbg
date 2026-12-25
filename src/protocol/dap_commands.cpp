@@ -130,9 +130,7 @@ HRESULT ParseSourceJson(const json &sourceJson, int32_t fallbackSourceReference,
         source.checksums.reserve(checksumsIt->size());
         std::transform(checksumsIt->cbegin(), checksumsIt->cend(), std::back_inserter(source.checksums),
                        [](const auto &c)
-        {
-            return Checksum(c.value("algorithm", std::string()), c.value("checksum", std::string()));
-        });
+        { return Checksum(c.value("algorithm", std::string()), c.value("checksum", std::string())); });
     }
 
     return S_OK;
@@ -709,10 +707,8 @@ HRESULT ParseAndApplyLaunchOptions(const json &arguments, std::map<std::string, 
         {
             args = SplitCommandLineArgs(findArgs->get_ref<const std::string &>());
         }
-        else if (findArgs->is_array() && std::all_of(findArgs->cbegin(), findArgs->cend(), [](const json &entry)
-        {
-            return entry.is_string();
-        }))
+        else if (findArgs->is_array() &&
+                 std::all_of(findArgs->cbegin(), findArgs->cend(), [](const json &entry) { return entry.is_string(); }))
         {
             // Each string is copied once, straight from the JSON element, into a pre-sized vector.
             args.reserve(findArgs->size());
@@ -853,10 +849,7 @@ bool ParseHitCondition(std::string_view requestHitCondition, HitCondition &hitCo
     {
         condition.reserve(requestHitCondition.size());
         std::remove_copy_if(requestHitCondition.cbegin(), requestHitCondition.cend(), std::back_inserter(condition),
-                            [](unsigned char ch)
-        {
-            return ch == ' ';
-        });
+                            [](unsigned char ch) { return ch == ' '; });
         conditionView = condition;
     }
 
@@ -926,9 +919,7 @@ const ExceptionFilterEntry *FindExceptionFilter(std::string_view name)
 {
     const auto entryIt = std::lower_bound(exceptionFilters.cbegin(), exceptionFilters.cend(), name,
                                           [](const ExceptionFilterEntry &entry, std::string_view filterName)
-    {
-        return entry.name < filterName;
-    });
+    { return entry.name < filterName; });
     return (entryIt != exceptionFilters.cend() && entryIt->name == name) ? &*entryIt : nullptr;
 }
 
@@ -1745,11 +1736,7 @@ constexpr std::array commands
             return S_OK;
         }}};
 
-static_assert(IsSortedByName(commands,
-                             [](const CommandEntry &entry)
-{
-    return entry.name;
-}),
+static_assert(IsSortedByName(commands, [](const CommandEntry &entry) { return entry.name; }),
               "The DAP command table must be strictly sorted by name.");
 
 } // unnamed namespace
@@ -1757,11 +1744,9 @@ static_assert(IsSortedByName(commands,
 HRESULT HandleCommand(const std::string &command, const nlohmann::json &arguments, nlohmann::json &responseBody)
 {
     const std::string_view commandView(command);
-    const auto commandIt = std::lower_bound(commands.cbegin(), commands.cend(), commandView,
-                                            [](const CommandEntry &entry, std::string_view name)
-    {
-        return entry.name < name;
-    });
+    const auto commandIt =
+        std::lower_bound(commands.cbegin(), commands.cend(), commandView,
+                         [](const CommandEntry &entry, std::string_view name) { return entry.name < name; });
     if (commandIt == commands.cend() || commandIt->name != commandView)
     {
         responseBody.emplace("message", "Request '" + command + "' is not supported.");

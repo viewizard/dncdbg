@@ -238,10 +238,7 @@ TEST(FileSystemUnixTest, SetWorkDirChangesWorkingDirectory)
     const util::TestDirectory dir;
     const std::string dirString = dir.Path().string();
     std::string result;
-    RunInChild([&dirString]
-    {
-        return EnterWorkDir(dirString);
-    }, result);
+    RunInChild([&dirString] { return EnterWorkDir(dirString); }, result);
     ASSERT_FALSE(result.empty());
     EXPECT_EQ(fs::canonical(result), fs::canonical(dir.Path()));
 }

@@ -47,17 +47,13 @@ size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcep
         {
             sortedConditions.emplace_back(&condition);
         }
-        std::sort(sortedConditions.begin(), sortedConditions.end(), [](const std::string *pLhs, const std::string *pRhs)
-        {
-            return *pLhs < *pRhs;
-        });
+        std::sort(sortedConditions.begin(), sortedConditions.end(),
+                  [](const std::string *pLhs, const std::string *pRhs) { return *pLhs < *pRhs; });
 
         const std::hash<std::string> stringHasher;
         hash = std::accumulate(sortedConditions.cbegin(), sortedConditions.cend(), hash,
                                [&stringHasher](size_t h, const std::string *pCondition)
-        {
-            return BreakpointHelpers::HashCombine(h, stringHasher(*pCondition));
-        });
+        { return BreakpointHelpers::HashCombine(h, stringHasher(*pCondition)); });
 
         // Hash all wildcard conditions in a deterministic order
         // Note, wildcardConditions preserves the token order of the condition string and
@@ -69,22 +65,16 @@ size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcep
         {
             sortedConditions.emplace_back(&wildcardCondition);
         }
-        std::sort(sortedConditions.begin(), sortedConditions.end(), [](const std::string *pLhs, const std::string *pRhs)
-        {
-            return *pLhs < *pRhs;
-        });
+        std::sort(sortedConditions.begin(), sortedConditions.end(),
+                  [](const std::string *pLhs, const std::string *pRhs) { return *pLhs < *pRhs; });
         sortedConditions.erase(std::unique(sortedConditions.begin(), sortedConditions.end(),
                                            [](const std::string *pLhs, const std::string *pRhs)
-        {
-            return *pLhs == *pRhs;
-        }),
+        { return *pLhs == *pRhs; }),
                                sortedConditions.end());
 
         hash = std::accumulate(sortedConditions.cbegin(), sortedConditions.cend(), hash,
                                [&stringHasher](size_t h, const std::string *pCondition)
-        {
-            return BreakpointHelpers::HashCombine(h, stringHasher(*pCondition));
-        });
+        { return BreakpointHelpers::HashCombine(h, stringHasher(*pCondition)); });
 
         return hash;
     }

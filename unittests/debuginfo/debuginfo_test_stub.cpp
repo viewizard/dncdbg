@@ -84,10 +84,8 @@ void AddPdbFile(const std::string &pdbPath, std::vector<StubSourceFile> sourceFi
         pdbFile.sourceFileNameToIndices[std::move(fileName)].push_back(static_cast<uint32_t>(index));
     }
 
-    const auto findIt = std::find_if(stub.pdbFiles.begin(), stub.pdbFiles.end(), [&](const StubPdbFile &existingFile)
-    {
-        return existingFile.path == pdbPath;
-    });
+    const auto findIt = std::find_if(stub.pdbFiles.begin(), stub.pdbFiles.end(),
+                                     [&](const StubPdbFile &existingFile) { return existingFile.path == pdbPath; });
     if (findIt == stub.pdbFiles.end())
     {
         stub.pdbFiles.push_back(std::move(pdbFile));
@@ -152,10 +150,8 @@ HRESULT OpenPDB(const std::string &pdbPath, const PDB::Identity &pdbId, bool loa
     DebugInfoStub &stub = GetStub();
     stub.openPdbRequests.push_back(DebugInfoStub::OpenPdbRequest{pdbPath, pdbId, loadIntoMemory});
 
-    const auto findFile = std::find_if(stub.pdbFiles.cbegin(), stub.pdbFiles.cend(), [&](const StubPdbFile &pdbFile)
-    {
-        return pdbFile.path == pdbPath;
-    });
+    const auto findFile = std::find_if(stub.pdbFiles.cbegin(), stub.pdbFiles.cend(),
+                                       [&](const StubPdbFile &pdbFile) { return pdbFile.path == pdbPath; });
     if (findFile == stub.pdbFiles.cend())
     {
         return E_FAIL;
@@ -418,9 +414,7 @@ HRESULT GetGlobalIndex(int32_t sourceReference, PDB::GlobalFileIndex &globalInde
     const DebugInfoStub &stub = GetStub();
     const auto findIt = std::find_if(stub.sourceReferenceEntries.cbegin(), stub.sourceReferenceEntries.cend(),
                                      [&](const DebugInfoStub::SourceReferenceEntry &entry)
-    {
-        return entry.sourceReference == sourceReference;
-    });
+    { return entry.sourceReference == sourceReference; });
     if (findIt == stub.sourceReferenceEntries.cend())
     {
         return E_FAIL;
@@ -434,10 +428,8 @@ HRESULT GetSourceURL(const PDB::GlobalFileIndex &globalIndex, std::string &url)
 {
     const DebugInfoStub &stub = GetStub();
     const auto findIt =
-        std::find_if(stub.sourceUrls.cbegin(), stub.sourceUrls.cend(), [&](const DebugInfoStub::SourceUrlEntry &entry)
-    {
-        return entry.globalIndex == globalIndex;
-    });
+        std::find_if(stub.sourceUrls.cbegin(), stub.sourceUrls.cend(),
+                     [&](const DebugInfoStub::SourceUrlEntry &entry) { return entry.globalIndex == globalIndex; });
     if (findIt == stub.sourceUrls.cend())
     {
         return E_FAIL;

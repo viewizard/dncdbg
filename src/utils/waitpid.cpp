@@ -258,10 +258,8 @@ void WaiterWorker(pid_t pid)
         // The process is still running: wait until the next poll, or until a stop is requested
         // (see Cleanup() and SetExitCode()), whichever comes first.
         mutexGuard.lock();
-        GetStopEvent().wait_for(mutexGuard, pollInterval, []
-        {
-            return GetStopRequested().load(std::memory_order_acquire);
-        });
+        GetStopEvent().wait_for(mutexGuard, pollInterval,
+                                [] { return GetStopRequested().load(std::memory_order_acquire); });
     }
 }
 

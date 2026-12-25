@@ -144,23 +144,11 @@ constexpr std::array debuggerSetupCommandSet{
     std::string_view{"terminate"}};
 // clang-format on
 
-static_assert(IsSortedByName(syncCommandExecutionSet,
-                             [](std::string_view name)
-{
-    return name;
-}),
+static_assert(IsSortedByName(syncCommandExecutionSet, [](std::string_view name) { return name; }),
               "The sync command execution set must be strictly sorted by name.");
-static_assert(IsSortedByName(cancelCommandQueueSet,
-                             [](std::string_view name)
-{
-    return name;
-}),
+static_assert(IsSortedByName(cancelCommandQueueSet, [](std::string_view name) { return name; }),
               "The cancel command queue set must be strictly sorted by name.");
-static_assert(IsSortedByName(debuggerSetupCommandSet,
-                             [](std::string_view name)
-{
-    return name;
-}),
+static_assert(IsSortedByName(debuggerSetupCommandSet, [](std::string_view name) { return name; }),
               "The debugger setup command set must be strictly sorted by name.");
 
 // Reports a protocol limit violation to the log file and to the DAP client (stderr output event).
@@ -268,10 +256,7 @@ bool ReadHeaderLine(std::istream &stream, std::string &line, size_t &headerSize)
             // Trailing whitespace is tolerated, but any other character after the number is a
             // protocol violation. A negative length is rejected as well: from_chars() does not
             // accept a sign for an unsigned type, so it is reported as an error.
-            const bool hasNonBlankTail = std::any_of(pNumberEnd, pParseEnd, [](char ch)
-            {
-                return !IsBlank(ch);
-            });
+            const bool hasNonBlankTail = std::any_of(pNumberEnd, pParseEnd, [](char ch) { return !IsBlank(ch); });
             if (parseErr != std::errc{} || hasNonBlankTail)
             {
                 LOGE(log << "Protocol violation: '" << line << "'");
@@ -387,20 +372,14 @@ class CommandExecutor
     bool WaitFor(std::chrono::milliseconds timeout)
     {
         std::unique_lock lock(m_mutex);
-        return m_doneCV.wait_for(lock, timeout, [this]
-        {
-            return m_done;
-        });
+        return m_doneCV.wait_for(lock, timeout, [this] { return m_done; });
     }
 
     // Blocks until the last submitted command (if any) has finished.
     void WaitIdle()
     {
         std::unique_lock lock(m_mutex);
-        m_doneCV.wait(lock, [this]
-        {
-            return m_done;
-        });
+        m_doneCV.wait(lock, [this] { return m_done; });
     }
 
     // Returns the result of the last submitted command. Must be called only after WaitFor() returned
@@ -427,10 +406,7 @@ class CommandExecutor
         std::unique_lock lock(m_mutex);
         while (true)
         {
-            m_jobCV.wait(lock, [this]
-            {
-                return m_pJob != nullptr || m_stop;
-            });
+            m_jobCV.wait(lock, [this] { return m_pJob != nullptr || m_stop; });
             if (m_pJob == nullptr)
             {
                 return; // stop requested and no command is pending
@@ -484,10 +460,7 @@ void CommandsWorker()
     {
         // Note, during commandsCV.wait() (waiting for a notify_one call with an entry added to the queue),
         // commandsMutex will be unlocked (see std::condition_variable for more info).
-        commandsCV.wait(lockCommandsMutex, [&commandsQueue]
-        {
-            return !commandsQueue.empty();
-        });
+        commandsCV.wait(lockCommandsMutex, [&commandsQueue] { return !commandsQueue.empty(); });
 
         CommandQueueEntry c = std::move(commandsQueue.front());
         commandsQueue.pop_front();
@@ -775,10 +748,7 @@ void CommandLoop()
 
             if (commandSyncFlag)
             {
-                commandSyncCV.wait(lockCommandsMutex, [&commandSyncFlag]
-                {
-                    return !commandSyncFlag;
-                });
+                commandSyncCV.wait(lockCommandsMutex, [&commandSyncFlag] { return !commandSyncFlag; });
             }
 
             // The command itself can stop the protocol loop (for example, `disconnect`). Stop before
@@ -805,10 +775,7 @@ void CommandLoop()
                     commandsQueue.emplace_back(std::move(pending));
                     commandsCV.notify_one(); // notify_one with lock
 
-                    commandSyncCV.wait(lockCommandsMutex, [&commandSyncFlag]
-                    {
-                        return !commandSyncFlag;
-                    });
+                    commandSyncCV.wait(lockCommandsMutex, [&commandSyncFlag] { return !commandSyncFlag; });
                 }
             }
 

@@ -55,10 +55,8 @@ TEST_F(RemoteServerWin32Test, BlockedReadKeepsWaitingAfterReceiveTimeout)
     // so that the blocked recv() times out at least once.
     constexpr std::chrono::milliseconds blockedPeriod{350};
     constexpr std::string_view text = "late";
-    std::future<std::string> pending = std::async(std::launch::async, [this, text]
-    {
-        return ReadExactly(Server().GetInputStream(), text.size());
-    });
+    std::future<std::string> pending =
+        std::async(std::launch::async, [this, text] { return ReadExactly(Server().GetInputStream(), text.size()); });
     std::this_thread::sleep_for(blockedPeriod);
     EXPECT_EQ(pending.wait_for(std::chrono::milliseconds{0}), std::future_status::timeout);
 

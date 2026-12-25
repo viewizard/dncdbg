@@ -927,11 +927,9 @@ SigElementType GetSigElementTypeByDisplayTypeName(ICorDebugThread *pThread, cons
                                                   const PDB::ImportsAndAliases &pdbImports)
 {
     const std::string_view displayTypeNameView(displayTypeName);
-    const auto found = std::lower_bound(primitives.cbegin(), primitives.cend(), displayTypeNameView,
-                                        [](const PrimitiveTypeNamePair &entry, std::string_view name)
-    {
-        return entry.first < name;
-    });
+    const auto found =
+        std::lower_bound(primitives.cbegin(), primitives.cend(), displayTypeNameView,
+                         [](const PrimitiveTypeNamePair &entry, std::string_view name) { return entry.first < name; });
     if (found != primitives.cend() && found->first == displayTypeNameView)
     {
         SigElementType sigElemType;

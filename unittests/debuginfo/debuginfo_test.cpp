@@ -97,10 +97,8 @@ class DebugInfoTest : public ::testing::Test
     // Returns whether the debug info layer has the PDB information of a module at `modAddress`.
     [[nodiscard]] static bool HasPdbInfo(CORDB_ADDRESS modAddress)
     {
-        return SUCCEEDED(DebugInfo::GetPDBInfo(modAddress, [](const DNCDbg::PDBInfo & /*pdbInfo*/) -> HRESULT
-        {
-            return S_OK;
-        }));
+        return SUCCEEDED(
+            DebugInfo::GetPDBInfo(modAddress, [](const DNCDbg::PDBInfo & /*pdbInfo*/) -> HRESULT { return S_OK; }));
     }
 
     // Loads the symbols of a module whose image has no PDB information and checks that the module is reported

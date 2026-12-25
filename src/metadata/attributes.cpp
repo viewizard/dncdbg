@@ -197,10 +197,8 @@ bool HasAttribute(IMetaDataImport *pMDImport, mdToken tok, const WSTRING &attrNa
 
 bool HasAttribute(IMetaDataImport *pMDImport, mdToken tok, const std::vector<WSTRING> &attrNames)
 {
-    return std::any_of(attrNames.cbegin(), attrNames.cend(), [&](const WSTRING &name)
-    {
-        return HasAttribute(pMDImport, tok, name);
-    });
+    return std::any_of(attrNames.cbegin(), attrNames.cend(),
+                       [&](const WSTRING &name) { return HasAttribute(pMDImport, tok, name); });
 }
 
 bool HasAttribute(IMetaDataImport *pMDImport, mdToken tok, const WSTRING &attrName, std::string &attrText)

@@ -60,10 +60,7 @@ template <typename UserThreadsType>
 [[nodiscard]] auto LowerBound(UserThreadsType &userThreads, ThreadId threadId)
 {
     return std::lower_bound(userThreads.begin(), userThreads.end(), threadId,
-                            [](const UserThread &userThread, ThreadId id)
-    {
-        return userThread.first < id;
-    });
+                            [](const UserThread &userThread, ThreadId id) { return userThread.first < id; });
 }
 
 void GetThreadNameInternal(ICorDebugThread *pThread, std::string &threadName)

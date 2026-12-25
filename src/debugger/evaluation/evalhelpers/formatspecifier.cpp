@@ -75,9 +75,7 @@ void ParseFormatSpecifier(std::string_view expressionWithFormat, std::string &ex
 
         const auto found = std::lower_bound(formatSpecifiers.cbegin(), formatSpecifiers.cend(), name,
                                             [](const FormatSpecifierEntry &entry, std::string_view formatName)
-        {
-            return entry.name < formatName;
-        });
+        { return entry.name < formatName; });
         if (found == formatSpecifiers.cend() || found->name != name)
         {
             // Stop as soon as a comma-separated tail is not a known specifier:

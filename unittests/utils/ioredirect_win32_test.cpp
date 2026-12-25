@@ -238,10 +238,7 @@ class ChildProcess
 std::unique_ptr<ChildProcess> ExecChild(IORedirect &redirect, std::wstring_view mode)
 {
     std::unique_ptr<ChildProcess> child;
-    redirect.Exec([&child, mode]
-    {
-        child = std::make_unique<ChildProcess>(mode);
-    });
+    redirect.Exec([&child, mode] { child = std::make_unique<ChildProcess>(mode); });
     return child;
 }
 
@@ -330,10 +327,7 @@ TEST_F(IORedirectWin32Test, LargeOutputIsDeliveredInChunksWithoutLoss)
 
     const std::string output = Recorder()->Stdout();
     EXPECT_EQ(output.size(), largeOutputSize);
-    EXPECT_TRUE(std::all_of(output.begin(), output.end(), [](char c)
-    {
-        return c == 'x';
-    }));
+    EXPECT_TRUE(std::all_of(output.begin(), output.end(), [](char c) { return c == 'x'; }));
     // The data does not fit into one read, so it must arrive in several chunks, none larger than the buffer.
     EXPECT_GT(Recorder()->CallbackCount(), 1U);
     EXPECT_LE(Recorder()->MaxChunkSize(), maxReadChunkSize);
@@ -403,10 +397,7 @@ TEST_F(IORedirectWin32Test, ResetDoesNotWaitForChildHoldingPipesOpen)
     const auto child = ExecChild(redirect, sleepMode);
     ASSERT_NE(child, nullptr);
 
-    const auto elapsed = ElapsedTime([&redirect]
-    {
-        redirect.Reset();
-    });
+    const auto elapsed = ElapsedTime([&redirect] { redirect.Reset(); });
 
     EXPECT_LT(elapsed, resetTimeout);
 }
@@ -418,13 +409,7 @@ TEST_F(IORedirectWin32Test, ExecReplacesSessionWhoseChildHoldsPipesOpen)
     ASSERT_NE(blocked, nullptr);
 
     // The second Exec() must finish the first session without waiting for the blocked child.
-    const auto elapsed = ElapsedTime([&redirect]
-    {
-        redirect.Exec([]
-        {
-            WriteStdoutBytes("next");
-        });
-    });
+    const auto elapsed = ElapsedTime([&redirect] { redirect.Exec([] { WriteStdoutBytes("next"); }); });
     EXPECT_LT(elapsed, resetTimeout);
 
     ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 4, outputTimeout));

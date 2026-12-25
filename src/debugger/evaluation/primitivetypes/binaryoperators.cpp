@@ -253,65 +253,40 @@ HRESULT AddExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rig
                       std::string &output)
 {
     return ArithmeticExpressionImpl(leftValue, rightValue, outputValue, output, "+",
-                                    [](const auto &left, const auto &right)
-    {
-        return left + right;
-    }, [](const auto &left, const auto &right)
-    {
-        return WrapAdd(left, right);
-    });
+                                    [](const auto &left, const auto &right) { return left + right; },
+                                    [](const auto &left, const auto &right) { return WrapAdd(left, right); });
 }
 
 HRESULT SubtractExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue,
                            PrimitiveValue &outputValue, std::string &output)
 {
     return ArithmeticExpressionImpl(leftValue, rightValue, outputValue, output, "-",
-                                    [](const auto &left, const auto &right)
-    {
-        return left - right;
-    }, [](const auto &left, const auto &right)
-    {
-        return WrapSub(left, right);
-    });
+                                    [](const auto &left, const auto &right) { return left - right; },
+                                    [](const auto &left, const auto &right) { return WrapSub(left, right); });
 }
 
 HRESULT MultiplyExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue,
                            PrimitiveValue &outputValue, std::string &output)
 {
     return ArithmeticExpressionImpl(leftValue, rightValue, outputValue, output, "*",
-                                    [](const auto &left, const auto &right)
-    {
-        return left * right;
-    }, [](const auto &left, const auto &right)
-    {
-        return WrapMul(left, right);
-    });
+                                    [](const auto &left, const auto &right) { return left * right; },
+                                    [](const auto &left, const auto &right) { return WrapMul(left, right); });
 }
 
 HRESULT DivideExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue,
                          std::string &output)
 {
     return ArithmeticExpressionImpl(leftValue, rightValue, outputValue, output, "/",
-                                    [](const auto &left, const auto &right)
-    {
-        return left / right;
-    }, [](const auto &left, const auto &right)
-    {
-        return SafeDivide(left, right);
-    });
+                                    [](const auto &left, const auto &right) { return left / right; },
+                                    [](const auto &left, const auto &right) { return SafeDivide(left, right); });
 }
 
 HRESULT ModuloExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue, PrimitiveValue &outputValue,
                          std::string &output)
 {
     return ArithmeticExpressionImpl(leftValue, rightValue, outputValue, output, "%",
-                                    [](const auto &left, const auto &right)
-    {
-        return std::fmod(left, right);
-    }, [](const auto &left, const auto &right)
-    {
-        return SafeModulo(left, right);
-    });
+                                    [](const auto &left, const auto &right) { return std::fmod(left, right); },
+                                    [](const auto &left, const auto &right) { return SafeModulo(left, right); });
 }
 
 // Helper template for shift operations (Left, Right, Unsigned right)
@@ -369,10 +344,8 @@ constexpr T LeftShift(T value, uint64_t shift)
 HRESULT LeftShiftExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue,
                             PrimitiveValue &outputValue, std::string &output)
 {
-    return ShiftExpressionImpl(leftValue, rightValue, outputValue, output, "<<", [](const auto &left, uint64_t right)
-    {
-        return LeftShift(left, right);
-    });
+    return ShiftExpressionImpl(leftValue, rightValue, outputValue, output, "<<",
+                               [](const auto &left, uint64_t right) { return LeftShift(left, right); });
 }
 
 // Arithmetic right shift (C# `>>`): the sign bit is shifted in. Computed on the unsigned counterpart of T,
@@ -397,10 +370,8 @@ constexpr T ArithmeticRightShift(T value, uint64_t shift)
 HRESULT RightShiftExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue,
                              PrimitiveValue &outputValue, std::string &output)
 {
-    return ShiftExpressionImpl(leftValue, rightValue, outputValue, output, ">>", [](const auto &left, uint64_t right)
-    {
-        return ArithmeticRightShift(left, right);
-    });
+    return ShiftExpressionImpl(leftValue, rightValue, outputValue, output, ">>",
+                               [](const auto &left, uint64_t right) { return ArithmeticRightShift(left, right); });
 }
 
 // Logical right shift (C# `>>>`).
@@ -414,10 +385,8 @@ constexpr T LogicalRightShift(T value, uint64_t shift)
 HRESULT UnsignedRightShiftExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue,
                                      PrimitiveValue &outputValue, std::string &output)
 {
-    return ShiftExpressionImpl(leftValue, rightValue, outputValue, output, ">>>", [](const auto &left, uint64_t right)
-    {
-        return LogicalRightShift(left, right);
-    });
+    return ShiftExpressionImpl(leftValue, rightValue, outputValue, output, ">>>",
+                               [](const auto &left, uint64_t right) { return LogicalRightShift(left, right); });
 }
 
 // Helper template for bitwise operations (AND, OR, XOR)
@@ -484,11 +453,8 @@ HRESULT BitwiseExpressionImpl(const PrimitiveValue &leftValue, const PrimitiveVa
 HRESULT BitwiseAndExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue,
                              PrimitiveValue &outputValue, std::string &output)
 {
-    return BitwiseExpressionImpl(leftValue, rightValue, outputValue, output, "&",
-                                 [](bool left, bool right)
-    {
-        return left && right;
-    }, [](const auto &left, const auto &right)
+    return BitwiseExpressionImpl(leftValue, rightValue, outputValue, output, "&", [](bool left, bool right)
+    { return left && right; }, [](const auto &left, const auto &right)
     {
         return left & right; // NOLINT(bugprone-signed-bitwise)
     });
@@ -497,11 +463,8 @@ HRESULT BitwiseAndExpression(const PrimitiveValue &leftValue, const PrimitiveVal
 HRESULT BitwiseOrExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue,
                             PrimitiveValue &outputValue, std::string &output)
 {
-    return BitwiseExpressionImpl(leftValue, rightValue, outputValue, output, "|",
-                                 [](bool left, bool right)
-    {
-        return left || right;
-    }, [](const auto &left, const auto &right)
+    return BitwiseExpressionImpl(leftValue, rightValue, outputValue, output, "|", [](bool left, bool right)
+    { return left || right; }, [](const auto &left, const auto &right)
     {
         return left | right; // NOLINT(bugprone-signed-bitwise)
     });
@@ -510,11 +473,8 @@ HRESULT BitwiseOrExpression(const PrimitiveValue &leftValue, const PrimitiveValu
 HRESULT ExclusiveOrExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue,
                               PrimitiveValue &outputValue, std::string &output)
 {
-    return BitwiseExpressionImpl(leftValue, rightValue, outputValue, output, "^",
-                                 [](bool left, bool right)
-    {
-        return left ^ right;
-    }, [](const auto &left, const auto &right)
+    return BitwiseExpressionImpl(leftValue, rightValue, outputValue, output, "^", [](bool left, bool right)
+    { return left ^ right; }, [](const auto &left, const auto &right)
     {
         return left ^ right; // NOLINT(bugprone-signed-bitwise)
     });
@@ -548,19 +508,15 @@ HRESULT LogicalExpressionImpl(const PrimitiveValue &leftValue, const PrimitiveVa
 HRESULT LogicalAndExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue,
                              PrimitiveValue &outputValue, std::string &output)
 {
-    return LogicalExpressionImpl(leftValue, rightValue, outputValue, output, "&&", [](bool left, bool right)
-    {
-        return left && right;
-    });
+    return LogicalExpressionImpl(leftValue, rightValue, outputValue, output, "&&",
+                                 [](bool left, bool right) { return left && right; });
 }
 
 HRESULT LogicalOrExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue,
                             PrimitiveValue &outputValue, std::string &output)
 {
-    return LogicalExpressionImpl(leftValue, rightValue, outputValue, output, "||", [](bool left, bool right)
-    {
-        return left || right;
-    });
+    return LogicalExpressionImpl(leftValue, rightValue, outputValue, output, "||",
+                                 [](bool left, bool right) { return left || right; });
 }
 
 // Helper template for equality operations (Equals, NotEquals)
@@ -618,20 +574,14 @@ HRESULT EqualsExpression(const PrimitiveValue &leftValue, const PrimitiveValue &
                          std::string &output)
 {
     return EqualityExpressionImpl(leftValue, rightValue, outputValue, output,
-                                  "==", [](const auto &left, const auto &right)
-    {
-        return left == right;
-    });
+                                  "==", [](const auto &left, const auto &right) { return left == right; });
 }
 
 HRESULT NotEqualsExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue,
                             PrimitiveValue &outputValue, std::string &output)
 {
     return EqualityExpressionImpl(leftValue, rightValue, outputValue, output,
-                                  "!=", [](const auto &left, const auto &right)
-    {
-        return left != right;
-    });
+                                  "!=", [](const auto &left, const auto &right) { return left != right; });
 }
 
 // Helper template for comparison operations (<, >, <=, >=)
@@ -685,40 +635,28 @@ HRESULT LessThanExpression(const PrimitiveValue &leftValue, const PrimitiveValue
                            PrimitiveValue &outputValue, std::string &output)
 {
     return ComparisonExpressionImpl(leftValue, rightValue, outputValue, output, "<",
-                                    [](const auto &left, const auto &right)
-    {
-        return left < right;
-    });
+                                    [](const auto &left, const auto &right) { return left < right; });
 }
 
 HRESULT GreaterThanExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue,
                               PrimitiveValue &outputValue, std::string &output)
 {
     return ComparisonExpressionImpl(leftValue, rightValue, outputValue, output, ">",
-                                    [](const auto &left, const auto &right)
-    {
-        return left > right;
-    });
+                                    [](const auto &left, const auto &right) { return left > right; });
 }
 
 HRESULT LessThanOrEqualExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue,
                                   PrimitiveValue &outputValue, std::string &output)
 {
     return ComparisonExpressionImpl(leftValue, rightValue, outputValue, output,
-                                    "<=", [](const auto &left, const auto &right)
-    {
-        return left <= right;
-    });
+                                    "<=", [](const auto &left, const auto &right) { return left <= right; });
 }
 
 HRESULT GreaterThanOrEqualExpression(const PrimitiveValue &leftValue, const PrimitiveValue &rightValue,
                                      PrimitiveValue &outputValue, std::string &output)
 {
     return ComparisonExpressionImpl(leftValue, rightValue, outputValue, output,
-                                    ">=", [](const auto &left, const auto &right)
-    {
-        return left >= right;
-    });
+                                    ">=", [](const auto &left, const auto &right) { return left >= right; });
 }
 
 } // unnamed namespace

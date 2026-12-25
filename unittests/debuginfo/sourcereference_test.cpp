@@ -152,10 +152,8 @@ void ExpectSourcesInOrder(const std::vector<Source> &sources, const std::vector<
 void ExpectSourcesInAnyOrder(const std::vector<Source> &sources, const std::vector<ExpectedSource> &expectedSources)
 {
     std::vector<Source> sortedSources = sources;
-    std::sort(sortedSources.begin(), sortedSources.end(), [](const Source &left, const Source &right)
-    {
-        return left.sourceReference < right.sourceReference;
-    });
+    std::sort(sortedSources.begin(), sortedSources.end(),
+              [](const Source &left, const Source &right) { return left.sourceReference < right.sourceReference; });
     ExpectSourcesInOrder(sortedSources, expectedSources);
 }
 

@@ -428,18 +428,12 @@ inline bool IsClientConnected(RemoteConsoleServer &server)
 
 inline bool WaitForConnection(RemoteConsoleServer &server)
 {
-    return WaitUntil([&server]
-    {
-        return IsClientConnected(server);
-    });
+    return WaitUntil([&server] { return IsClientConnected(server); });
 }
 
 inline bool WaitForDisconnect(RemoteConsoleServer &server)
 {
-    return WaitUntil([&server]
-    {
-        return !IsClientConnected(server);
-    });
+    return WaitUntil([&server] { return !IsClientConnected(server); });
 }
 
 // Thread-safe sink for the data passed to the callback. The callback runs on the server's worker
@@ -520,10 +514,7 @@ inline std::string MakeRecord(size_t writer, size_t seq)
 // Waits until the recorder has received at least 'size' bytes.
 inline bool WaitForBytes(const Recorder &recorder, size_t size)
 {
-    return WaitUntil([&recorder, size]
-    {
-        return recorder.Size() >= size;
-    });
+    return WaitUntil([&recorder, size] { return recorder.Size() >= size; });
 }
 
 // Base fixture: every test gets its own server instance, and the server's destructor closes it

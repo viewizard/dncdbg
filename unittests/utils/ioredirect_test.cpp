@@ -92,10 +92,7 @@ TEST_F(IORedirectTest, ExecWithoutOutputDeliversNothing)
     IORedirect redirect(RecordOutput(Recorder()));
     bool called = false;
 
-    redirect.Exec([&called]
-    {
-        called = true;
-    });
+    redirect.Exec([&called] { called = true; });
 
     EXPECT_TRUE(called);
     redirect.Reset();
@@ -109,10 +106,7 @@ TEST_F(IORedirectTest, ExecCallsFunctionExactlyOnce)
     IORedirect redirect(RecordOutput(Recorder()));
     int calls = 0;
 
-    redirect.Exec([&calls]
-    {
-        ++calls;
-    });
+    redirect.Exec([&calls] { ++calls; });
 
     EXPECT_EQ(calls, 1);
 }
@@ -121,9 +115,7 @@ TEST_F(IORedirectTest, WriteStdinWithoutReaderReturnsError)
 {
     // Exec() closes the child-side read end of stdin, so nobody reads the data.
     IORedirect redirect(RecordOutput(Recorder()));
-    redirect.Exec([]
-    {
-    });
+    redirect.Exec([] {});
 
     EXPECT_EQ(redirect.WriteStdin(AsBytes("data")), -1);
 }
@@ -131,9 +123,7 @@ TEST_F(IORedirectTest, WriteStdinWithoutReaderReturnsError)
 TEST_F(IORedirectTest, WriteStdinAfterCloseStdinReturnsZero)
 {
     IORedirect redirect(RecordOutput(Recorder()));
-    redirect.Exec([]
-    {
-    });
+    redirect.Exec([] {});
 
     redirect.CloseStdin();
     redirect.CloseStdin();
@@ -144,9 +134,7 @@ TEST_F(IORedirectTest, WriteStdinAfterCloseStdinReturnsZero)
 TEST_F(IORedirectTest, WriteStdinAfterResetReturnsZero)
 {
     IORedirect redirect(RecordOutput(Recorder()));
-    redirect.Exec([]
-    {
-    });
+    redirect.Exec([] {});
 
     redirect.Reset();
 
@@ -156,10 +144,7 @@ TEST_F(IORedirectTest, WriteStdinAfterResetReturnsZero)
 TEST_F(IORedirectTest, ResetIsIdempotentAfterSession)
 {
     IORedirect redirect(RecordOutput(Recorder()));
-    redirect.Exec([]
-    {
-        WriteStdoutBytes("done");
-    });
+    redirect.Exec([] { WriteStdoutBytes("done"); });
     ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 4, outputTimeout));
 
     redirect.Reset();
@@ -171,17 +156,11 @@ TEST_F(IORedirectTest, ResetIsIdempotentAfterSession)
 TEST_F(IORedirectTest, ExecAfterResetStartsFreshSession)
 {
     IORedirect redirect(RecordOutput(Recorder()));
-    redirect.Exec([]
-    {
-        WriteStdoutBytes("first");
-    });
+    redirect.Exec([] { WriteStdoutBytes("first"); });
     ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 5, outputTimeout));
     redirect.Reset();
 
-    redirect.Exec([]
-    {
-        WriteStdoutBytes("second");
-    });
+    redirect.Exec([] { WriteStdoutBytes("second"); });
     ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 11, outputTimeout));
 
     EXPECT_EQ(Recorder()->Stdout(), "firstsecond");
@@ -190,18 +169,12 @@ TEST_F(IORedirectTest, ExecAfterResetStartsFreshSession)
 TEST_F(IORedirectTest, ExecReplacesPreviousSession)
 {
     IORedirect redirect(RecordOutput(Recorder()));
-    redirect.Exec([]
-    {
-        WriteStdoutBytes("old");
-    });
+    redirect.Exec([] { WriteStdoutBytes("old"); });
     // Wait until the first session has delivered its data, so the test does not depend on the race
     // between the worker thread and the session being replaced.
     ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 3, outputTimeout));
 
-    redirect.Exec([]
-    {
-        WriteStdoutBytes("new");
-    });
+    redirect.Exec([] { WriteStdoutBytes("new"); });
     ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 6, outputTimeout));
 
     EXPECT_EQ(Recorder()->Stdout(), "oldnew");
@@ -210,16 +183,12 @@ TEST_F(IORedirectTest, ExecReplacesPreviousSession)
 TEST_F(IORedirectTest, ExecCreatesFreshStdinPipeForEachSession)
 {
     IORedirect redirect(RecordOutput(Recorder()));
-    redirect.Exec([]
-    {
-    });
+    redirect.Exec([] {});
     redirect.CloseStdin();
     ASSERT_EQ(redirect.WriteStdin(AsBytes("x")), 0);
 
     // The new session has its own stdin pipe: the closed one from the previous session is not reused.
-    redirect.Exec([]
-    {
-    });
+    redirect.Exec([] {});
     EXPECT_EQ(redirect.WriteStdin(AsBytes("x")), -1); // Child-side read end is already closed.
     redirect.CloseStdin();
     EXPECT_EQ(redirect.WriteStdin(AsBytes("x")), 0);
@@ -231,10 +200,7 @@ TEST_F(IORedirectTest, DestructorAfterSessionIsSafe)
     // awaited before the object is destroyed, which checks that the teardown after output delivery is clean.
     {
         IORedirect redirect(RecordOutput(Recorder()));
-        redirect.Exec([]
-        {
-            WriteStdoutBytes("bye");
-        });
+        redirect.Exec([] { WriteStdoutBytes("bye"); });
         ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 3, outputTimeout));
     }
     EXPECT_EQ(Recorder()->Stdout(), "bye");
@@ -248,10 +214,7 @@ TEST_F(IORedirectTest, StdoutWrittenInsideExecIsDeliveredToStdoutCallback)
 {
     IORedirect redirect(RecordOutput(Recorder()));
 
-    redirect.Exec([]
-    {
-        WriteStdoutBytes("stdout-data");
-    });
+    redirect.Exec([] { WriteStdoutBytes("stdout-data"); });
 
     ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 11, outputTimeout));
     EXPECT_EQ(Recorder()->Stdout(), "stdout-data");
@@ -262,10 +225,7 @@ TEST_F(IORedirectTest, StderrWrittenInsideExecIsDeliveredToStderrCallback)
 {
     IORedirect redirect(RecordOutput(Recorder()));
 
-    redirect.Exec([]
-    {
-        WriteStderrBytes("stderr-data");
-    });
+    redirect.Exec([] { WriteStderrBytes("stderr-data"); });
 
     ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stderr, 11, outputTimeout));
     EXPECT_EQ(Recorder()->Stderr(), "stderr-data");
@@ -295,10 +255,7 @@ TEST_F(IORedirectTest, StandardStreamsPointToPipesInsideExec)
     StdStreamIdentity inside{};
     IORedirect redirect(RecordOutput(Recorder()));
 
-    redirect.Exec([&inside]
-    {
-        inside = GetStdStreamIdentity();
-    });
+    redirect.Exec([&inside] { inside = GetStdStreamIdentity(); });
 
     EXPECT_NE(inside, before);
 }
@@ -308,10 +265,7 @@ TEST_F(IORedirectTest, ExecRestoresStandardStreams)
     const StdStreamIdentity before = GetStdStreamIdentity();
     IORedirect redirect(RecordOutput(Recorder()));
 
-    redirect.Exec([]
-    {
-        WriteStdoutBytes("x");
-    });
+    redirect.Exec([] { WriteStdoutBytes("x"); });
     ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 1, outputTimeout));
 
     EXPECT_EQ(GetStdStreamIdentity(), before);
@@ -321,10 +275,7 @@ TEST(IORedirectApiTest, ExecWithoutCallbackDoesNotCrash)
 {
     IORedirect redirect(IORedirect::OutputCallback{});
 
-    redirect.Exec([]
-    {
-        WriteStdoutBytes("ignored");
-    });
+    redirect.Exec([] { WriteStdoutBytes("ignored"); });
     redirect.Reset();
 }
 
@@ -336,12 +287,7 @@ TEST_F(IORedirectTest, ExceptionFromFunctionIsPropagated)
 {
     IORedirect redirect(RecordOutput(Recorder()));
 
-    EXPECT_THROW(redirect.Exec(
-                     []
-    {
-        throw std::runtime_error("launch failed");
-    }),
-                 std::runtime_error);
+    EXPECT_THROW(redirect.Exec([] { throw std::runtime_error("launch failed"); }), std::runtime_error);
 }
 
 TEST_F(IORedirectTest, ExceptionFromFunctionRestoresStandardStreams)
@@ -349,12 +295,7 @@ TEST_F(IORedirectTest, ExceptionFromFunctionRestoresStandardStreams)
     const StdStreamIdentity before = GetStdStreamIdentity();
     IORedirect redirect(RecordOutput(Recorder()));
 
-    EXPECT_THROW(redirect.Exec(
-                     []
-    {
-        throw std::runtime_error("launch failed");
-    }),
-                 std::runtime_error);
+    EXPECT_THROW(redirect.Exec([] { throw std::runtime_error("launch failed"); }), std::runtime_error);
 
     EXPECT_EQ(GetStdStreamIdentity(), before);
 }
@@ -362,20 +303,12 @@ TEST_F(IORedirectTest, ExceptionFromFunctionRestoresStandardStreams)
 TEST_F(IORedirectTest, ExceptionFromFunctionReleasesSession)
 {
     IORedirect redirect(RecordOutput(Recorder()));
-    EXPECT_THROW(redirect.Exec(
-                     []
-    {
-        throw std::runtime_error("launch failed");
-    }),
-                 std::runtime_error);
+    EXPECT_THROW(redirect.Exec([] { throw std::runtime_error("launch failed"); }), std::runtime_error);
 
     // The session has been released, so stdin is closed and the object can start a new session.
     EXPECT_EQ(redirect.WriteStdin(AsBytes("data")), 0);
 
-    redirect.Exec([]
-    {
-        WriteStdoutBytes("again");
-    });
+    redirect.Exec([] { WriteStdoutBytes("again"); });
     ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 5, outputTimeout));
     EXPECT_EQ(Recorder()->Stdout(), "again");
 }
@@ -391,15 +324,9 @@ TEST_F(IORedirectTest, ExceptionFromCallbackDoesNotEscapeWorkerThread)
         throw std::runtime_error("callback failed");
     });
 
-    redirect.Exec([]
-    {
-        WriteStdoutBytes("data");
-    });
+    redirect.Exec([] { WriteStdoutBytes("data"); });
 
-    ASSERT_TRUE(WaitUntil([&calls]
-    {
-        return calls.load() >= 1;
-    }, outputTimeout));
+    ASSERT_TRUE(WaitUntil([&calls] { return calls.load() >= 1; }, outputTimeout));
     redirect.Reset();
     EXPECT_EQ(calls.load(), 1);
 }
@@ -411,16 +338,10 @@ TEST_F(IORedirectTest, ExceptionFromCallbackDoesNotEscapeWorkerThread)
 TEST_F(IORedirectTest, ResetReturnsPromptlyAfterSession)
 {
     IORedirect redirect(RecordOutput(Recorder()));
-    redirect.Exec([]
-    {
-        WriteStdoutBytes("x");
-    });
+    redirect.Exec([] { WriteStdoutBytes("x"); });
     ASSERT_TRUE(Recorder()->WaitForSize(StreamType::Stdout, 1, outputTimeout));
 
-    const auto elapsed = ElapsedTime([&redirect]
-    {
-        redirect.Reset();
-    });
+    const auto elapsed = ElapsedTime([&redirect] { redirect.Reset(); });
 
     EXPECT_LT(elapsed, resetTimeout);
 }

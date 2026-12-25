@@ -112,11 +112,8 @@ constexpr std::array boolOptions{
 // Returns the setting of the environment variable `name`. The test fails if there is no such variable.
 const NumericSetting &GetSetting(std::string_view name)
 {
-    const auto findSetting =
-        std::find_if(numericSettings.cbegin(), numericSettings.cend(), [name](const NumericSetting &setting)
-    {
-        return setting.name == name;
-    });
+    const auto findSetting = std::find_if(numericSettings.cbegin(), numericSettings.cend(),
+                                          [name](const NumericSetting &setting) { return setting.name == name; });
     EXPECT_NE(findSetting, numericSettings.cend()) << name;
     return findSetting != numericSettings.cend() ? *findSetting : numericSettings.front();
 }

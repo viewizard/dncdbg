@@ -139,20 +139,14 @@ TEST_F(DbgShimTest, TwoInstancesCanBeConstructedAndDestroyedIndependently)
 TEST_F(DbgShimTest, ConstructorThrowsForMissingLibrary)
 {
     const std::string path = (Dir() / "dncdbg_missing_dbgshim.so").string();
-    ExpectInvalidArgument([&path]
-    {
-        DbgShim shim(path);
-    }, "Unable to load " + path);
+    ExpectInvalidArgument([&path] { DbgShim shim(path); }, "Unable to load " + path);
 }
 
 // An empty file is not a loadable library, so the constructor reports a load failure.
 TEST_F(DbgShimTest, ConstructorThrowsForEmptyFile)
 {
     const std::string path = util::CreateTestFile(Dir() / "empty_dbgshim.so").string();
-    ExpectInvalidArgument([&path]
-    {
-        DbgShim shim(path);
-    }, "Unable to load " + path);
+    ExpectInvalidArgument([&path] { DbgShim shim(path); }, "Unable to load " + path);
 }
 
 // A library extension does not make a text file a library, so the loader rejects it.
@@ -164,29 +158,20 @@ TEST_F(DbgShimTest, ConstructorThrowsForTextFileWithLibraryExtension)
         out << "This file has a library extension, but it is not a library.\n";
     }
     const std::string path = filePath.string();
-    ExpectInvalidArgument([&path]
-    {
-        DbgShim shim(path);
-    }, "Unable to load " + path);
+    ExpectInvalidArgument([&path] { DbgShim shim(path); }, "Unable to load " + path);
 }
 
 // A directory is not a library, so the constructor reports a load failure.
 TEST_F(DbgShimTest, ConstructorThrowsForDirectory)
 {
     const std::string path = Dir().string();
-    ExpectInvalidArgument([&path]
-    {
-        DbgShim shim(path);
-    }, "Unable to load " + path);
+    ExpectInvalidArgument([&path] { DbgShim shim(path); }, "Unable to load " + path);
 }
 
 // An empty path cannot name a library, so it is rejected without calling the loader.
 TEST_F(DbgShimTest, ConstructorThrowsForEmptyPath)
 {
-    ExpectInvalidArgument([]
-    {
-        DbgShim shim(std::string{});
-    }, "Unable to load ");
+    ExpectInvalidArgument([] { DbgShim shim(std::string{}); }, "Unable to load ");
 }
 
 // The copy and move operations are deleted, so a DbgShim object cannot be duplicated or moved.

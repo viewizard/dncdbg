@@ -175,10 +175,8 @@ class IndexedStorage
 
     iterator DoInsert(const MappedType &val)
     {
-        return std::find_if(m_data.cbegin(), m_data.cend(), [&](const ValueType &other)
-        {
-            return other.second == val;
-        });
+        return std::find_if(m_data.cbegin(), m_data.cend(),
+                            [&](const ValueType &other) { return other.second == val; });
     }
 
     [[nodiscard]] KeyType NextId() const noexcept

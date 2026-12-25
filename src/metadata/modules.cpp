@@ -225,10 +225,8 @@ HRESULT RemoveModule(ICorDebugModule *pModule, Module &removedModule)
     const std::scoped_lock lock(GetModuleMutex());
 
     auto &moduleList = GetModuleList();
-    const auto it = std::find_if(moduleList.begin(), moduleList.end(), [&id](const Module &candidate)
-    {
-        return candidate.id == id;
-    });
+    const auto it = std::find_if(moduleList.begin(), moduleList.end(),
+                                 [&id](const Module &candidate) { return candidate.id == id; });
     if (it == moduleList.end())
     {
         return E_INVALIDARG;

@@ -225,10 +225,7 @@ TEST_F(RemoteServerTest, CloseWhileWaitingForClientReturnsPromptly)
 {
     StartServer();
 
-    std::future<bool> closed = std::async(std::launch::async, [this]
-    {
-        return Server().Close();
-    });
+    std::future<bool> closed = std::async(std::launch::async, [this] { return Server().Close(); });
     ASSERT_EQ(closed.wait_for(ioTimeout), std::future_status::ready);
     EXPECT_TRUE(closed.get());
 }
@@ -240,10 +237,7 @@ TEST_F(RemoteServerTest, CloseWithIdleConnectedClientReturnsPromptlyAndEndsClien
     ASSERT_TRUE(EstablishConnection(Server(), client));
 
     // The worker thread is blocked waiting for the session to end; Close() must still return.
-    std::future<bool> closed = std::async(std::launch::async, [this]
-    {
-        return Server().Close();
-    });
+    std::future<bool> closed = std::async(std::launch::async, [this] { return Server().Close(); });
     ASSERT_EQ(closed.wait_for(ioTimeout), std::future_status::ready);
     EXPECT_TRUE(closed.get());
 
@@ -333,10 +327,8 @@ TEST_F(RemoteServerTest, InputBlocksUntilClientConnects)
     const uint16_t port = StartServer();
 
     constexpr std::string_view text = "hello";
-    std::future<std::string> pending = std::async(std::launch::async, [this, text]
-    {
-        return ReadExactly(Server().GetInputStream(), text.size());
-    });
+    std::future<std::string> pending =
+        std::async(std::launch::async, [this, text] { return ReadExactly(Server().GetInputStream(), text.size()); });
 
     std::this_thread::sleep_for(quietPeriod);
     EXPECT_EQ(pending.wait_for(std::chrono::milliseconds{0}), std::future_status::timeout);
@@ -355,10 +347,8 @@ TEST_F(RemoteServerTest, InputReadBlocksUntilFullRequestedSizeArrives)
     constexpr std::string_view text = "hello";
     constexpr std::string_view firstPart = "he";
     constexpr std::string_view secondPart = "llo";
-    std::future<std::string> pending = std::async(std::launch::async, [this, text]
-    {
-        return ReadExactly(Server().GetInputStream(), text.size());
-    });
+    std::future<std::string> pending =
+        std::async(std::launch::async, [this, text] { return ReadExactly(Server().GetInputStream(), text.size()); });
 
     const TestClient client(port);
     client.Send(firstPart);
@@ -528,10 +518,7 @@ TEST_F(RemoteServerTest, PendingReadReturnsEofWhenServerClosesBeforeClientConnec
 {
     StartServer();
 
-    std::future<int> pending = std::async(std::launch::async, [this]
-    {
-        return Server().GetInputStream().get();
-    });
+    std::future<int> pending = std::async(std::launch::async, [this] { return Server().GetInputStream().get(); });
 
     std::this_thread::sleep_for(quietPeriod);
     EXPECT_TRUE(Server().Close());
@@ -549,10 +536,7 @@ TEST_F(RemoteServerTest, PendingReadReturnsEofWhenServerClosesWhileClientIsConne
     client.Send(text);
     EXPECT_EQ(ReadExactly(Server().GetInputStream(), text.size()), text);
 
-    std::future<int> pending = std::async(std::launch::async, [this]
-    {
-        return Server().GetInputStream().get();
-    });
+    std::future<int> pending = std::async(std::launch::async, [this] { return Server().GetInputStream().get(); });
 
     std::this_thread::sleep_for(quietPeriod);
     EXPECT_TRUE(Server().Close());
@@ -724,10 +708,8 @@ TEST_F(RemoteServerTest, OutputLargePayloadIsDeliveredCompletely)
     // Several megabytes, so send() has to loop over partial writes.
     static constexpr size_t payloadSize = 4 * 1024 * 1024 + 7; // `static constexpr`, workaround for MSVC error C3493
     const std::string payload = MakePayload(payloadSize);
-    std::future<std::string> receiving = std::async(std::launch::async, [&client]
-    {
-        return client.Receive(payloadSize);
-    });
+    std::future<std::string> receiving =
+        std::async(std::launch::async, [&client] { return client.Receive(payloadSize); });
 
     std::ostream &out = Server().GetOutputStream();
     out.write(payload.data(), static_cast<std::streamsize>(payload.size()));

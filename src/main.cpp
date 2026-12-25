@@ -153,11 +153,8 @@ ParseResult ParseCommandLine(const std::vector<std::string_view> &args)
     ParseResult result;
     for (const std::string_view arg : args)
     {
-        const auto findEntire =
-            std::find_if(entireArguments.cbegin(), entireArguments.cend(), [arg](const EntireArgument &entry)
-        {
-            return arg == entry.name;
-        });
+        const auto findEntire = std::find_if(entireArguments.cbegin(), entireArguments.cend(),
+                                             [arg](const EntireArgument &entry) { return arg == entry.name; });
         if (findEntire != entireArguments.cend())
         {
             findEntire->handler(result.context);
@@ -375,10 +372,7 @@ int
 
     LOGI(log << "DNCDbg started");
     // Note, there is no way to know which exception caused the call to std::terminate
-    std::set_terminate([]
-    {
-        LOGE(log << "DNCDbg is terminated due to call to std::terminate: see stderr...");
-    });
+    std::set_terminate([] { LOGE(log << "DNCDbg is terminated due to call to std::terminate: see stderr..."); });
 
 #ifdef _WIN32
     _setmode(_fileno(stdin), _O_BINARY);

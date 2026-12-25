@@ -75,8 +75,7 @@ HRESULT GetTarget(const Source &source, int32_t line, int32_t column, std::vecto
 
         // A method without executable code at the requested position is skipped (the reason is reported through
         // `output`), the rest of the resolved points are still checked, since they belong to other methods.
-        if (FAILED(DebugInfo::GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT
-        {
+        if (FAILED(DebugInfo::GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT {
             return PDBReader::GetGotoTarget(pdbInfo.m_pdbHandle, bp.methodToken, line, column, sequencePoint, output);
         })))
         {

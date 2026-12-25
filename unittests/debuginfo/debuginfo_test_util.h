@@ -685,9 +685,7 @@ class FakeMetaDataImport final : public IMetaDataImport
     void STDMETHODCALLTYPE CloseEnum(HCORENUM hEnum) override
     {
         const auto findIt = std::find_if(enumerations.begin(), enumerations.end(), [&](const Enumeration &enumeration)
-        {
-            return static_cast<const void *>(&enumeration) == hEnum;
-        });
+        { return static_cast<const void *>(&enumeration) == hEnum; });
         if (findIt != enumerations.end())
         {
             enumerations.erase(findIt);

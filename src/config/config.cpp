@@ -351,10 +351,8 @@ void Initialize(const std::map<std::string, std::string> &env)
         // Structured bindings cannot be captured by a lambda in C++17, so copy the name into a plain variable first.
         const std::string_view envNameView{envName};
         const auto findSetting =
-            std::find_if(envSettings.cbegin(), envSettings.cend(), [envNameView](const EnvSetting &envSetting)
-        {
-            return envSetting.name == envNameView;
-        });
+            std::find_if(envSettings.cbegin(), envSettings.cend(),
+                         [envNameView](const EnvSetting &envSetting) { return envSetting.name == envNameView; });
         if (findSetting == envSettings.cend())
         {
             continue;

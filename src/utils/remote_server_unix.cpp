@@ -25,10 +25,7 @@ bool RemoteServer::PlatformStartup()
     // Ignore SIGPIPE so a send() to a closed socket returns EPIPE instead of
     // killing the process. Done once for the whole process.
     static std::once_flag sigpipeOnce;
-    std::call_once(sigpipeOnce, []
-    {
-        static_cast<void>(::signal(SIGPIPE, SIG_IGN));
-    });
+    std::call_once(sigpipeOnce, [] { static_cast<void>(::signal(SIGPIPE, SIG_IGN)); });
     return true;
 }
 
@@ -173,10 +170,7 @@ void RemoteServer::CloseClient()
     // then wait for an in-flight SendToClient() to finish, so a recycled descriptor number can
     // never be used by recv() or send(). The lock order is always m_recvMutex, then m_sendMutex.
     std::unique_lock recvLock(m_recvMutex);
-    m_recvCv.wait(recvLock, [this]
-    {
-        return m_recvInFlight == 0;
-    });
+    m_recvCv.wait(recvLock, [this] { return m_recvInFlight == 0; });
     const std::scoped_lock sendGuard(m_sendMutex);
     ::close(client);
 }

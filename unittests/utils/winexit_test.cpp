@@ -196,10 +196,7 @@ class ExitRecorder
     [[nodiscard]] bool WaitForCount(size_t count, std::chrono::milliseconds timeout)
     {
         std::unique_lock mutexGuard(m_mutex);
-        return m_condition.wait_for(mutexGuard, timeout, [this, count]
-        {
-            return m_exitCodes.size() >= count;
-        });
+        return m_condition.wait_for(mutexGuard, timeout, [this, count] { return m_exitCodes.size() >= count; });
     }
 
     [[nodiscard]] std::vector<int> ExitCodes() const

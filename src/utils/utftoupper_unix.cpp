@@ -26,10 +26,8 @@ std::string ToUppercase(std::string_view input)
     // prefix (the common case for source file paths) is uppercased directly,
     // without invoking the locale-dependent multibyte conversion functions.
     constexpr unsigned char asciiLimit = 0x80;
-    const auto firstNonAscii = std::find_if(input.cbegin(), input.cend(), [](char ch)
-    {
-        return static_cast<unsigned char>(ch) >= asciiLimit;
-    });
+    const auto firstNonAscii = std::find_if(input.cbegin(), input.cend(),
+                                            [](char ch) { return static_cast<unsigned char>(ch) >= asciiLimit; });
     const auto asciiLength = static_cast<size_t>(firstNonAscii - input.cbegin());
 
     std::string output;

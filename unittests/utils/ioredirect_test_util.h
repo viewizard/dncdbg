@@ -201,10 +201,7 @@ class OutputRecorder
     bool WaitForSize(StreamType type, size_t size, std::chrono::milliseconds timeout)
     {
         std::unique_lock guard(m_mutex);
-        return m_condition.wait_for(guard, timeout, [this, type, size]
-        {
-            return Buffer(type).size() >= size;
-        });
+        return m_condition.wait_for(guard, timeout, [this, type, size] { return Buffer(type).size() >= size; });
     }
 
   private:
