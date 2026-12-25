@@ -18,11 +18,14 @@
 #include "utils/hresult.h"
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 
 namespace DNCDbg
 {
 
-// Helper to check bounds and return error if exceeded
+// Checks that the signature pointer `pSig` has bytes left in the buffer that ends at `pSigEnd`, and returns
+// META_E_BAD_SIGNATURE when there is nothing left to read. The readers below call it before they read the
+// first byte of a value.
 inline HRESULT CheckBounds(PCCOR_SIGNATURE pSig, PCCOR_SIGNATURE pSigEnd)
 {
     if (pSig >= pSigEnd)
@@ -32,6 +35,8 @@ inline HRESULT CheckBounds(PCCOR_SIGNATURE pSig, PCCOR_SIGNATURE pSigEnd)
     return S_OK;
 }
 
+// Advances the signature pointer past one byte that the caller does not need. The byte is not interpreted, so a
+// byte that starts a compressed value elsewhere is skipped as a single byte.
 inline HRESULT CorSigUncompressSkipOneByte_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd)
 {
     HRESULT hr = S_OK;
@@ -41,20 +46,25 @@ inline HRESULT CorSigUncompressSkipOneByte_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_S
     return S_OK;
 }
 
+// Reads the calling convention of a method or field signature into `convOut` and advances the signature
+// pointer. The calling convention is stored as a plain byte and not as a compressed value, so the whole byte
+// is the value.
 inline HRESULT CorSigUncompressCallingConv_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd, ULONG &convOut)
 {
     HRESULT hr = S_OK;
     IfFailRet(CheckBounds(pSig, pSigEnd));
 
-    // Read 'calling convention' flags as 1 byte
+    // Read the calling convention flags as a single byte
     convOut = static_cast<ULONG>(*pSig);
     pSig++;
 
     return S_OK;
 }
 
-// part of diagnostics/src/shared/inc/corhlprpriv.h
-inline HRESULT CorSigUncompressData_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd, DWORD &nDataOut)
+// Based on diagnostics/src/shared/inc/corhlprpriv.h `CorSigUncompressData_EndPtr()`.
+// Reads a compressed unsigned integer (ECMA-335 II.23.2) into `dataOut` and advances the signature pointer
+// past the bytes that encode the value.
+inline HRESULT CorSigUncompressData_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd, DWORD &dataOut)
 {
     HRESULT hr = S_OK;
     IfFailRet(CheckBounds(pSig, pSigEnd));
@@ -65,7 +75,7 @@ inline HRESULT CorSigUncompressData_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATUR
     const auto firstByte = static_cast<DWORD>(*pSig);
     if (firstByte < oneByteValueLimit)
     {
-        nDataOut = firstByte;
+        dataOut = firstByte;
         pSig++;
         return S_OK;
     }
@@ -74,28 +84,31 @@ inline HRESULT CorSigUncompressData_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATUR
     const auto dwDataSize = static_cast<DWORD>(std::min<std::ptrdiff_t>(4, pSigEnd - pSig));
 
     ULONG cbDataOutLength = 0;
-    IfFailRet(CorSigUncompressData(pSig, dwDataSize, &nDataOut, &cbDataOutLength));
+    IfFailRet(CorSigUncompressData(pSig, dwDataSize, &dataOut, &cbDataOutLength));
     pSig += cbDataOutLength;
 
     return S_OK;
 }
 
-// part of diagnostics/src/shared/inc/corhlprpriv.h
+// Based on diagnostics/src/shared/inc/corhlprpriv.h `CorSigUncompressElementType_EndPtr()`.
+// Reads the element type byte of a signature into `typeOut` and advances the signature pointer by one byte.
 inline HRESULT CorSigUncompressElementType_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd,
                                                   CorElementType &typeOut)
 {
     HRESULT hr = S_OK;
     IfFailRet(CheckBounds(pSig, pSigEnd));
 
-    // Read 'type' as 1 byte
+    // Read the element type as a single byte
     typeOut = static_cast<CorElementType>(*pSig);
     pSig++;
 
     return S_OK;
 }
 
-// part of diagnostics/src/shared/inc/corhlprpriv.h
-inline HRESULT CorSigUncompressToken_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd, mdToken &tkTokenOut)
+// Based on diagnostics/src/shared/inc/corhlprpriv.h `CorSigUncompressToken_EndPtr()`.
+// Reads a compressed type token into `tokenOut` and advances the signature pointer past the bytes that encode
+// the token.
+inline HRESULT CorSigUncompressToken_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd, mdToken &tokenOut)
 {
     HRESULT hr = S_OK;
     IfFailRet(CheckBounds(pSig, pSigEnd));
@@ -104,57 +117,61 @@ inline HRESULT CorSigUncompressToken_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATU
     const auto dwDataSize = static_cast<DWORD>(std::min<std::ptrdiff_t>(4, pSigEnd - pSig));
 
     uint32_t cbTokenOutLength = 0;
-    IfFailRet(CorSigUncompressToken(pSig, dwDataSize, &tkTokenOut, &cbTokenOutLength));
+    IfFailRet(CorSigUncompressToken(pSig, dwDataSize, &tokenOut, &cbTokenOutLength));
     pSig += cbTokenOutLength;
 
     return S_OK;
 }
 
+// Reads a compressed signed integer (ECMA-335 II.23.2) into `intOut` and advances the signature pointer past
+// the bytes that encode the value. The reader follows `CorSigUncompressSignedInt()` from cor.h, but reports
+// META_E_BAD_SIGNATURE when the value does not fit the buffer instead of reading behind its end.
 inline HRESULT CorSigUncompressSignedInt_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd, int &intOut)
 {
     HRESULT hr = S_OK;
     IfFailRet(CheckBounds(pSig, pSigEnd));
 
-    ULONG cbDataOutLength = 0;
-    ULONG iData = 0;
+    ULONG dataLength = 0;
+    ULONG value = 0;
 
     // Fast path: any compressed value below 0x80 is stored as a single byte.
     constexpr ULONG oneByteValueLimit = 0x80U;
     const auto firstByte = static_cast<ULONG>(*pSig);
     if (firstByte < oneByteValueLimit)
     {
-        iData = firstByte;
-        cbDataOutLength = 1;
+        value = firstByte;
+        dataLength = 1;
         pSig++;
     }
     else
     {
         // Compressed integer cannot be bigger than 4 bytes
-        const auto dwDataSize = static_cast<DWORD>(std::min<std::ptrdiff_t>(4, pSigEnd - pSig));
+        const auto dataSize = static_cast<DWORD>(std::min<std::ptrdiff_t>(4, pSigEnd - pSig));
 
-        IfFailRet(CorSigUncompressData(pSig, dwDataSize, &iData, &cbDataOutLength));
-        pSig += cbDataOutLength;
+        IfFailRet(CorSigUncompressData(pSig, dataSize, &value, &dataLength));
+        pSig += dataLength;
     }
 
-    const ULONG ulSigned = iData & 0x1U;
-    iData = iData >> 1U;
-    if (ulSigned != 0U)
+    // The lowest bit holds the sign, the remaining bits hold the magnitude.
+    const ULONG signBit = value & 0x1U;
+    value = value >> 1U;
+    if (signBit != 0U)
     {
-        if (cbDataOutLength == 1)
+        if (dataLength == 1)
         {
-            iData |= SIGN_MASK_ONEBYTE;
+            value |= SIGN_MASK_ONEBYTE;
         }
-        else if (cbDataOutLength == 2)
+        else if (dataLength == 2)
         {
-            iData |= SIGN_MASK_TWOBYTE;
+            value |= SIGN_MASK_TWOBYTE;
         }
         else
         {
-            iData |= SIGN_MASK_FOURBYTE;
+            value |= SIGN_MASK_FOURBYTE;
         }
     }
 
-    intOut = static_cast<int>(iData);
+    intOut = static_cast<int>(value);
     return S_OK;
 }
 
