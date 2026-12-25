@@ -30,7 +30,7 @@ Upcoming changes compared to the previous version.
 - Fixed the `attach` and `restart` requests passing a negative `processId` option to the debugger as a huge unsigned process identifier; a negative value is now rejected with `E_INVALIDARG`.
 - Fixed the `setVariable` request reporting an empty `message` field in the failed response when the debugger provides no error text.
 - Fixed the `writeMemory` request reporting a missing or non-string `data` option as a failure with the raw JSON library error text; the option is now validated like the other request options.
-- Fixed a DAP request with a zero-length body forcing a disconnect of the debug session; such a request is now answered with a failed response for the malformed request.
+- Fixed a DAP request with a zero-length body forcing a debug session disconnect; it is now answered with a failed response.
 - Fixed the DAP protocol loop waiting for another request after the `disconnect` command; the loop now stops as soon as `disconnect` completes.
 - Fixed the type of an unsuffixed base-10 integer literal above `int.MaxValue`: it is now `uint` instead of `long`, and a literal above `long.MaxValue` is now `ulong` instead of a conversion error, as the C# rules for integer literal types require.
 - Fixed a comma being accepted as the decimal point of a `System.Decimal` literal; a comma is now reported as an invalid character, as in C#.
@@ -40,6 +40,10 @@ Upcoming changes compared to the previous version.
 - Fixed `PDBReader::ResolveBreakpoints()` reporting a line 0 breakpoint for a method with no sequence point at or after the requested position; it is now skipped.
 - Fixed `PDBReader::GetGotoTarget()` reporting no executable code for a column before a multi-line sequence point start; the closest sequence point is now reported.
 - Fixed the source reference layer registering a source twice for duplicate `EmbeddedSource` records or a repeated module load; stale references stayed resolvable after unload.
+- Fixed the display name of a method in a nested generic type: the generic parameters of all enclosing types are now included, so the method shows the arguments of every enclosing generic type, not only of the declaring type.
+- Fixed `ConvertDisplayToMetadataName()` returning an incomplete generic argument list for a malformed name with a `>` before the first `<`; the rest of the name from the first `<` is now processed.
+- Fixed `SplitFQDisplayTypeName()` keeping top-level array brackets in the identifier name when no rank collector is given; the brackets are now dropped in that case as well.
+- Fixed `GetGenericArgs()` ignoring a failure to resolve a generic argument type; the failure is now returned to the caller, and the arguments resolved before the failure are kept.
 
 <br>
 <br>

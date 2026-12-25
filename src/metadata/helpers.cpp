@@ -175,7 +175,6 @@ HRESULT ResolveSingleType(ICorDebugType *pType, std::string &elementTypeName, st
             // ELEMENT_TYPE_END            = 0x0,
             // ELEMENT_TYPE_VAR            = 0x13,     // a class type variable VAR <U1>
             // ELEMENT_TYPE_GENERICINST    = 0x15,     // GENERICINST <generic type> <argCnt> <arg1> ... <argn>
-            // ELEMENT_TYPE_TYPEDBYREF     = 0x16,     // TYPEDREF  (it takes no args) a typed reference to some other type
             // ELEMENT_TYPE_MVAR           = 0x1e,     // a method type variable MVAR <U1>
             // ELEMENT_TYPE_CMOD_REQD      = 0x1F,     // required C modifier : E_T_CMOD_REQD <mdTypeRef/mdTypeDef>
             // ELEMENT_TYPE_CMOD_OPT       = 0x20,     // optional C modifier : E_T_CMOD_OPT <mdTypeRef/mdTypeDef>
@@ -797,6 +796,40 @@ bool HasGenericParamsInTypeChain(IMetaDataImport *pMDImport, IMetaDataImport2 *p
     }
 }
 
+// Collect the names of the generic parameters declared by `typeDef` and by its enclosing types, from the outermost
+// type inward, which is the order in which GetFQDisplayNameForTypeDef() consumes the generic arguments.
+// On failure, the names collected so far are returned.
+std::vector<std::string> GetGenericParamNamesInTypeChain(IMetaDataImport *pMDImport, IMetaDataImport2 *pMDImport2,
+                                                         mdTypeDef typeDef)
+{
+    std::vector<std::vector<std::string>> chainNames;
+    mdTypeDef currentType = typeDef;
+    while (true)
+    {
+        chainNames.emplace_back(GetGenericParamNames(pMDImport2, currentType));
+
+        DWORD flags = 0;
+        if (FAILED(pMDImport->GetTypeDefProps(currentType, nullptr, 0, nullptr, &flags, nullptr)) || !IsTdNested(flags))
+        {
+            break; // Reached the outermost non-nested type or failed to read the type.
+        }
+
+        mdTypeDef enclosingClass = mdTypeDefNil;
+        if (FAILED(pMDImport->GetNestedClassProps(currentType, &enclosingClass)))
+        {
+            break;
+        }
+        currentType = enclosingClass;
+    }
+
+    std::vector<std::string> names;
+    for (auto it = chainNames.rbegin(); it != chainNames.rend(); ++it)
+    {
+        names.insert(names.end(), std::make_move_iterator(it->begin()), std::make_move_iterator(it->end()));
+    }
+    return names;
+}
+
 } // unnamed namespace
 
 // Collect the names of generic parameters declared on the given type or method token.
@@ -988,18 +1021,12 @@ HRESULT GetDisplayTypeAndMethodName(ICorDebugModule *pModule, mdMethodDef method
     std::string funcName;
     IfFailRet(MetadataName::ReadUtf8(readMethodName, funcName));
 
-    std::vector<std::string> args;
-    const auto fillArgs = [&](mdToken token) -> void
-    {
-        args = GetGenericParamNames(trMDImport2, token);
-    };
-
     if (funcName == ".ctor" || funcName == ".cctor")
     {
         GetConstructorName(trMDImport, typeDef, funcName);
     }
 
-    fillArgs(methodDef);
+    std::vector<std::string> args = GetGenericParamNames(trMDImport2, methodDef);
     if (!args.empty())
     {
         funcName += '`';
@@ -1015,7 +1042,7 @@ HRESULT GetDisplayTypeAndMethodName(ICorDebugModule *pModule, mdMethodDef method
 
     if (typeDef != mdTypeDefNil)
     {
-        fillArgs(typeDef);
+        args = GetGenericParamNamesInTypeChain(trMDImport, trMDImport2, typeDef);
         gsl::span<std::string> typeArgsView(args);
         if (FAILED(GetFQDisplayNameForTypeDef(typeDef, trMDImport, displayTypeName, &typeArgsView)))
         {
@@ -1211,7 +1238,7 @@ HRESULT GetFQDisplayTypeName(ICorDebugValue *pValue, std::string &displayTypeNam
 {
     ToRelease<ICorDebugType> trType;
     ToRelease<ICorDebugValue2> trValue2;
-    if (SUCCEEDED(pValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>((&trValue2)))) &&
+    if (SUCCEEDED(pValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2))) &&
         SUCCEEDED(trValue2->GetExactType(&trType)))
     {
         return GetFQDisplayTypeName(trType, displayTypeName);
@@ -1241,9 +1268,9 @@ std::vector<std::string> ConvertDisplayToMetadataName(std::string_view displayNa
     // swallowed into the last generic argument (and lost from the metadata name).
     size_t end = displayName.rfind('>');
     std::string_view suffix;
-    if (end == std::string_view::npos)
+    if (end == std::string_view::npos || end < start)
     {
-        // No closing '>': malformed input. Fall back to processing the whole string (no suffix).
+        // No closing '>' after the opening '<': malformed input. Process everything from '<' to the end (no suffix).
         end = displayName.size() - 1;
     }
     else if (end + 1 < displayName.size())
@@ -1377,8 +1404,8 @@ std::vector<std::string> SplitFQDisplayTypeName(std::string_view displayTypeName
     // Examples:
     //   "System.Collections.Generic.Dictionary<int, string>"
     //     -> {"System", "Collections", "Generic", "Dictionary<int,string>"}
-    //   "int[,,]"            -> {"int"}, ranks = {3}
-    //   "int[][]"            -> {"int"}, ranks = {1, 1}
+    //   "int[,,]"            -> {"System.Int32"}, ranks = {3} (the single C# keyword is renamed)
+    //   "int[][]"            -> {"System.Int32"}, ranks = {1, 1}
     //   "System.Nullable<int>[]"
     //     -> {"System", "Nullable<int>"}, ranks = {1}
     //
@@ -1418,9 +1445,12 @@ std::vector<std::string> SplitFQDisplayTypeName(std::string_view displayTypeName
                 // An opening bracket at the top level starts a new array rank.
                 // Brackets inside generic args belong to an argument's array
                 // type (e.g. "List<int[]>") and are preserved verbatim.
-                if (pRanks != nullptr && paramDepth == 0)
+                if (paramDepth == 0)
                 {
-                    pRanks->push_back(1);
+                    if (pRanks != nullptr)
+                    {
+                        pRanks->push_back(1);
+                    }
                     continue;
                 }
                 break;
@@ -1518,7 +1548,7 @@ HRESULT GetGenericArgs(ICorDebugFrame *pFrame, std::vector<std::string> &args)
         while (SUCCEEDED(trTypeEnum->Next(1, &trCurrentTypeParam, &numTypes)) && numTypes == 1)
         {
             std::string name;
-            ResolveTypeToString(trCurrentTypeParam, name);
+            IfFailRet(ResolveTypeToString(trCurrentTypeParam, name));
             args.emplace_back(std::move(name));
             trCurrentTypeParam.Free();
         }
