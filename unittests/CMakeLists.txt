@@ -8,6 +8,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/buildinfo.cpp
     ${PROJECT_SOURCE_DIR}/src/config/config.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/callbacksqueue.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/asyncinfo.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/debuginfo.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/debugsources.cpp
@@ -39,6 +40,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     config/config_test.cpp
     debugger/callbacksqueue_test.cpp
     debugger/callbacksqueue_test_stub.cpp
+    debugger/frames_test.cpp
+    debugger/frames_test_stub.cpp
     debuginfo/asyncinfo_test.cpp
     debuginfo/debuginfo_test.cpp
     debuginfo/debuginfo_test_stub.cpp
@@ -121,6 +124,15 @@ set_source_files_properties(
 set_source_files_properties(
     debuginfo/sourcereference_test.cpp
     PROPERTIES COMPILE_DEFINITIONS "SourceReference=SourceReferenceTest"
+)
+
+# The callbacks queue tests double GetFirstStackFrameWithSource() in debugger/callbacksqueue_test_stub.cpp, so the
+# frames layer and its tests are compiled with the function renamed to GetFirstStackFrameWithSourceTest, which lets
+# the real function and its double be linked into the test executable.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
+    debugger/frames_test.cpp
+    PROPERTIES COMPILE_DEFINITIONS "GetFirstStackFrameWithSource=GetFirstStackFrameWithSourceTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
