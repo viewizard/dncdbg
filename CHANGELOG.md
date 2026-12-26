@@ -3,6 +3,8 @@ Upcoming changes compared to the previous version.
 
 #### Fixed
 - Fixed the stack trace of a rethrown exception reporting an empty source checksum for a PDB source file without a hash.
+- Fixed `Continue()` leaving the stop event flag cleared when resuming the process fails, so `IsRunning()` no longer reports a stopped debuggee as running.
+- Fixed `Pause()` clearing the stop event flag when the thread ID is unknown and resuming fails, so a stopped debuggee was reported as running.
 
 <br>
 <br>

@@ -33,10 +33,8 @@ namespace DNCDbg::CallbacksQueue
 namespace
 {
 
-// Note, we have one entry type for both managed and interop callbacks (stop events), since the queue
-// almost always contains a single entry, so there is no reason to complicate the code. Probably in
-// the future the Reason and EventType fields could be reused for interop events too.
-// Some fields are unused for a given event.
+// Note, we have one entry type for all the managed callbacks, since the queue almost always contains a single
+// entry, so there is no reason to complicate the code. Some fields are unused for a given callback.
 // The entry is movable but not copyable, since it owns COM references. This allows it to be stored in
 // a contiguous container (std::vector) without a per-entry allocation.
 struct CallbackQueueEntry
@@ -119,7 +117,7 @@ bool CallbacksWorkerBreakpoint(ICorDebugAppDomain *pAppDomain, ICorDebugThread *
     if (S_IGNORE == Breakpoints::ManagedCallbackBreakpoint(pThread, pBreakpoint, hitBreakpointIds, atEntry))
     {
         // Breakpoints-related break (for example, breakpoint's condition failed or stop in non-user code
-        // with enabled JMC), don't emit breakpoint stop event and continue execution.
+        // with JMC enabled), don't emit breakpoint stop event and continue execution.
         return false;
     }
 
@@ -139,7 +137,7 @@ bool CallbacksWorkerStepComplete(ICorDebugThread *pThread, CorDebugStepReason re
 {
     if (S_IGNORE == Steppers::ManagedCallbackStepComplete(pThread, reason))
     {
-        // Steppers-related break (for example, filtering enabled and we need continue step),
+        // Steppers-related break (for example, the step filtering is enabled and the step must continue),
         // don't emit stop event and continue execution.
         return false;
     }
@@ -156,7 +154,7 @@ bool CallbacksWorkerBreak(ICorDebugAppDomain *pAppDomain, ICorDebugThread *pThre
 {
     if (S_IGNORE == Breakpoints::ManagedCallbackBreak(pThread, Threads::GetLastStoppedThreadId()))
     {
-        // Break-related (for example, stop at `Debugger.Break()` in non-user code with enabled JMC),
+        // Break-related (for example, stop at `Debugger.Break()` in non-user code with JMC enabled),
         // don't emit break stop event and continue execution.
         return false;
     }
@@ -529,10 +527,17 @@ HRESULT Continue(ICorDebugProcess *pProcess, ThreadId threadId, bool singleThrea
         trThread.Free();
     }
 
-    return pProcess->Continue(0);
+    // The debuggee is resumed only if the process is continued successfully, so a failed continue leaves the
+    // debuggee stopped (see the failure paths above).
+    if (FAILED(hr = pProcess->Continue(0)))
+    {
+        stopEventInProcess = true;
+    }
+
+    return hr;
 }
 
-// Stop process and set last stopped thread.
+// Stop the process and set the last stopped thread.
 HRESULT Pause(ICorDebugProcess *pProcess, ThreadId lastStoppedThread)
 {
     // The pause request must provide a valid thread ID, and a null process can't be stopped.
@@ -566,9 +571,14 @@ HRESULT Pause(ICorDebugProcess *pProcess, ThreadId lastStoppedThread)
         std::find_if(threads.begin(), threads.end(), [&](const Thread &t) { return t.id == lastStoppedThread; });
     if (lastStoppedIt == threads.end())
     {
-        // Fatal error during stop (command provides wrong thread id), just fail Pause request and don't stop process.
+        // The command provides a thread ID that the debuggee does not have, so the Pause request fails and
+        // the stopped process is resumed, since the failed pause must not leave the debuggee stopped.
         stopEventInProcess = false;
-        IfFailRet(pProcess->Continue(0));
+        if (FAILED(hr = pProcess->Continue(0)))
+        {
+            stopEventInProcess = true;
+            return hr;
+        }
         return E_FAIL;
     }
 
