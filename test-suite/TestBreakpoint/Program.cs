@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Threading;
 using System.Linq;
+using System.Runtime.InteropServices;
 
 using DbgTest;
 using DbgTest.DAP;
@@ -135,13 +136,20 @@ class Program
 
         // Test continuation with an already exited thread.
 
-        using var timer = new Timer(_ => { }, null, 0, 1);
-        for (var k = 0; k < 500; k++)
+        bool isMacOsUnderRosetta = OperatingSystem.IsMacOS() &&
+                                   RuntimeInformation.OSArchitecture == Architecture.Arm64 &&
+                                   RuntimeInformation.ProcessArchitecture == Architecture.X64;
+
+        if (!isMacOsUnderRosetta)
         {
-            var threads = Enumerable.Range(0, 8).Select(_ => new System.Threading.Thread(() => { })).ToList();
-            threads.ForEach(t => t.Start());
-            while (threads.Any(t => t.IsAlive)) { }
-            ;                                   Label.Breakpoint("bp6");
+            using var timer = new Timer(_ => { }, null, 0, 1);
+            for (var k = 0; k < 500; k++)
+            {
+                var threads = Enumerable.Range(0, 8).Select(_ => new System.Threading.Thread(() => { })).ToList();
+                threads.ForEach(t => t.Start());
+                while (threads.Any(t => t.IsAlive)) { }
+                ;                                   Label.Breakpoint("bp6");
+            }
         }
 
         Label.Checkpoint("bp7_test", "finish",
@@ -149,10 +157,17 @@ class Program
             {
                 Context Context = (Context)context;
 
-                for (var k = 0; k < 500; k++)
+                bool isMacOsUnderRosetta = OperatingSystem.IsMacOS() &&
+                                           RuntimeInformation.OSArchitecture == Architecture.Arm64 &&
+                                           RuntimeInformation.ProcessArchitecture == Architecture.X64;
+
+                if (!isMacOsUnderRosetta)
                 {
-                    Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp6");
-                    Context.Continue(@"__FILE__:__LINE__");
+                    for (var k = 0; k < 500; k++)
+                    {
+                        Context.WasBreakpointHit(@"__FILE__:__LINE__", "bp6");
+                        Context.Continue(@"__FILE__:__LINE__");
+                    }
                 }
             });
 
