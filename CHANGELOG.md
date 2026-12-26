@@ -1,5 +1,4 @@
-## [Unreleased]
-Upcoming changes compared to the previous version.
+## Version 1.4.2
 
 #### Changed
 - Updated tree-sitter-c-sharp version to 0.25.1.
