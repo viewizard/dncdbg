@@ -1,3 +1,12 @@
+## [Unreleased]
+Upcoming changes compared to the previous version.
+
+#### Fixed
+- Fixed the stack trace of a rethrown exception reporting an empty source checksum for a PDB source file without a hash.
+
+<br>
+<br>
+
 ## Version 1.4.2
 
 #### Changed

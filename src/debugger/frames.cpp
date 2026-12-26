@@ -181,8 +181,7 @@ HRESULT GetILOffsetFromNativeAddress(ICorDebugModule *pModule, mdMethodDef metho
     }
 
     // The JIT map of most methods is compact, so the stack buffer covers them without a heap allocation.
-    // The buffer is kept small (384 bytes) to limit the stack usage. It is not zero-initialized,
-    // since GetILToNativeMapping() fills exactly the returned number of entries, which are the only ones read.
+    // The buffer is kept small (384 bytes) to limit the stack usage.
     constexpr uint32_t stackMappingElements = 32;
     std::array<COR_DEBUG_IL_TO_NATIVE_MAP, stackMappingElements> stackMapping{};
     std::vector<COR_DEBUG_IL_TO_NATIVE_MAP> heapMapping;
@@ -503,7 +502,10 @@ HRESULT WalkFrames(ICorDebugThread *pThread, const WalkFramesCallback &cb)
                                                     sourceFilePath);
 
                 Source source(sourceFilePath, sourceReference);
-                source.checksums.emplace_back(std::move(algorithm), std::move(checksum));
+                if (!algorithm.empty() && !checksum.empty())
+                {
+                    source.checksums.emplace_back(std::move(algorithm), std::move(checksum));
+                }
                 if (cb(FrameType::CLRManagedExceptionUser, nullptr, &sequencePoint, &displayMethodName, &source,
                        exceptionObjectStackFrame.ip) == S_CAN_EXIT)
                 {
@@ -639,7 +641,8 @@ HRESULT WalkFrames(ICorDebugThread *pThread, const WalkFramesCallback &cb)
             if (SUCCEEDED(trILFrame->GetIP(&tmpOffset, &mappingResult)) &&
                 (mappingResult == MAPPING_UNMAPPED_ADDRESS || mappingResult == MAPPING_NO_INFO))
             {
-                // Related to ICorDebugInternalFrame, ignore it.
+                // The frame has no IL instruction to show, as with the stubs related to
+                // ICorDebugInternalFrame, so ignore it.
                 continue;
             }
             trILFrame.Free(); // Not required anymore, the frame function is used below instead.
