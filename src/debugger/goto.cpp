@@ -53,6 +53,8 @@ HRESULT GetTarget(const Source &source, int32_t line, int32_t column, std::vecto
 
     // Reused by all loop iterations: PDBReader::GetGotoTarget() resets the sequence point before filling it in.
     PDB::SequencePoint sequencePoint;
+    // The reason reported by PDBReader::GetGotoTarget() when the position has no executable code.
+    std::string reason;
 
     for (const auto &bp : resolvedPoints)
     {
@@ -73,12 +75,19 @@ HRESULT GetTarget(const Source &source, int32_t line, int32_t column, std::vecto
             modAddress = pointModAddress;
         }
 
-        // A method without executable code at the requested position is skipped (the reason is reported through
-        // `output`), the rest of the resolved points are still checked, since they belong to other methods.
+        // A method without executable code at the requested position is skipped, and its reason is kept for the
+        // case when the position resolves to no target. The rest of the resolved points are still checked, since
+        // they belong to other methods.
+        reason.clear();
         if (FAILED(DebugInfo::GetPDBInfo(modAddress, [&](const PDBInfo &pdbInfo) -> HRESULT {
-            return PDBReader::GetGotoTarget(pdbInfo.m_pdbHandle, bp.methodToken, line, column, sequencePoint, output);
+            return PDBReader::GetGotoTarget(pdbInfo.m_pdbHandle, bp.methodToken, line, column, sequencePoint, reason);
         })))
         {
+            // Only the first reported reason is kept, since a method without sequence points reports none.
+            if (output.empty() && !reason.empty())
+            {
+                output.swap(reason);
+            }
             continue;
         }
 
@@ -116,7 +125,14 @@ HRESULT GetTarget(const Source &source, int32_t line, int32_t column, std::vecto
         intTargets.push_back(TargetInternal{targetId, modAddress, bp.methodToken, sequencePoint.ilOffset});
     }
 
-    return targets.empty() ? E_FAIL : S_OK;
+    if (targets.empty())
+    {
+        return E_FAIL;
+    }
+
+    // The reason of a skipped method is reported to the caller only when the source position could not be resolved.
+    output.clear();
+    return S_OK;
 }
 
 void Initialize()
