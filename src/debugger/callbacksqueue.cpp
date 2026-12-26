@@ -535,8 +535,8 @@ HRESULT Continue(ICorDebugProcess *pProcess, ThreadId threadId, bool singleThrea
 // Stop process and set last stopped thread.
 HRESULT Pause(ICorDebugProcess *pProcess, ThreadId lastStoppedThread)
 {
-    if (!lastStoppedThread || // Must be real thread ID or ThreadId::AllThreads.
-        pProcess == nullptr)
+    // The pause request must provide a valid thread ID, and a null process can't be stopped.
+    if (!lastStoppedThread || pProcess == nullptr)
     {
         return E_INVALIDARG;
     }

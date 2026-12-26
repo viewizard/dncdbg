@@ -52,8 +52,8 @@ bool IsRunning();
 // Continue the process; `allThreadsContinued` reports whether all threads were resumed, as required by
 // the DAP `continue` response and `continued` event.
 HRESULT Continue(ICorDebugProcess *pProcess, ThreadId threadId, bool singleThread, bool &allThreadsContinued);
-// Stop the process and set the last stopped thread. If `lastStoppedThread` is not passed from the protocol, find the
-// best thread.
+// Stops the process and reports the thread to stop at. Prefers `lastStoppedThread` when it has user code,
+// otherwise the first thread with user code. If no thread has user code, `lastStoppedThread` is reported.
 HRESULT Pause(ICorDebugProcess *pProcess, ThreadId lastStoppedThread);
 
 HRESULT ContinueProcess(ICorDebugProcess *pProcess);
