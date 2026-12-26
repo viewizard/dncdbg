@@ -519,8 +519,7 @@ TEST(GetDebuggerBrowsableAttributeStateTest, ReturnsUnknownStateValueUnchanged)
     FakeMetaDataImport metadataImport;
     AddAttribute(metadataImport, BrowsableAttributeName(), MakeBrowsableAttributeBlob(unknownState));
 
-    const uint32_t state =
-        static_cast<uint32_t>(DNCDbg::GetDebuggerBrowsableAttributeState(&metadataImport, objectToken));
+    const auto state = static_cast<uint32_t>(DNCDbg::GetDebuggerBrowsableAttributeState(&metadataImport, objectToken));
     EXPECT_EQ(state, unknownState);
 }
 

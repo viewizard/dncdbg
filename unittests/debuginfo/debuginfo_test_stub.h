@@ -65,7 +65,9 @@ struct StubPdbFile
 // The state of the test doubles of the layers below the debug info layer. The doubles record the requests of
 // the debug info layer and return the values stored here, so a test can check which module, method, document
 // index or source file the debug info layer requested and how it processed the result.
-struct DebugInfoStub
+// The stub is a single object of the tests and the doubles serve one request at a time, so the padding between the
+// fields costs no performance that matters, and the fields stay grouped by the doubles they belong to.
+struct DebugInfoStub // NOLINT(clang-analyzer-optin.performance.Padding)
 {
     // -------------------------------------------------------------------------
     // PDB reader doubles

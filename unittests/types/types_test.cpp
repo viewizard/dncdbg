@@ -106,13 +106,15 @@ TEST(ThreadIdTest, Ordering)
 
 TEST(ThreadIdTest, CopyAndAssignment)
 {
-    const ThreadId source{11};
+    constexpr int sourceThreadId = 11;
+    constexpr int otherThreadId = 12;
+    const ThreadId source{sourceThreadId};
     const ThreadId copy(source);
-    EXPECT_EQ(copy, 11);
+    EXPECT_EQ(copy, sourceThreadId);
 
-    ThreadId assigned{12};
+    ThreadId assigned{otherThreadId};
     assigned = source;
-    EXPECT_EQ(assigned, 11);
+    EXPECT_EQ(assigned, sourceThreadId);
 }
 
 TEST(ThreadIdTest, StrongTyping)

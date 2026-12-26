@@ -443,7 +443,7 @@ class FakeProcess final : public ICorDebugProcess
 
     // ICorDebugProcess
 
-    HRESULT STDMETHODCALLTYPE ReadMemory(CORDB_ADDRESS address, DWORD size, BYTE buffer[], SIZE_T *read) override
+    HRESULT STDMETHODCALLTYPE ReadMemory(CORDB_ADDRESS address, DWORD size, BYTE *buffer, SIZE_T *read) override
     {
         readRequests.push_back(MemoryReadRequest{address, static_cast<uint32_t>(size)});
 
@@ -501,17 +501,17 @@ class FakeProcess final : public ICorDebugProcess
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetThreadContext(DWORD /*threadID*/, ULONG32 /*contextSize*/, BYTE /*context*/[]) override
+    HRESULT STDMETHODCALLTYPE GetThreadContext(DWORD /*threadID*/, ULONG32 /*contextSize*/, BYTE * /*context*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE SetThreadContext(DWORD /*threadID*/, ULONG32 /*contextSize*/, BYTE /*context*/[]) override
+    HRESULT STDMETHODCALLTYPE SetThreadContext(DWORD /*threadID*/, ULONG32 /*contextSize*/, BYTE * /*context*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE WriteMemory(CORDB_ADDRESS /*address*/, DWORD /*size*/, BYTE /*buffer*/[],
+    HRESULT STDMETHODCALLTYPE WriteMemory(CORDB_ADDRESS /*address*/, DWORD /*size*/, BYTE * /*buffer*/,
                                           SIZE_T * /*written*/) override
     {
         return E_NOTIMPL;
@@ -595,14 +595,13 @@ class FakeProcess final : public ICorDebugProcess
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE CanCommitChanges(ULONG /*cSnapshots*/,
-                                               ICorDebugEditAndContinueSnapshot * /*pSnapshots*/[],
+    HRESULT STDMETHODCALLTYPE CanCommitChanges(ULONG /*cSnapshots*/, ICorDebugEditAndContinueSnapshot ** /*pSnapshots*/,
                                                ICorDebugErrorInfoEnum ** /*pError*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE CommitChanges(ULONG /*cSnapshots*/, ICorDebugEditAndContinueSnapshot * /*pSnapshots*/[],
+    HRESULT STDMETHODCALLTYPE CommitChanges(ULONG /*cSnapshots*/, ICorDebugEditAndContinueSnapshot ** /*pSnapshots*/,
                                             ICorDebugErrorInfoEnum ** /*pError*/) override
     {
         return E_NOTIMPL;
@@ -704,7 +703,7 @@ class FakeMetaDataImport final : public IMetaDataImport
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE EnumTypeDefs(HCORENUM *phEnum, mdTypeDef rTypeDefs[], ULONG cMax,
+    HRESULT STDMETHODCALLTYPE EnumTypeDefs(HCORENUM *phEnum, mdTypeDef *rTypeDefs, ULONG cMax,
                                            ULONG *pcTypeDefs) override
     {
         if (phEnum == nullptr || pcTypeDefs == nullptr)
@@ -793,8 +792,8 @@ class FakeMetaDataImport final : public IMetaDataImport
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE EnumMethodsWithName(HCORENUM *phEnum, mdTypeDef cl, LPCWSTR szName,
-                                                  mdMethodDef rMethods[], ULONG cMax, ULONG *pcTokens) override
+    HRESULT STDMETHODCALLTYPE EnumMethodsWithName(HCORENUM *phEnum, mdTypeDef cl, LPCWSTR szName, mdMethodDef *rMethods,
+                                                  ULONG cMax, ULONG *pcTokens) override
     {
         if (phEnum == nullptr || pcTokens == nullptr)
         {
@@ -1114,14 +1113,14 @@ class FakeMetaDataImport final : public IMetaDataImport
         return E_NOTIMPL;
     }
 
+  private:
+
     // The metadata of the module: the type definitions and the methods of the types.
     std::vector<mdTypeDef> typeDefs;
     std::vector<Method> methods;
 
     // The number of references to the object.
     ULONG m_refCount{1};
-
-  private:
 
     // An open enumeration: the pending tokens and the position of the next token to return. The handle of an
     // enumeration is the address of its state, and CloseEnum() removes the state.
@@ -1274,7 +1273,7 @@ class FakeModule final : public ICorDebugModule
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetName(ULONG32 /*cchName*/, ULONG32 * /*pcchName*/, WCHAR /*szName*/[]) override
+    HRESULT STDMETHODCALLTYPE GetName(ULONG32 /*cchName*/, ULONG32 * /*pcchName*/, WCHAR * /*szName*/) override
     {
         return E_NOTIMPL;
     }
@@ -1500,7 +1499,7 @@ class FakeCode final : public ICorDebugCode
     }
 
     HRESULT STDMETHODCALLTYPE GetCode(ULONG32 /*startOffset*/, ULONG32 /*endOffset*/, ULONG32 /*cBufferAlloc*/,
-                                      BYTE /*buffer*/[], ULONG32 * /*pcBufferSize*/) override
+                                      BYTE * /*buffer*/, ULONG32 * /*pcBufferSize*/) override
     {
         return E_NOTIMPL;
     }
@@ -1514,7 +1513,7 @@ class FakeCode final : public ICorDebugCode
     // copies as many of them as fit into the caller's buffer, so a call with a null buffer is the way to query
     // the number of entries.
     HRESULT STDMETHODCALLTYPE GetILToNativeMapping(ULONG32 cMap, ULONG32 *pcMap,
-                                                   COR_DEBUG_IL_TO_NATIVE_MAP map[]) override
+                                                   COR_DEBUG_IL_TO_NATIVE_MAP *map) override
     {
         if (pcMap == nullptr)
         {
@@ -1537,7 +1536,7 @@ class FakeCode final : public ICorDebugCode
     }
 
     HRESULT STDMETHODCALLTYPE GetEnCRemapSequencePoints(ULONG32 /*cMap*/, ULONG32 * /*pcMap*/,
-                                                        ULONG32 /*offsets*/[]) override
+                                                        ULONG32 * /*offsets*/) override
     {
         return E_NOTIMPL;
     }

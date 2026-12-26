@@ -62,6 +62,7 @@ constexpr uint32_t breakpointId = 5;
 constexpr int32_t sourceReference = 42;
 constexpr int32_t sourceLine = 10;
 constexpr int32_t sourceColumn = 5;
+constexpr int32_t breakpointOffset = 8;
 
 // A DAP event emission test. The messages are written to std::cout in the normal (non-server) mode, so the
 // fixture captures that stream and parses the emitted messages after every Emit*Event() call.
@@ -637,7 +638,7 @@ TEST_F(DapEventsTest, BreakpointEventSerializesBreakpoint)
     breakpoint.endLine = sourceLine;
     breakpoint.endColumn = sourceColumn + 3;
     breakpoint.instructionReference = "0x1000";
-    breakpoint.offset = 8;
+    breakpoint.offset = breakpointOffset;
 
     DAP::EmitBreakpointEvent(BreakpointEvent(BreakpointEventReason::Changed, breakpoint));
 
@@ -654,7 +655,7 @@ TEST_F(DapEventsTest, BreakpointEventSerializesBreakpoint)
     EXPECT_EQ(breakpointBody.at("endLine"), sourceLine);
     EXPECT_EQ(breakpointBody.at("endColumn"), sourceColumn + 3);
     EXPECT_EQ(breakpointBody.at("instructionReference"), "0x1000");
-    EXPECT_EQ(breakpointBody.at("offset"), 8);
+    EXPECT_EQ(breakpointBody.at("offset"), breakpointOffset);
 }
 
 // -----------------------------------------------------------------------------

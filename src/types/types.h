@@ -238,12 +238,17 @@ enum class FormatSpecifier : uint16_t
 constexpr FormatSpecifier operator|(FormatSpecifier lhs, FormatSpecifier rhs) noexcept
 {
     using T = std::underlying_type_t<FormatSpecifier>;
+    // Every enumerator is a single flag bit (None is zero), so a combination of flags is intentionally a value of
+    // the enum that has no enumerator of its own.
+    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
     return static_cast<FormatSpecifier>(static_cast<T>(lhs) | static_cast<T>(rhs));
 }
 
 constexpr FormatSpecifier operator&(FormatSpecifier lhs, FormatSpecifier rhs) noexcept
 {
     using T = std::underlying_type_t<FormatSpecifier>;
+    // The operands are flag combinations, so the result is a combination of flags as well.
+    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
     return static_cast<FormatSpecifier>(static_cast<T>(lhs) & static_cast<T>(rhs));
 }
 

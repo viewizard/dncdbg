@@ -110,6 +110,45 @@ struct FloatingCase
 using FloatCase = FloatingCase<float>;
 using DoubleCase = FloatingCase<double>;
 
+// The values of the float test cases. The values are named, because the literal of a case is the value that the
+// formatting must reproduce in the text of the case.
+constexpr float negativeFractionFloat = -2.5F;
+constexpr float oneTenthFloat = 0.1F;
+constexpr float mixedIntegerAndFractionFloat = 9.9F;
+constexpr float multipleFractionDigitsFloat = 123.456F;
+constexpr float fractionBelowOneFloat = 0.5F;
+constexpr float negativeSmallFixedPointFloat = -0.0001F;
+constexpr float roundsToTenFloat = 9.9999999F;
+constexpr float roundsToNearestIntegerFloat = 10000000.9F;
+constexpr float largeIntegerPartWithFractionFloat = 1000000.9F;
+constexpr float largestFixedPointFloat = 1e8F;
+constexpr float largestFixedPointWithFractionFloat = 1.5e8F;
+constexpr float smallestScientificFloat = 1e9F;
+constexpr float smallestScientificWithFractionFloat = 1.5e9F;
+constexpr float smallFixedPointFloat = 0.0001F;
+constexpr float smallScientificFloat = 0.00001F;
+constexpr float smallScientificTwoDigitsFloat = 0.00009F;
+constexpr float smallScientificWithFractionFloat = 1.5e-5F;
+constexpr float scientificTrailingZerosFloat = 1234560000.0F;
+
+// The values of the double test cases.
+constexpr double negativeFractionDouble = -2.5;
+constexpr double oneTenthDouble = 0.1;
+constexpr double fractionBelowOneDouble = 0.5;
+constexpr double negativeSmallFixedPointDouble = -0.0001;
+constexpr double repeatingFractionDouble = 1.0 / 3.0;
+constexpr double largeIntegerFixedPointDouble = 1.5e10;
+constexpr double largestFixedPointDouble = 1e16;
+constexpr double largestFixedPointWithFractionDouble = 1.5e16;
+constexpr double smallestScientificDouble = 1e17;
+constexpr double smallestScientificWithFractionDouble = 1.5e17;
+constexpr double smallFixedPointDouble = 0.0001;
+constexpr double smallScientificDouble = 0.00001;
+constexpr double smallScientificTwoDigitsDouble = 0.00009;
+constexpr double smallScientificWithFractionDouble = 1.5e-5;
+constexpr double smallFixedPointMultipleFractionDigitsDouble = 0.00012345;
+constexpr double scientificTrailingZerosDouble = 123456789012345600.0;
+
 class PrintFloatTest : public ::testing::TestWithParam<FloatCase>
 {
 };
@@ -124,28 +163,32 @@ INSTANTIATE_TEST_SUITE_P(
     FloatCases, PrintFloatTest,
     ::testing::Values(
         FloatCase{"Zero", 0.0F, "0"}, FloatCase{"NegativeZero", -0.0F, "-0"}, FloatCase{"One", 1.0F, "1"},
-        FloatCase{"NegativeFraction", -2.5F, "-2.5"}, FloatCase{"TenthIsShortest", 0.1F, "0.1"},
-        FloatCase{"IntegerWithTrailingZeros", 100.0F, "100"}, FloatCase{"MixedIntegerAndFraction", 9.9F, "9.9"},
-        FloatCase{"MultipleFractionDigits", 123.456F, "123.456"}, FloatCase{"FractionBelowOne", 0.5F, "0.5"},
-        FloatCase{"NegativeSmallFixedPoint", -0.0001F, "-0.0001"},
+        FloatCase{"NegativeFraction", negativeFractionFloat, "-2.5"},
+        FloatCase{"TenthIsShortest", oneTenthFloat, "0.1"}, FloatCase{"IntegerWithTrailingZeros", 100.0F, "100"},
+        FloatCase{"MixedIntegerAndFraction", mixedIntegerAndFractionFloat, "9.9"},
+        FloatCase{"MultipleFractionDigits", multipleFractionDigitsFloat, "123.456"},
+        FloatCase{"FractionBelowOne", fractionBelowOneFloat, "0.5"},
+        FloatCase{"NegativeSmallFixedPoint", negativeSmallFixedPointFloat, "-0.0001"},
         // The literals are not representable as a float, so they are printed as the
         // nearest float value.
-        FloatCase{"RoundsToTen", 9.9999999F, "10"}, FloatCase{"RoundsToNearestInteger", 10000000.9F, "10000001"},
-        FloatCase{"LargeIntegerPartWithFraction", 1000000.9F, "1000000.9"},
+        FloatCase{"RoundsToTen", roundsToTenFloat, "10"},
+        FloatCase{"RoundsToNearestInteger", roundsToNearestIntegerFloat, "10000001"},
+        FloatCase{"LargeIntegerPartWithFraction", largeIntegerPartWithFractionFloat, "1000000.9"},
         // Largest fixed-point value: max_digits10 - 1 = 8 is the last fixed exponent.
-        FloatCase{"LargestFixedPointValue", 1e8F, "100000000"},
-        FloatCase{"LargestFixedPointValueWithFraction", 1.5e8F, "150000000"},
+        FloatCase{"LargestFixedPointValue", largestFixedPointFloat, "100000000"},
+        FloatCase{"LargestFixedPointValueWithFraction", largestFixedPointWithFractionFloat, "150000000"},
         // The first values that switch to scientific notation.
-        FloatCase{"SmallestScientificPositive", 1e9F, "1E+09"},
-        FloatCase{"SmallestScientificNegative", -1e9F, "-1E+09"},
-        FloatCase{"SmallestScientificPositiveWithFraction", 1.5e9F, "1.5E+09"},
+        FloatCase{"SmallestScientificPositive", smallestScientificFloat, "1E+09"},
+        FloatCase{"SmallestScientificNegative", -smallestScientificFloat, "-1E+09"},
+        FloatCase{"SmallestScientificPositiveWithFraction", smallestScientificWithFractionFloat, "1.5E+09"},
         // The smallest fixed-point exponent is -4.
-        FloatCase{"SmallFixedPoint", 0.0001F, "0.0001"}, FloatCase{"SmallScientific", 0.00001F, "1E-05"},
-        FloatCase{"SmallScientificTwoDigits", 0.00009F, "9E-05"},
-        FloatCase{"SmallScientificWithFraction", 1.5e-5F, "1.5E-05"},
+        FloatCase{"SmallFixedPoint", smallFixedPointFloat, "0.0001"},
+        FloatCase{"SmallScientific", smallScientificFloat, "1E-05"},
+        FloatCase{"SmallScientificTwoDigits", smallScientificTwoDigitsFloat, "9E-05"},
+        FloatCase{"SmallScientificWithFraction", smallScientificWithFractionFloat, "1.5E-05"},
         // std::to_chars() renders this value in fixed-point notation with trailing zeros, which
         // must not end up in the mantissa of the scientific notation.
-        FloatCase{"TrailingZerosAreDroppedInScientificNotation", 1234560000.0F, "1.23456E+09"},
+        FloatCase{"TrailingZerosAreDroppedInScientificNotation", scientificTrailingZerosFloat, "1.23456E+09"},
         FloatCase{"MaxFloat", std::numeric_limits<float>::max(), "3.4028235E+38"},
         FloatCase{"LowestFloat", std::numeric_limits<float>::lowest(), "-3.4028235E+38"},
         FloatCase{"SmallestNormal", std::numeric_limits<float>::min(), "1.1754944E-38"},
@@ -168,36 +211,39 @@ TEST_P(PrintDoubleTest, FormatsValueLikeCSharp)
 
 INSTANTIATE_TEST_SUITE_P(
     DoubleCases, PrintDoubleTest,
-    ::testing::Values(DoubleCase{"Zero", 0.0, "0"}, DoubleCase{"NegativeZero", -0.0, "-0"}, DoubleCase{"One", 1.0, "1"},
-                      DoubleCase{"NegativeFraction", -2.5, "-2.5"}, DoubleCase{"TenthIsShortest", 0.1, "0.1"},
-                      DoubleCase{"IntegerWithTrailingZeros", 100.0, "100"}, DoubleCase{"FractionBelowOne", 0.5, "0.5"},
-                      DoubleCase{"NegativeSmallFixedPoint", -0.0001, "-0.0001"},
-                      // Repeating fraction: the shortest round-trip representation has 16 digits.
-                      DoubleCase{"RepeatingFraction", 1.0 / 3.0, "0.3333333333333333"},
-                      DoubleCase{"LargeIntegerFixedPoint", 1.5e10, "15000000000"},
-                      // Largest fixed-point value: max_digits10 - 1 = 16 is the last fixed exponent.
-                      DoubleCase{"LargestFixedPointValue", 1e16, "10000000000000000"},
-                      DoubleCase{"LargestFixedPointValueWithFraction", 1.5e16, "15000000000000000"},
-                      DoubleCase{"SmallestScientificPositive", 1e17, "1E+17"},
-                      DoubleCase{"SmallestScientificNegative", -1e17, "-1E+17"},
-                      DoubleCase{"SmallestScientificPositiveWithFraction", 1.5e17, "1.5E+17"},
-                      // The smallest fixed-point exponent is -4.
-                      DoubleCase{"SmallFixedPoint", 0.0001, "0.0001"}, DoubleCase{"SmallScientific", 0.00001, "1E-05"},
-                      DoubleCase{"SmallScientificTwoDigits", 0.00009, "9E-05"},
-                      DoubleCase{"SmallScientificWithFraction", 1.5e-5, "1.5E-05"},
-                      DoubleCase{"SmallFixedPointMultipleFractionDigits", 0.00012345, "0.00012345"},
-                      // std::to_chars() renders this value in fixed-point notation with trailing zeros, which
-                      // must not end up in the mantissa of the scientific notation.
-                      DoubleCase{"TrailingZerosAreDroppedInScientificNotation", 123456789012345600.0,
-                                 "1.234567890123456E+17"},
-                      DoubleCase{"MaxDouble", std::numeric_limits<double>::max(), "1.7976931348623157E+308"},
-                      DoubleCase{"LowestDouble", std::numeric_limits<double>::lowest(), "-1.7976931348623157E+308"},
-                      DoubleCase{"SmallestNormal", std::numeric_limits<double>::min(), "2.2250738585072014E-308"},
-                      DoubleCase{"SmallestDenormal", std::numeric_limits<double>::denorm_min(), "5E-324"},
-                      DoubleCase{"QuietNaN", std::numeric_limits<double>::quiet_NaN(), "NaN"},
-                      DoubleCase{"NegativeNaNPrintsAsNaN", -std::numeric_limits<double>::quiet_NaN(), "NaN"},
-                      DoubleCase{"PositiveInfinity", std::numeric_limits<double>::infinity(), "Infinity"},
-                      DoubleCase{"NegativeInfinity", -std::numeric_limits<double>::infinity(), "-Infinity"}),
+    ::testing::Values(
+        DoubleCase{"Zero", 0.0, "0"}, DoubleCase{"NegativeZero", -0.0, "-0"}, DoubleCase{"One", 1.0, "1"},
+        DoubleCase{"NegativeFraction", negativeFractionDouble, "-2.5"},
+        DoubleCase{"TenthIsShortest", oneTenthDouble, "0.1"}, DoubleCase{"IntegerWithTrailingZeros", 100.0, "100"},
+        DoubleCase{"FractionBelowOne", fractionBelowOneDouble, "0.5"},
+        DoubleCase{"NegativeSmallFixedPoint", negativeSmallFixedPointDouble, "-0.0001"},
+        // Repeating fraction: the shortest round-trip representation has 16 digits.
+        DoubleCase{"RepeatingFraction", repeatingFractionDouble, "0.3333333333333333"},
+        DoubleCase{"LargeIntegerFixedPoint", largeIntegerFixedPointDouble, "15000000000"},
+        // Largest fixed-point value: max_digits10 - 1 = 16 is the last fixed exponent.
+        DoubleCase{"LargestFixedPointValue", largestFixedPointDouble, "10000000000000000"},
+        DoubleCase{"LargestFixedPointValueWithFraction", largestFixedPointWithFractionDouble, "15000000000000000"},
+        DoubleCase{"SmallestScientificPositive", smallestScientificDouble, "1E+17"},
+        DoubleCase{"SmallestScientificNegative", -smallestScientificDouble, "-1E+17"},
+        DoubleCase{"SmallestScientificPositiveWithFraction", smallestScientificWithFractionDouble, "1.5E+17"},
+        // The smallest fixed-point exponent is -4.
+        DoubleCase{"SmallFixedPoint", smallFixedPointDouble, "0.0001"},
+        DoubleCase{"SmallScientific", smallScientificDouble, "1E-05"},
+        DoubleCase{"SmallScientificTwoDigits", smallScientificTwoDigitsDouble, "9E-05"},
+        DoubleCase{"SmallScientificWithFraction", smallScientificWithFractionDouble, "1.5E-05"},
+        DoubleCase{"SmallFixedPointMultipleFractionDigits", smallFixedPointMultipleFractionDigitsDouble, "0.00012345"},
+        // std::to_chars() renders this value in fixed-point notation with trailing zeros, which
+        // must not end up in the mantissa of the scientific notation.
+        DoubleCase{"TrailingZerosAreDroppedInScientificNotation", scientificTrailingZerosDouble,
+                   "1.234567890123456E+17"},
+        DoubleCase{"MaxDouble", std::numeric_limits<double>::max(), "1.7976931348623157E+308"},
+        DoubleCase{"LowestDouble", std::numeric_limits<double>::lowest(), "-1.7976931348623157E+308"},
+        DoubleCase{"SmallestNormal", std::numeric_limits<double>::min(), "2.2250738585072014E-308"},
+        DoubleCase{"SmallestDenormal", std::numeric_limits<double>::denorm_min(), "5E-324"},
+        DoubleCase{"QuietNaN", std::numeric_limits<double>::quiet_NaN(), "NaN"},
+        DoubleCase{"NegativeNaNPrintsAsNaN", -std::numeric_limits<double>::quiet_NaN(), "NaN"},
+        DoubleCase{"PositiveInfinity", std::numeric_limits<double>::infinity(), "Infinity"},
+        DoubleCase{"NegativeInfinity", -std::numeric_limits<double>::infinity(), "-Infinity"}),
     [](const ::testing::TestParamInfo<DoubleCase> &info) { return info.param.pName; });
 
 // The printed text is the shortest decimal representation that keeps the value, so parsing the

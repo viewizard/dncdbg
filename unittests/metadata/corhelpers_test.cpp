@@ -191,18 +191,28 @@ TEST(CorSigUncompressDataTest, ReadsOneByteValues)
 {
     // One-byte encoding: 0xxxxxxx. 0x7F is the largest one-byte value and the boundary of the one-byte fast
     // path of the reader.
-    ExpectCompressedUint({0x00}, 0x00U, 1);
-    ExpectCompressedUint({0x01}, 0x01U, 1);
-    ExpectCompressedUint({0x7F}, 0x7FU, 1);
+    const std::vector<uint8_t> zeroSig{0x00};
+    const std::vector<uint8_t> oneSig{0x01};
+    const std::vector<uint8_t> largestSig{0x7F};
+    constexpr DWORD largestValue = 0x7FU;
+    ExpectCompressedUint(zeroSig, 0x00U, 1);
+    ExpectCompressedUint(oneSig, 0x01U, 1);
+    ExpectCompressedUint(largestSig, largestValue, 1);
 }
 
 TEST(CorSigUncompressDataTest, ReadsTwoByteValues)
 {
-    // Two-byte encoding: 10xxxxxx xxxxxxxx. 0x80 is the smallest value that needs two bytes (0x80 0x80) and
-    // 0x3FFF is the largest one (0xBF 0xFF).
-    ExpectCompressedUint({0x80, 0x80}, 0x80U, 2);
-    ExpectCompressedUint({0x8E, 0x47}, 0x0E47U, 2);
-    ExpectCompressedUint({0xBF, 0xFF}, 0x3FFFU, 2);
+    // Two-byte encoding: 10xxxxxx xxxxxxxx. 0x80 is the smallest value that needs two bytes (0x80 0x80), 0x8E 0x47
+    // is a value inside the two-byte range and 0x3FFF is the largest one (0xBF 0xFF).
+    const std::vector<uint8_t> smallestSig{0x80, 0x80};
+    const std::vector<uint8_t> middleSig{0x8E, 0x47};
+    const std::vector<uint8_t> largestSig{0xBF, 0xFF};
+    constexpr DWORD smallestValue = 0x80U;
+    constexpr DWORD middleValue = 0x0E47U;
+    constexpr DWORD largestValue = 0x3FFFU;
+    ExpectCompressedUint(smallestSig, smallestValue, 2);
+    ExpectCompressedUint(middleSig, middleValue, 2);
+    ExpectCompressedUint(largestSig, largestValue, 2);
 }
 
 TEST(CorSigUncompressDataTest, ReadsFourByteValues)
@@ -210,9 +220,15 @@ TEST(CorSigUncompressDataTest, ReadsFourByteValues)
     // Four-byte encoding: 110xxxxx xxxxxxxx xxxxxxxx xxxxxxxx. 0x4000 is the smallest value that needs four
     // bytes (0xC0 0x00 0x40 0x00), 0xC1 0x23 0x45 0x67 is 0x01234567 and 0x1FFFFFFF is the largest one
     // (0xDF 0xFF 0xFF 0xFF).
-    ExpectCompressedUint({0xC0, 0x00, 0x40, 0x00}, 0x4000U, 4);
-    ExpectCompressedUint({0xC1, 0x23, 0x45, 0x67}, 0x01234567U, 4);
-    ExpectCompressedUint({0xDF, 0xFF, 0xFF, 0xFF}, 0x1FFFFFFFU, 4);
+    const std::vector<uint8_t> smallestSig{0xC0, 0x00, 0x40, 0x00};
+    const std::vector<uint8_t> middleSig{0xC1, 0x23, 0x45, 0x67};
+    const std::vector<uint8_t> largestSig{0xDF, 0xFF, 0xFF, 0xFF};
+    constexpr DWORD smallestValue = 0x4000U;
+    constexpr DWORD middleValue = 0x01234567U;
+    constexpr DWORD largestValue = 0x1FFFFFFFU;
+    ExpectCompressedUint(smallestSig, smallestValue, 4);
+    ExpectCompressedUint(middleSig, middleValue, 4);
+    ExpectCompressedUint(largestSig, largestValue, 4);
 }
 
 TEST(CorSigUncompressDataTest, ReadsConsecutiveValues)
@@ -370,26 +386,38 @@ TEST(CorSigUncompressTokenTest, ReadsTokenOfEachTable)
 {
     // A compressed token holds the row number of the token shifted left by two bits and the table code in the
     // lowest two bits: 0 for TypeDef, 1 for TypeRef, 2 for TypeSpec and 3 for the base type.
-    ExpectToken({0x04}, TokenFromRid(1U, mdtTypeDef), 1);
-    ExpectToken({0x05}, TokenFromRid(1U, mdtTypeRef), 1);
-    ExpectToken({0x06}, TokenFromRid(1U, mdtTypeSpec), 1);
-    ExpectToken({0x07}, TokenFromRid(1U, mdtBaseType), 1);
+    const std::vector<uint8_t> typeDefSig{0x04};
+    const std::vector<uint8_t> typeRefSig{0x05};
+    const std::vector<uint8_t> typeSpecSig{0x06};
+    const std::vector<uint8_t> baseTypeSig{0x07};
+    ExpectToken(typeDefSig, TokenFromRid(1U, mdtTypeDef), 1);
+    ExpectToken(typeRefSig, TokenFromRid(1U, mdtTypeRef), 1);
+    ExpectToken(typeSpecSig, TokenFromRid(1U, mdtTypeSpec), 1);
+    ExpectToken(baseTypeSig, TokenFromRid(1U, mdtBaseType), 1);
 }
 
 TEST(CorSigUncompressTokenTest, ReadsTwoByteToken)
 {
     // A token whose compressed value needs two bytes: (0x20 << 2) | 0 is 0x80, stored as 0x80 0x80 for a type
     // definition and 0x80 0x81 for a type reference.
-    ExpectToken({0x80, 0x80}, TokenFromRid(0x20U, mdtTypeDef), 2);
-    ExpectToken({0x80, 0x81}, TokenFromRid(0x20U, mdtTypeRef), 2);
+    const std::vector<uint8_t> typeDefSig{0x80, 0x80};
+    const std::vector<uint8_t> typeRefSig{0x80, 0x81};
+    constexpr mdToken typeDefToken = TokenFromRid(0x20U, mdtTypeDef);
+    constexpr mdToken typeRefToken = TokenFromRid(0x20U, mdtTypeRef);
+    ExpectToken(typeDefSig, typeDefToken, 2);
+    ExpectToken(typeRefSig, typeRefToken, 2);
 }
 
 TEST(CorSigUncompressTokenTest, ReadsFourByteToken)
 {
     // A token whose compressed value needs four bytes: (0x1000 << 2) | 0 is 0x4000, stored as 0xC0 0x00 0x40 0x00
     // for a type definition and 0xC0 0x00 0x40 0x02 for a type specification.
-    ExpectToken({0xC0, 0x00, 0x40, 0x00}, TokenFromRid(0x1000U, mdtTypeDef), 4);
-    ExpectToken({0xC0, 0x00, 0x40, 0x02}, TokenFromRid(0x1000U, mdtTypeSpec), 4);
+    const std::vector<uint8_t> typeDefSig{0xC0, 0x00, 0x40, 0x00};
+    const std::vector<uint8_t> typeSpecSig{0xC0, 0x00, 0x40, 0x02};
+    constexpr mdToken typeDefToken = TokenFromRid(0x1000U, mdtTypeDef);
+    constexpr mdToken typeSpecToken = TokenFromRid(0x1000U, mdtTypeSpec);
+    ExpectToken(typeDefSig, typeDefToken, 4);
+    ExpectToken(typeSpecSig, typeSpecToken, 4);
 }
 
 TEST(CorSigUncompressTokenTest, LeavesBytesAfterTokenUnread)
@@ -483,23 +511,40 @@ TEST(CorSigUncompressSignedIntTest, ReadsOneByteValues)
     // One-byte encoding: the lowest bit is the sign and the value is stored in the bits above it, so 0x00 is
     // 0, 0x02 is 1 and 0x7E is 63. A negative value is sign-extended through the sign mask of the encoding
     // size, so 0x7F is -1, 0x7D is -2 and 0x01 is the smallest one-byte value, -64.
-    ExpectCompressedSignedInt({0x00}, 0, 1);
-    ExpectCompressedSignedInt({0x02}, 1, 1);
-    ExpectCompressedSignedInt({0x7E}, 63, 1);
-    ExpectCompressedSignedInt({0x7F}, -1, 1);
-    ExpectCompressedSignedInt({0x7D}, -2, 1);
-    ExpectCompressedSignedInt({0x01}, -64, 1);
+    const std::vector<uint8_t> zeroSig{0x00};
+    const std::vector<uint8_t> oneSig{0x02};
+    const std::vector<uint8_t> largestSig{0x7E};
+    const std::vector<uint8_t> minusOneSig{0x7F};
+    const std::vector<uint8_t> minusTwoSig{0x7D};
+    const std::vector<uint8_t> smallestSig{0x01};
+    constexpr int largestValue = 63;
+    constexpr int smallestValue = -64;
+    ExpectCompressedSignedInt(zeroSig, 0, 1);
+    ExpectCompressedSignedInt(oneSig, 1, 1);
+    ExpectCompressedSignedInt(largestSig, largestValue, 1);
+    ExpectCompressedSignedInt(minusOneSig, -1, 1);
+    ExpectCompressedSignedInt(minusTwoSig, -2, 1);
+    ExpectCompressedSignedInt(smallestSig, smallestValue, 1);
 }
 
 TEST(CorSigUncompressSignedIntTest, ReadsTwoByteValues)
 {
     // Two-byte encoding: 0x80 0x80 is 64, 0xBF 0xFE is the largest two-byte value, 8191, 0xBF 0xFF is -1,
     // 0xBF 0x81 is -64 and 0x80 0x01 is the smallest two-byte value, -8192.
-    ExpectCompressedSignedInt({0x80, 0x80}, 64, 2);
-    ExpectCompressedSignedInt({0xBF, 0xFE}, 8191, 2);
-    ExpectCompressedSignedInt({0xBF, 0xFF}, -1, 2);
-    ExpectCompressedSignedInt({0xBF, 0x81}, -64, 2);
-    ExpectCompressedSignedInt({0x80, 0x01}, -8192, 2);
+    const std::vector<uint8_t> sixtyFourSig{0x80, 0x80};
+    const std::vector<uint8_t> largestSig{0xBF, 0xFE};
+    const std::vector<uint8_t> minusOneSig{0xBF, 0xFF};
+    const std::vector<uint8_t> minusSixtyFourSig{0xBF, 0x81};
+    const std::vector<uint8_t> smallestSig{0x80, 0x01};
+    constexpr int sixtyFourValue = 64;
+    constexpr int largestValue = 8191;
+    constexpr int minusSixtyFourValue = -64;
+    constexpr int smallestValue = -8192;
+    ExpectCompressedSignedInt(sixtyFourSig, sixtyFourValue, 2);
+    ExpectCompressedSignedInt(largestSig, largestValue, 2);
+    ExpectCompressedSignedInt(minusOneSig, -1, 2);
+    ExpectCompressedSignedInt(minusSixtyFourSig, minusSixtyFourValue, 2);
+    ExpectCompressedSignedInt(smallestSig, smallestValue, 2);
 }
 
 TEST(CorSigUncompressSignedIntTest, ReadsFourByteValues)
@@ -507,11 +552,20 @@ TEST(CorSigUncompressSignedIntTest, ReadsFourByteValues)
     // Four-byte encoding: 0xC0 0x00 0x40 0x00 is 8192, 0xDF 0xFF 0xFF 0xFE is the largest four-byte value,
     // 268435455, 0xDF 0xFF 0xFF 0xFF is -1, 0xDF 0xFF 0xC0 0x01 is -8192 and 0xC0 0x00 0x00 0x01 is the
     // smallest four-byte value, -268435456.
-    ExpectCompressedSignedInt({0xC0, 0x00, 0x40, 0x00}, 8192, 4);
-    ExpectCompressedSignedInt({0xDF, 0xFF, 0xFF, 0xFE}, 268435455, 4);
-    ExpectCompressedSignedInt({0xDF, 0xFF, 0xFF, 0xFF}, -1, 4);
-    ExpectCompressedSignedInt({0xDF, 0xFF, 0xC0, 0x01}, -8192, 4);
-    ExpectCompressedSignedInt({0xC0, 0x00, 0x00, 0x01}, -268435456, 4);
+    const std::vector<uint8_t> eightThousandSig{0xC0, 0x00, 0x40, 0x00};
+    const std::vector<uint8_t> largestSig{0xDF, 0xFF, 0xFF, 0xFE};
+    const std::vector<uint8_t> minusOneSig{0xDF, 0xFF, 0xFF, 0xFF};
+    const std::vector<uint8_t> minusEightThousandSig{0xDF, 0xFF, 0xC0, 0x01};
+    const std::vector<uint8_t> smallestSig{0xC0, 0x00, 0x00, 0x01};
+    constexpr int eightThousandValue = 8192;
+    constexpr int largestValue = 268435455;
+    constexpr int minusEightThousandValue = -8192;
+    constexpr int smallestValue = -268435456;
+    ExpectCompressedSignedInt(eightThousandSig, eightThousandValue, 4);
+    ExpectCompressedSignedInt(largestSig, largestValue, 4);
+    ExpectCompressedSignedInt(minusOneSig, -1, 4);
+    ExpectCompressedSignedInt(minusEightThousandSig, minusEightThousandValue, 4);
+    ExpectCompressedSignedInt(smallestSig, smallestValue, 4);
 }
 
 TEST(CorSigUncompressSignedIntTest, ReadsLowerBoundsOfArrayShape)

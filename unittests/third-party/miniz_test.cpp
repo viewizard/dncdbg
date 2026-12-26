@@ -33,7 +33,7 @@ const unsigned char *AsBytes(std::string_view text)
 // Returns a view of size bytes starting at pData.
 std::string_view AsStringView(const unsigned char *pData, size_t size)
 {
-    return std::string_view(reinterpret_cast<const char *>(pData), size);
+    return {reinterpret_cast<const char *>(pData), size};
 }
 
 // Appends the decompressed chunk to the string passed as pUser.
@@ -53,6 +53,23 @@ int RejectChunk(const void * /*pBuf*/, int /*len*/, void * /*pUser*/)
 // 16-bit value.
 constexpr size_t maxStoredBlockSize = 65535;
 
+// Number of bits in a byte and the mask of a byte. The 16-bit length and its one's complement in a stored
+// block header are stored as two little-endian bytes each.
+constexpr unsigned int bitsPerByte = 8;
+constexpr unsigned int byteMask = 0xFF;
+
+// Size of the output buffer of the tests: it holds every decompressed output of the tests.
+constexpr size_t outputBufferSize = 64;
+
+// The payload of the multi-block test is a byte pattern that does not repeat within a block.
+constexpr unsigned int payloadPatternModulus = 251;
+
+// Number of bytes of the zlib stream of helloText, that is, the size of the zlibHelloStream array.
+constexpr size_t helloStreamSize = 16;
+
+// Bytes that follow the zlib stream in the tests that check that the bytes after the stream stay unconsumed.
+constexpr std::array<unsigned char, 2> trailingBytes{0xAA, 0xBB};
+
 // Builds a raw deflate stored block (RFC 1951, section 3.2.4). The data must not be longer than
 // maxStoredBlockSize bytes.
 std::vector<unsigned char> StoredBlock(std::string_view data, bool isFinal)
@@ -62,10 +79,10 @@ std::vector<unsigned char> StoredBlock(std::string_view data, bool isFinal)
 
     std::vector<unsigned char> out;
     out.push_back(isFinal ? 0x01 : 0x00);
-    out.push_back(static_cast<unsigned char>(len & 0xFF));
-    out.push_back(static_cast<unsigned char>(len >> 8));
-    out.push_back(static_cast<unsigned char>(nlen & 0xFF));
-    out.push_back(static_cast<unsigned char>(nlen >> 8));
+    out.push_back(static_cast<unsigned char>(len & byteMask));
+    out.push_back(static_cast<unsigned char>(len >> bitsPerByte));
+    out.push_back(static_cast<unsigned char>(nlen & byteMask));
+    out.push_back(static_cast<unsigned char>(nlen >> bitsPerByte));
     out.insert(out.end(), data.begin(), data.end());
     return out;
 }
@@ -73,7 +90,7 @@ std::vector<unsigned char> StoredBlock(std::string_view data, bool isFinal)
 constexpr std::string_view helloText = "hello hello hello hello";
 
 // zlib.compress(helloText, 9)
-constexpr std::array<unsigned char, 16> zlibHelloStream{
+constexpr std::array<unsigned char, helloStreamSize> zlibHelloStream{
     0x78, 0xda, 0xcb, 0x48, 0xcd, 0xc9, 0xc9, 0x57, 0xc8, 0x40, 0x27, 0x01, 0x68, 0x03, 0x08, 0xb1,
 };
 
@@ -195,8 +212,8 @@ TEST(MinizTest, Adler32IsIncremental)
 
 TEST(MinizTest, UncompressZlibStream)
 {
-    std::vector<unsigned char> out(64, 0);
-    mz_ulong outLen = static_cast<mz_ulong>(out.size());
+    std::vector<unsigned char> out(outputBufferSize, 0);
+    auto outLen = static_cast<mz_ulong>(out.size());
 
     const int status =
         mz_uncompress(out.data(), &outLen, zlibHelloStream.data(), static_cast<mz_ulong>(zlibHelloStream.size()));
@@ -207,8 +224,8 @@ TEST(MinizTest, UncompressZlibStream)
 
 TEST(MinizTest, UncompressStoredZlibStream)
 {
-    std::vector<unsigned char> out(16, 0);
-    mz_ulong outLen = static_cast<mz_ulong>(out.size());
+    std::vector<unsigned char> out(helloStreamSize, 0);
+    auto outLen = static_cast<mz_ulong>(out.size());
 
     const int status = mz_uncompress(out.data(), &outLen, zlibStoredAbcStream.data(),
                                      static_cast<mz_ulong>(zlibStoredAbcStream.size()));
@@ -220,11 +237,11 @@ TEST(MinizTest, UncompressStoredZlibStream)
 TEST(MinizTest, UncompressDetectsAdler32Mismatch)
 {
     // The last four bytes of a zlib stream hold the big-endian Adler-32 checksum of the data.
-    std::array<unsigned char, 16> corrupted = zlibHelloStream;
-    corrupted.back() ^= 0xFF;
+    std::array<unsigned char, helloStreamSize> corrupted = zlibHelloStream;
+    corrupted.back() ^= byteMask;
 
-    std::vector<unsigned char> out(64, 0);
-    mz_ulong outLen = static_cast<mz_ulong>(out.size());
+    std::vector<unsigned char> out(outputBufferSize, 0);
+    auto outLen = static_cast<mz_ulong>(out.size());
 
     EXPECT_EQ(mz_uncompress(out.data(), &outLen, corrupted.data(), static_cast<mz_ulong>(corrupted.size())),
               MZ_DATA_ERROR);
@@ -233,11 +250,11 @@ TEST(MinizTest, UncompressDetectsAdler32Mismatch)
 TEST(MinizTest, UncompressDetectsInvalidZlibHeader)
 {
     // The FCHECK bits of the second header byte must make the header a multiple of 31.
-    std::array<unsigned char, 16> corrupted = zlibHelloStream;
-    corrupted[1] = 0x00;
+    std::array<unsigned char, helloStreamSize> corrupted = zlibHelloStream;
+    corrupted.at(1) = 0x00;
 
-    std::vector<unsigned char> out(64, 0);
-    mz_ulong outLen = static_cast<mz_ulong>(out.size());
+    std::vector<unsigned char> out(outputBufferSize, 0);
+    auto outLen = static_cast<mz_ulong>(out.size());
 
     EXPECT_EQ(mz_uncompress(out.data(), &outLen, corrupted.data(), static_cast<mz_ulong>(corrupted.size())),
               MZ_DATA_ERROR);
@@ -249,8 +266,8 @@ TEST(MinizTest, UncompressTruncatedInputReportsDataError)
     // maps MZ_BUF_ERROR to MZ_DATA_ERROR when the whole input has been consumed.
     constexpr size_t truncatedSize = 8;
 
-    std::vector<unsigned char> out(64, 0);
-    mz_ulong outLen = static_cast<mz_ulong>(out.size());
+    std::vector<unsigned char> out(outputBufferSize, 0);
+    auto outLen = static_cast<mz_ulong>(out.size());
 
     EXPECT_EQ(mz_uncompress(out.data(), &outLen, zlibHelloStream.data(), static_cast<mz_ulong>(truncatedSize)),
               MZ_DATA_ERROR);
@@ -259,7 +276,7 @@ TEST(MinizTest, UncompressTruncatedInputReportsDataError)
 TEST(MinizTest, UncompressReportsBufErrorWhenOutputIsTooSmall)
 {
     std::vector<unsigned char> out(helloText.size() - 1, 0);
-    mz_ulong outLen = static_cast<mz_ulong>(out.size());
+    auto outLen = static_cast<mz_ulong>(out.size());
 
     EXPECT_EQ(mz_uncompress(out.data(), &outLen, zlibHelloStream.data(), static_cast<mz_ulong>(zlibHelloStream.size())),
               MZ_BUF_ERROR);
@@ -269,11 +286,11 @@ TEST(MinizTest, Uncompress2ReportsConsumedInputLength)
 {
     // Bytes that follow the zlib stream are not part of the compressed data and stay unconsumed.
     std::vector<unsigned char> input(zlibHelloStream.begin(), zlibHelloStream.end());
-    input.insert(input.end(), {0xAA, 0xBB});
+    input.insert(input.end(), trailingBytes.begin(), trailingBytes.end());
 
-    std::vector<unsigned char> out(64, 0);
-    mz_ulong outLen = static_cast<mz_ulong>(out.size());
-    mz_ulong srcLen = static_cast<mz_ulong>(input.size());
+    std::vector<unsigned char> out(outputBufferSize, 0);
+    auto outLen = static_cast<mz_ulong>(out.size());
+    auto srcLen = static_cast<mz_ulong>(input.size());
 
     EXPECT_EQ(mz_uncompress2(out.data(), &outLen, input.data(), &srcLen), MZ_OK);
     EXPECT_EQ(AsStringView(out.data(), outLen), helloText);
@@ -331,7 +348,7 @@ TEST(MinizTest, InflateRawStreamRejectsReservedBlockType)
 
 TEST(MinizTest, InflateByteByByteWithNoFlush)
 {
-    std::vector<unsigned char> out(64, 0);
+    std::vector<unsigned char> out(outputBufferSize, 0);
 
     mz_stream stream{};
     ASSERT_EQ(mz_inflateInit2(&stream, -MZ_DEFAULT_WINDOW_BITS), MZ_OK);
@@ -382,7 +399,7 @@ TEST(MinizTest, InflateZlibStreamWithSingleByteOutputBuffer)
 
 TEST(MinizTest, InflateResetAllowsStreamReuse)
 {
-    std::vector<unsigned char> out(64, 0);
+    std::vector<unsigned char> out(outputBufferSize, 0);
 
     mz_stream stream{};
     ASSERT_EQ(mz_inflateInit(&stream), MZ_OK);
@@ -496,7 +513,7 @@ TEST(MinizTest, TinflDecompressesMultipleStoredBlocks)
     std::string payload(payloadSize, '\0');
     for (size_t i = 0; i < payload.size(); ++i)
     {
-        payload[i] = static_cast<char>(i % 251);
+        payload.at(i) = static_cast<char>(i % payloadPatternModulus);
     }
 
     auto input = StoredBlock(std::string_view(payload).substr(0, maxStoredBlockSize), false);

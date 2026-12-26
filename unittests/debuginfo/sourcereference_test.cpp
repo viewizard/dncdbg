@@ -56,6 +56,15 @@ constexpr int32_t secondSourceReference = 2;
 constexpr int32_t thirdSourceReference = 3;
 constexpr int32_t fourthSourceReference = 4;
 
+// The source reference and the global file index that the outputs of a failed lookup hold: a test sets the outputs
+// to these values before the call, so a change of the output is easy to spot.
+constexpr int32_t unchangedSourceReference = 42;
+constexpr uint32_t unchangedSourceFileIndex = 7U;
+
+// The source reference of the local source that the tests put in the sources vector themselves. The source is not
+// a source of a loaded module, so the layer keeps its entry as it is.
+constexpr int32_t unregisteredSourceReference = 99;
+
 // The SourceLink record of the tests: every source file under "/src" is mapped to the same path under
 // "https://example.com".
 constexpr const char *pSourceLinkJson = R"({"documents":{"/src/*":"https://example.com/src/*"}})";
@@ -180,14 +189,14 @@ class SourceReferenceLayerTest : public ::testing::Test
 
 TEST_F(SourceReferenceLayerTest, GetGlobalIndexRejectsUnknownSourceReference)
 {
-    PDB::GlobalFileIndex globalIndex{secondModAddress, 7U};
+    PDB::GlobalFileIndex globalIndex{secondModAddress, unchangedSourceFileIndex};
 
     // A debug session without loaded modules has no source references.
     EXPECT_EQ(SourceReference::GetGlobalIndex(0, globalIndex), E_INVALIDARG);
     EXPECT_EQ(SourceReference::GetGlobalIndex(firstSourceReference, globalIndex), E_INVALIDARG);
     EXPECT_EQ(SourceReference::GetGlobalIndex(-1, globalIndex), E_INVALIDARG);
     // A failed lookup does not change the output.
-    ExpectGlobalFileIndex(globalIndex, secondModAddress, 7U);
+    ExpectGlobalFileIndex(globalIndex, secondModAddress, unchangedSourceFileIndex);
 }
 
 TEST_F(SourceReferenceLayerTest, GetGlobalIndexReportsGlobalFileIndexOfSourceReference)
@@ -219,13 +228,13 @@ TEST_F(SourceReferenceLayerTest, GetGlobalIndexReportsGlobalFileIndexOfSourceRef
 
 TEST_F(SourceReferenceLayerTest, GetSourceReferenceRejectsUnknownGlobalFileIndex)
 {
-    int32_t sourceReference = 42;
+    int32_t sourceReference = unchangedSourceReference;
     std::string sourceFilePath = "source";
 
     EXPECT_EQ(SourceReference::GetSourceReference({firstModAddress, 0U}, sourceReference, sourceFilePath),
               E_INVALIDARG);
     // A failed lookup does not change the outputs.
-    EXPECT_EQ(sourceReference, 42);
+    EXPECT_EQ(sourceReference, unchangedSourceReference);
     EXPECT_EQ(sourceFilePath, "source");
 }
 
@@ -276,11 +285,11 @@ TEST_F(SourceReferenceLayerTest, GetSourceReferenceRejectsSourceOnDisk)
     // A source file that exists on disk needs no source reference.
     EXPECT_TRUE(SourceReference::LoadModule(instance.Handle(), firstModAddress).empty());
 
-    int32_t sourceReference = 42;
+    int32_t sourceReference = unchangedSourceReference;
     std::string sourceFilePath = "source";
     EXPECT_EQ(SourceReference::GetSourceReference({firstModAddress, 0U}, sourceReference, sourceFilePath),
               E_INVALIDARG);
-    EXPECT_EQ(sourceReference, 42);
+    EXPECT_EQ(sourceReference, unchangedSourceReference);
     EXPECT_EQ(sourceFilePath, "source");
 }
 
@@ -529,7 +538,7 @@ TEST_F(SourceReferenceLayerTest, LoadModuleSkipsSourceLinkSourceOnDisk)
     builder.AddDocument(missingSourcePath.generic_u8string());
     // The SourceLink record maps every file of the test directory to the same file name under "https://example.com".
     const std::string sourceLinkJson =
-        "{\"documents\":{\"" + tempDir.Path().generic_u8string() + "/*\":\"https://example.com/*\"}}";
+        R"({"documents":{")" + tempDir.Path().generic_u8string() + R"(/*":"https://example.com/*"}})";
     AddSourceLinkRecord(builder, sourceLinkJson);
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -620,12 +629,12 @@ TEST_F(SourceReferenceLayerTest, AddLoadedSourcesForModuleAppendsSourcesOfModule
 
     // The sources are appended to the existing content of the vector, and only the sources of the requested module
     // are added.
-    std::vector<Source> sources{Source("/local/Local.cs", 99)};
+    std::vector<Source> sources{Source("/local/Local.cs", unregisteredSourceReference)};
     SourceReference::AddLoadedSourcesForModule(instance.Handle(), firstModAddress, sources);
     ExpectSourcesInAnyOrder(sources,
                             {{"Program.cs", pProgramPath, firstSourceReference, {Checksum{"SHA256", "01ab00ff"}}},
                              {"Other.cs", pOtherUrl, secondSourceReference},
-                             {"Local.cs", "/local/Local.cs", 99}});
+                             {"Local.cs", "/local/Local.cs", unregisteredSourceReference}});
 
     SourceReference::AddLoadedSourcesForModule(instance.Handle(), secondModAddress, sources);
     ExpectSourcesInAnyOrder(sources,
@@ -633,7 +642,7 @@ TEST_F(SourceReferenceLayerTest, AddLoadedSourcesForModuleAppendsSourcesOfModule
                              {"Other.cs", pOtherUrl, secondSourceReference},
                              {"Program.cs", pProgramPath, thirdSourceReference, {Checksum{"SHA256", "01ab00ff"}}},
                              {"Other.cs", pOtherUrl, fourthSourceReference},
-                             {"Local.cs", "/local/Local.cs", 99}});
+                             {"Local.cs", "/local/Local.cs", unregisteredSourceReference}});
 }
 
 TEST_F(SourceReferenceLayerTest, AddLoadedSourcesForModuleReportsNothingForUnknownModule)
@@ -644,9 +653,9 @@ TEST_F(SourceReferenceLayerTest, AddLoadedSourcesForModuleReportsNothingForUnkno
     ASSERT_TRUE(instance.Create(builder.Build()));
     ASSERT_EQ(SourceReference::LoadModule(instance.Handle(), firstModAddress).size(), 1U);
 
-    std::vector<Source> sources{Source("/local/Local.cs", 99)};
+    std::vector<Source> sources{Source("/local/Local.cs", unregisteredSourceReference)};
     SourceReference::AddLoadedSourcesForModule(instance.Handle(), secondModAddress, sources);
-    ExpectSourcesInAnyOrder(sources, {{"Local.cs", "/local/Local.cs", 99}});
+    ExpectSourcesInAnyOrder(sources, {{"Local.cs", "/local/Local.cs", unregisteredSourceReference}});
 }
 
 TEST_F(SourceReferenceLayerTest, AddLoadedSourcesForModuleReportsNothingAfterUnload)
@@ -658,9 +667,9 @@ TEST_F(SourceReferenceLayerTest, AddLoadedSourcesForModuleReportsNothingAfterUnl
     ASSERT_EQ(SourceReference::LoadModule(instance.Handle(), firstModAddress).size(), 1U);
     ASSERT_EQ(SourceReference::UnloadModule(instance.Handle(), firstModAddress).size(), 1U);
 
-    std::vector<Source> sources{Source("/local/Local.cs", 99)};
+    std::vector<Source> sources{Source("/local/Local.cs", unregisteredSourceReference)};
     SourceReference::AddLoadedSourcesForModule(instance.Handle(), firstModAddress, sources);
-    ExpectSourcesInAnyOrder(sources, {{"Local.cs", "/local/Local.cs", 99}});
+    ExpectSourcesInAnyOrder(sources, {{"Local.cs", "/local/Local.cs", unregisteredSourceReference}});
 }
 
 TEST_F(SourceReferenceLayerTest, AddLoadedSourcesForModuleSkipsSourcesWhenPdbHandleInvalid)
@@ -672,9 +681,9 @@ TEST_F(SourceReferenceLayerTest, AddLoadedSourcesForModuleSkipsSourcesWhenPdbHan
     ASSERT_EQ(SourceReference::LoadModule(instance.Handle(), firstModAddress).size(), 1U);
 
     // The source files cannot be read with a null PDB handle, so the sources of the module are skipped.
-    std::vector<Source> sources{Source("/local/Local.cs", 99)};
+    std::vector<Source> sources{Source("/local/Local.cs", unregisteredSourceReference)};
     SourceReference::AddLoadedSourcesForModule(nullptr, firstModAddress, sources);
-    ExpectSourcesInAnyOrder(sources, {{"Local.cs", "/local/Local.cs", 99}});
+    ExpectSourcesInAnyOrder(sources, {{"Local.cs", "/local/Local.cs", unregisteredSourceReference}});
 }
 
 // -----------------------------------------------------------------------------
@@ -707,11 +716,11 @@ TEST_F(SourceReferenceLayerTest, UnloadModuleReportsRemovedSources)
     ASSERT_EQ(SourceReference::GetGlobalIndex(thirdSourceReference, globalIndex), S_OK);
     ExpectGlobalFileIndex(globalIndex, secondModAddress, 0U);
 
-    int32_t sourceReference = 42;
+    int32_t sourceReference = unchangedSourceReference;
     std::string sourceFilePath = "source";
     EXPECT_EQ(SourceReference::GetSourceReference({firstModAddress, 0U}, sourceReference, sourceFilePath),
               E_INVALIDARG);
-    EXPECT_EQ(sourceReference, 42);
+    EXPECT_EQ(sourceReference, unchangedSourceReference);
     EXPECT_EQ(sourceFilePath, "source");
 
     sourceFilePath = pProgramPath;
@@ -790,11 +799,11 @@ TEST_F(SourceReferenceLayerTest, UnloadModuleRemovesSourcesWhenPdbHandleInvalid)
 
     PDB::GlobalFileIndex globalIndex;
     EXPECT_EQ(SourceReference::GetGlobalIndex(firstSourceReference, globalIndex), E_INVALIDARG);
-    int32_t sourceReference = 42;
+    int32_t sourceReference = unchangedSourceReference;
     std::string sourceFilePath = "source";
     EXPECT_EQ(SourceReference::GetSourceReference({firstModAddress, 0U}, sourceReference, sourceFilePath),
               E_INVALIDARG);
-    EXPECT_EQ(sourceReference, 42);
+    EXPECT_EQ(sourceReference, unchangedSourceReference);
     EXPECT_EQ(sourceFilePath, "source");
 }
 
@@ -816,11 +825,11 @@ TEST_F(SourceReferenceLayerTest, InitializeResetsSourceReferences)
     // start from the first source reference.
     PDB::GlobalFileIndex globalIndex;
     EXPECT_EQ(SourceReference::GetGlobalIndex(firstSourceReference, globalIndex), E_INVALIDARG);
-    int32_t sourceReference = 42;
+    int32_t sourceReference = unchangedSourceReference;
     std::string sourceFilePath = "source";
     EXPECT_EQ(SourceReference::GetSourceReference({firstModAddress, 0U}, sourceReference, sourceFilePath),
               E_INVALIDARG);
-    EXPECT_EQ(sourceReference, 42);
+    EXPECT_EQ(sourceReference, unchangedSourceReference);
     EXPECT_EQ(sourceFilePath, "source");
 
     const std::vector<Source> sources = SourceReference::LoadModule(instance.Handle(), firstModAddress);
@@ -846,9 +855,9 @@ TEST_F(SourceReferenceLayerTest, CleanupClearsSourcesButKeepsSourceReferencesUni
     EXPECT_EQ(SourceReference::GetGlobalIndex(firstSourceReference, globalIndex), E_INVALIDARG);
     std::string url;
     EXPECT_EQ(SourceReference::GetSourceURL({firstModAddress, 0U}, url), E_INVALIDARG);
-    std::vector<Source> loadedSources{Source("/local/Local.cs", 99)};
+    std::vector<Source> loadedSources{Source("/local/Local.cs", unregisteredSourceReference)};
     SourceReference::AddLoadedSourcesForModule(instance.Handle(), firstModAddress, loadedSources);
-    ExpectSourcesInAnyOrder(loadedSources, {{"Local.cs", "/local/Local.cs", 99}});
+    ExpectSourcesInAnyOrder(loadedSources, {{"Local.cs", "/local/Local.cs", unregisteredSourceReference}});
 
     const std::vector<Source> sources = SourceReference::LoadModule(instance.Handle(), firstModAddress);
     ExpectSourcesInOrder(sources, {{"Program.cs", pProgramUrl, secondSourceReference}});

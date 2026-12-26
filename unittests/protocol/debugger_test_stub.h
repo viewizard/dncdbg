@@ -63,7 +63,9 @@ struct DebuggerCallBlocker
 // protocol/debugger_test_stub.cpp). The DAP request handlers call the ManagedDebugger API; the doubles record
 // the arguments of every call in this structure and return the values stored in it, so a test can check what
 // the protocol layer passed to the debugger and how the debugger results are turned into the response.
-struct DebuggerStub
+// The stub is a single object of the tests and the doubles serve one request at a time, so the padding between the
+// fields costs no performance that matters, and the fields stay grouped by the debugger call they belong to.
+struct DebuggerStub // NOLINT(clang-analyzer-optin.performance.Padding)
 {
     // -------------------------------------------------------------------------
     // Results returned by the doubles

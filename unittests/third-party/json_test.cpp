@@ -348,7 +348,7 @@ TEST(JsonTest, ParseObjectAndAccessValues)
 
 TEST(JsonTest, ParseUnescapesStrings)
 {
-    const auto j = nlohmann::json::parse("\"\\u0041\\n\\t\\\"\\\\\"");
+    const auto j = nlohmann::json::parse(R"("\u0041\n\t\"\\")");
     EXPECT_EQ(j.get<std::string>(), std::string("A\n\t\"\\"));
 }
 

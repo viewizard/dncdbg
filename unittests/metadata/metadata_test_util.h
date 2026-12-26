@@ -322,7 +322,7 @@ class FakeMetaDataImportBase : public ImportInterface
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE EnumTypeDefs(HCORENUM *phEnum, mdTypeDef rTypeDefs[], ULONG cMax,
+    HRESULT STDMETHODCALLTYPE EnumTypeDefs(HCORENUM *phEnum, mdTypeDef *rTypeDefs, ULONG cMax,
                                            ULONG *pcTypeDefs) override
     {
         return ServeEnumeration(enumTypeDefsResult, phEnum, rTypeDefs, cMax, pcTypeDefs, [&]
@@ -337,14 +337,14 @@ class FakeMetaDataImportBase : public ImportInterface
         });
     }
 
-    HRESULT STDMETHODCALLTYPE EnumInterfaceImpls(HCORENUM *phEnum, mdTypeDef td, mdInterfaceImpl rImpls[], ULONG cMax,
+    HRESULT STDMETHODCALLTYPE EnumInterfaceImpls(HCORENUM *phEnum, mdTypeDef td, mdInterfaceImpl *rImpls, ULONG cMax,
                                                  ULONG *pcImpls) override
     {
         return ServeEnumeration(enumInterfaceImplsResult, phEnum, rImpls, cMax, pcImpls,
                                 [&] { return CollectOwnedTokens(m_interfaceImpls, td); });
     }
 
-    HRESULT STDMETHODCALLTYPE EnumTypeRefs(HCORENUM * /*phEnum*/, mdTypeRef /*rTypeRefs*/[], ULONG /*cMax*/,
+    HRESULT STDMETHODCALLTYPE EnumTypeRefs(HCORENUM * /*phEnum*/, mdTypeRef * /*rTypeRefs*/, ULONG /*cMax*/,
                                            ULONG * /*pcTypeRefs*/) override
     {
         return E_NOTIMPL;
@@ -440,27 +440,27 @@ class FakeMetaDataImportBase : public ImportInterface
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE EnumMembers(HCORENUM * /*phEnum*/, mdTypeDef /*cl*/, mdToken /*rMembers*/[],
+    HRESULT STDMETHODCALLTYPE EnumMembers(HCORENUM * /*phEnum*/, mdTypeDef /*cl*/, mdToken * /*rMembers*/,
                                           ULONG /*cMax*/, ULONG * /*pcTokens*/) override
     {
         return E_NOTIMPL;
     }
 
     HRESULT STDMETHODCALLTYPE EnumMembersWithName(HCORENUM * /*phEnum*/, mdTypeDef /*cl*/, LPCWSTR /*szName*/,
-                                                  mdToken /*rMembers*/[], ULONG /*cMax*/, ULONG * /*pcTokens*/) override
+                                                  mdToken * /*rMembers*/, ULONG /*cMax*/, ULONG * /*pcTokens*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE EnumMethods(HCORENUM *phEnum, mdTypeDef cl, mdMethodDef rMethods[], ULONG cMax,
+    HRESULT STDMETHODCALLTYPE EnumMethods(HCORENUM *phEnum, mdTypeDef cl, mdMethodDef *rMethods, ULONG cMax,
                                           ULONG *pcTokens) override
     {
         return ServeEnumeration(enumMethodsResult, phEnum, rMethods, cMax, pcTokens,
                                 [&] { return CollectOwnedTokens(m_methodDefs, cl); });
     }
 
-    HRESULT STDMETHODCALLTYPE EnumMethodsWithName(HCORENUM *phEnum, mdTypeDef cl, LPCWSTR szName,
-                                                  mdMethodDef rMethods[], ULONG cMax, ULONG *pcTokens) override
+    HRESULT STDMETHODCALLTYPE EnumMethodsWithName(HCORENUM *phEnum, mdTypeDef cl, LPCWSTR szName, mdMethodDef *rMethods,
+                                                  ULONG cMax, ULONG *pcTokens) override
     {
         if (szName == nullptr)
         {
@@ -471,7 +471,7 @@ class FakeMetaDataImportBase : public ImportInterface
                                 [&] { return CollectNamedMethods(m_methodDefs, cl, szName); });
     }
 
-    HRESULT STDMETHODCALLTYPE EnumFields(HCORENUM *phEnum, mdTypeDef cl, mdFieldDef rFields[], ULONG cMax,
+    HRESULT STDMETHODCALLTYPE EnumFields(HCORENUM *phEnum, mdTypeDef cl, mdFieldDef *rFields, ULONG cMax,
                                          ULONG *pcTokens) override
     {
         return ServeEnumeration(enumFieldsResult, phEnum, rFields, cMax, pcTokens,
@@ -479,32 +479,32 @@ class FakeMetaDataImportBase : public ImportInterface
     }
 
     HRESULT STDMETHODCALLTYPE EnumFieldsWithName(HCORENUM * /*phEnum*/, mdTypeDef /*cl*/, LPCWSTR /*szName*/,
-                                                 mdFieldDef /*rFields*/[], ULONG /*cMax*/,
+                                                 mdFieldDef * /*rFields*/, ULONG /*cMax*/,
                                                  ULONG * /*pcTokens*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE EnumParams(HCORENUM * /*phEnum*/, mdMethodDef /*mb*/, mdParamDef /*rParams*/[],
+    HRESULT STDMETHODCALLTYPE EnumParams(HCORENUM * /*phEnum*/, mdMethodDef /*mb*/, mdParamDef * /*rParams*/,
                                          ULONG /*cMax*/, ULONG * /*pcTokens*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE EnumMemberRefs(HCORENUM * /*phEnum*/, mdToken /*tkParent*/, mdMemberRef /*rMemberRefs*/[],
+    HRESULT STDMETHODCALLTYPE EnumMemberRefs(HCORENUM * /*phEnum*/, mdToken /*tkParent*/, mdMemberRef * /*rMemberRefs*/,
                                              ULONG /*cMax*/, ULONG * /*pcTokens*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE EnumMethodImpls(HCORENUM * /*phEnum*/, mdTypeDef /*td*/, mdToken /*rMethodBody*/[],
-                                              mdToken /*rMethodDecl*/[], ULONG /*cMax*/, ULONG * /*pcTokens*/) override
+    HRESULT STDMETHODCALLTYPE EnumMethodImpls(HCORENUM * /*phEnum*/, mdTypeDef /*td*/, mdToken * /*rMethodBody*/,
+                                              mdToken * /*rMethodDecl*/, ULONG /*cMax*/, ULONG * /*pcTokens*/) override
     {
         return E_NOTIMPL;
     }
 
     HRESULT STDMETHODCALLTYPE EnumPermissionSets(HCORENUM * /*phEnum*/, mdToken /*tk*/, DWORD /*dwActions*/,
-                                                 mdPermission /*rPermission*/[], ULONG /*cMax*/,
+                                                 mdPermission * /*rPermission*/, ULONG /*cMax*/,
                                                  ULONG * /*pcTokens*/) override
     {
         return E_NOTIMPL;
@@ -571,14 +571,14 @@ class FakeMetaDataImportBase : public ImportInterface
         return WriteName(findIt->second.name, szMember, cchMember, pchMember);
     }
 
-    HRESULT STDMETHODCALLTYPE EnumProperties(HCORENUM *phEnum, mdTypeDef td, mdProperty rProperties[], ULONG cMax,
+    HRESULT STDMETHODCALLTYPE EnumProperties(HCORENUM *phEnum, mdTypeDef td, mdProperty *rProperties, ULONG cMax,
                                              ULONG *pcProperties) override
     {
         return ServeEnumeration(enumPropertiesResult, phEnum, rProperties, cMax, pcProperties,
                                 [&] { return CollectOwnedTokens(m_propertyDefs, td); });
     }
 
-    HRESULT STDMETHODCALLTYPE EnumEvents(HCORENUM * /*phEnum*/, mdTypeDef /*td*/, mdEvent /*rEvents*/[], ULONG /*cMax*/,
+    HRESULT STDMETHODCALLTYPE EnumEvents(HCORENUM * /*phEnum*/, mdTypeDef /*td*/, mdEvent * /*rEvents*/, ULONG /*cMax*/,
                                          ULONG * /*pcEvents*/) override
     {
         return E_NOTIMPL;
@@ -588,13 +588,13 @@ class FakeMetaDataImportBase : public ImportInterface
                                             ULONG /*cchEvent*/, ULONG * /*pchEvent*/, DWORD * /*pdwEventFlags*/,
                                             mdToken * /*ptkEventType*/, mdMethodDef * /*pmdAddOn*/,
                                             mdMethodDef * /*pmdRemoveOn*/, mdMethodDef * /*pmdFire*/,
-                                            mdMethodDef /*rmdOtherMethod*/[], ULONG /*cMax*/,
+                                            mdMethodDef * /*rmdOtherMethod*/, ULONG /*cMax*/,
                                             ULONG * /*pcOtherMethod*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE EnumMethodSemantics(HCORENUM * /*phEnum*/, mdMethodDef /*mb*/, mdToken /*rEventProp*/[],
+    HRESULT STDMETHODCALLTYPE EnumMethodSemantics(HCORENUM * /*phEnum*/, mdMethodDef /*mb*/, mdToken * /*rEventProp*/,
                                                   ULONG /*cMax*/, ULONG * /*pcEventProp*/) override
     {
         return E_NOTIMPL;
@@ -607,7 +607,7 @@ class FakeMetaDataImportBase : public ImportInterface
     }
 
     HRESULT STDMETHODCALLTYPE GetClassLayout(mdTypeDef /*td*/, DWORD * /*pdwPackSize*/,
-                                             COR_FIELD_OFFSET /*rFieldOffset*/[], ULONG /*cMax*/,
+                                             COR_FIELD_OFFSET * /*rFieldOffset*/, ULONG /*cMax*/,
                                              ULONG * /*pcFieldOffset*/, ULONG * /*pulClassSize*/) override
     {
         return E_NOTIMPL;
@@ -642,7 +642,7 @@ class FakeMetaDataImportBase : public ImportInterface
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE EnumModuleRefs(HCORENUM * /*phEnum*/, mdModuleRef /*rModuleRefs*/[], ULONG /*cMax*/,
+    HRESULT STDMETHODCALLTYPE EnumModuleRefs(HCORENUM * /*phEnum*/, mdModuleRef * /*rModuleRefs*/, ULONG /*cMax*/,
                                              ULONG * /*pcModuleRefs*/) override
     {
         return E_NOTIMPL;
@@ -678,7 +678,7 @@ class FakeMetaDataImportBase : public ImportInterface
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE EnumUnresolvedMethods(HCORENUM * /*phEnum*/, mdToken /*rMethods*/[], ULONG /*cMax*/,
+    HRESULT STDMETHODCALLTYPE EnumUnresolvedMethods(HCORENUM * /*phEnum*/, mdToken * /*rMethods*/, ULONG /*cMax*/,
                                                     ULONG * /*pcTokens*/) override
     {
         return E_NOTIMPL;
@@ -697,19 +697,19 @@ class FakeMetaDataImportBase : public ImportInterface
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE EnumSignatures(HCORENUM * /*phEnum*/, mdSignature /*rSignatures*/[], ULONG /*cMax*/,
+    HRESULT STDMETHODCALLTYPE EnumSignatures(HCORENUM * /*phEnum*/, mdSignature * /*rSignatures*/, ULONG /*cMax*/,
                                              ULONG * /*pcSignatures*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE EnumTypeSpecs(HCORENUM * /*phEnum*/, mdTypeSpec /*rTypeSpecs*/[], ULONG /*cMax*/,
+    HRESULT STDMETHODCALLTYPE EnumTypeSpecs(HCORENUM * /*phEnum*/, mdTypeSpec * /*rTypeSpecs*/, ULONG /*cMax*/,
                                             ULONG * /*pcTypeSpecs*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE EnumUserStrings(HCORENUM * /*phEnum*/, mdString /*rStrings*/[], ULONG /*cMax*/,
+    HRESULT STDMETHODCALLTYPE EnumUserStrings(HCORENUM * /*phEnum*/, mdString * /*rStrings*/, ULONG /*cMax*/,
                                               ULONG * /*pcStrings*/) override
     {
         return E_NOTIMPL;
@@ -746,7 +746,7 @@ class FakeMetaDataImportBase : public ImportInterface
 
     // The double ignores `tkType`: the attributes of a token are enumerated without a type filter.
     HRESULT STDMETHODCALLTYPE EnumCustomAttributes(HCORENUM *phEnum, mdToken tk, mdToken /*tkType*/,
-                                                   mdCustomAttribute rCustomAttributes[], ULONG cMax,
+                                                   mdCustomAttribute *rCustomAttributes, ULONG cMax,
                                                    ULONG *pcCustomAttributes) override
     {
         return ServeEnumeration(enumCustomAttributesResult, phEnum, rCustomAttributes, cMax, pcCustomAttributes, [&]
@@ -864,7 +864,7 @@ class FakeMetaDataImportBase : public ImportInterface
                                                PCCOR_SIGNATURE * /*ppvSig*/, ULONG * /*pbSig*/,
                                                DWORD * /*pdwCPlusTypeFlag*/, UVCP_CONSTANT * /*ppDefaultValue*/,
                                                ULONG * /*pcchDefaultValue*/, mdMethodDef * /*pmdSetter*/,
-                                               mdMethodDef * /*pmdGetter*/, mdMethodDef /*rmdOtherMethod*/[],
+                                               mdMethodDef * /*pmdGetter*/, mdMethodDef * /*rmdOtherMethod*/,
                                                ULONG /*cMax*/, ULONG * /*pcOtherMethod*/) override
     {
         return E_NOTIMPL;
@@ -1198,6 +1198,12 @@ class FakeMetaDataImportBase : public ImportInterface
     }
 };
 
+// The explicit instantiation definitions instantiate every virtual member function of the template on all compilers,
+// so that the doubles compile the same way with Clang, GCC and MSVC (see
+// portability-template-virtual-member-function).
+template class FakeMetaDataImportBase<IMetaDataImport>;
+template class FakeMetaDataImportBase<IMetaDataImport2>;
+
 // Metadata import of a fake module that implements IMetaDataImport.
 using FakeMetaDataImport = FakeMetaDataImportBase<IMetaDataImport>;
 
@@ -1227,7 +1233,7 @@ class FakeMetaDataImport2 final : public FakeMetaDataImportBase<IMetaDataImport2
 
     // IMetaDataImport2
 
-    HRESULT STDMETHODCALLTYPE EnumGenericParams(HCORENUM *phEnum, mdToken tk, mdGenericParam rGenericParams[],
+    HRESULT STDMETHODCALLTYPE EnumGenericParams(HCORENUM *phEnum, mdToken tk, mdGenericParam *rGenericParams,
                                                 ULONG cMax, ULONG *pcGenericParams) override
     {
         return ServeEnumeration(enumGenericParamsResult, phEnum, rGenericParams, cMax, pcGenericParams,
@@ -1260,7 +1266,7 @@ class FakeMetaDataImport2 final : public FakeMetaDataImportBase<IMetaDataImport2
     }
 
     HRESULT STDMETHODCALLTYPE EnumGenericParamConstraints(HCORENUM * /*phEnum*/, mdGenericParam /*tk*/,
-                                                          mdGenericParamConstraint /*rGenericParamConstraints*/[],
+                                                          mdGenericParamConstraint * /*rGenericParamConstraints*/,
                                                           ULONG /*cMax*/,
                                                           ULONG * /*pcGenericParamConstraints*/) override
     {
@@ -1284,7 +1290,7 @@ class FakeMetaDataImport2 final : public FakeMetaDataImportBase<IMetaDataImport2
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE EnumMethodSpecs(HCORENUM * /*phEnum*/, mdToken /*tk*/, mdMethodSpec /*rMethodSpecs*/[],
+    HRESULT STDMETHODCALLTYPE EnumMethodSpecs(HCORENUM * /*phEnum*/, mdToken /*tk*/, mdMethodSpec * /*rMethodSpecs*/,
                                               ULONG /*cMax*/, ULONG * /*pcMethodSpecs*/) override
     {
         return E_NOTIMPL;

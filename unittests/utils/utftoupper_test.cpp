@@ -43,7 +43,7 @@ class ToUppercaseTest : public ::testing::Test
     void TearDown() override
     {
 #if defined(FEATURE_PAL) && !defined(__APPLE__)
-        std::setlocale(LC_CTYPE, m_previousLocale.c_str());
+        static_cast<void>(std::setlocale(LC_CTYPE, m_previousLocale.c_str()));
 #endif
     }
 

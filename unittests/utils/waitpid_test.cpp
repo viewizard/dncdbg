@@ -65,7 +65,7 @@ enum class ChildMode : uint8_t
             ::_exit(value);
         }
         case ChildMode::RaiseSignal:
-            ::raise(value);
+            static_cast<void>(::raise(value));
             ::_exit(childFailureExitCode); // Reached only if the signal is ignored or blocked.
     }
     ::_exit(childFailureExitCode);

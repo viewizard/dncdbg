@@ -215,6 +215,14 @@ class DebugSourcesTest : public ::testing::Test
     }
 
     // The PDB image that the PDB handles of the tests refer to.
+    [[nodiscard]] std::vector<uint8_t> &PdbImage() noexcept
+    {
+        return m_pdbImage;
+    }
+
+  private:
+
+    // The PDB image that the PDB handles of the tests refer to.
     std::vector<uint8_t> m_pdbImage;
 };
 
@@ -224,7 +232,8 @@ class DebugSourcesTest : public ::testing::Test
 
 TEST_F(DebugSourcesTest, FindMethodsInRangeRejectsNonPositiveLine)
 {
-    PDBInfo pdbInfo = MakePdbInfo(nullptr, MakeSourceMethodRanges(0, {{MakeRange(outerMethodToken, 1, 1, 10, 30)}}));
+    const MethodRange methodRange = MakeRange(outerMethodToken, 1, 1, 10, 30);
+    PDBInfo pdbInfo = MakePdbInfo(nullptr, MakeSourceMethodRanges(0, {{methodRange}}));
     std::vector<mdMethodDef> methodTokens{outerMethodToken};
 
     // A line of 0 is not a source line, so the range is rejected and the output is cleared.
@@ -238,7 +247,8 @@ TEST_F(DebugSourcesTest, FindMethodsInRangeRejectsNonPositiveLine)
 
 TEST_F(DebugSourcesTest, FindMethodsInRangeFailsWithoutMethodRanges)
 {
-    PDBInfo pdbInfo = MakePdbInfo(nullptr, MakeSourceMethodRanges(0, {{MakeRange(outerMethodToken, 1, 1, 10, 30)}}));
+    const MethodRange methodRange = MakeRange(outerMethodToken, 1, 1, 10, 30);
+    PDBInfo pdbInfo = MakePdbInfo(nullptr, MakeSourceMethodRanges(0, {{methodRange}}));
     std::vector<mdMethodDef> methodTokens{outerMethodToken};
 
     EXPECT_EQ(DebugSources::FindMethodsInRange(pdbInfo, 1, MakeGutterLocation(5), methodTokens), E_FAIL);
@@ -258,8 +268,9 @@ TEST_F(DebugSourcesTest, FindMethodsInRangeReturnsNoMethodsOfSourceFileWithoutRa
 TEST_F(DebugSourcesTest, FindMethodsInRangeReturnsMethodsOfLine)
 {
     // Two methods on the same nested level: the first one covers lines 10-14 and the second one lines 20-30.
-    PDBInfo pdbInfo = MakePdbInfo(nullptr, MakeSourceMethodRanges(0, {{MakeRange(outerMethodToken, 10, 1, 14, 30),
-                                                                       MakeRange(nestedMethodToken, 20, 5, 30, 10)}}));
+    const MethodRange firstMethodRange = MakeRange(outerMethodToken, 10, 1, 14, 30);
+    const MethodRange secondMethodRange = MakeRange(nestedMethodToken, 20, 5, 30, 10);
+    PDBInfo pdbInfo = MakePdbInfo(nullptr, MakeSourceMethodRanges(0, {{firstMethodRange, secondMethodRange}}));
 
     // A source line of the file and the method tokens that the line belongs to.
     struct LineCase
@@ -289,9 +300,11 @@ TEST_F(DebugSourcesTest, FindMethodsInRangeReturnsMethodsOfLine)
 TEST_F(DebugSourcesTest, FindMethodsInRangeReturnsMethodsOfRange)
 {
     // Three methods on the same nested level, one line each.
-    PDBInfo pdbInfo = MakePdbInfo(nullptr, MakeSourceMethodRanges(0, {{MakeLineRange(outerMethodToken, 5, 1, 30),
-                                                                       MakeLineRange(secondOuterMethodToken, 10, 1, 30),
-                                                                       MakeLineRange(nestedMethodToken, 15, 1, 30)}}));
+    const MethodRange firstMethodRange = MakeLineRange(outerMethodToken, 5, 1, 30);
+    const MethodRange secondMethodRange = MakeLineRange(secondOuterMethodToken, 10, 1, 30);
+    const MethodRange thirdMethodRange = MakeLineRange(nestedMethodToken, 15, 1, 30);
+    PDBInfo pdbInfo =
+        MakePdbInfo(nullptr, MakeSourceMethodRanges(0, {{firstMethodRange, secondMethodRange, thirdMethodRange}}));
     std::vector<mdMethodDef> methodTokens;
 
     // A range that covers the second method only.
@@ -310,7 +323,8 @@ TEST_F(DebugSourcesTest, FindMethodsInRangeReturnsMethodsOfRange)
 TEST_F(DebugSourcesTest, FindMethodsInRangeComparesColumnsOfRangeEnd)
 {
     // The method starts at column 10 of line 10.
-    PDBInfo pdbInfo = MakePdbInfo(nullptr, MakeSourceMethodRanges(0, {{MakeRange(outerMethodToken, 10, 10, 20, 30)}}));
+    const MethodRange methodRange = MakeRange(outerMethodToken, 10, 10, 20, 30);
+    PDBInfo pdbInfo = MakePdbInfo(nullptr, MakeSourceMethodRanges(0, {{methodRange}}));
     std::vector<mdMethodDef> methodTokens;
 
     // The range ends before the method starts, so the method does not intersect the range.
@@ -325,8 +339,9 @@ TEST_F(DebugSourcesTest, FindMethodsInRangeComparesColumnsOfRangeEnd)
 TEST_F(DebugSourcesTest, FindMethodsInRangeChecksAllNestedLevels)
 {
     // The nested method is inside the outer one, so the lines of the nested method belong to both methods.
-    PDBInfo pdbInfo = MakePdbInfo(nullptr, MakeSourceMethodRanges(0, {{MakeRange(outerMethodToken, 1, 1, 30, 10)},
-                                                                      {MakeRange(nestedMethodToken, 10, 5, 12, 20)}}));
+    const MethodRange methodRange = MakeRange(outerMethodToken, 1, 1, 30, 10);
+    const MethodRange nestedMethodRange = MakeRange(nestedMethodToken, 10, 5, 12, 20);
+    PDBInfo pdbInfo = MakePdbInfo(nullptr, MakeSourceMethodRanges(0, {{methodRange}, {nestedMethodRange}}));
     std::vector<mdMethodDef> methodTokens;
 
     ASSERT_EQ(DebugSources::FindMethodsInRange(pdbInfo, 0, MakeGutterLocation(11), methodTokens), S_OK);
@@ -341,8 +356,8 @@ TEST_F(DebugSourcesTest, FindMethodsInRangeReportsTokenOnce)
 {
     // The same method is stored on two nested levels, for example, when constructor parts share a source range:
     // the token is reported once.
-    PDBInfo pdbInfo = MakePdbInfo(nullptr, MakeSourceMethodRanges(0, {{MakeLineRange(ctorToken, 5, 1, 20, true)},
-                                                                      {MakeLineRange(ctorToken, 5, 1, 20, true)}}));
+    const MethodRange ctorRange = MakeLineRange(ctorToken, 5, 1, 20, true);
+    PDBInfo pdbInfo = MakePdbInfo(nullptr, MakeSourceMethodRanges(0, {{ctorRange}, {ctorRange}}));
     std::vector<mdMethodDef> methodTokens;
 
     ASSERT_EQ(DebugSources::FindMethodsInRange(pdbInfo, 0, MakeGutterLocation(5), methodTokens), S_OK);
@@ -356,7 +371,8 @@ TEST_F(DebugSourcesTest, FindMethodsInRangeReportsTokenOnce)
 TEST_F(DebugSourcesTest, ResolveBreakpointsFailsForUnknownSourceFile)
 {
     FakeModule &module = AddModuleWithoutImage();
-    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{MakeRange(outerMethodToken, 1, 1, 10, 30)}}));
+    const MethodRange methodRange = MakeRange(outerMethodToken, 1, 1, 10, 30);
+    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{methodRange}}));
     std::vector<ResolvedBreakpoint> resolvedPoints;
     SequencePointsBuffer seqPointsBuffer;
 
@@ -369,7 +385,8 @@ TEST_F(DebugSourcesTest, ResolveBreakpointsFailsForUnknownSourceFile)
 TEST_F(DebugSourcesTest, ResolveBreakpointsFailsAfterLastMethod)
 {
     FakeModule &module = AddModuleWithoutImage();
-    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{MakeRange(outerMethodToken, 1, 1, 10, 30)}}));
+    const MethodRange methodRange = MakeRange(outerMethodToken, 1, 1, 10, 30);
+    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{methodRange}}));
     std::vector<ResolvedBreakpoint> resolvedPoints;
     SequencePointsBuffer seqPointsBuffer;
 
@@ -395,8 +412,10 @@ TEST_F(DebugSourcesTest, ResolveBreakpointsFailsWithoutMethodRangesOfSourceFile)
 TEST_F(DebugSourcesTest, ResolveBreakpointsResolvesFirstLineOfMethod)
 {
     FakeModule &module = AddModuleWithoutImage();
-    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{MakeRange(outerMethodToken, 10, 4, 20, 30)}}));
-    GetStub().pdbResolvedBreakpoints = {{outerMethodToken, 10, 4, 10, 30, 0}};
+    const MethodRange methodRange = MakeRange(outerMethodToken, 10, 4, 20, 30);
+    constexpr DebugInfoStub::PdbResolvedBreakpoint resolvedBreakpoint{outerMethodToken, 10, 4, 10, 30, 0};
+    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{methodRange}}));
+    GetStub().pdbResolvedBreakpoints = {resolvedBreakpoint};
     std::vector<ResolvedBreakpoint> resolvedPoints;
     SequencePointsBuffer seqPointsBuffer;
 
@@ -415,8 +434,10 @@ TEST_F(DebugSourcesTest, ResolveBreakpointsResolvesFirstLineOfMethod)
 TEST_F(DebugSourcesTest, ResolveBreakpointsResolvesLineInsideMethod)
 {
     FakeModule &module = AddModuleWithoutImage();
-    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{MakeRange(outerMethodToken, 1, 1, 10, 30)}}));
-    GetStub().pdbResolvedBreakpoints = {{outerMethodToken, 5, 3, 5, 20, 7}};
+    const MethodRange methodRange = MakeRange(outerMethodToken, 1, 1, 10, 30);
+    constexpr DebugInfoStub::PdbResolvedBreakpoint resolvedBreakpoint{outerMethodToken, 5, 3, 5, 20, 7};
+    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{methodRange}}));
+    GetStub().pdbResolvedBreakpoints = {resolvedBreakpoint};
     std::vector<ResolvedBreakpoint> resolvedPoints;
     SequencePointsBuffer seqPointsBuffer;
 
@@ -448,8 +469,10 @@ TEST_F(DebugSourcesTest, ResolveBreakpointsResolvesLineInsideMethod)
 TEST_F(DebugSourcesTest, ResolveBreakpointsMovesLineToFirstMethodBelow)
 {
     FakeModule &module = AddModuleWithoutImage();
-    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{MakeRange(outerMethodToken, 10, 4, 20, 30)}}));
-    GetStub().pdbResolvedBreakpoints = {{outerMethodToken, 10, 4, 20, 30, 0}};
+    const MethodRange methodRange = MakeRange(outerMethodToken, 10, 4, 20, 30);
+    constexpr DebugInfoStub::PdbResolvedBreakpoint resolvedBreakpoint{outerMethodToken, 10, 4, 20, 30, 0};
+    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{methodRange}}));
+    GetStub().pdbResolvedBreakpoints = {resolvedBreakpoint};
     std::vector<ResolvedBreakpoint> resolvedPoints;
     SequencePointsBuffer seqPointsBuffer;
 
@@ -468,9 +491,11 @@ TEST_F(DebugSourcesTest, ResolveBreakpointsReportsDeepestNestedMethod)
     // The nested method is inside the outer one, so the line of the nested method belongs to both methods and the
     // resolver reports the nested one.
     FakeModule &module = AddModuleWithoutImage();
-    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{MakeRange(outerMethodToken, 1, 1, 20, 10)},
-                                                                      {MakeRange(nestedMethodToken, 5, 3, 8, 20)}}));
-    GetStub().pdbResolvedBreakpoints = {{nestedMethodToken, 6, 3, 6, 20, 0}};
+    const MethodRange methodRange = MakeRange(outerMethodToken, 1, 1, 20, 10);
+    const MethodRange nestedMethodRange = MakeRange(nestedMethodToken, 5, 3, 8, 20);
+    constexpr DebugInfoStub::PdbResolvedBreakpoint resolvedBreakpoint{nestedMethodToken, 6, 3, 6, 20, 0};
+    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{methodRange}, {nestedMethodRange}}));
+    GetStub().pdbResolvedBreakpoints = {resolvedBreakpoint};
     std::vector<ResolvedBreakpoint> resolvedPoints;
     SequencePointsBuffer seqPointsBuffer;
 
@@ -487,8 +512,9 @@ TEST_F(DebugSourcesTest, ResolveBreakpointsReportsClosestNestedMethodByColumn)
     // A breakpoint on the first line of the nested method belongs to the outer method, and the nested method is
     // reported as the closest one when the column is at or after the column at which the nested method starts.
     FakeModule &module = AddModuleWithoutImage();
-    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{MakeRange(outerMethodToken, 1, 1, 20, 10)},
-                                                                      {MakeRange(nestedMethodToken, 5, 10, 8, 20)}}));
+    const MethodRange methodRange = MakeRange(outerMethodToken, 1, 1, 20, 10);
+    const MethodRange nestedMethodRange = MakeRange(nestedMethodToken, 5, 10, 8, 20);
+    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{methodRange}, {nestedMethodRange}}));
 
     // The column of the breakpoint and the nested method token that the resolver must report.
     struct ColumnCase
@@ -502,7 +528,8 @@ TEST_F(DebugSourcesTest, ResolveBreakpointsReportsClosestNestedMethodByColumn)
         {10, nestedMethodToken}, // At the column at which the nested method starts.
         {15, nestedMethodToken}, // After the column at which the nested method starts.
     };
-    GetStub().pdbResolvedBreakpoints = {{outerMethodToken, 5, 10, 5, 20, 0}};
+    constexpr DebugInfoStub::PdbResolvedBreakpoint resolvedBreakpoint{outerMethodToken, 5, 10, 5, 20, 0};
+    GetStub().pdbResolvedBreakpoints = {resolvedBreakpoint};
 
     for (const ColumnCase &columnCase : columnCases)
     {
@@ -525,11 +552,13 @@ TEST_F(DebugSourcesTest, ResolveBreakpointsReportsNestedMethodAfterLineWithoutCo
 {
     // The line has no code and is inside the outer method, before the second nested method.
     FakeModule &module = AddModuleWithoutImage();
+    const MethodRange methodRange = MakeRange(outerMethodToken, 1, 1, 30, 10);
+    const MethodRange nestedMethodRange = MakeRange(nestedMethodToken, 5, 1, 8, 10);
+    const MethodRange deeplyNestedMethodRange = MakeRange(deeplyNestedMethodToken, 15, 1, 18, 10);
+    constexpr DebugInfoStub::PdbResolvedBreakpoint resolvedBreakpoint{outerMethodToken, 12, 0, 14, 0, 0};
     PDBInfo pdbInfo =
-        MakePdbInfo(&module, MakeSourceMethodRanges(0, {{MakeRange(outerMethodToken, 1, 1, 30, 10)},
-                                                        {MakeRange(nestedMethodToken, 5, 1, 8, 10),
-                                                         MakeRange(deeplyNestedMethodToken, 15, 1, 18, 10)}}));
-    GetStub().pdbResolvedBreakpoints = {{outerMethodToken, 12, 0, 14, 0, 0}};
+        MakePdbInfo(&module, MakeSourceMethodRanges(0, {{methodRange}, {nestedMethodRange, deeplyNestedMethodRange}}));
+    GetStub().pdbResolvedBreakpoints = {resolvedBreakpoint};
     std::vector<ResolvedBreakpoint> resolvedPoints;
     SequencePointsBuffer seqPointsBuffer;
 
@@ -547,8 +576,10 @@ TEST_F(DebugSourcesTest, ResolveBreakpointsMovesLineToConstructorStart)
     // The line has no code and is before the only constructor of the source file: the resolver moves the line to
     // the start of the constructor.
     FakeModule &module = AddModuleWithoutImage();
-    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{MakeRange(ctorToken, 10, 4, 20, 30, true)}}));
-    GetStub().pdbResolvedBreakpoints = {{ctorToken, 10, 4, 20, 30, 0}};
+    const MethodRange ctorRange = MakeRange(ctorToken, 10, 4, 20, 30, true);
+    constexpr DebugInfoStub::PdbResolvedBreakpoint resolvedBreakpoint{ctorToken, 10, 4, 20, 30, 0};
+    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{ctorRange}}));
+    GetStub().pdbResolvedBreakpoints = {resolvedBreakpoint};
     std::vector<ResolvedBreakpoint> resolvedPoints;
     SequencePointsBuffer seqPointsBuffer;
 
@@ -567,9 +598,11 @@ TEST_F(DebugSourcesTest, ResolveBreakpointsKeepsLineBeforeNestedMethod)
     // The line has no code and is inside the outer method, before the only nested method: the line stays as is and
     // the nested method is reported as the closest one.
     FakeModule &module = AddModuleWithoutImage();
-    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{MakeRange(outerMethodToken, 1, 1, 30, 10)},
-                                                                      {MakeRange(nestedMethodToken, 15, 4, 18, 10)}}));
-    GetStub().pdbResolvedBreakpoints = {{outerMethodToken, 12, 0, 14, 0, 0}};
+    const MethodRange methodRange = MakeRange(outerMethodToken, 1, 1, 30, 10);
+    const MethodRange nestedMethodRange = MakeRange(nestedMethodToken, 15, 4, 18, 10);
+    constexpr DebugInfoStub::PdbResolvedBreakpoint resolvedBreakpoint{outerMethodToken, 12, 0, 14, 0, 0};
+    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{methodRange}, {nestedMethodRange}}));
+    GetStub().pdbResolvedBreakpoints = {resolvedBreakpoint};
     std::vector<ResolvedBreakpoint> resolvedPoints;
     SequencePointsBuffer seqPointsBuffer;
 
@@ -588,10 +621,11 @@ TEST_F(DebugSourcesTest, ResolveBreakpointsReportsConstructorPartsOfSharedLine)
     // Two constructor parts that share the same line: the resolver reports the token of the part on the outer nested
     // level first, then the token of the inner one.
     FakeModule &module = AddModuleWithoutImage();
-    PDBInfo pdbInfo =
-        MakePdbInfo(&module, MakeSourceMethodRanges(0, {{MakeRange(ctorToken, 5, 1, 5, 30, true)},
-                                                        {MakeRange(secondCtorToken, 5, 12, 5, 25, true)}}));
-    GetStub().pdbResolvedBreakpoints = {{ctorToken, 5, 1, 5, 30, 0}};
+    const MethodRange ctorRange = MakeRange(ctorToken, 5, 1, 5, 30, true);
+    const MethodRange secondCtorRange = MakeRange(secondCtorToken, 5, 12, 5, 25, true);
+    constexpr DebugInfoStub::PdbResolvedBreakpoint resolvedBreakpoint{ctorToken, 5, 1, 5, 30, 0};
+    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{ctorRange}, {secondCtorRange}}));
+    GetStub().pdbResolvedBreakpoints = {resolvedBreakpoint};
     std::vector<ResolvedBreakpoint> resolvedPoints;
     SequencePointsBuffer seqPointsBuffer;
 
@@ -610,9 +644,11 @@ TEST_F(DebugSourcesTest, ResolveBreakpointsPrefersNestedMethodAtConstructorLine)
     // The nested method starts at the line of the constructor part, so the resolver prefers the nested method over
     // the constructor.
     FakeModule &module = AddModuleWithoutImage();
-    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{MakeRange(ctorToken, 5, 1, 5, 30, true)},
-                                                                      {MakeRange(outerMethodToken, 5, 20, 5, 29)}}));
-    GetStub().pdbResolvedBreakpoints = {{outerMethodToken, 5, 20, 5, 29, 0}};
+    const MethodRange ctorRange = MakeRange(ctorToken, 5, 1, 5, 30, true);
+    const MethodRange methodRange = MakeRange(outerMethodToken, 5, 20, 5, 29);
+    constexpr DebugInfoStub::PdbResolvedBreakpoint resolvedBreakpoint{outerMethodToken, 5, 20, 5, 29, 0};
+    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{ctorRange}, {methodRange}}));
+    GetStub().pdbResolvedBreakpoints = {resolvedBreakpoint};
     std::vector<ResolvedBreakpoint> resolvedPoints;
     SequencePointsBuffer seqPointsBuffer;
 
@@ -628,10 +664,11 @@ TEST_F(DebugSourcesTest, ResolveBreakpointsReportsConstructorPartsOfNestedRanges
 {
     // The inner constructor part is nested into the outer one, and the line belongs to both parts.
     FakeModule &module = AddModuleWithoutImage();
-    PDBInfo pdbInfo =
-        MakePdbInfo(&module, MakeSourceMethodRanges(0, {{MakeRange(ctorToken, 5, 1, 10, 30, true)},
-                                                        {MakeRange(secondCtorToken, 7, 1, 8, 20, true)}}));
-    GetStub().pdbResolvedBreakpoints = {{secondCtorToken, 8, 1, 8, 20, 0}};
+    const MethodRange ctorRange = MakeRange(ctorToken, 5, 1, 10, 30, true);
+    const MethodRange secondCtorRange = MakeRange(secondCtorToken, 7, 1, 8, 20, true);
+    constexpr DebugInfoStub::PdbResolvedBreakpoint resolvedBreakpoint{secondCtorToken, 8, 1, 8, 20, 0};
+    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{ctorRange}, {secondCtorRange}}));
+    GetStub().pdbResolvedBreakpoints = {resolvedBreakpoint};
     std::vector<ResolvedBreakpoint> resolvedPoints;
     SequencePointsBuffer seqPointsBuffer;
 
@@ -646,7 +683,8 @@ TEST_F(DebugSourcesTest, ResolveBreakpointsReportsConstructorPartsOfNestedRanges
 TEST_F(DebugSourcesTest, ResolveBreakpointsReportsPdbReaderFailure)
 {
     FakeModule &module = AddModuleWithoutImage();
-    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{MakeRange(outerMethodToken, 1, 1, 10, 30)}}));
+    const MethodRange methodRange = MakeRange(outerMethodToken, 1, 1, 10, 30);
+    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{methodRange}}));
     GetStub().resolveBreakpointsResult = E_FAIL;
     std::vector<ResolvedBreakpoint> resolvedPoints;
     SequencePointsBuffer seqPointsBuffer;
@@ -660,8 +698,11 @@ TEST_F(DebugSourcesTest, ResolveBreakpointsReportsPdbReaderFailure)
 TEST_F(DebugSourcesTest, ResolveBreakpointsSetsModuleOfEveryResolvedPoint)
 {
     FakeModule &module = AddModuleWithoutImage();
-    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{MakeRange(outerMethodToken, 1, 1, 10, 30)}}));
-    GetStub().pdbResolvedBreakpoints = {{outerMethodToken, 5, 3, 5, 20, 7}, {nestedMethodToken, 8, 3, 8, 20, 12}};
+    const MethodRange methodRange = MakeRange(outerMethodToken, 1, 1, 10, 30);
+    constexpr DebugInfoStub::PdbResolvedBreakpoint firstResolvedBreakpoint{outerMethodToken, 5, 3, 5, 20, 7};
+    constexpr DebugInfoStub::PdbResolvedBreakpoint secondResolvedBreakpoint{nestedMethodToken, 8, 3, 8, 20, 12};
+    PDBInfo pdbInfo = MakePdbInfo(&module, MakeSourceMethodRanges(0, {{methodRange}}));
+    GetStub().pdbResolvedBreakpoints = {firstResolvedBreakpoint, secondResolvedBreakpoint};
     std::vector<ResolvedBreakpoint> resolvedPoints;
     SequencePointsBuffer seqPointsBuffer;
 
@@ -685,7 +726,7 @@ TEST_F(DebugSourcesTest, FillMethodRangesFailsWithoutModuleMetadata)
     FakeModule &module = AddModuleWithoutImage();
     // A module without a metadata import reports that it has no metadata.
     module.pMetaDataImport = nullptr;
-    PdbHandle pdbHandle{m_pdbImage};
+    const PdbHandle pdbHandle{PdbImage()};
     SourceMethodRanges sourceMethodRanges;
 
     EXPECT_EQ(DebugSources::FillMethodRanges(&module, pdbHandle.Get(), sourceMethodRanges), E_NOINTERFACE);
@@ -703,7 +744,7 @@ TEST_F(DebugSourcesTest, FillMethodRangesReportsConstructorsOfModule)
     GetStub().metaDataImport.AddMethod(secondTypeToken, staticCtorToken, W(".cctor"));
     GetStub().metaDataImport.AddMethod(secondTypeToken, nestedMethodToken, W("Method"));
     FakeModule &module = AddModuleWithoutImage();
-    PdbHandle pdbHandle{m_pdbImage};
+    const PdbHandle pdbHandle{PdbImage()};
     SourceMethodRanges sourceMethodRanges;
 
     ASSERT_EQ(DebugSources::FillMethodRanges(&module, pdbHandle.Get(), sourceMethodRanges), S_OK);
@@ -725,7 +766,7 @@ TEST_F(DebugSourcesTest, FillMethodRangesAcceptsModuleWithoutConstructors)
     GetStub().metaDataImport.AddType(firstTypeToken);
     GetStub().metaDataImport.AddMethod(firstTypeToken, outerMethodToken, W("Method"));
     FakeModule &module = AddModuleWithoutImage();
-    PdbHandle pdbHandle{m_pdbImage};
+    const PdbHandle pdbHandle{PdbImage()};
     SourceMethodRanges sourceMethodRanges;
 
     ASSERT_EQ(DebugSources::FillMethodRanges(&module, pdbHandle.Get(), sourceMethodRanges), S_OK);
@@ -736,7 +777,7 @@ TEST_F(DebugSourcesTest, FillMethodRangesAcceptsModuleWithoutConstructors)
 TEST_F(DebugSourcesTest, FillMethodRangesReportsPdbReaderFailure)
 {
     FakeModule &module = AddModuleWithoutImage();
-    PdbHandle pdbHandle{m_pdbImage};
+    const PdbHandle pdbHandle{PdbImage()};
     GetStub().getMethodsRangesResult = E_FAIL;
     SourceMethodRanges sourceMethodRanges;
 
@@ -747,9 +788,10 @@ TEST_F(DebugSourcesTest, FillMethodRangesReportsPdbReaderFailure)
 TEST_F(DebugSourcesTest, FillMethodRangesClearsRangesWhenPdbHasNoMethods)
 {
     FakeModule &module = AddModuleWithoutImage();
-    PdbHandle pdbHandle{m_pdbImage};
+    const PdbHandle pdbHandle{PdbImage()};
+    const MethodRange methodRange = MakeRange(outerMethodToken, 1, 1, 10, 30);
     SourceMethodRanges sourceMethodRanges;
-    sourceMethodRanges.emplace(0, MethodRanges{{MakeRange(outerMethodToken, 1, 1, 10, 30)}});
+    sourceMethodRanges.emplace(0, MethodRanges{{methodRange}});
 
     ASSERT_EQ(DebugSources::FillMethodRanges(&module, pdbHandle.Get(), sourceMethodRanges), S_OK);
     EXPECT_TRUE(sourceMethodRanges.empty());
@@ -759,16 +801,16 @@ TEST_F(DebugSourcesTest, FillMethodRangesSortsRangesIntoNestedLevels)
 {
     // The nested method is inside the first outer method, so it goes to the next nested level.
     FakeModule &module = AddModuleWithoutImage();
-    PdbHandle pdbHandle{m_pdbImage};
-    SetPdbMethodRanges(0, {MakeRange(outerMethodToken, 1, 1, 20, 30), MakeRange(secondOuterMethodToken, 30, 1, 40, 30),
-                           MakeRange(nestedMethodToken, 5, 3, 8, 20)});
+    const PdbHandle pdbHandle{PdbImage()};
+    const MethodRange outerRange = MakeRange(outerMethodToken, 1, 1, 20, 30);
+    const MethodRange secondOuterRange = MakeRange(secondOuterMethodToken, 30, 1, 40, 30);
+    const MethodRange nestedRange = MakeRange(nestedMethodToken, 5, 3, 8, 20);
+    SetPdbMethodRanges(0, {outerRange, secondOuterRange, nestedRange});
     SourceMethodRanges sourceMethodRanges;
 
     ASSERT_EQ(DebugSources::FillMethodRanges(&module, pdbHandle.Get(), sourceMethodRanges), S_OK);
     ASSERT_EQ(sourceMethodRanges.size(), 1U);
-    ExpectMethodRanges(sourceMethodRanges.at(0),
-                       {{MakeRange(outerMethodToken, 1, 1, 20, 30), MakeRange(secondOuterMethodToken, 30, 1, 40, 30)},
-                        {MakeRange(nestedMethodToken, 5, 3, 8, 20)}});
+    ExpectMethodRanges(sourceMethodRanges.at(0), {{outerRange, secondOuterRange}, {nestedRange}});
 }
 
 TEST_F(DebugSourcesTest, FillMethodRangesSortsRangesIntoNestedLevelsRegardlessOfOrder)
@@ -784,7 +826,7 @@ TEST_F(DebugSourcesTest, FillMethodRangesSortsRangesIntoNestedLevelsRegardlessOf
                                                    std::vector<MethodRange>{secondOuterRange, outerRange, nestedRange}})
     {
         FakeModule &module = AddModuleWithoutImage();
-        PdbHandle pdbHandle{m_pdbImage};
+        const PdbHandle pdbHandle{PdbImage()};
         SetPdbMethodRanges(0, ranges);
         SourceMethodRanges sourceMethodRanges;
 
@@ -798,31 +840,32 @@ TEST_F(DebugSourcesTest, FillMethodRangesSortsRangesIntoDeeplyNestedLevels)
 {
     // Every method is inside the method of the previous nested level.
     FakeModule &module = AddModuleWithoutImage();
-    PdbHandle pdbHandle{m_pdbImage};
-    SetPdbMethodRanges(0, {MakeRange(outerMethodToken, 1, 1, 40, 30), MakeRange(nestedMethodToken, 5, 3, 30, 20),
-                           MakeRange(deeplyNestedMethodToken, 10, 5, 12, 10)});
+    const PdbHandle pdbHandle{PdbImage()};
+    const MethodRange methodRange = MakeRange(outerMethodToken, 1, 1, 40, 30);
+    const MethodRange nestedMethodRange = MakeRange(nestedMethodToken, 5, 3, 30, 20);
+    const MethodRange deeplyNestedMethodRange = MakeRange(deeplyNestedMethodToken, 10, 5, 12, 10);
+    SetPdbMethodRanges(0, {methodRange, nestedMethodRange, deeplyNestedMethodRange});
     SourceMethodRanges sourceMethodRanges;
 
     ASSERT_EQ(DebugSources::FillMethodRanges(&module, pdbHandle.Get(), sourceMethodRanges), S_OK);
     ASSERT_EQ(sourceMethodRanges.size(), 1U);
-    ExpectMethodRanges(sourceMethodRanges.at(0), {{MakeRange(outerMethodToken, 1, 1, 40, 30)},
-                                                  {MakeRange(nestedMethodToken, 5, 3, 30, 20)},
-                                                  {MakeRange(deeplyNestedMethodToken, 10, 5, 12, 10)}});
+    ExpectMethodRanges(sourceMethodRanges.at(0), {{methodRange}, {nestedMethodRange}, {deeplyNestedMethodRange}});
 }
 
 TEST_F(DebugSourcesTest, FillMethodRangesSortsRangesOfEachSourceFile)
 {
     FakeModule &module = AddModuleWithoutImage();
-    PdbHandle pdbHandle{m_pdbImage};
-    SetPdbMethodRanges(0, {MakeRange(outerMethodToken, 1, 1, 20, 30)});
-    SetPdbMethodRanges(1, {MakeRange(outerMethodToken, 1, 1, 20, 30), MakeRange(nestedMethodToken, 5, 3, 8, 20)});
+    const PdbHandle pdbHandle{PdbImage()};
+    const MethodRange outerRange = MakeRange(outerMethodToken, 1, 1, 20, 30);
+    const MethodRange nestedRange = MakeRange(nestedMethodToken, 5, 3, 8, 20);
+    SetPdbMethodRanges(0, {outerRange});
+    SetPdbMethodRanges(1, {outerRange, nestedRange});
     SourceMethodRanges sourceMethodRanges;
 
     ASSERT_EQ(DebugSources::FillMethodRanges(&module, pdbHandle.Get(), sourceMethodRanges), S_OK);
     ASSERT_EQ(sourceMethodRanges.size(), 2U);
-    ExpectMethodRanges(sourceMethodRanges.at(0), {{MakeRange(outerMethodToken, 1, 1, 20, 30)}});
-    ExpectMethodRanges(sourceMethodRanges.at(1),
-                       {{MakeRange(outerMethodToken, 1, 1, 20, 30)}, {MakeRange(nestedMethodToken, 5, 3, 8, 20)}});
+    ExpectMethodRanges(sourceMethodRanges.at(0), {{outerRange}});
+    ExpectMethodRanges(sourceMethodRanges.at(1), {{outerRange}, {nestedRange}});
 }
 
 TEST_F(DebugSourcesTest, FillMethodRangesMergesPartsOfConstructor)
@@ -830,15 +873,17 @@ TEST_F(DebugSourcesTest, FillMethodRangesMergesPartsOfConstructor)
     // The parts of the constructor (the sequence points of its statements) are merged into one range, and the
     // range of another constructor is left as is.
     FakeModule &module = AddModuleWithoutImage();
-    PdbHandle pdbHandle{m_pdbImage};
-    SetPdbMethodRanges(0, {MakeLineRange(ctorToken, 5, 1, 30, true), MakeLineRange(ctorToken, 7, 1, 20, true),
-                           MakeLineRange(secondCtorToken, 10, 1, 15, true)});
+    const PdbHandle pdbHandle{PdbImage()};
+    const MethodRange firstCtorPartRange = MakeLineRange(ctorToken, 5, 1, 30, true);
+    const MethodRange secondCtorPartRange = MakeLineRange(ctorToken, 7, 1, 20, true);
+    const MethodRange mergedCtorRange = MakeRange(ctorToken, 5, 1, 7, 20, true);
+    const MethodRange otherCtorRange = MakeLineRange(secondCtorToken, 10, 1, 15, true);
+    SetPdbMethodRanges(0, {firstCtorPartRange, secondCtorPartRange, otherCtorRange});
     SourceMethodRanges sourceMethodRanges;
 
     ASSERT_EQ(DebugSources::FillMethodRanges(&module, pdbHandle.Get(), sourceMethodRanges), S_OK);
     ASSERT_EQ(sourceMethodRanges.size(), 1U);
-    ExpectMethodRanges(sourceMethodRanges.at(0),
-                       {{MakeRange(ctorToken, 5, 1, 7, 20, true), MakeLineRange(secondCtorToken, 10, 1, 15, true)}});
+    ExpectMethodRanges(sourceMethodRanges.at(0), {{mergedCtorRange, otherCtorRange}});
 }
 
 TEST_F(DebugSourcesTest, FillMethodRangesKeepsSharedConstructorPartsOnSeparateLevels)
@@ -853,7 +898,7 @@ TEST_F(DebugSourcesTest, FillMethodRangesKeepsSharedConstructorPartsOnSeparateLe
          {std::vector<MethodRange>{firstPart, secondPart}, std::vector<MethodRange>{secondPart, firstPart}})
     {
         FakeModule &module = AddModuleWithoutImage();
-        PdbHandle pdbHandle{m_pdbImage};
+        const PdbHandle pdbHandle{PdbImage()};
         SetPdbMethodRanges(0, ranges);
         SourceMethodRanges sourceMethodRanges;
 

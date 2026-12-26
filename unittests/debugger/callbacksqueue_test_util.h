@@ -184,11 +184,15 @@ inline void LogCall(std::string_view name)
     GetStub().callLog.push_back(name);
 }
 
+// The time that WaitForStub() waits for a state before it reports that the state did not happen. The queue
+// dispatches the callbacks on its worker thread, so the wait only guards the tests against a hung worker thread.
+inline constexpr std::chrono::milliseconds stubWaitTimeout{5000};
+
 // Waits until `predicate` returns true and returns the result of the predicate. The predicate is checked with the
 // stub mutex held, so it can read the stub state and the state of the fake debuggee objects directly. Returns
 // false when `timeout` expires before the predicate becomes true.
 template <typename Predicate>
-[[nodiscard]] bool WaitForStub(Predicate predicate, std::chrono::milliseconds timeout = std::chrono::seconds{5})
+[[nodiscard]] bool WaitForStub(Predicate predicate, std::chrono::milliseconds timeout = stubWaitTimeout)
 {
     std::unique_lock lock(GetStubMutex());
     return GetStubCondition().wait_for(lock, timeout, predicate);
@@ -449,7 +453,7 @@ class FakeThreadEnum final : public ICorDebugThreadEnum
 
     // ICorDebugThreadEnum
 
-    HRESULT STDMETHODCALLTYPE Next(ULONG celt, ICorDebugThread *threads[], ULONG *pceltFetched) override
+    HRESULT STDMETHODCALLTYPE Next(ULONG celt, ICorDebugThread **threads, ULONG *pceltFetched) override
     {
         const std::scoped_lock lock(GetStubMutex());
         LogCall("thread_enum.next");
@@ -610,14 +614,13 @@ class FakeProcess final : public ICorDebugProcess
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE CanCommitChanges(ULONG /*cSnapshots*/,
-                                               ICorDebugEditAndContinueSnapshot * /*pSnapshots*/[],
+    HRESULT STDMETHODCALLTYPE CanCommitChanges(ULONG /*cSnapshots*/, ICorDebugEditAndContinueSnapshot ** /*pSnapshots*/,
                                                ICorDebugErrorInfoEnum ** /*pError*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE CommitChanges(ULONG /*cSnapshots*/, ICorDebugEditAndContinueSnapshot * /*pSnapshots*/[],
+    HRESULT STDMETHODCALLTYPE CommitChanges(ULONG /*cSnapshots*/, ICorDebugEditAndContinueSnapshot ** /*pSnapshots*/,
                                             ICorDebugErrorInfoEnum ** /*pError*/) override
     {
         return E_NOTIMPL;
@@ -678,23 +681,23 @@ class FakeProcess final : public ICorDebugProcess
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetThreadContext(DWORD /*threadID*/, ULONG32 /*contextSize*/, BYTE /*context*/[]) override
+    HRESULT STDMETHODCALLTYPE GetThreadContext(DWORD /*threadID*/, ULONG32 /*contextSize*/, BYTE * /*context*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE SetThreadContext(DWORD /*threadID*/, ULONG32 /*contextSize*/, BYTE /*context*/[]) override
+    HRESULT STDMETHODCALLTYPE SetThreadContext(DWORD /*threadID*/, ULONG32 /*contextSize*/, BYTE * /*context*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE ReadMemory(CORDB_ADDRESS /*address*/, DWORD /*size*/, BYTE /*buffer*/[],
+    HRESULT STDMETHODCALLTYPE ReadMemory(CORDB_ADDRESS /*address*/, DWORD /*size*/, BYTE * /*buffer*/,
                                          SIZE_T * /*read*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE WriteMemory(CORDB_ADDRESS /*address*/, DWORD /*size*/, BYTE /*buffer*/[],
+    HRESULT STDMETHODCALLTYPE WriteMemory(CORDB_ADDRESS /*address*/, DWORD /*size*/, BYTE * /*buffer*/,
                                           SIZE_T * /*written*/) override
     {
         return E_NOTIMPL;
@@ -852,14 +855,13 @@ class FakeAppDomain final : public ICorDebugAppDomain
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE CanCommitChanges(ULONG /*cSnapshots*/,
-                                               ICorDebugEditAndContinueSnapshot * /*pSnapshots*/[],
+    HRESULT STDMETHODCALLTYPE CanCommitChanges(ULONG /*cSnapshots*/, ICorDebugEditAndContinueSnapshot ** /*pSnapshots*/,
                                                ICorDebugErrorInfoEnum ** /*pError*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE CommitChanges(ULONG /*cSnapshots*/, ICorDebugEditAndContinueSnapshot * /*pSnapshots*/[],
+    HRESULT STDMETHODCALLTYPE CommitChanges(ULONG /*cSnapshots*/, ICorDebugEditAndContinueSnapshot ** /*pSnapshots*/,
                                             ICorDebugErrorInfoEnum ** /*pError*/) override
     {
         return E_NOTIMPL;
@@ -916,7 +918,7 @@ class FakeAppDomain final : public ICorDebugAppDomain
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetName(ULONG32 /*cchName*/, ULONG32 * /*pcchName*/, WCHAR /*szName*/[]) override
+    HRESULT STDMETHODCALLTYPE GetName(ULONG32 /*cchName*/, ULONG32 * /*pcchName*/, WCHAR * /*szName*/) override
     {
         return E_NOTIMPL;
     }

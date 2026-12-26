@@ -9,7 +9,7 @@
 #include "unittests/utils/ioredirect_test_util.h"
 #include "utils/ioredirect.h"
 #include <cerrno>
-#include <csignal>
+#include <csignal> // NOLINT(misc-include-cleaner)
 #include <sys/resource.h>
 #include <sys/wait.h>
 #include <system_error>

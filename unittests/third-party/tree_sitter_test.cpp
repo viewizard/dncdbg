@@ -229,7 +229,7 @@ TEST(TreeSitterNodeTest, DescendantForByteRangeFindsIdentifier)
     const TreeHandle tree = ParseSource(parser.Get(), source);
     ASSERT_NE(tree.Get(), nullptr);
 
-    const uint32_t start = static_cast<uint32_t>(source.find("abc"));
+    const auto start = static_cast<uint32_t>(source.find("abc"));
     const TSNode node = ts_node_descendant_for_byte_range(Root(tree), start, start + 3U);
     ASSERT_FALSE(ts_node_is_null(node));
     EXPECT_EQ(NodeType(node), "identifier");

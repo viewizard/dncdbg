@@ -44,6 +44,57 @@ constexpr uint32_t decimalSignBit = 1U << 31;
 // and the test detects it.
 constexpr uint8_t sentinelByte = 0xAA;
 
+// Values of the integer literals of the tests. The type of a C# integer literal depends on the boundaries
+// of int, uint, long and ulong, so the boundary values are named here.
+constexpr int32_t sampleValue = 42;
+constexpr int32_t binarySampleValue = 0b1010;
+constexpr int32_t millionValue = 1000000;
+constexpr uint32_t byteValue = 0xFF;
+constexpr uint32_t binaryPattern = 0b10101010;
+constexpr uint32_t firstUint32Value = 0x80000000U;           // int32.MaxValue + 1
+constexpr int64_t firstInt64Value = 0x100000000LL;           // uint32.MaxValue + 1
+constexpr uint64_t firstUint64Value = 0x8000000000000000ULL; // int64.MaxValue + 1
+
+// Number of binary digits of the boundary literals: the zeros after the leading one of 2^31 and 2^63, all
+// ones of uint32.MaxValue and uint64.MaxValue, and one digit more than uint64.MaxValue holds.
+constexpr size_t firstUint32Digits = 31;
+constexpr size_t uint32Digits = 32;
+constexpr size_t firstUint64Digits = 63;
+constexpr size_t uint64Digits = 64;
+constexpr size_t uint64OverflowDigits = 65;
+
+// Maximum scale of System.Decimal: the number of digits after the decimal point.
+constexpr uint32_t maxDecimalScale = 28;
+constexpr size_t maxDecimalScaleZeros = maxDecimalScale - 1;
+constexpr size_t tooLargeDecimalScaleZeros = maxDecimalScale;
+
+// Values of the decimal literals of the tests: the scale of the literal and the words of its 96-bit mantissa.
+constexpr uint32_t decimalScaleOne = 1;
+constexpr uint32_t decimalScaleTwo = 2;
+constexpr uint32_t decimalScaleThree = 3;
+constexpr uint32_t mantissaFive = 5;
+constexpr uint32_t mantissaFifteen = 15;
+constexpr uint32_t mantissaOneHundredFifty = 150;
+constexpr uint32_t mantissaWordMax = 0xFFFFFFFFU;
+constexpr uint32_t mantissaHi = 0x27E41B32U;
+constexpr uint32_t mantissaLo = 0x6E398115U;
+constexpr uint32_t mantissaMid = 0x46BEC9B1U;
+
+// Values of the real literals of the tests: the value that the converted literal must hold.
+constexpr double oneAndHalf = 1.5;
+constexpr double half = 0.5;
+constexpr double oneThousand = 1000.0;
+constexpr double fifteenThousandths = 0.015;
+constexpr double oneHundredFifty = 150.0;
+constexpr double tenAndHalf = 10.5;
+constexpr double oneAndFiftyFive = 1.55;
+constexpr float oneAndHalfFloat = 1.5F;
+constexpr float halfFloat = 0.5F;
+constexpr float oneThousandFloat = 1000.0F;
+constexpr float fifteenThousandthsFloat = 0.015F;
+constexpr float oneTenthFloat = 0.1F;
+constexpr float tenAndHalfFloat = 10.5F;
+
 // A predefined type keyword and the element type it maps to.
 struct PredefinedTypeCase
 {
@@ -173,14 +224,14 @@ PredefinedTypeResult ParsePredefined(std::string_view typeName)
 TEST(NumericLiteralTest, IntegerValueUsesTheFirstTypeThatFits)
 {
     ExpectInteger("0", ELEMENT_TYPE_I4, int32_t{0});
-    ExpectInteger("42", ELEMENT_TYPE_I4, int32_t{42});
+    ExpectInteger("42", ELEMENT_TYPE_I4, int32_t{sampleValue});
     ExpectInteger("2147483647", ELEMENT_TYPE_I4, std::numeric_limits<int32_t>::max());
     // The C# rules list uint before long, so an unsuffixed literal above int.MaxValue is uint.
-    ExpectInteger("2147483648", ELEMENT_TYPE_U4, uint32_t{2147483648U});
+    ExpectInteger("2147483648", ELEMENT_TYPE_U4, uint32_t{firstUint32Value});
     ExpectInteger("4294967295", ELEMENT_TYPE_U4, std::numeric_limits<uint32_t>::max());
-    ExpectInteger("4294967296", ELEMENT_TYPE_I8, int64_t{4294967296LL});
+    ExpectInteger("4294967296", ELEMENT_TYPE_I8, int64_t{firstInt64Value});
     ExpectInteger("9223372036854775807", ELEMENT_TYPE_I8, std::numeric_limits<int64_t>::max());
-    ExpectInteger("9223372036854775808", ELEMENT_TYPE_U8, uint64_t{9223372036854775808ULL});
+    ExpectInteger("9223372036854775808", ELEMENT_TYPE_U8, uint64_t{firstUint64Value});
     ExpectInteger("18446744073709551615", ELEMENT_TYPE_U8, std::numeric_limits<uint64_t>::max());
 }
 
@@ -192,20 +243,20 @@ TEST(NumericLiteralTest, IntegerValueAboveUInt64IsRejected)
 TEST(NumericLiteralTest, UnsignedSuffixStartsAtUInt32)
 {
     ExpectInteger("0U", ELEMENT_TYPE_U4, uint32_t{0});
-    ExpectInteger("42U", ELEMENT_TYPE_U4, uint32_t{42});
-    ExpectInteger("2147483647U", ELEMENT_TYPE_U4, uint32_t{2147483647U});
+    ExpectInteger("42U", ELEMENT_TYPE_U4, uint32_t{sampleValue});
+    ExpectInteger("2147483647U", ELEMENT_TYPE_U4, uint32_t{std::numeric_limits<int32_t>::max()});
     ExpectInteger("4294967295U", ELEMENT_TYPE_U4, std::numeric_limits<uint32_t>::max());
-    ExpectInteger("4294967296U", ELEMENT_TYPE_U8, uint64_t{4294967296ULL});
+    ExpectInteger("4294967296U", ELEMENT_TYPE_U8, uint64_t{firstInt64Value});
     ExpectInteger("18446744073709551615U", ELEMENT_TYPE_U8, std::numeric_limits<uint64_t>::max());
 }
 
 TEST(NumericLiteralTest, LongSuffixStartsAtInt64)
 {
     ExpectInteger("0L", ELEMENT_TYPE_I8, int64_t{0});
-    ExpectInteger("42L", ELEMENT_TYPE_I8, int64_t{42});
-    ExpectInteger("2147483648L", ELEMENT_TYPE_I8, int64_t{2147483648LL});
+    ExpectInteger("42L", ELEMENT_TYPE_I8, int64_t{sampleValue});
+    ExpectInteger("2147483648L", ELEMENT_TYPE_I8, int64_t{firstUint32Value});
     ExpectInteger("9223372036854775807L", ELEMENT_TYPE_I8, std::numeric_limits<int64_t>::max());
-    ExpectInteger("9223372036854775808L", ELEMENT_TYPE_U8, uint64_t{9223372036854775808ULL});
+    ExpectInteger("9223372036854775808L", ELEMENT_TYPE_U8, uint64_t{firstUint64Value});
     ExpectInteger("18446744073709551615L", ELEMENT_TYPE_U8, std::numeric_limits<uint64_t>::max());
 }
 
@@ -213,17 +264,17 @@ TEST(NumericLiteralTest, UnsignedLongSuffixIsAlwaysUInt64)
 {
     ExpectInteger("0UL", ELEMENT_TYPE_U8, uint64_t{0});
     ExpectInteger("1UL", ELEMENT_TYPE_U8, uint64_t{1});
-    ExpectInteger("42UL", ELEMENT_TYPE_U8, uint64_t{42});
+    ExpectInteger("42UL", ELEMENT_TYPE_U8, uint64_t{sampleValue});
     ExpectInteger("18446744073709551615UL", ELEMENT_TYPE_U8, std::numeric_limits<uint64_t>::max());
 }
 
 TEST(NumericLiteralTest, SuffixLettersAreAcceptedInAnyOrderAndCase)
 {
-    ExpectInteger("42LU", ELEMENT_TYPE_U8, uint64_t{42});
-    ExpectInteger("42ul", ELEMENT_TYPE_U8, uint64_t{42});
-    ExpectInteger("42lu", ELEMENT_TYPE_U8, uint64_t{42});
-    ExpectInteger("42u", ELEMENT_TYPE_U4, uint32_t{42});
-    ExpectInteger("42l", ELEMENT_TYPE_I8, int64_t{42});
+    ExpectInteger("42LU", ELEMENT_TYPE_U8, uint64_t{sampleValue});
+    ExpectInteger("42ul", ELEMENT_TYPE_U8, uint64_t{sampleValue});
+    ExpectInteger("42lu", ELEMENT_TYPE_U8, uint64_t{sampleValue});
+    ExpectInteger("42u", ELEMENT_TYPE_U4, uint32_t{sampleValue});
+    ExpectInteger("42l", ELEMENT_TYPE_I8, int64_t{sampleValue});
 }
 
 // -----------------------------------------------------------------------------
@@ -232,36 +283,36 @@ TEST(NumericLiteralTest, SuffixLettersAreAcceptedInAnyOrderAndCase)
 
 TEST(NumericLiteralTest, HexadecimalLiteralUsesTheFirstTypeThatFits)
 {
-    ExpectInteger("0x2A", ELEMENT_TYPE_I4, int32_t{42});
-    ExpectInteger("0X2a", ELEMENT_TYPE_I4, int32_t{42});
+    ExpectInteger("0x2A", ELEMENT_TYPE_I4, int32_t{sampleValue});
+    ExpectInteger("0X2a", ELEMENT_TYPE_I4, int32_t{sampleValue});
     ExpectInteger("0x7FFFFFFF", ELEMENT_TYPE_I4, std::numeric_limits<int32_t>::max());
-    ExpectInteger("0x80000000", ELEMENT_TYPE_U4, uint32_t{0x80000000U});
+    ExpectInteger("0x80000000", ELEMENT_TYPE_U4, uint32_t{firstUint32Value});
     ExpectInteger("0xFFFFFFFF", ELEMENT_TYPE_U4, std::numeric_limits<uint32_t>::max());
-    ExpectInteger("0x100000000", ELEMENT_TYPE_I8, int64_t{0x100000000LL});
+    ExpectInteger("0x100000000", ELEMENT_TYPE_I8, int64_t{firstInt64Value});
     ExpectInteger("0x7FFFFFFFFFFFFFFF", ELEMENT_TYPE_I8, std::numeric_limits<int64_t>::max());
-    ExpectInteger("0x8000000000000000", ELEMENT_TYPE_U8, uint64_t{0x8000000000000000ULL});
+    ExpectInteger("0x8000000000000000", ELEMENT_TYPE_U8, uint64_t{firstUint64Value});
     ExpectInteger("0xFFFFFFFFFFFFFFFF", ELEMENT_TYPE_U8, std::numeric_limits<uint64_t>::max());
 }
 
 TEST(NumericLiteralTest, HexadecimalLiteralWithSuffix)
 {
-    ExpectInteger("0xFFU", ELEMENT_TYPE_U4, uint32_t{0xFF});
-    ExpectInteger("0xFFL", ELEMENT_TYPE_I8, int64_t{0xFF});
-    ExpectInteger("0xFFUL", ELEMENT_TYPE_U8, uint64_t{0xFF});
-    ExpectInteger("0XFFul", ELEMENT_TYPE_U8, uint64_t{0xFF});
+    ExpectInteger("0xFFU", ELEMENT_TYPE_U4, uint32_t{byteValue});
+    ExpectInteger("0xFFL", ELEMENT_TYPE_I8, int64_t{byteValue});
+    ExpectInteger("0xFFUL", ELEMENT_TYPE_U8, uint64_t{byteValue});
+    ExpectInteger("0XFFul", ELEMENT_TYPE_U8, uint64_t{byteValue});
 }
 
 TEST(NumericLiteralTest, BinaryLiteralUsesTheFirstTypeThatFits)
 {
     ExpectInteger("0b0", ELEMENT_TYPE_I4, int32_t{0});
-    ExpectInteger("0b1010", ELEMENT_TYPE_I4, int32_t{10});
-    ExpectInteger("0B1010", ELEMENT_TYPE_I4, int32_t{10});
+    ExpectInteger("0b1010", ELEMENT_TYPE_I4, int32_t{binarySampleValue});
+    ExpectInteger("0B1010", ELEMENT_TYPE_I4, int32_t{binarySampleValue});
 
     // 2^31 is above int.MaxValue, so an unsuffixed binary literal of that value is uint.
-    ExpectInteger("0b1" + std::string(31, '0'), ELEMENT_TYPE_U4, uint32_t{0x80000000U});
-    ExpectInteger("0b" + std::string(32, '1'), ELEMENT_TYPE_U4, std::numeric_limits<uint32_t>::max());
-    ExpectInteger("0b1" + std::string(63, '0'), ELEMENT_TYPE_U8, uint64_t{0x8000000000000000ULL});
-    ExpectInteger("0b" + std::string(64, '1'), ELEMENT_TYPE_U8, std::numeric_limits<uint64_t>::max());
+    ExpectInteger("0b1" + std::string(firstUint32Digits, '0'), ELEMENT_TYPE_U4, uint32_t{firstUint32Value});
+    ExpectInteger("0b" + std::string(uint32Digits, '1'), ELEMENT_TYPE_U4, std::numeric_limits<uint32_t>::max());
+    ExpectInteger("0b1" + std::string(firstUint64Digits, '0'), ELEMENT_TYPE_U8, uint64_t{firstUint64Value});
+    ExpectInteger("0b" + std::string(uint64Digits, '1'), ELEMENT_TYPE_U8, std::numeric_limits<uint64_t>::max());
 }
 
 TEST(NumericLiteralTest, BinaryLiteralWithSuffix)
@@ -273,7 +324,7 @@ TEST(NumericLiteralTest, BinaryLiteralWithSuffix)
 
 TEST(NumericLiteralTest, BinaryValueAboveUInt64IsRejected)
 {
-    ExpectFailure("0b" + std::string(65, '1'), false, "Conversion error: value is too large.");
+    ExpectFailure("0b" + std::string(uint64OverflowDigits, '1'), false, "Conversion error: value is too large.");
 }
 
 // -----------------------------------------------------------------------------
@@ -282,11 +333,11 @@ TEST(NumericLiteralTest, BinaryValueAboveUInt64IsRejected)
 
 TEST(NumericLiteralTest, DigitSeparatorsAreIgnored)
 {
-    ExpectInteger("1_000_000", ELEMENT_TYPE_I4, int32_t{1000000});
-    ExpectInteger("0x_F_F", ELEMENT_TYPE_I4, int32_t{0xFF});
-    ExpectInteger("0b1010_1010", ELEMENT_TYPE_I4, int32_t{0xAA});
-    ExpectInteger("1_0U", ELEMENT_TYPE_U4, uint32_t{10});
-    ExpectInteger("1_0L", ELEMENT_TYPE_I8, int64_t{10});
+    ExpectInteger("1_000_000", ELEMENT_TYPE_I4, int32_t{millionValue});
+    ExpectInteger("0x_F_F", ELEMENT_TYPE_I4, int32_t{byteValue});
+    ExpectInteger("0b1010_1010", ELEMENT_TYPE_I4, int32_t{binaryPattern});
+    ExpectInteger("1_0U", ELEMENT_TYPE_U4, uint32_t{binarySampleValue});
+    ExpectInteger("1_0L", ELEMENT_TYPE_I8, int64_t{binarySampleValue});
 }
 
 TEST(NumericLiteralTest, InvalidIntegerLiteralIsRejected)
@@ -324,31 +375,31 @@ TEST(NumericLiteralTest, IntegerLiteralTextHasNoSign)
 TEST(NumericLiteralTest, DoubleIsTheDefaultRealLiteralType)
 {
     ExpectDouble("0.0", 0.0);
-    ExpectDouble("1.5", 1.5);
-    ExpectDouble(".5", 0.5);
-    ExpectDouble("1e3", 1000.0);
-    ExpectDouble("1E3", 1000.0);
-    ExpectDouble("1.5e-2", 0.015);
-    ExpectDouble("1.5E+2", 150.0);
-    ExpectDouble("1.5D", 1.5);
-    ExpectDouble("1.5d", 1.5);
+    ExpectDouble("1.5", oneAndHalf);
+    ExpectDouble(".5", half);
+    ExpectDouble("1e3", oneThousand);
+    ExpectDouble("1E3", oneThousand);
+    ExpectDouble("1.5e-2", fifteenThousandths);
+    ExpectDouble("1.5E+2", oneHundredFifty);
+    ExpectDouble("1.5D", oneAndHalf);
+    ExpectDouble("1.5d", oneAndHalf);
     ExpectDouble("1D", 1.0);
-    ExpectDouble("1e3D", 1000.0);
-    ExpectDouble("1_0.5", 10.5);
-    ExpectDouble("1.5_5", 1.55);
+    ExpectDouble("1e3D", oneThousand);
+    ExpectDouble("1_0.5", tenAndHalf);
+    ExpectDouble("1.5_5", oneAndFiftyFive);
     ExpectDouble("1.7976931348623157e308", std::numeric_limits<double>::max());
 }
 
 TEST(NumericLiteralTest, FloatSuffixGivesSingle)
 {
-    ExpectSingle("1.5F", 1.5F);
-    ExpectSingle("1.5f", 1.5F);
+    ExpectSingle("1.5F", oneAndHalfFloat);
+    ExpectSingle("1.5f", oneAndHalfFloat);
     ExpectSingle("1F", 1.0F);
-    ExpectSingle(".5f", 0.5F);
-    ExpectSingle("1e3F", 1000.0F);
-    ExpectSingle("1.5e-2F", 0.015F);
-    ExpectSingle("0.1F", 0.1F);
-    ExpectSingle("1_0.5F", 10.5F);
+    ExpectSingle(".5f", halfFloat);
+    ExpectSingle("1e3F", oneThousandFloat);
+    ExpectSingle("1.5e-2F", fifteenThousandthsFloat);
+    ExpectSingle("0.1F", oneTenthFloat);
+    ExpectSingle("1_0.5F", tenAndHalfFloat);
     ExpectSingle("3.4028235e38F", std::numeric_limits<float>::max());
 }
 
@@ -377,30 +428,31 @@ TEST(NumericLiteralTest, DecimalLiteralKeepsTheScaleAndTheMantissa)
 {
     ExpectDecimal("0M", 0U, false, 0U, 0U, 0U);
     ExpectDecimal("1M", 0U, false, 0U, 1U, 0U);
-    ExpectDecimal("1.5M", 1U, false, 0U, 15U, 0U);
+    ExpectDecimal("1.5M", decimalScaleOne, false, 0U, mantissaFifteen, 0U);
     // Trailing fractional zeros are part of the scale, as in the C# literal.
-    ExpectDecimal("1.50M", 2U, false, 0U, 150U, 0U);
-    ExpectDecimal("0.001M", 3U, false, 0U, 1U, 0U);
-    ExpectDecimal(".5M", 1U, false, 0U, 5U, 0U);
+    ExpectDecimal("1.50M", decimalScaleTwo, false, 0U, mantissaOneHundredFifty, 0U);
+    ExpectDecimal("0.001M", decimalScaleThree, false, 0U, 1U, 0U);
+    ExpectDecimal(".5M", decimalScaleOne, false, 0U, mantissaFive, 0U);
     ExpectDecimal("4294967296M", 0U, false, 0U, 0U, 1U);
-    ExpectDecimal("12345678901234567890123456789M", 0U, false, 0x27E41B32U, 0x6E398115U, 0x46BEC9B1U);
+    ExpectDecimal("12345678901234567890123456789M", 0U, false, mantissaHi, mantissaLo, mantissaMid);
 }
 
 TEST(NumericLiteralTest, DecimalLiteralUsesTheFull96BitMantissa)
 {
     // decimal.MaxValue has the mantissa 2^96 - 1 and scale 0.
-    ExpectDecimal("79228162514264337593543950335M", 0U, false, 0xFFFFFFFFU, 0xFFFFFFFFU, 0xFFFFFFFFU);
+    ExpectDecimal("79228162514264337593543950335M", 0U, false, mantissaWordMax, mantissaWordMax, mantissaWordMax);
     // The same mantissa with scale 1.
-    ExpectDecimal("7922816251426433759354395033.5M", 1U, false, 0xFFFFFFFFU, 0xFFFFFFFFU, 0xFFFFFFFFU);
+    ExpectDecimal("7922816251426433759354395033.5M", decimalScaleOne, false, mantissaWordMax, mantissaWordMax,
+                  mantissaWordMax);
 }
 
 TEST(NumericLiteralTest, DecimalScaleIsUpTo28)
 {
     // The maximum scale of System.Decimal is 28, that is, 28 digits after the decimal point.
-    const std::string maxScaleText = "0." + std::string(27, '0') + "1M";
-    ExpectDecimal(maxScaleText, 28U, false, 0U, 1U, 0U);
+    const std::string maxScaleText = "0." + std::string(maxDecimalScaleZeros, '0') + "1M";
+    ExpectDecimal(maxScaleText, maxDecimalScale, false, 0U, 1U, 0U);
 
-    const std::string tooLargeScaleText = "0." + std::string(28, '0') + "1M";
+    const std::string tooLargeScaleText = "0." + std::string(tooLargeDecimalScaleZeros, '0') + "1M";
     ExpectFailure(tooLargeScaleText, true, "Conversion error: scale cannot exceed 28 in .NET Decimal.");
 }
 
@@ -418,8 +470,8 @@ TEST(NumericLiteralTest, DecimalLiteralSignSetsTheSignFlag)
 {
     // A sign is not part of a C# literal, but the decimal text format accepts it and uses the sign bit
     // of the flags word, as System.Decimal does.
-    ExpectDecimal("-1.5M", 1U, true, 0U, 15U, 0U);
-    ExpectDecimal("+1.5M", 1U, false, 0U, 15U, 0U);
+    ExpectDecimal("-1.5M", decimalScaleOne, true, 0U, mantissaFifteen, 0U);
+    ExpectDecimal("+1.5M", decimalScaleOne, false, 0U, mantissaFifteen, 0U);
 }
 
 TEST(NumericLiteralTest, InvalidDecimalLiteralIsRejected)

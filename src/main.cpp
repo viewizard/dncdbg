@@ -5,17 +5,17 @@
 
 #include "main.h"
 #include "buildinfo.h"
-#include "debugger/manageddebugger.h"
-#include "protocol/dap.h"
-#include "utils/logger.h"
-#include "utils/remote_server.h"
-#include <algorithm>
+#include "debugger/manageddebugger.h" // NOLINT(misc-include-cleaner)
+#include "protocol/dap.h"             // NOLINT(misc-include-cleaner)
+#include "utils/logger.h"             // NOLINT(misc-include-cleaner)
+#include "utils/remote_server.h"      // NOLINT(misc-include-cleaner)
+#include <algorithm>                  // NOLINT(misc-include-cleaner)
 #include <array>
 #include <charconv>
-#include <clocale>
-#include <cstdlib>
-#include <cstring>
-#include <exception>
+#include <clocale>   // NOLINT(misc-include-cleaner)
+#include <cstdlib>   // NOLINT(misc-include-cleaner)
+#include <cstring>   // NOLINT(misc-include-cleaner)
+#include <exception> // NOLINT(misc-include-cleaner)
 #include <iostream>
 #include <system_error>
 
@@ -25,7 +25,7 @@
 #endif
 
 #if defined(FEATURE_PAL) && !defined(__APPLE__)
-#include <langinfo.h>
+#include <langinfo.h> // NOLINT(misc-include-cleaner)
 #endif
 
 namespace DNCDbg::Main

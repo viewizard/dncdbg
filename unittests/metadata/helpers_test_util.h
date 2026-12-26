@@ -103,7 +103,7 @@ class FakeTypeEnum final : public ICorDebugTypeEnum
 
     // ICorDebugTypeEnum
 
-    HRESULT STDMETHODCALLTYPE Next(ULONG celt, ICorDebugType *values[], ULONG *pceltFetched) override;
+    HRESULT STDMETHODCALLTYPE Next(ULONG celt, ICorDebugType **values, ULONG *pceltFetched) override;
 
     // The types that the enumeration serves, owned by the test, and the position of the next type to return. The
     // position is reset by EnumerateTypeParameters() of the owner.
@@ -160,7 +160,7 @@ class FakeModule2 final : public ICorDebugModule2
 
     // ICorDebugModule2
 
-    HRESULT STDMETHODCALLTYPE SetJMCStatus(BOOL bIsJustMyCode, ULONG32 /*cTokens*/, mdToken /*pTokens*/[]) override
+    HRESULT STDMETHODCALLTYPE SetJMCStatus(BOOL bIsJustMyCode, ULONG32 /*cTokens*/, mdToken * /*pTokens*/) override
     {
         setJMCStatusCalls.push_back(bIsJustMyCode);
 
@@ -173,8 +173,8 @@ class FakeModule2 final : public ICorDebugModule2
         return S_OK;
     }
 
-    HRESULT STDMETHODCALLTYPE ApplyChanges(ULONG /*cbMetadata*/, BYTE /*pbMetadata*/[], ULONG /*cbIL*/,
-                                           BYTE /*pbIL*/[]) override
+    HRESULT STDMETHODCALLTYPE ApplyChanges(ULONG /*cbMetadata*/, BYTE * /*pbMetadata*/, ULONG /*cbIL*/,
+                                           BYTE * /*pbIL*/) override
     {
         return E_NOTIMPL;
     }
@@ -325,7 +325,7 @@ class FakeModule final : public ICorDebugModule
     // Mirrors ICorDebugModule::GetName(): a call without a buffer reports the required length, including the null
     // terminator, through `pcchName`, and a call with a buffer copies the name, truncated to fit the buffer and
     // null-terminated.
-    HRESULT STDMETHODCALLTYPE GetName(ULONG32 cchName, ULONG32 *pcchName, WCHAR szName[]) override
+    HRESULT STDMETHODCALLTYPE GetName(ULONG32 cchName, ULONG32 *pcchName, WCHAR *szName) override
     {
         if (FAILED(getNameResult))
         {
@@ -544,7 +544,7 @@ class FakeClass2 final : public ICorDebugClass2
     // ICorDebugClass2
 
     HRESULT STDMETHODCALLTYPE GetParameterizedType(CorElementType /*elementType*/, ULONG32 /*nTypeArgs*/,
-                                                   ICorDebugType * /*ppTypeArgs*/[],
+                                                   ICorDebugType ** /*ppTypeArgs*/,
                                                    ICorDebugType ** /*ppType*/) override
     {
         return E_NOTIMPL;
@@ -578,6 +578,14 @@ class FakeClass2 final : public ICorDebugClass2
 class FakeClass final : public ICorDebugClass
 {
   public:
+
+    // The double is not copyable or movable.
+    virtual ~FakeClass() = default;
+    FakeClass() = default;
+    FakeClass(FakeClass &&) = delete;
+    FakeClass(const FakeClass &) = delete;
+    FakeClass &operator=(FakeClass &&) = delete;
+    FakeClass &operator=(const FakeClass &) = delete;
 
     // IUnknown
 
@@ -698,7 +706,7 @@ class FakeType final : public ICorDebugType
 
     // The type enumeration points to the generic type parameters of the double, so the double is not copyable
     // or movable.
-    ~FakeType() = default;
+    virtual ~FakeType() = default;
     FakeType(FakeType &&) = delete;
     FakeType(const FakeType &) = delete;
     FakeType &operator=(FakeType &&) = delete;
@@ -871,7 +879,7 @@ class FakeType final : public ICorDebugType
     ULONG m_refCount{1};
 };
 
-inline HRESULT STDMETHODCALLTYPE FakeTypeEnum::Next(ULONG celt, ICorDebugType *values[], ULONG *pceltFetched)
+inline HRESULT STDMETHODCALLTYPE FakeTypeEnum::Next(ULONG celt, ICorDebugType **values, ULONG *pceltFetched)
 {
     if (FAILED(nextResult))
     {
@@ -982,7 +990,7 @@ class FakeCode final : public ICorDebugCode
     }
 
     HRESULT STDMETHODCALLTYPE GetCode(ULONG32 /*startOffset*/, ULONG32 /*endOffset*/, ULONG32 /*cBufferAlloc*/,
-                                      BYTE /*buffer*/[], ULONG32 * /*pcBufferSize*/) override
+                                      BYTE * /*buffer*/, ULONG32 * /*pcBufferSize*/) override
     {
         return E_NOTIMPL;
     }
@@ -995,7 +1003,7 @@ class FakeCode final : public ICorDebugCode
     // Mirrors ICorDebugCode::GetILToNativeMapping(): a call with a null map reports the number of mapping entries
     // in `pcMap`, and a call with a map copies the entries that fit into it and reports the copied count.
     HRESULT STDMETHODCALLTYPE GetILToNativeMapping(ULONG32 cMap, ULONG32 *pcMap,
-                                                   COR_DEBUG_IL_TO_NATIVE_MAP map[]) override
+                                                   COR_DEBUG_IL_TO_NATIVE_MAP *map) override
     {
         if (FAILED(ilToNativeMappingResult))
         {
@@ -1028,7 +1036,7 @@ class FakeCode final : public ICorDebugCode
     }
 
     HRESULT STDMETHODCALLTYPE GetEnCRemapSequencePoints(ULONG32 /*cMap*/, ULONG32 * /*pcMap*/,
-                                                        ULONG32 /*offsets*/[]) override
+                                                        ULONG32 * /*offsets*/) override
     {
         return E_NOTIMPL;
     }
@@ -1145,6 +1153,14 @@ class FakeFunction2 final : public ICorDebugFunction2
 class FakeFunction final : public ICorDebugFunction
 {
   public:
+
+    // The double is not copyable or movable.
+    virtual ~FakeFunction() = default;
+    FakeFunction() = default;
+    FakeFunction(FakeFunction &&) = delete;
+    FakeFunction(const FakeFunction &) = delete;
+    FakeFunction &operator=(FakeFunction &&) = delete;
+    FakeFunction &operator=(const FakeFunction &) = delete;
 
     // IUnknown
 
@@ -1776,7 +1792,7 @@ class FakeModuleEnum final : public ICorDebugModuleEnum
 
     // ICorDebugModuleEnum
 
-    HRESULT STDMETHODCALLTYPE Next(ULONG celt, ICorDebugModule *values[], ULONG *pceltFetched) override
+    HRESULT STDMETHODCALLTYPE Next(ULONG celt, ICorDebugModule **values, ULONG *pceltFetched) override
     {
         if (FAILED(nextResult))
         {
@@ -1890,12 +1906,12 @@ class FakeAssembly final : public ICorDebugAssembly
         return S_OK;
     }
 
-    HRESULT STDMETHODCALLTYPE GetCodeBase(ULONG32 /*cchName*/, ULONG32 * /*pcchName*/, WCHAR /*szName*/[]) override
+    HRESULT STDMETHODCALLTYPE GetCodeBase(ULONG32 /*cchName*/, ULONG32 * /*pcchName*/, WCHAR * /*szName*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetName(ULONG32 /*cchName*/, ULONG32 * /*pcchName*/, WCHAR /*szName*/[]) override
+    HRESULT STDMETHODCALLTYPE GetName(ULONG32 /*cchName*/, ULONG32 * /*pcchName*/, WCHAR * /*szName*/) override
     {
         return E_NOTIMPL;
     }
@@ -1976,7 +1992,7 @@ class FakeAssemblyEnum final : public ICorDebugAssemblyEnum
 
     // ICorDebugAssemblyEnum
 
-    HRESULT STDMETHODCALLTYPE Next(ULONG celt, ICorDebugAssembly *values[], ULONG *pceltFetched) override
+    HRESULT STDMETHODCALLTYPE Next(ULONG celt, ICorDebugAssembly **values, ULONG *pceltFetched) override
     {
         if (FAILED(nextResult))
         {
@@ -2106,7 +2122,7 @@ class FakeAppDomain final : public ICorDebugAppDomain
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetName(ULONG32 /*cchName*/, ULONG32 * /*pcchName*/, WCHAR /*szName*/[]) override
+    HRESULT STDMETHODCALLTYPE GetName(ULONG32 /*cchName*/, ULONG32 * /*pcchName*/, WCHAR * /*szName*/) override
     {
         return E_NOTIMPL;
     }
@@ -2169,14 +2185,13 @@ class FakeAppDomain final : public ICorDebugAppDomain
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE CanCommitChanges(ULONG /*cSnapshots*/,
-                                               ICorDebugEditAndContinueSnapshot * /*pSnapshots*/[],
+    HRESULT STDMETHODCALLTYPE CanCommitChanges(ULONG /*cSnapshots*/, ICorDebugEditAndContinueSnapshot ** /*pSnapshots*/,
                                                ICorDebugErrorInfoEnum ** /*pError*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE CommitChanges(ULONG /*cSnapshots*/, ICorDebugEditAndContinueSnapshot * /*pSnapshots*/[],
+    HRESULT STDMETHODCALLTYPE CommitChanges(ULONG /*cSnapshots*/, ICorDebugEditAndContinueSnapshot ** /*pSnapshots*/,
                                             ICorDebugErrorInfoEnum ** /*pError*/) override
     {
         return E_NOTIMPL;
@@ -2258,7 +2273,7 @@ class FakeAppDomainEnum final : public ICorDebugAppDomainEnum
 
     // ICorDebugAppDomainEnum
 
-    HRESULT STDMETHODCALLTYPE Next(ULONG celt, ICorDebugAppDomain *values[], ULONG *pceltFetched) override
+    HRESULT STDMETHODCALLTYPE Next(ULONG celt, ICorDebugAppDomain **values, ULONG *pceltFetched) override
     {
         if (FAILED(nextResult))
         {
@@ -2384,23 +2399,23 @@ class FakeProcess final : public ICorDebugProcess
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetThreadContext(DWORD /*threadID*/, ULONG32 /*contextSize*/, BYTE /*context*/[]) override
+    HRESULT STDMETHODCALLTYPE GetThreadContext(DWORD /*threadID*/, ULONG32 /*contextSize*/, BYTE * /*context*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE SetThreadContext(DWORD /*threadID*/, ULONG32 /*contextSize*/, BYTE /*context*/[]) override
+    HRESULT STDMETHODCALLTYPE SetThreadContext(DWORD /*threadID*/, ULONG32 /*contextSize*/, BYTE * /*context*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE ReadMemory(CORDB_ADDRESS /*address*/, DWORD /*size*/, BYTE /*buffer*/[],
+    HRESULT STDMETHODCALLTYPE ReadMemory(CORDB_ADDRESS /*address*/, DWORD /*size*/, BYTE * /*buffer*/,
                                          SIZE_T * /*read*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE WriteMemory(CORDB_ADDRESS /*address*/, DWORD /*size*/, BYTE /*buffer*/[],
+    HRESULT STDMETHODCALLTYPE WriteMemory(CORDB_ADDRESS /*address*/, DWORD /*size*/, BYTE * /*buffer*/,
                                           SIZE_T * /*written*/) override
     {
         return E_NOTIMPL;
@@ -2499,14 +2514,13 @@ class FakeProcess final : public ICorDebugProcess
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE CanCommitChanges(ULONG /*cSnapshots*/,
-                                               ICorDebugEditAndContinueSnapshot * /*pSnapshots*/[],
+    HRESULT STDMETHODCALLTYPE CanCommitChanges(ULONG /*cSnapshots*/, ICorDebugEditAndContinueSnapshot ** /*pSnapshots*/,
                                                ICorDebugErrorInfoEnum ** /*pError*/) override
     {
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE CommitChanges(ULONG /*cSnapshots*/, ICorDebugEditAndContinueSnapshot * /*pSnapshots*/[],
+    HRESULT STDMETHODCALLTYPE CommitChanges(ULONG /*cSnapshots*/, ICorDebugEditAndContinueSnapshot ** /*pSnapshots*/,
                                             ICorDebugErrorInfoEnum ** /*pError*/) override
     {
         return E_NOTIMPL;

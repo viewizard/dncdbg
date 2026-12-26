@@ -76,6 +76,27 @@ constexpr mdMethodDef secondMethodToken = TokenFromRid(2U, mdtMethodDef);
 constexpr mdMethodDef thirdMethodToken = TokenFromRid(3U, mdtMethodDef);
 constexpr mdMethodDef fourthMethodToken = TokenFromRid(4U, mdtMethodDef);
 
+// The sequence points of the methods that MakeSequencePointsImage() and MakeSequencePointsWithHiddenImage()
+// build: the first statement is on line 10 (columns 5-20) at IL offset 0, the second one is on line 11 (columns
+// 5-25) at IL offset 20, and the third one is on line 12 (columns 5-30) at IL offset 40 after a hidden sequence
+// point at IL offset 30.
+constexpr uint32_t firstSequencePointIlOffset = 0;
+constexpr int32_t firstSequencePointStartLine = 10;
+constexpr int32_t firstSequencePointStartColumn = 5;
+constexpr int32_t firstSequencePointEndLine = 10;
+constexpr int32_t firstSequencePointEndColumn = 20;
+constexpr uint32_t secondSequencePointIlOffset = 20;
+constexpr int32_t secondSequencePointStartLine = 11;
+constexpr int32_t secondSequencePointStartColumn = 5;
+constexpr int32_t secondSequencePointEndLine = 11;
+constexpr int32_t secondSequencePointEndColumn = 25;
+constexpr uint32_t hiddenSequencePointIlOffset = 30;
+constexpr uint32_t thirdSequencePointIlOffset = 40;
+constexpr int32_t thirdSequencePointStartLine = 12;
+constexpr int32_t thirdSequencePointStartColumn = 5;
+constexpr int32_t thirdSequencePointEndLine = 12;
+constexpr int32_t thirdSequencePointEndColumn = 30;
+
 // Returns a Portable PDB image of a module with a single document `path`.
 std::vector<uint8_t> MakeDocumentImage(const std::string &path)
 {
@@ -91,7 +112,11 @@ std::vector<uint8_t> MakeSequencePointsImage(const std::string &path)
     PdbImageBuilder builder;
     const uint32_t documentRid = builder.AddDocument(path);
     SequencePointsBlobBuilder seqPointsBuilder;
-    seqPointsBuilder.AddSequencePoint(0, 10, 5, 10, 20).AddSequencePoint(20, 11, 5, 11, 25);
+    seqPointsBuilder
+        .AddSequencePoint(firstSequencePointIlOffset, firstSequencePointStartLine, firstSequencePointStartColumn,
+                          firstSequencePointEndLine, firstSequencePointEndColumn)
+        .AddSequencePoint(secondSequencePointIlOffset, secondSequencePointStartLine, secondSequencePointStartColumn,
+                          secondSequencePointEndLine, secondSequencePointEndColumn);
     builder.AddMethodDebugInformation(documentRid, seqPointsBuilder.Build());
     return builder.Build();
 }
@@ -579,12 +604,21 @@ void ExpectMethodRange(const MethodRange &methodRange, mdMethodDef methodToken, 
 // point and the end of the last one.
 TEST(PdbReaderGetMethodsRangesTest, ReportsRangeOfMethod)
 {
+    constexpr int32_t secondEndLine = 13;
+    constexpr int32_t secondEndColumn = 10;
+    constexpr int32_t thirdLine = 15;
+    constexpr int32_t thirdStartColumn = 1;
+    constexpr int32_t thirdEndColumn = 30;
+
     PdbImageBuilder builder;
     const uint32_t documentRid = builder.AddDocument("/src/Program.cs");
     SequencePointsBlobBuilder seqPointsBuilder;
-    seqPointsBuilder.AddSequencePoint(0, 10, 5, 10, 20)
-        .AddSequencePoint(20, 11, 5, 13, 10)
-        .AddSequencePoint(40, 15, 1, 15, 30);
+    seqPointsBuilder
+        .AddSequencePoint(firstSequencePointIlOffset, firstSequencePointStartLine, firstSequencePointStartColumn,
+                          firstSequencePointEndLine, firstSequencePointEndColumn)
+        .AddSequencePoint(secondSequencePointIlOffset, secondSequencePointStartLine, secondSequencePointStartColumn,
+                          secondEndLine, secondEndColumn)
+        .AddSequencePoint(thirdSequencePointIlOffset, thirdLine, thirdStartColumn, thirdLine, thirdEndColumn);
     builder.AddMethodDebugInformation(documentRid, seqPointsBuilder.Build());
 
     util::MetadataInstance instance;
@@ -595,17 +629,25 @@ TEST(PdbReaderGetMethodsRangesTest, ReportsRangeOfMethod)
     ASSERT_EQ(srcMethodRanges.size(), 1U);
     const std::vector<MethodRange> &ranges = srcMethodRanges.at(0);
     ASSERT_EQ(ranges.size(), 1U);
-    ExpectMethodRange(ranges.at(0), firstMethodToken, 10, 5, 15, 30, false);
+    ExpectMethodRange(ranges.at(0), firstMethodToken, firstSequencePointStartLine, firstSequencePointStartColumn,
+                      thirdLine, thirdEndColumn, false);
 }
 
 // A constructor is reported as a range per sequence point, since the constructors of the type are resolved one
 // sequence point at a time.
 TEST(PdbReaderGetMethodsRangesTest, ReportsRangePerSequencePointOfConstructor)
 {
+    constexpr int32_t secondEndLine = 13;
+    constexpr int32_t secondEndColumn = 10;
+
     PdbImageBuilder builder;
     const uint32_t documentRid = builder.AddDocument("/src/Program.cs");
     SequencePointsBlobBuilder seqPointsBuilder;
-    seqPointsBuilder.AddSequencePoint(0, 10, 5, 10, 20).AddSequencePoint(20, 11, 5, 13, 10);
+    seqPointsBuilder
+        .AddSequencePoint(firstSequencePointIlOffset, firstSequencePointStartLine, firstSequencePointStartColumn,
+                          firstSequencePointEndLine, firstSequencePointEndColumn)
+        .AddSequencePoint(secondSequencePointIlOffset, secondSequencePointStartLine, secondSequencePointStartColumn,
+                          secondEndLine, secondEndColumn);
     builder.AddMethodDebugInformation(documentRid, seqPointsBuilder.Build());
 
     util::MetadataInstance instance;
@@ -616,18 +658,27 @@ TEST(PdbReaderGetMethodsRangesTest, ReportsRangePerSequencePointOfConstructor)
     ASSERT_EQ(srcMethodRanges.size(), 1U);
     const std::vector<MethodRange> &ranges = srcMethodRanges.at(0);
     ASSERT_EQ(ranges.size(), 2U);
-    ExpectMethodRange(ranges.at(0), firstMethodToken, 10, 5, 10, 20, true);
-    ExpectMethodRange(ranges.at(1), firstMethodToken, 11, 5, 13, 10, true);
+    ExpectMethodRange(ranges.at(0), firstMethodToken, firstSequencePointStartLine, firstSequencePointStartColumn,
+                      firstSequencePointEndLine, firstSequencePointEndColumn, true);
+    ExpectMethodRange(ranges.at(1), firstMethodToken, secondSequencePointStartLine, secondSequencePointStartColumn,
+                      secondEndLine, secondEndColumn, true);
 }
 
 TEST(PdbReaderGetMethodsRangesTest, ReportsRangesOfAllMethods)
 {
+    constexpr int32_t secondMethodLine = 30;
+    constexpr int32_t secondMethodStartColumn = 5;
+    constexpr int32_t secondMethodEndColumn = 20;
+
     PdbImageBuilder builder;
     const uint32_t documentRid = builder.AddDocument("/src/Program.cs");
     SequencePointsBlobBuilder firstSeqPointsBuilder;
-    firstSeqPointsBuilder.AddSequencePoint(0, 10, 5, 10, 20);
+    firstSeqPointsBuilder.AddSequencePoint(firstSequencePointIlOffset, firstSequencePointStartLine,
+                                           firstSequencePointStartColumn, firstSequencePointEndLine,
+                                           firstSequencePointEndColumn);
     SequencePointsBlobBuilder secondSeqPointsBuilder;
-    secondSeqPointsBuilder.AddSequencePoint(0, 30, 5, 30, 20);
+    secondSeqPointsBuilder.AddSequencePoint(0, secondMethodLine, secondMethodStartColumn, secondMethodLine,
+                                            secondMethodEndColumn);
     builder.AddMethodDebugInformation(documentRid, firstSeqPointsBuilder.Build());
     builder.AddMethodDebugInformation(documentRid, secondSeqPointsBuilder.Build());
 
@@ -639,13 +690,19 @@ TEST(PdbReaderGetMethodsRangesTest, ReportsRangesOfAllMethods)
     ASSERT_EQ(srcMethodRanges.size(), 1U);
     const std::vector<MethodRange> &ranges = srcMethodRanges.at(0);
     ASSERT_EQ(ranges.size(), 2U);
-    ExpectMethodRange(ranges.at(0), firstMethodToken, 10, 5, 10, 20, false);
-    ExpectMethodRange(ranges.at(1), secondMethodToken, 30, 5, 30, 20, false);
+    ExpectMethodRange(ranges.at(0), firstMethodToken, firstSequencePointStartLine, firstSequencePointStartColumn,
+                      firstSequencePointEndLine, firstSequencePointEndColumn, false);
+    ExpectMethodRange(ranges.at(1), secondMethodToken, secondMethodLine, secondMethodStartColumn, secondMethodLine,
+                      secondMethodEndColumn, false);
 }
 
 // Methods without debug information, with hidden sequence points only, or without a document have no range.
 TEST(PdbReaderGetMethodsRangesTest, SkipsMethodsWithoutSourceRange)
 {
+    constexpr int32_t fourthMethodLine = 40;
+    constexpr int32_t fourthMethodStartColumn = 5;
+    constexpr int32_t fourthMethodEndColumn = 20;
+
     PdbImageBuilder builder;
     const uint32_t documentRid = builder.AddDocument("/src/Program.cs");
     const std::vector<uint8_t> hiddenOnly =
@@ -657,8 +714,10 @@ TEST(PdbReaderGetMethodsRangesTest, SkipsMethodsWithoutSourceRange)
     builder.AddMethodDebugInformation(0, {});
     builder.AddMethodDebugInformation(documentRid, hiddenOnly);
     builder.AddMethodDebugInformation(0, withoutDocument);
-    builder.AddMethodDebugInformation(documentRid,
-                                      SequencePointsBlobBuilder().AddSequencePoint(0, 40, 5, 40, 20).Build());
+    builder.AddMethodDebugInformation(documentRid, SequencePointsBlobBuilder()
+                                                       .AddSequencePoint(0, fourthMethodLine, fourthMethodStartColumn,
+                                                                         fourthMethodLine, fourthMethodEndColumn)
+                                                       .Build());
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -668,20 +727,28 @@ TEST(PdbReaderGetMethodsRangesTest, SkipsMethodsWithoutSourceRange)
     ASSERT_EQ(srcMethodRanges.size(), 1U);
     const std::vector<MethodRange> &ranges = srcMethodRanges.at(0);
     ASSERT_EQ(ranges.size(), 1U);
-    ExpectMethodRange(ranges.at(0), fourthMethodToken, 40, 5, 40, 20, false);
+    ExpectMethodRange(ranges.at(0), fourthMethodToken, fourthMethodLine, fourthMethodStartColumn, fourthMethodLine,
+                      fourthMethodEndColumn, false);
 }
 
 // A document record switches the document in the middle of the method, so the sequence points that follow it
 // belong to the document of the record.
 TEST(PdbReaderGetMethodsRangesTest, UsesDocumentOfDocumentRecord)
 {
+    constexpr uint32_t generatedIlOffset = 20;
+    constexpr int32_t generatedLine = 20;
+    constexpr int32_t generatedStartColumn = 5;
+    constexpr int32_t generatedEndColumn = 25;
+
     PdbImageBuilder builder;
     const uint32_t firstDocumentRid = builder.AddDocument("/src/Program.cs");
     const uint32_t secondDocumentRid = builder.AddDocument("/src/Generated.cs");
     SequencePointsBlobBuilder seqPointsBuilder;
-    seqPointsBuilder.AddSequencePoint(0, 10, 5, 10, 20)
+    seqPointsBuilder
+        .AddSequencePoint(firstSequencePointIlOffset, firstSequencePointStartLine, firstSequencePointStartColumn,
+                          firstSequencePointEndLine, firstSequencePointEndColumn)
         .AddDocumentRecord(secondDocumentRid)
-        .AddSequencePoint(20, 20, 5, 20, 25);
+        .AddSequencePoint(generatedIlOffset, generatedLine, generatedStartColumn, generatedLine, generatedEndColumn);
     builder.AddMethodDebugInformation(firstDocumentRid, seqPointsBuilder.Build());
 
     util::MetadataInstance instance;
@@ -691,9 +758,11 @@ TEST(PdbReaderGetMethodsRangesTest, UsesDocumentOfDocumentRecord)
     ASSERT_EQ(PDBReader::GetMethodsRanges(instance.Handle(), {firstMethodToken}, srcMethodRanges), S_OK);
     ASSERT_EQ(srcMethodRanges.size(), 2U);
     ASSERT_EQ(srcMethodRanges.at(0).size(), 1U);
-    ExpectMethodRange(srcMethodRanges.at(0).at(0), firstMethodToken, 10, 5, 10, 20, true);
+    ExpectMethodRange(srcMethodRanges.at(0).at(0), firstMethodToken, firstSequencePointStartLine,
+                      firstSequencePointStartColumn, firstSequencePointEndLine, firstSequencePointEndColumn, true);
     ASSERT_EQ(srcMethodRanges.at(1).size(), 1U);
-    ExpectMethodRange(srcMethodRanges.at(1).at(0), firstMethodToken, 20, 5, 20, 25, true);
+    ExpectMethodRange(srcMethodRanges.at(1).at(0), firstMethodToken, generatedLine, generatedStartColumn, generatedLine,
+                      generatedEndColumn, true);
 }
 
 TEST(PdbReaderGetMethodsRangesTest, RejectsNullHandle)
@@ -729,16 +798,28 @@ TEST(PdbReaderGetMethodsRangesTest, RejectsPdbWithoutMethodDebugInformation)
 // Attributes of a LocalVariable row (Portable PDB spec, 2.4): the variable is hidden from the debugger.
 constexpr uint32_t localVariableDebuggerHidden = 0x0001;
 
+// Signatures of the LocalConstant rows (Portable PDB spec, 2.4): the element type of the constant followed by the
+// value of the constant, which the reader reports as the raw blob of the PDB. The signatures below are the int32
+// constant with the value 100, the int32 and the uint32 element types without a value and the empty string.
+constexpr uint8_t int32ConstantSignature = 0x08;
+constexpr uint8_t int32ConstantValue = 0x64;
+constexpr uint8_t uint32ConstantSignature = 0x09;
+constexpr uint8_t emptyStringConstantSignature = 0x0e;
+
 // GetLocalConstants() reports the constants of the local scopes that cover the requested IL offset. The
 // signature of a constant is the raw blob of the PDB, which the debugger parses.
 TEST(PdbReaderGetLocalConstantsTest, ReportsConstantsOfScope)
 {
+    constexpr uint32_t scopeStartOffset = 20;
+    constexpr uint32_t scopeLength = 20;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(1);
-    builder.AddRow(mdtid_LocalConstant, {builder.AddString("MaxValue"), builder.AddBlob({0x08, 0x64})});
-    builder.AddRow(mdtid_LocalConstant, {builder.AddString("Empty"), builder.AddBlob({0x0e})});
+    builder.AddRow(mdtid_LocalConstant,
+                   {builder.AddString("MaxValue"), builder.AddBlob({int32ConstantSignature, int32ConstantValue})});
+    builder.AddRow(mdtid_LocalConstant, {builder.AddString("Empty"), builder.AddBlob({emptyStringConstantSignature})});
     // LocalScope row: method 1, no import scope, no local variables, constants 1-2, IL offsets [20, 40).
-    builder.AddRow(mdtid_LocalScope, {1, 0, 0, 1, 20, 20});
+    builder.AddRow(mdtid_LocalScope, {1, 0, 0, 1, scopeStartOffset, scopeLength});
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -747,23 +828,27 @@ TEST(PdbReaderGetLocalConstantsTest, ReportsConstantsOfScope)
     ASSERT_EQ(PDBReader::GetLocalConstants(instance.Handle(), firstMethodToken, 20, localConsts), S_OK);
     ASSERT_EQ(localConsts.size(), 2U);
     EXPECT_EQ(localConsts.at(0).name, W("MaxValue"));
-    EXPECT_EQ(localConsts.at(0).signature, (std::vector<uint8_t>{0x08, 0x64}));
+    EXPECT_EQ(localConsts.at(0).signature, (std::vector<uint8_t>{int32ConstantSignature, int32ConstantValue}));
     EXPECT_EQ(localConsts.at(1).name, W("Empty"));
-    EXPECT_EQ(localConsts.at(1).signature, (std::vector<uint8_t>{0x0e}));
+    EXPECT_EQ(localConsts.at(1).signature, (std::vector<uint8_t>{emptyStringConstantSignature}));
 }
 
 // The scope covers the IL offsets from its start offset up to the end of the scope, so the first offset of the
 // next scope belongs to that scope only.
 TEST(PdbReaderGetLocalConstantsTest, CoversHalfOpenILOffsetRange)
 {
+    constexpr uint32_t firstScopeLength = 20;
+    constexpr uint32_t secondScopeStartOffset = 20;
+    constexpr uint32_t secondScopeLength = 20;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(1);
-    builder.AddRow(mdtid_LocalConstant, {builder.AddString("First"), builder.AddBlob({0x08})});
-    builder.AddRow(mdtid_LocalConstant, {builder.AddString("Second"), builder.AddBlob({0x09})});
+    builder.AddRow(mdtid_LocalConstant, {builder.AddString("First"), builder.AddBlob({int32ConstantSignature})});
+    builder.AddRow(mdtid_LocalConstant, {builder.AddString("Second"), builder.AddBlob({uint32ConstantSignature})});
     // LocalScope rows: method 1, no import scope, no local variables, one constant each, IL offsets [0, 20) and
     // [20, 40).
-    builder.AddRow(mdtid_LocalScope, {1, 0, 0, 1, 0, 20});
-    builder.AddRow(mdtid_LocalScope, {1, 0, 0, 2, 20, 20});
+    builder.AddRow(mdtid_LocalScope, {1, 0, 0, 1, 0, firstScopeLength});
+    builder.AddRow(mdtid_LocalScope, {1, 0, 0, 2, secondScopeStartOffset, secondScopeLength});
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -787,14 +872,18 @@ TEST(PdbReaderGetLocalConstantsTest, CoversHalfOpenILOffsetRange)
 // Nested scopes that cover the same IL offset are reported together, in the row order of the scopes.
 TEST(PdbReaderGetLocalConstantsTest, ReportsConstantsOfNestedScopes)
 {
+    constexpr uint32_t outerScopeLength = 40;
+    constexpr uint32_t innerScopeStartOffset = 10;
+    constexpr uint32_t innerScopeLength = 10;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(1);
-    builder.AddRow(mdtid_LocalConstant, {builder.AddString("Outer"), builder.AddBlob({0x08})});
-    builder.AddRow(mdtid_LocalConstant, {builder.AddString("Inner"), builder.AddBlob({0x09})});
+    builder.AddRow(mdtid_LocalConstant, {builder.AddString("Outer"), builder.AddBlob({int32ConstantSignature})});
+    builder.AddRow(mdtid_LocalConstant, {builder.AddString("Inner"), builder.AddBlob({uint32ConstantSignature})});
     // LocalScope rows: method 1, no import scope, no local variables, one constant each, IL offsets [0, 40) and
     // [10, 20).
-    builder.AddRow(mdtid_LocalScope, {1, 0, 0, 1, 0, 40});
-    builder.AddRow(mdtid_LocalScope, {1, 0, 0, 2, 10, 10});
+    builder.AddRow(mdtid_LocalScope, {1, 0, 0, 1, 0, outerScopeLength});
+    builder.AddRow(mdtid_LocalScope, {1, 0, 0, 2, innerScopeStartOffset, innerScopeLength});
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -808,11 +897,13 @@ TEST(PdbReaderGetLocalConstantsTest, ReportsConstantsOfNestedScopes)
 
 TEST(PdbReaderGetLocalConstantsTest, SkipsConstantsOfOtherMethods)
 {
+    constexpr uint32_t scopeLength = 20;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(2);
-    builder.AddRow(mdtid_LocalConstant, {builder.AddString("Value"), builder.AddBlob({0x08})});
+    builder.AddRow(mdtid_LocalConstant, {builder.AddString("Value"), builder.AddBlob({int32ConstantSignature})});
     // LocalScope row: method 2, no import scope, no local variables, one constant, IL offsets [0, 20).
-    builder.AddRow(mdtid_LocalScope, {2, 0, 0, 1, 0, 20});
+    builder.AddRow(mdtid_LocalScope, {2, 0, 0, 1, 0, scopeLength});
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -825,12 +916,14 @@ TEST(PdbReaderGetLocalConstantsTest, SkipsConstantsOfOtherMethods)
 // A constant without a signature blob cannot be displayed, so it is not reported.
 TEST(PdbReaderGetLocalConstantsTest, SkipsConstantWithoutSignature)
 {
+    constexpr uint32_t scopeLength = 20;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(1);
     builder.AddRow(mdtid_LocalConstant, {builder.AddString("WithoutSignature"), 0});
-    builder.AddRow(mdtid_LocalConstant, {builder.AddString("Value"), builder.AddBlob({0x08})});
+    builder.AddRow(mdtid_LocalConstant, {builder.AddString("Value"), builder.AddBlob({int32ConstantSignature})});
     // LocalScope row: method 1, no import scope, no local variables, constants 1-2, IL offsets [0, 20).
-    builder.AddRow(mdtid_LocalScope, {1, 0, 0, 1, 0, 20});
+    builder.AddRow(mdtid_LocalScope, {1, 0, 0, 1, 0, scopeLength});
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -873,12 +966,14 @@ TEST(PdbReaderGetLocalConstantsTest, RejectsPdbWithoutLocalScopes)
 // the scope that covers the IL offset is reported.
 TEST(PdbReaderGetLocalVariableNameTest, ReportsNameOfVariable)
 {
+    constexpr uint32_t scopeLength = 20;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(1);
     builder.AddRow(mdtid_LocalVariable, {0, 0, builder.AddString("first")});
     builder.AddRow(mdtid_LocalVariable, {0, 1, builder.AddString("second")});
     // LocalScope row: method 1, no import scope, variables 1-2, no local constants, IL offsets [0, 20).
-    builder.AddRow(mdtid_LocalScope, {1, 0, 1, 0, 0, 20});
+    builder.AddRow(mdtid_LocalScope, {1, 0, 1, 0, 0, scopeLength});
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -891,11 +986,13 @@ TEST(PdbReaderGetLocalVariableNameTest, ReportsNameOfVariable)
 // The name is stored in the PDB as UTF-8 and reported as UTF-16.
 TEST(PdbReaderGetLocalVariableNameTest, ConvertsVariableNameToUtf16)
 {
+    constexpr uint32_t scopeLength = 20;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(1);
     // The name is the UTF-8 form of "\u0438\u043c\u044f".
     builder.AddRow(mdtid_LocalVariable, {0, 0, builder.AddString("\xD0\xB8\xD0\xBC\xD1\x8F")});
-    builder.AddRow(mdtid_LocalScope, {1, 0, 1, 0, 0, 20});
+    builder.AddRow(mdtid_LocalScope, {1, 0, 1, 0, 0, scopeLength});
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -908,10 +1005,12 @@ TEST(PdbReaderGetLocalVariableNameTest, ConvertsVariableNameToUtf16)
 // A variable that the compiler marked as hidden is reported as not found, so the debugger does not show it.
 TEST(PdbReaderGetLocalVariableNameTest, RejectsHiddenVariable)
 {
+    constexpr uint32_t scopeLength = 20;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(1);
     builder.AddRow(mdtid_LocalVariable, {localVariableDebuggerHidden, 0, builder.AddString("hidden")});
-    builder.AddRow(mdtid_LocalScope, {1, 0, 1, 0, 0, 20});
+    builder.AddRow(mdtid_LocalScope, {1, 0, 1, 0, 0, scopeLength});
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -923,10 +1022,12 @@ TEST(PdbReaderGetLocalVariableNameTest, RejectsHiddenVariable)
 
 TEST(PdbReaderGetLocalVariableNameTest, RejectsUnknownIndex)
 {
+    constexpr uint32_t scopeLength = 20;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(1);
     builder.AddRow(mdtid_LocalVariable, {0, 0, builder.AddString("first")});
-    builder.AddRow(mdtid_LocalScope, {1, 0, 1, 0, 0, 20});
+    builder.AddRow(mdtid_LocalScope, {1, 0, 1, 0, 0, scopeLength});
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -938,11 +1039,14 @@ TEST(PdbReaderGetLocalVariableNameTest, RejectsUnknownIndex)
 
 TEST(PdbReaderGetLocalVariableNameTest, SkipsVariableOfScopeOutsideILOffset)
 {
+    constexpr uint32_t scopeStartOffset = 10;
+    constexpr uint32_t scopeLength = 10;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(1);
     builder.AddRow(mdtid_LocalVariable, {0, 0, builder.AddString("first")});
     // LocalScope row: method 1, no import scope, one variable, no local constants, IL offsets [10, 20).
-    builder.AddRow(mdtid_LocalScope, {1, 0, 1, 0, 10, 10});
+    builder.AddRow(mdtid_LocalScope, {1, 0, 1, 0, scopeStartOffset, scopeLength});
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -955,11 +1059,13 @@ TEST(PdbReaderGetLocalVariableNameTest, SkipsVariableOfScopeOutsideILOffset)
 
 TEST(PdbReaderGetLocalVariableNameTest, SkipsVariableOfOtherMethod)
 {
+    constexpr uint32_t scopeLength = 20;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(2);
     builder.AddRow(mdtid_LocalVariable, {0, 0, builder.AddString("first")});
     // LocalScope row: method 2, no import scope, one variable, no local constants, IL offsets [0, 20).
-    builder.AddRow(mdtid_LocalScope, {2, 0, 1, 0, 0, 20});
+    builder.AddRow(mdtid_LocalScope, {2, 0, 1, 0, 0, scopeLength});
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -1013,10 +1119,16 @@ std::vector<uint8_t> MakeHoistedLocalScopesBlob(const std::vector<std::pair<uint
 // stores for the local.
 TEST(PdbReaderIsHoistedLocalInScopeTest, ReportsScopeOfHoistedLocal)
 {
+    constexpr uint32_t firstScopeStartOffset = 10;
+    constexpr uint32_t firstScopeLength = 20;
+    constexpr uint32_t secondScopeStartOffset = 40;
+    constexpr uint32_t secondScopeLength = 5;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(1);
     builder.AddCustomDebugInformation(hasCustomDebugInformationMethodDef, 1, guidStateMachineHoistedLocalScopes,
-                                      MakeHoistedLocalScopesBlob({{10, 20}, {40, 5}}));
+                                      MakeHoistedLocalScopesBlob({{firstScopeStartOffset, firstScopeLength},
+                                                                  {secondScopeStartOffset, secondScopeLength}}));
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -1038,12 +1150,15 @@ TEST(PdbReaderIsHoistedLocalInScopeTest, ReportsScopeOfHoistedLocal)
 // kind and a null handle are reported as in scope, so the debugger shows the variable instead of hiding it.
 TEST(PdbReaderIsHoistedLocalInScopeTest, ReportsInScopeWhenScopeIsUnknown)
 {
+    constexpr uint32_t scopeStartOffset = 10;
+    constexpr uint32_t scopeLength = 20;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(3);
     builder.AddCustomDebugInformation(hasCustomDebugInformationMethodDef, 1, guidStateMachineHoistedLocalScopes,
-                                      MakeHoistedLocalScopesBlob({{10, 20}}));
+                                      MakeHoistedLocalScopesBlob({{scopeStartOffset, scopeLength}}));
     builder.AddCustomDebugInformation(hasCustomDebugInformationMethodDef, 2, guidUnknownKind,
-                                      MakeHoistedLocalScopesBlob({{10, 20}}));
+                                      MakeHoistedLocalScopesBlob({{scopeStartOffset, scopeLength}}));
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -1071,10 +1186,16 @@ TEST(PdbReaderIsHoistedLocalInScopeTest, ReportsInScopeWithoutHoistedLocalScopes
 
 TEST(PdbReaderGetAsyncMethodSteppingInfoTest, ReportsAwaitBlocks)
 {
+    constexpr uint32_t firstYieldOffset = 10;
+    constexpr uint32_t firstResumeOffset = 20;
+    constexpr uint32_t secondYieldOffset = 30;
+    constexpr uint32_t secondResumeOffset = 40;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(1);
     builder.AddCustomDebugInformation(hasCustomDebugInformationMethodDef, 1, guidAsyncMethodSteppingInformation,
-                                      MakeAsyncMethodSteppingInfoBlob({{10, 20}, {30, 40}}));
+                                      MakeAsyncMethodSteppingInfoBlob({{firstYieldOffset, firstResumeOffset},
+                                                                       {secondYieldOffset, secondResumeOffset}}));
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -1092,14 +1213,23 @@ TEST(PdbReaderGetAsyncMethodSteppingInfoTest, ReportsAwaitBlocks)
 // the records of other methods and of other kinds are skipped.
 TEST(PdbReaderGetAsyncMethodSteppingInfoTest, SkipsRecordsOfOtherMethodsAndKinds)
 {
+    constexpr uint32_t otherMethodYieldOffset = 10;
+    constexpr uint32_t otherMethodResumeOffset = 20;
+    constexpr uint32_t unknownKindYieldOffset = 30;
+    constexpr uint32_t unknownKindResumeOffset = 40;
+    constexpr uint32_t yieldOffset = 50;
+    constexpr uint32_t resumeOffset = 60;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(2);
-    builder.AddCustomDebugInformation(hasCustomDebugInformationMethodDef, 2, guidAsyncMethodSteppingInformation,
-                                      MakeAsyncMethodSteppingInfoBlob({{10, 20}}));
-    builder.AddCustomDebugInformation(hasCustomDebugInformationMethodDef, 1, guidUnknownKind,
-                                      MakeAsyncMethodSteppingInfoBlob({{30, 40}}));
+    builder.AddCustomDebugInformation(
+        hasCustomDebugInformationMethodDef, 2, guidAsyncMethodSteppingInformation,
+        MakeAsyncMethodSteppingInfoBlob({{otherMethodYieldOffset, otherMethodResumeOffset}}));
+    builder.AddCustomDebugInformation(
+        hasCustomDebugInformationMethodDef, 1, guidUnknownKind,
+        MakeAsyncMethodSteppingInfoBlob({{unknownKindYieldOffset, unknownKindResumeOffset}}));
     builder.AddCustomDebugInformation(hasCustomDebugInformationMethodDef, 1, guidAsyncMethodSteppingInformation,
-                                      MakeAsyncMethodSteppingInfoBlob({{50, 60}}));
+                                      MakeAsyncMethodSteppingInfoBlob({{yieldOffset, resumeOffset}}));
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -1114,6 +1244,9 @@ TEST(PdbReaderGetAsyncMethodSteppingInfoTest, SkipsRecordsOfOtherMethodsAndKinds
 // A method without await blocks is a normal method, which the reader reports as an error.
 TEST(PdbReaderGetAsyncMethodSteppingInfoTest, RejectsMethodWithoutAwaitBlocks)
 {
+    constexpr uint32_t staleYieldOffset = 10;
+    constexpr uint32_t staleResumeOffset = 20;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(1);
     builder.AddCustomDebugInformation(hasCustomDebugInformationMethodDef, 1, guidUnknownKind, {1, 2, 3});
@@ -1121,7 +1254,7 @@ TEST(PdbReaderGetAsyncMethodSteppingInfoTest, RejectsMethodWithoutAwaitBlocks)
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
 
-    std::vector<AsyncAwaitInfoBlock> awaitInfos{AsyncAwaitInfoBlock{10, 20}};
+    std::vector<AsyncAwaitInfoBlock> awaitInfos{AsyncAwaitInfoBlock{staleYieldOffset, staleResumeOffset}};
     EXPECT_EQ(PDBReader::GetAsyncMethodSteppingInfo(instance.Handle(), firstMethodToken, awaitInfos), E_FAIL);
     EXPECT_TRUE(awaitInfos.empty());
     EXPECT_EQ(PDBReader::GetAsyncMethodSteppingInfo(nullptr, firstMethodToken, awaitInfos), E_INVALIDARG);
@@ -1130,14 +1263,18 @@ TEST(PdbReaderGetAsyncMethodSteppingInfoTest, RejectsMethodWithoutAwaitBlocks)
 
 TEST(PdbReaderGetAsyncMethodSteppingInfoTest, RejectsMalformedAwaitBlocks)
 {
+    constexpr uint32_t awaitYieldOffset = 10;
+    constexpr uint32_t awaitResumeOffset = 20;
+    constexpr uint8_t invalidCompressedInteger = 0xE0;
+
     // The catch handler offset is the minimum size of the blob, so a blob without await blocks reports an error.
     const std::vector<uint8_t> withoutBlocks = MakeAsyncMethodSteppingInfoBlob({});
     // The RID of the kickoff method is encoded as a compressed integer, and a compressed integer that starts with
     // the bits 111 is invalid.
     std::vector<uint8_t> invalidRid = MakeAsyncMethodSteppingInfoBlob({});
-    util::AppendU32(invalidRid, 10);
-    util::AppendU32(invalidRid, 20);
-    util::AppendU8(invalidRid, 0xE0);
+    util::AppendU32(invalidRid, awaitYieldOffset);
+    util::AppendU32(invalidRid, awaitResumeOffset);
+    util::AppendU8(invalidRid, invalidCompressedInteger);
 
     for (const std::vector<uint8_t> &blob : {withoutBlocks, invalidRid})
     {
@@ -1159,17 +1296,37 @@ TEST(PdbReaderGetAsyncMethodSteppingInfoTest, RejectsMalformedAwaitBlocks)
 // GetLastIlOffset()
 // -----------------------------------------------------------------------------
 
+// The value that the tests store into an IL offset output parameter before the call, so that a reader that does
+// not write the parameter cannot pass the check of the reported offset.
+constexpr uint32_t initialIlOffset = 100;
+
 // The last IL offset of a method is the IL offset of its last sequence point, which is the offset after which the
 // method returns to its caller.
 TEST(PdbReaderGetLastIlOffsetTest, ReportsLastSequencePointOffset)
 {
+    constexpr uint32_t hiddenIlOffset = 20;
+    constexpr uint32_t lastSequencePointIlOffset = 30;
+    constexpr int32_t lastSequencePointLine = 11;
+    constexpr int32_t statementStartColumn = 5;
+    constexpr int32_t statementEndColumn = 20;
+    constexpr uint32_t otherMethodIlOffset = 40;
+    constexpr int32_t otherMethodLine = 12;
+
     PdbImageBuilder builder;
     const uint32_t documentRid = builder.AddDocument("/src/Program.cs");
     SequencePointsBlobBuilder seqPointsBuilder;
-    seqPointsBuilder.AddSequencePoint(0, 10, 5, 10, 20).AddHiddenSequencePoint(20).AddSequencePoint(30, 11, 5, 11, 20);
+    seqPointsBuilder
+        .AddSequencePoint(firstSequencePointIlOffset, firstSequencePointStartLine, firstSequencePointStartColumn,
+                          firstSequencePointEndLine, firstSequencePointEndColumn)
+        .AddHiddenSequencePoint(hiddenIlOffset)
+        .AddSequencePoint(lastSequencePointIlOffset, lastSequencePointLine, statementStartColumn, lastSequencePointLine,
+                          statementEndColumn);
     builder.AddMethodDebugInformation(documentRid, seqPointsBuilder.Build());
     builder.AddMethodDebugInformation(documentRid,
-                                      SequencePointsBlobBuilder().AddSequencePoint(40, 12, 5, 12, 20).Build());
+                                      SequencePointsBlobBuilder()
+                                          .AddSequencePoint(otherMethodIlOffset, otherMethodLine, statementStartColumn,
+                                                            otherMethodLine, statementEndColumn)
+                                          .Build());
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -1196,7 +1353,7 @@ TEST(PdbReaderGetLastIlOffsetTest, RejectsMethodsWithoutSequencePoints)
     // The first method has no debug information and the second one has no sequence points.
     for (const mdMethodDef methodToken : {firstMethodToken, secondMethodToken})
     {
-        uint32_t lastIlOffset = 100;
+        uint32_t lastIlOffset = initialIlOffset;
         EXPECT_EQ(PDBReader::GetLastIlOffset(instance.Handle(), methodToken, lastIlOffset), E_FAIL);
         EXPECT_EQ(lastIlOffset, 0U);
     }
@@ -1207,7 +1364,11 @@ TEST(PdbReaderGetLastIlOffsetTest, RejectsMethodOutsideOfPdb)
     PdbImageBuilder builder;
     const uint32_t documentRid = builder.AddDocument("/src/Program.cs");
     builder.AddMethodDebugInformation(documentRid,
-                                      SequencePointsBlobBuilder().AddSequencePoint(0, 10, 5, 10, 20).Build());
+                                      SequencePointsBlobBuilder()
+                                          .AddSequencePoint(firstSequencePointIlOffset, firstSequencePointStartLine,
+                                                            firstSequencePointStartColumn, firstSequencePointEndLine,
+                                                            firstSequencePointEndColumn)
+                                          .Build());
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -1230,10 +1391,14 @@ std::vector<uint8_t> MakeSequencePointsWithHiddenImage(const std::string &path)
     PdbImageBuilder builder;
     const uint32_t documentRid = builder.AddDocument(path);
     SequencePointsBlobBuilder seqPointsBuilder;
-    seqPointsBuilder.AddSequencePoint(0, 10, 5, 10, 20)
-        .AddSequencePoint(20, 11, 5, 11, 25)
-        .AddHiddenSequencePoint(30)
-        .AddSequencePoint(40, 12, 5, 12, 30);
+    seqPointsBuilder
+        .AddSequencePoint(firstSequencePointIlOffset, firstSequencePointStartLine, firstSequencePointStartColumn,
+                          firstSequencePointEndLine, firstSequencePointEndColumn)
+        .AddSequencePoint(secondSequencePointIlOffset, secondSequencePointStartLine, secondSequencePointStartColumn,
+                          secondSequencePointEndLine, secondSequencePointEndColumn)
+        .AddHiddenSequencePoint(hiddenSequencePointIlOffset)
+        .AddSequencePoint(thirdSequencePointIlOffset, thirdSequencePointStartLine, thirdSequencePointStartColumn,
+                          thirdSequencePointEndLine, thirdSequencePointEndColumn);
     builder.AddMethodDebugInformation(documentRid, seqPointsBuilder.Build());
     return builder.Build();
 }
@@ -1247,31 +1412,42 @@ TEST(PdbReaderGetSequencePointByILOffsetTest, ReportsSequencePointOfILOffset)
 
     SequencePoint sequencePoint;
     ASSERT_EQ(PDBReader::GetSequencePointByILOffset(instance.Handle(), firstMethodToken, 0, sequencePoint), S_OK);
-    ExpectSequencePoint(sequencePoint, 10, 5, 10, 20, 0, 0);
+    ExpectSequencePoint(sequencePoint, firstSequencePointStartLine, firstSequencePointStartColumn,
+                        firstSequencePointEndLine, firstSequencePointEndColumn, firstSequencePointIlOffset, 0);
 
     // The sequence point covers the IL offsets up to the next sequence point.
     ASSERT_EQ(PDBReader::GetSequencePointByILOffset(instance.Handle(), firstMethodToken, 25, sequencePoint), S_OK);
-    ExpectSequencePoint(sequencePoint, 11, 5, 11, 25, 20, 0);
+    ExpectSequencePoint(sequencePoint, secondSequencePointStartLine, secondSequencePointStartColumn,
+                        secondSequencePointEndLine, secondSequencePointEndColumn, secondSequencePointIlOffset, 0);
 
     // The hidden sequence point at the IL offset 30 does not replace the sequence point at the IL offset 20.
     ASSERT_EQ(PDBReader::GetSequencePointByILOffset(instance.Handle(), firstMethodToken, 35, sequencePoint), S_OK);
-    ExpectSequencePoint(sequencePoint, 11, 5, 11, 25, 20, 0);
+    ExpectSequencePoint(sequencePoint, secondSequencePointStartLine, secondSequencePointStartColumn,
+                        secondSequencePointEndLine, secondSequencePointEndColumn, secondSequencePointIlOffset, 0);
 
     // The IL offsets after the last sequence point belong to the last sequence point.
     ASSERT_EQ(PDBReader::GetSequencePointByILOffset(instance.Handle(), firstMethodToken, 100, sequencePoint), S_OK);
-    ExpectSequencePoint(sequencePoint, 12, 5, 12, 30, 40, 0);
+    ExpectSequencePoint(sequencePoint, thirdSequencePointStartLine, thirdSequencePointStartColumn,
+                        thirdSequencePointEndLine, thirdSequencePointEndColumn, thirdSequencePointIlOffset, 0);
 }
 
 // A document record switches the document of the sequence points that follow it.
 TEST(PdbReaderGetSequencePointByILOffsetTest, ReportsDocumentOfDocumentRecord)
 {
+    constexpr uint32_t generatedIlOffset = 20;
+    constexpr int32_t generatedLine = 20;
+    constexpr int32_t generatedStartColumn = 5;
+    constexpr int32_t generatedEndColumn = 25;
+
     PdbImageBuilder builder;
     const uint32_t firstDocumentRid = builder.AddDocument("/src/Program.cs");
     const uint32_t secondDocumentRid = builder.AddDocument("/src/Generated.cs");
     SequencePointsBlobBuilder seqPointsBuilder;
-    seqPointsBuilder.AddSequencePoint(0, 10, 5, 10, 20)
+    seqPointsBuilder
+        .AddSequencePoint(firstSequencePointIlOffset, firstSequencePointStartLine, firstSequencePointStartColumn,
+                          firstSequencePointEndLine, firstSequencePointEndColumn)
         .AddDocumentRecord(secondDocumentRid)
-        .AddSequencePoint(20, 20, 5, 20, 25);
+        .AddSequencePoint(generatedIlOffset, generatedLine, generatedStartColumn, generatedLine, generatedEndColumn);
     builder.AddMethodDebugInformation(firstDocumentRid, seqPointsBuilder.Build());
 
     util::MetadataInstance instance;
@@ -1290,7 +1466,11 @@ TEST(PdbReaderGetSequencePointByILOffsetTest, RejectsOffsetBeforeFirstSequencePo
     PdbImageBuilder builder;
     const uint32_t documentRid = builder.AddDocument("/src/Program.cs");
     builder.AddMethodDebugInformation(documentRid,
-                                      SequencePointsBlobBuilder().AddSequencePoint(20, 11, 5, 11, 25).Build());
+                                      SequencePointsBlobBuilder()
+                                          .AddSequencePoint(secondSequencePointIlOffset, secondSequencePointStartLine,
+                                                            secondSequencePointStartColumn, secondSequencePointEndLine,
+                                                            secondSequencePointEndColumn)
+                                          .Build());
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -1332,7 +1512,7 @@ TEST(PdbReaderGetNextUserCodeILOffsetTest, ReportsNextSequencePointOffset)
 
     for (const NextOffsetCase &testCase : cases)
     {
-        uint32_t ilNextOffset = 100;
+        uint32_t ilNextOffset = initialIlOffset;
         EXPECT_EQ(
             PDBReader::GetNextUserCodeILOffset(instance.Handle(), firstMethodToken, testCase.ilOffset, ilNextOffset),
             testCase.expectedResult)
@@ -1351,7 +1531,7 @@ TEST(PdbReaderGetNextUserCodeILOffsetTest, RejectsMethodWithoutSequencePoints)
     ASSERT_TRUE(instance.Create(builder.Build()));
 
     // The method has no user code, so the next offset is reported as unavailable.
-    uint32_t ilNextOffset = 100;
+    uint32_t ilNextOffset = initialIlOffset;
     EXPECT_EQ(PDBReader::GetNextUserCodeILOffset(instance.Handle(), firstMethodToken, 0, ilNextOffset),
               CORDBG_E_CODE_NOT_AVAILABLE);
     EXPECT_EQ(ilNextOffset, 0U);
@@ -1386,8 +1566,8 @@ TEST(PdbReaderGetStepRangeFromILOffsetTest, ReportsStepRangeOfILOffset)
 
     for (const StepRangeCase &testCase : cases)
     {
-        uint32_t ilStartOffset = 100;
-        uint32_t ilEndOffset = 100;
+        uint32_t ilStartOffset = initialIlOffset;
+        uint32_t ilEndOffset = initialIlOffset;
         ASSERT_EQ(PDBReader::GetStepRangeFromILOffset(instance.Handle(), firstMethodToken, testCase.ilOffset,
                                                       ilStartOffset, ilEndOffset),
                   S_OK)
@@ -1404,13 +1584,17 @@ TEST(PdbReaderGetStepRangeFromILOffsetTest, ReportsStepRangeBeforeFirstSequenceP
     PdbImageBuilder builder;
     const uint32_t documentRid = builder.AddDocument("/src/Program.cs");
     builder.AddMethodDebugInformation(documentRid,
-                                      SequencePointsBlobBuilder().AddSequencePoint(20, 11, 5, 11, 25).Build());
+                                      SequencePointsBlobBuilder()
+                                          .AddSequencePoint(secondSequencePointIlOffset, secondSequencePointStartLine,
+                                                            secondSequencePointStartColumn, secondSequencePointEndLine,
+                                                            secondSequencePointEndColumn)
+                                          .Build());
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
 
-    uint32_t ilStartOffset = 100;
-    uint32_t ilEndOffset = 100;
+    uint32_t ilStartOffset = initialIlOffset;
+    uint32_t ilEndOffset = initialIlOffset;
     ASSERT_EQ(PDBReader::GetStepRangeFromILOffset(instance.Handle(), firstMethodToken, 10, ilStartOffset, ilEndOffset),
               S_OK);
     EXPECT_EQ(ilStartOffset, 0U);
@@ -1426,8 +1610,8 @@ TEST(PdbReaderGetStepRangeFromILOffsetTest, RejectsMethodWithoutSequencePoints)
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
 
-    uint32_t ilStartOffset = 100;
-    uint32_t ilEndOffset = 100;
+    uint32_t ilStartOffset = initialIlOffset;
+    uint32_t ilEndOffset = initialIlOffset;
     EXPECT_EQ(PDBReader::GetStepRangeFromILOffset(instance.Handle(), firstMethodToken, 0, ilStartOffset, ilEndOffset),
               E_FAIL);
     EXPECT_EQ(ilStartOffset, 0U);
@@ -1447,12 +1631,20 @@ TEST(PdbReaderGetStepRangeFromILOffsetTest, RejectsMethodWithoutSequencePoints)
 // when several of them end on the same line.
 TEST(PdbReaderResolveBreakpointsTest, ResolvesBreakpointOfLine)
 {
+    constexpr int32_t secondLine = 12;
+    constexpr int32_t secondEndColumn = 30;
+    constexpr int32_t thirdLine = 14;
+    constexpr int32_t thirdEndColumn = 25;
+    constexpr int32_t startColumn = 5;
+
     PdbImageBuilder builder;
     const uint32_t documentRid = builder.AddDocument("/src/Program.cs");
     SequencePointsBlobBuilder seqPointsBuilder;
-    seqPointsBuilder.AddSequencePoint(0, 10, 5, 10, 20)
-        .AddSequencePoint(20, 12, 5, 12, 30)
-        .AddSequencePoint(40, 14, 5, 14, 25);
+    seqPointsBuilder
+        .AddSequencePoint(firstSequencePointIlOffset, firstSequencePointStartLine, startColumn,
+                          firstSequencePointEndLine, firstSequencePointEndColumn)
+        .AddSequencePoint(secondSequencePointIlOffset, secondLine, startColumn, secondLine, secondEndColumn)
+        .AddSequencePoint(thirdSequencePointIlOffset, thirdLine, startColumn, thirdLine, thirdEndColumn);
     builder.AddMethodDebugInformation(documentRid, seqPointsBuilder.Build());
 
     util::MetadataInstance instance;
@@ -1489,9 +1681,17 @@ TEST(PdbReaderResolveBreakpointsTest, RejectsBreakpointOutsideOfMethod)
     const uint32_t documentRid = builder.AddDocument("/src/Program.cs");
     const uint32_t otherDocumentRid = builder.AddDocument("/src/Other.cs");
     builder.AddMethodDebugInformation(documentRid,
-                                      SequencePointsBlobBuilder().AddSequencePoint(0, 10, 5, 10, 20).Build());
+                                      SequencePointsBlobBuilder()
+                                          .AddSequencePoint(firstSequencePointIlOffset, firstSequencePointStartLine,
+                                                            firstSequencePointStartColumn, firstSequencePointEndLine,
+                                                            firstSequencePointEndColumn)
+                                          .Build());
     builder.AddMethodDebugInformation(otherDocumentRid,
-                                      SequencePointsBlobBuilder().AddSequencePoint(0, 10, 5, 10, 20).Build());
+                                      SequencePointsBlobBuilder()
+                                          .AddSequencePoint(firstSequencePointIlOffset, firstSequencePointStartLine,
+                                                            firstSequencePointStartColumn, firstSequencePointEndLine,
+                                                            firstSequencePointEndColumn)
+                                          .Build());
     builder.AddMethodDebugInformation(0, {});
 
     util::MetadataInstance instance;
@@ -1533,9 +1733,17 @@ TEST(PdbReaderResolveBreakpointsTest, ResolvesBreakpointOfEveryMethod)
     PdbImageBuilder builder;
     const uint32_t documentRid = builder.AddDocument("/src/Program.cs");
     builder.AddMethodDebugInformation(documentRid,
-                                      SequencePointsBlobBuilder().AddSequencePoint(0, 10, 5, 10, 20).Build());
+                                      SequencePointsBlobBuilder()
+                                          .AddSequencePoint(firstSequencePointIlOffset, firstSequencePointStartLine,
+                                                            firstSequencePointStartColumn, firstSequencePointEndLine,
+                                                            firstSequencePointEndColumn)
+                                          .Build());
     builder.AddMethodDebugInformation(documentRid,
-                                      SequencePointsBlobBuilder().AddSequencePoint(0, 10, 5, 10, 20).Build());
+                                      SequencePointsBlobBuilder()
+                                          .AddSequencePoint(firstSequencePointIlOffset, firstSequencePointStartLine,
+                                                            firstSequencePointStartColumn, firstSequencePointEndLine,
+                                                            firstSequencePointEndColumn)
+                                          .Build());
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -1555,14 +1763,30 @@ TEST(PdbReaderResolveBreakpointsTest, ResolvesBreakpointOfEveryMethod)
 // since the line of the outer method starts before the nested function.
 TEST(PdbReaderResolveBreakpointsTest, ResolvesNestedMethodOfLine)
 {
+    // The outer method covers the lines 10-15 and the nested method the lines 11-13.
+    constexpr int32_t outerStartLine = 10;
+    constexpr int32_t startColumn = 5;
+    constexpr int32_t outerEndLine = 15;
+    constexpr int32_t outerEndColumn = 60;
+    constexpr int32_t nestedStartLine = 11;
+    constexpr int32_t nestedStartColumn = 9;
+    constexpr int32_t nestedEndColumn = 40;
+    constexpr uint32_t nestedIlOffset = 20;
+    constexpr int32_t nestedSecondLine = 13;
+    constexpr int32_t nestedSecondEndColumn = 20;
+
     PdbImageBuilder builder;
     const uint32_t documentRid = builder.AddDocument("/src/Program.cs");
-    // The outer method covers the lines 10-15 and the nested method the lines 11-13.
-    builder.AddMethodDebugInformation(documentRid,
-                                      SequencePointsBlobBuilder().AddSequencePoint(0, 10, 5, 15, 60).Build());
+    builder.AddMethodDebugInformation(
+        documentRid, SequencePointsBlobBuilder()
+                         .AddSequencePoint(0, outerStartLine, startColumn, outerEndLine, outerEndColumn)
+                         .Build());
     builder.AddMethodDebugInformation(
         documentRid,
-        SequencePointsBlobBuilder().AddSequencePoint(0, 11, 9, 11, 40).AddSequencePoint(20, 13, 5, 13, 20).Build());
+        SequencePointsBlobBuilder()
+            .AddSequencePoint(0, nestedStartLine, nestedStartColumn, nestedStartLine, nestedEndColumn)
+            .AddSequencePoint(nestedIlOffset, nestedSecondLine, startColumn, nestedSecondLine, nestedSecondEndColumn)
+            .Build());
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -1596,12 +1820,20 @@ TEST(PdbReaderResolveBreakpointsTest, ResolvesNestedMethodOfLine)
 // line, so the breakpoint stays in the outer method.
 TEST(PdbReaderResolveBreakpointsTest, ResolvesOuterMethodForNestedMethodOutsideOfIt)
 {
+    constexpr int32_t outerLine = 10;
+    constexpr int32_t startColumn = 5;
+    constexpr int32_t outerEndColumn = 60;
+    constexpr int32_t nestedLine = 12;
+    constexpr int32_t nestedEndColumn = 20;
+
     PdbImageBuilder builder;
     const uint32_t documentRid = builder.AddDocument("/src/Program.cs");
-    builder.AddMethodDebugInformation(documentRid,
-                                      SequencePointsBlobBuilder().AddSequencePoint(0, 10, 5, 10, 60).Build());
-    builder.AddMethodDebugInformation(documentRid,
-                                      SequencePointsBlobBuilder().AddSequencePoint(0, 12, 5, 12, 20).Build());
+    builder.AddMethodDebugInformation(
+        documentRid,
+        SequencePointsBlobBuilder().AddSequencePoint(0, outerLine, startColumn, outerLine, outerEndColumn).Build());
+    builder.AddMethodDebugInformation(
+        documentRid,
+        SequencePointsBlobBuilder().AddSequencePoint(0, nestedLine, startColumn, nestedLine, nestedEndColumn).Build());
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -1676,6 +1908,9 @@ constexpr uint8_t aliasNamespaceKind = 7;
 constexpr uint8_t aliasAssemblyNamespaceKind = 8;
 constexpr uint8_t aliasTypeKind = 9;
 
+// An import kind that the reader does not know.
+constexpr uint8_t unknownImportKind = 0xFF;
+
 // Appends an import to `blob`: the kind of the import followed by the compressed values of that kind. The
 // values are the offsets of the names in the #Blob heap, the RIDs of the referenced assemblies and the coded
 // index of a referenced type.
@@ -1692,6 +1927,8 @@ void AppendImport(std::vector<uint8_t> &blob, uint8_t kind, const std::vector<ui
 // namespaces, the types and the aliases that the compiler imported for the code.
 TEST(PdbReaderGetImportsAndAliasesTest, ReportsImportsOfImportScope)
 {
+    constexpr uint32_t scopeLength = 20;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(1);
     const uint32_t systemNamespace = builder.AddBlobText("System");
@@ -1714,7 +1951,7 @@ TEST(PdbReaderGetImportsAndAliasesTest, ReportsImportsOfImportScope)
     // ImportScope row: no parent, the imports of the scope. LocalScope row: method 1, import scope 1, no local
     // variables, no local constants, IL offsets [0, 20).
     builder.AddRow(mdtid_ImportScope, {0, builder.AddBlob(imports)});
-    builder.AddRow(mdtid_LocalScope, {1, 1, 0, 0, 0, 20});
+    builder.AddRow(mdtid_LocalScope, {1, 1, 0, 0, 0, scopeLength});
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -1777,6 +2014,8 @@ TEST(PdbReaderGetImportsAndAliasesTest, ReportsImportsOfImportScope)
 // imports of the method.
 TEST(PdbReaderGetImportsAndAliasesTest, ReportsImportsOfParentImportScopes)
 {
+    constexpr uint32_t scopeLength = 20;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(1);
     std::vector<uint8_t> methodImports;
@@ -1787,7 +2026,7 @@ TEST(PdbReaderGetImportsAndAliasesTest, ReportsImportsOfParentImportScopes)
     builder.AddRow(mdtid_ImportScope, {0, builder.AddBlob(moduleImports)});
     builder.AddRow(mdtid_ImportScope, {1, builder.AddBlob(methodImports)});
     // LocalScope row: method 1, import scope 2, no local variables, no local constants, IL offsets [0, 20).
-    builder.AddRow(mdtid_LocalScope, {1, 2, 0, 0, 0, 20});
+    builder.AddRow(mdtid_LocalScope, {1, 2, 0, 0, 0, scopeLength});
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -1806,6 +2045,8 @@ TEST(PdbReaderGetImportsAndAliasesTest, ReportsImportsOfParentImportScopes)
 // already read instead of walking the chain forever.
 TEST(PdbReaderGetImportsAndAliasesTest, StopsAtImportScopeCycle)
 {
+    constexpr uint32_t scopeLength = 20;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(1);
     std::vector<uint8_t> imports;
@@ -1814,7 +2055,7 @@ TEST(PdbReaderGetImportsAndAliasesTest, StopsAtImportScopeCycle)
     builder.AddRow(mdtid_ImportScope, {2, builder.AddBlob(imports)});
     builder.AddRow(mdtid_ImportScope, {1, builder.AddBlob(imports)});
     // LocalScope row: method 1, import scope 1, no local variables, no local constants, IL offsets [0, 20).
-    builder.AddRow(mdtid_LocalScope, {1, 1, 0, 0, 0, 20});
+    builder.AddRow(mdtid_LocalScope, {1, 1, 0, 0, 0, scopeLength});
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -1832,6 +2073,8 @@ TEST(PdbReaderGetImportsAndAliasesTest, StopsAtImportScopeCycle)
 // parents, since the imports of the enclosing block are still valid.
 TEST(PdbReaderGetImportsAndAliasesTest, SkipsImportScopesWithoutImports)
 {
+    constexpr uint32_t scopeLength = 20;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(1);
     std::vector<uint8_t> imports;
@@ -1839,10 +2082,10 @@ TEST(PdbReaderGetImportsAndAliasesTest, SkipsImportScopesWithoutImports)
     // ImportScope rows: the scope of the method has no imports blob, its parent has an unknown import kind, and
     // the root scope has the valid imports.
     builder.AddRow(mdtid_ImportScope, {0, builder.AddBlob(imports)});
-    builder.AddRow(mdtid_ImportScope, {1, builder.AddBlob({0xFF})});
+    builder.AddRow(mdtid_ImportScope, {1, builder.AddBlob({unknownImportKind})});
     builder.AddRow(mdtid_ImportScope, {2, 0});
     // LocalScope row: method 1, import scope 3, no local variables, no local constants, IL offsets [0, 20).
-    builder.AddRow(mdtid_LocalScope, {1, 3, 0, 0, 0, 20});
+    builder.AddRow(mdtid_LocalScope, {1, 3, 0, 0, 0, scopeLength});
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -1857,13 +2100,16 @@ TEST(PdbReaderGetImportsAndAliasesTest, SkipsImportScopesWithoutImports)
 
 TEST(PdbReaderGetImportsAndAliasesTest, ReportsNoImportsOutsideOfScope)
 {
+    constexpr uint32_t scopeStartOffset = 10;
+    constexpr uint32_t scopeLength = 10;
+
     PdbImageBuilder builder;
     builder.SetMethodDefCount(1);
     std::vector<uint8_t> imports;
     AppendImport(imports, importNamespaceKind, {builder.AddBlobText("System")});
     builder.AddRow(mdtid_ImportScope, {0, builder.AddBlob(imports)});
     // LocalScope row: method 1, import scope 1, no local variables, no local constants, IL offsets [10, 20).
-    builder.AddRow(mdtid_LocalScope, {1, 1, 0, 0, 10, 10});
+    builder.AddRow(mdtid_LocalScope, {1, 1, 0, 0, scopeStartOffset, scopeLength});
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -1995,14 +2241,18 @@ TEST(PdbReaderGetEmbeddedSourceTest, SkipsRecordsOfOtherDocumentsAndKinds)
 
 TEST(PdbReaderGetEmbeddedSourceTest, RejectsMalformedSourceData)
 {
+    constexpr uint32_t declaredSourceSize = 10;
+    constexpr uint8_t notDeflateByte = 0xFF;
+    constexpr uint8_t wrongSizeByte = 0xFF;
+
     // A blob that is too short to hold the uncompressed size, a blob whose deflate stream does not inflate and a
     // blob whose uncompressed size does not match the stream are rejected.
     const std::vector<uint8_t> tooShort{0, 0, 0};
     std::vector<uint8_t> notDeflate;
-    util::AppendU32(notDeflate, 10);
-    util::AppendBytes(notDeflate, {0xFF, 0xFF, 0xFF, 0xFF});
+    util::AppendU32(notDeflate, declaredSourceSize);
+    util::AppendBytes(notDeflate, {notDeflateByte, notDeflateByte, notDeflateByte, notDeflateByte});
     std::vector<uint8_t> wrongSize = MakeEmbeddedSourceBlob("class Program {}", true);
-    wrongSize.at(0) = 0xFF;
+    wrongSize.at(0) = wrongSizeByte;
 
     for (const std::vector<uint8_t> &blob : {tooShort, notDeflate, wrongSize})
     {
@@ -2119,7 +2369,7 @@ TEST_F(PdbReaderSourceFileMapTest, ListEmbeddedSourcesAppliesSourceFileMap)
 // patterns of the document paths to the URLs of the source files.
 std::vector<uint8_t> MakeSourceLinkBlob(const std::string &sourceLinkJson)
 {
-    return std::vector<uint8_t>(sourceLinkJson.cbegin(), sourceLinkJson.cend());
+    return {sourceLinkJson.cbegin(), sourceLinkJson.cend()};
 }
 
 // The SourceLink record of the module maps the documents of the PDB to the URLs of the source files: the text
@@ -2267,11 +2517,13 @@ TEST(PdbReaderGetGotoTargetTest, ReportsSequencePointOfPosition)
     SequencePoint sequencePoint;
     std::string output;
     ASSERT_EQ(PDBReader::GetGotoTarget(instance.Handle(), firstMethodToken, 10, 10, sequencePoint, output), S_OK);
-    ExpectSequencePoint(sequencePoint, 10, 5, 10, 20, 0, 0);
+    ExpectSequencePoint(sequencePoint, firstSequencePointStartLine, firstSequencePointStartColumn,
+                        firstSequencePointEndLine, firstSequencePointEndColumn, firstSequencePointIlOffset, 0);
     EXPECT_TRUE(output.empty());
 
     ASSERT_EQ(PDBReader::GetGotoTarget(instance.Handle(), firstMethodToken, 11, 20, sequencePoint, output), S_OK);
-    ExpectSequencePoint(sequencePoint, 11, 5, 11, 25, 20, 0);
+    ExpectSequencePoint(sequencePoint, secondSequencePointStartLine, secondSequencePointStartColumn,
+                        secondSequencePointEndLine, secondSequencePointEndColumn, secondSequencePointIlOffset, 0);
 }
 
 // A position without executable code is reported to the debugger, and the sequence point stays empty.
@@ -2296,10 +2548,16 @@ TEST(PdbReaderGetGotoTargetTest, RejectsPositionWithoutExecutableCode)
 // multi-line sequence point is the sequence point itself.
 TEST(PdbReaderGetGotoTargetTest, ReportsSequencePointOfMultiLineCode)
 {
+    constexpr int32_t startLine = 10;
+    constexpr int32_t startColumn = 5;
+    constexpr int32_t endLine = 12;
+    constexpr int32_t endColumn = 20;
+
     PdbImageBuilder builder;
     const uint32_t documentRid = builder.AddDocument("/src/Program.cs");
-    builder.AddMethodDebugInformation(documentRid,
-                                      SequencePointsBlobBuilder().AddSequencePoint(0, 10, 5, 12, 20).Build());
+    builder.AddMethodDebugInformation(
+        documentRid,
+        SequencePointsBlobBuilder().AddSequencePoint(0, startLine, startColumn, endLine, endColumn).Build());
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
@@ -2308,12 +2566,12 @@ TEST(PdbReaderGetGotoTargetTest, ReportsSequencePointOfMultiLineCode)
     std::string output;
     // A line inside the sequence point.
     ASSERT_EQ(PDBReader::GetGotoTarget(instance.Handle(), firstMethodToken, 11, 0, sequencePoint, output), S_OK);
-    ExpectSequencePoint(sequencePoint, 10, 5, 12, 20, 0, 0);
+    ExpectSequencePoint(sequencePoint, startLine, startColumn, endLine, endColumn, 0, 0);
 
     // A column before the start column of the sequence point on the line: the code that follows the position is
     // reported.
     ASSERT_EQ(PDBReader::GetGotoTarget(instance.Handle(), firstMethodToken, 10, 3, sequencePoint, output), S_OK);
-    ExpectSequencePoint(sequencePoint, 10, 5, 12, 20, 0, 0);
+    ExpectSequencePoint(sequencePoint, startLine, startColumn, endLine, endColumn, 0, 0);
 
     // A position after the end of the sequence point has no executable code.
     EXPECT_EQ(PDBReader::GetGotoTarget(instance.Handle(), firstMethodToken, 12, 25, sequencePoint, output),
@@ -2325,10 +2583,20 @@ TEST(PdbReaderGetGotoTargetTest, ReportsSequencePointOfMultiLineCode)
 // covers the position, and the closest of them is reported when several sequence points start on the line.
 TEST(PdbReaderGetGotoTargetTest, ReportsClosestSequencePointOfColumn)
 {
+    constexpr int32_t startLine = 10;
+    constexpr int32_t startColumn = 5;
+    constexpr int32_t endLine = 12;
+    constexpr int32_t endColumn = 20;
+    constexpr uint32_t secondIlOffset = 20;
+    constexpr int32_t secondStartColumn = 25;
+    constexpr int32_t secondEndLine = 14;
+    constexpr int32_t secondEndColumn = 30;
+
     PdbImageBuilder builder;
     const uint32_t documentRid = builder.AddDocument("/src/Program.cs");
     SequencePointsBlobBuilder seqPointsBuilder;
-    seqPointsBuilder.AddSequencePoint(0, 10, 5, 12, 20).AddSequencePoint(20, 10, 25, 14, 30);
+    seqPointsBuilder.AddSequencePoint(0, startLine, startColumn, endLine, endColumn)
+        .AddSequencePoint(secondIlOffset, startLine, secondStartColumn, secondEndLine, secondEndColumn);
     builder.AddMethodDebugInformation(documentRid, seqPointsBuilder.Build());
 
     util::MetadataInstance instance;
@@ -2337,7 +2605,7 @@ TEST(PdbReaderGetGotoTargetTest, ReportsClosestSequencePointOfColumn)
     SequencePoint sequencePoint;
     std::string output;
     ASSERT_EQ(PDBReader::GetGotoTarget(instance.Handle(), firstMethodToken, 10, 3, sequencePoint, output), S_OK);
-    ExpectSequencePoint(sequencePoint, 10, 5, 12, 20, 0, 0);
+    ExpectSequencePoint(sequencePoint, startLine, startColumn, endLine, endColumn, 0, 0);
 }
 
 TEST(PdbReaderGetGotoTargetTest, RejectsMethodWithoutExecutableCode)
@@ -2380,41 +2648,48 @@ TEST(PdbReaderGetBreakpointLocationsTest, ReportsLocationsOfLine)
     ASSERT_TRUE(instance.Create(MakeSequencePointsImage("/src/Program.cs")));
 
     BreakpointLocation rangeToSearch;
-    rangeToSearch.line = 11;
+    rangeToSearch.line = secondSequencePointStartLine;
     std::vector<BreakpointLocation> locations;
     SequencePointsBuffer seqPointsBuffer;
     ASSERT_EQ(PDBReader::GetBreakpointLocations(instance.Handle(), {firstMethodToken}, 0, rangeToSearch, locations,
                                                 seqPointsBuffer),
               S_OK);
     ASSERT_EQ(locations.size(), 1U);
-    ExpectLocation(locations.at(0), 11, 5, 11, 25);
+    ExpectLocation(locations.at(0), secondSequencePointStartLine, secondSequencePointStartColumn,
+                   secondSequencePointEndLine, secondSequencePointEndColumn);
 }
 
 // A breakpoint of a range of source lines is resolved to every sequence point that intersects the range.
 TEST(PdbReaderGetBreakpointLocationsTest, ReportsLocationsOfRange)
 {
+    constexpr int32_t rangeStartColumn = 10;
+    constexpr int32_t rangeEndColumn = 10;
+    constexpr int32_t lineBeforeMethod = 9;
+
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(MakeSequencePointsImage("/src/Program.cs")));
 
     BreakpointLocation rangeToSearch;
-    rangeToSearch.line = 10;
-    rangeToSearch.column = 10;
-    rangeToSearch.endLine = 11;
-    rangeToSearch.endColumn = 10;
+    rangeToSearch.line = firstSequencePointStartLine;
+    rangeToSearch.column = rangeStartColumn;
+    rangeToSearch.endLine = secondSequencePointStartLine;
+    rangeToSearch.endColumn = rangeEndColumn;
     std::vector<BreakpointLocation> locations;
     SequencePointsBuffer seqPointsBuffer;
     ASSERT_EQ(PDBReader::GetBreakpointLocations(instance.Handle(), {firstMethodToken}, 0, rangeToSearch, locations,
                                                 seqPointsBuffer),
               S_OK);
     ASSERT_EQ(locations.size(), 2U);
-    ExpectLocation(locations.at(0), 10, 5, 10, 20);
-    ExpectLocation(locations.at(1), 11, 5, 11, 25);
+    ExpectLocation(locations.at(0), firstSequencePointStartLine, firstSequencePointStartColumn,
+                   firstSequencePointEndLine, firstSequencePointEndColumn);
+    ExpectLocation(locations.at(1), secondSequencePointStartLine, secondSequencePointStartColumn,
+                   secondSequencePointEndLine, secondSequencePointEndColumn);
 
     // A range before the first sequence point of the method has no locations.
     locations.clear();
-    rangeToSearch.line = 9;
+    rangeToSearch.line = lineBeforeMethod;
     rangeToSearch.column = 0;
-    rangeToSearch.endLine = 9;
+    rangeToSearch.endLine = lineBeforeMethod;
     rangeToSearch.endColumn = 0;
     ASSERT_EQ(PDBReader::GetBreakpointLocations(instance.Handle(), {firstMethodToken}, 0, rangeToSearch, locations,
                                                 seqPointsBuffer),
@@ -2426,12 +2701,15 @@ TEST(PdbReaderGetBreakpointLocationsTest, ReportsLocationsOfRange)
 // breakpoint of a source line from the gutter of the editor.
 TEST(PdbReaderGetBreakpointLocationsTest, DefaultsEndOfRangeToStartLine)
 {
+    constexpr int32_t rangeStartColumn = 15;
+    constexpr int32_t columnAfterStatement = 21;
+
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(MakeSequencePointsImage("/src/Program.cs")));
 
     BreakpointLocation rangeToSearch;
-    rangeToSearch.line = 10;
-    rangeToSearch.column = 15;
+    rangeToSearch.line = firstSequencePointStartLine;
+    rangeToSearch.column = rangeStartColumn;
     std::vector<BreakpointLocation> locations;
     SequencePointsBuffer seqPointsBuffer;
     ASSERT_EQ(PDBReader::GetBreakpointLocations(instance.Handle(), {firstMethodToken}, 0, rangeToSearch, locations,
@@ -2440,11 +2718,12 @@ TEST(PdbReaderGetBreakpointLocationsTest, DefaultsEndOfRangeToStartLine)
     // The sequence point of the line ends at the column 20, so it intersects the range that starts at the
     // column 15.
     ASSERT_EQ(locations.size(), 1U);
-    ExpectLocation(locations.at(0), 10, 5, 10, 20);
+    ExpectLocation(locations.at(0), firstSequencePointStartLine, firstSequencePointStartColumn,
+                   firstSequencePointEndLine, firstSequencePointEndColumn);
 
     // The sequence point ends before the requested column.
     locations.clear();
-    rangeToSearch.column = 21;
+    rangeToSearch.column = columnAfterStatement;
     ASSERT_EQ(PDBReader::GetBreakpointLocations(instance.Handle(), {firstMethodToken}, 0, rangeToSearch, locations,
                                                 seqPointsBuffer),
               S_OK);
@@ -2456,44 +2735,65 @@ TEST(PdbReaderGetBreakpointLocationsTest, DefaultsEndOfRangeToStartLine)
 // is reported once with the larger end.
 TEST(PdbReaderGetBreakpointLocationsTest, CollapsesLocationsOfSameStart)
 {
+    constexpr int32_t longerEndColumn = 40;
+
     PdbImageBuilder builder;
     const uint32_t documentRid = builder.AddDocument("/src/Program.cs");
     builder.AddMethodDebugInformation(documentRid,
-                                      SequencePointsBlobBuilder().AddSequencePoint(0, 10, 5, 10, 20).Build());
-    builder.AddMethodDebugInformation(documentRid,
-                                      SequencePointsBlobBuilder().AddSequencePoint(0, 10, 5, 10, 40).Build());
+                                      SequencePointsBlobBuilder()
+                                          .AddSequencePoint(firstSequencePointIlOffset, firstSequencePointStartLine,
+                                                            firstSequencePointStartColumn, firstSequencePointEndLine,
+                                                            firstSequencePointEndColumn)
+                                          .Build());
+    builder.AddMethodDebugInformation(
+        documentRid, SequencePointsBlobBuilder()
+                         .AddSequencePoint(firstSequencePointIlOffset, firstSequencePointStartLine,
+                                           firstSequencePointStartColumn, firstSequencePointEndLine, longerEndColumn)
+                         .Build());
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
 
     BreakpointLocation rangeToSearch;
-    rangeToSearch.line = 10;
+    rangeToSearch.line = firstSequencePointStartLine;
     std::vector<BreakpointLocation> locations;
     SequencePointsBuffer seqPointsBuffer;
     ASSERT_EQ(PDBReader::GetBreakpointLocations(instance.Handle(), {firstMethodToken, secondMethodToken}, 0,
                                                 rangeToSearch, locations, seqPointsBuffer),
               S_OK);
     ASSERT_EQ(locations.size(), 1U);
-    ExpectLocation(locations.at(0), 10, 5, 10, 40);
+    ExpectLocation(locations.at(0), firstSequencePointStartLine, firstSequencePointStartColumn,
+                   firstSequencePointEndLine, longerEndColumn);
 }
 
 // A sequence point of another document is not a location of the requested source file.
 TEST(PdbReaderGetBreakpointLocationsTest, SkipsSequencePointsOfOtherDocuments)
 {
+    constexpr int32_t otherDocumentLine = 20;
+    constexpr int32_t otherDocumentStartColumn = 5;
+    constexpr int32_t otherDocumentEndColumn = 20;
+
     PdbImageBuilder builder;
     const uint32_t firstDocumentRid = builder.AddDocument("/src/Program.cs");
     const uint32_t secondDocumentRid = builder.AddDocument("/src/Other.cs");
     builder.AddMethodDebugInformation(firstDocumentRid,
-                                      SequencePointsBlobBuilder().AddSequencePoint(0, 10, 5, 10, 20).Build());
-    builder.AddMethodDebugInformation(secondDocumentRid,
-                                      SequencePointsBlobBuilder().AddSequencePoint(0, 20, 5, 20, 20).Build());
+                                      SequencePointsBlobBuilder()
+                                          .AddSequencePoint(firstSequencePointIlOffset, firstSequencePointStartLine,
+                                                            firstSequencePointStartColumn, firstSequencePointEndLine,
+                                                            firstSequencePointEndColumn)
+                                          .Build());
+    builder.AddMethodDebugInformation(
+        secondDocumentRid,
+        SequencePointsBlobBuilder()
+            .AddSequencePoint(0, otherDocumentLine, otherDocumentStartColumn, otherDocumentLine, otherDocumentEndColumn)
+            .Build());
 
     util::MetadataInstance instance;
     ASSERT_TRUE(instance.Create(builder.Build()));
 
     BreakpointLocation rangeToSearch;
-    rangeToSearch.line = 10;
-    rangeToSearch.endLine = 20;
+    rangeToSearch.line = firstSequencePointStartLine;
+    rangeToSearch.endLine = otherDocumentLine;
     std::vector<BreakpointLocation> locations;
     SequencePointsBuffer seqPointsBuffer;
     ASSERT_EQ(PDBReader::GetBreakpointLocations(instance.Handle(), {firstMethodToken, secondMethodToken}, 1,
@@ -2501,7 +2801,8 @@ TEST(PdbReaderGetBreakpointLocationsTest, SkipsSequencePointsOfOtherDocuments)
               S_OK);
     // Only the sequence point of the second method belongs to the requested document.
     ASSERT_EQ(locations.size(), 1U);
-    ExpectLocation(locations.at(0), 20, 5, 20, 20);
+    ExpectLocation(locations.at(0), otherDocumentLine, otherDocumentStartColumn, otherDocumentLine,
+                   otherDocumentEndColumn);
 }
 
 TEST(PdbReaderGetBreakpointLocationsTest, RejectsInvalidArguments)
@@ -2510,8 +2811,9 @@ TEST(PdbReaderGetBreakpointLocationsTest, RejectsInvalidArguments)
     ASSERT_TRUE(instance.Create(MakeSequencePointsImage("/src/Program.cs")));
 
     BreakpointLocation rangeToSearch;
-    rangeToSearch.line = 10;
-    std::vector<BreakpointLocation> locations{{10, 5, 10, 20}};
+    rangeToSearch.line = firstSequencePointStartLine;
+    std::vector<BreakpointLocation> locations{{firstSequencePointStartLine, firstSequencePointStartColumn,
+                                               firstSequencePointEndLine, firstSequencePointEndColumn}};
     SequencePointsBuffer seqPointsBuffer;
 
     // A line of 0 is not a source line, and a breakpoint needs at least one method to search in.
@@ -2519,7 +2821,8 @@ TEST(PdbReaderGetBreakpointLocationsTest, RejectsInvalidArguments)
                                                 locations, seqPointsBuffer),
               E_INVALIDARG);
     EXPECT_TRUE(locations.empty());
-    locations.push_back(BreakpointLocation{10, 5, 10, 20});
+    locations.push_back(BreakpointLocation{firstSequencePointStartLine, firstSequencePointStartColumn,
+                                           firstSequencePointEndLine, firstSequencePointEndColumn});
     EXPECT_EQ(PDBReader::GetBreakpointLocations(instance.Handle(), {}, 0, rangeToSearch, locations, seqPointsBuffer),
               E_INVALIDARG);
     EXPECT_TRUE(locations.empty());
@@ -2536,7 +2839,9 @@ TEST(PdbReaderGetBreakpointLocationsTest, RejectsInvalidArguments)
 // element type, which the storage of a byte vector does not guarantee.
 TEST(PdbReaderAlignedBufferTest, ReservesAlignedStorage)
 {
-    struct alignas(32) OverAligned
+    constexpr size_t overAlignedAlignment = 32;
+
+    struct alignas(overAlignedAlignment) OverAligned
     {
         uint64_t value{0};
     };

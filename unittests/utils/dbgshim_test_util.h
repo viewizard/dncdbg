@@ -74,7 +74,8 @@ void ExpectInvalidArgument(Func func, const std::string &expectedMessage)
 // Checks that a library without the dbgshim exports is rejected with the dlsym error message.
 inline void ExpectMissingDbgShimExports(const char *pLibraryName)
 {
-    ExpectInvalidArgument([pLibraryName] { DNCDbg::DbgShim shim(pLibraryName); }, "Unable to dlsym for dbgshim module");
+    ExpectInvalidArgument([pLibraryName] { const DNCDbg::DbgShim shim(pLibraryName); },
+                          "Unable to dlsym for dbgshim module");
 }
 
 // Checks the default constructor: if the library is next to the running executable, it must be
@@ -84,12 +85,12 @@ inline void ExpectDefaultConstructorLoadsOrThrows()
     const std::string expectedPath = DefaultLibPath();
     if (std::filesystem::exists(expectedPath))
     {
-        DNCDbg::DbgShim shim;
+        const DNCDbg::DbgShim shim;
         ExpectAllFunctionsResolved(shim);
     }
     else
     {
-        ExpectInvalidArgument([] { DNCDbg::DbgShim shim; }, "Unable to load " + expectedPath);
+        ExpectInvalidArgument([] { const DNCDbg::DbgShim shim; }, "Unable to load " + expectedPath);
     }
 }
 

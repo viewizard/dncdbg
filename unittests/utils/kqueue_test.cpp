@@ -54,14 +54,14 @@ enum class ChildMode : uint8_t
 [[noreturn]] void RunChild(ChildMode mode, int value, int releaseFd) noexcept
 {
     char byte = 0;
-    ::read(releaseFd, &byte, 1);
+    static_cast<void>(::read(releaseFd, &byte, 1));
 
     switch (mode)
     {
         case ChildMode::ExitAfterRelease:
             ::_exit(value);
         case ChildMode::RaiseSignalAfterRelease:
-            ::raise(value);
+            static_cast<void>(::raise(value));
             ::_exit(childFailureExitCode); // Reached only if the signal is ignored or blocked.
     }
     ::_exit(childFailureExitCode);

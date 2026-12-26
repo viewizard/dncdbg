@@ -25,6 +25,16 @@ inline constexpr uint16_t errorFrameSize = static_cast<uint16_t>(ipc::headerSize
 // Payload size larger than the client's drain chunk (64 bytes), so that the drain loop runs several times.
 inline constexpr size_t drainPayloadSize = 300;
 
+// Number of bits in a byte and the mask of a byte, used to encode and decode the little-endian header fields.
+inline constexpr uint32_t bitsPerByte = 8;
+inline constexpr uint32_t byteMask = 0xFFU;
+
+// Command set and command ids of the runtime: the runtime answers on command set 0xFF with command id 0x00 for
+// success and command id 0xFF for an error.
+inline constexpr uint8_t serverCommandSet = 0xFF;
+inline constexpr uint8_t serverOkCommandId = 0x00;
+inline constexpr uint8_t serverErrorCommandId = 0xFF;
+
 // Server-side HRESULTs from the .NET Diagnostic IPC protocol, as they are carried in an error response.
 inline constexpr std::array<HRESULT, 10> serverErrorCodes{ipc::DS_IPC_E_BAD_ENCODING,
                                                           ipc::DS_IPC_E_UNKNOWN_COMMAND,
@@ -40,7 +50,7 @@ inline constexpr std::array<HRESULT, 10> serverErrorCodes{ipc::DS_IPC_E_BAD_ENCO
 // The exact ResumeRuntime request: "DOTNET_IPC_V1\0", size 20, command set 0x04, command id 0x01, reserved 0.
 inline std::string ExpectedRequest()
 {
-    std::string request("DOTNET_IPC_V1", 14); // 13 characters plus the terminating NUL
+    std::string request("DOTNET_IPC_V1", ipc::magicSize); // 13 characters plus the terminating NUL
     request.append({'\x14', '\x00', '\x04', '\x01', '\x00', '\x00'});
     return request;
 }
@@ -52,7 +62,7 @@ inline std::string Int32Bytes(int32_t value)
     std::string bytes(sizeof(int32_t), '\0');
     for (size_t i = 0; i < bytes.size(); ++i)
     {
-        bytes[i] = static_cast<char>((unsignedValue >> (8U * i)) & 0xFFU);
+        bytes.at(i) = static_cast<char>((unsignedValue >> (bitsPerByte * i)) & byteMask);
     }
     return bytes;
 }
@@ -61,9 +71,9 @@ inline std::string Int32Bytes(int32_t value)
 // given, so a test can announce a size that does not match the payload.
 inline std::string MakeFrame(uint16_t size, uint8_t commandSet, uint8_t commandId, const std::string &payload = {})
 {
-    std::string frame("DOTNET_IPC_V1", 14); // magic with the terminating NUL
-    frame.push_back(static_cast<char>(size & 0xFFU));
-    frame.push_back(static_cast<char>((size >> 8U) & 0xFFU));
+    std::string frame("DOTNET_IPC_V1", ipc::magicSize); // magic with the terminating NUL
+    frame.push_back(static_cast<char>(size & byteMask));
+    frame.push_back(static_cast<char>((size >> bitsPerByte) & byteMask));
     frame.push_back(static_cast<char>(commandSet));
     frame.push_back(static_cast<char>(commandId));
     frame.push_back('\0'); // reserved, low byte
@@ -75,13 +85,13 @@ inline std::string MakeFrame(uint16_t size, uint8_t commandSet, uint8_t commandI
 // Success response: command set 0xFF, command id 0x00, no payload.
 inline std::string OkFrame()
 {
-    return MakeFrame(okFrameSize, 0xFF, 0x00);
+    return MakeFrame(okFrameSize, serverCommandSet, serverOkCommandId);
 }
 
 // Error response: command set 0xFF, command id 0xFF, payload is the little-endian server HRESULT.
 inline std::string ErrorFrame(HRESULT status)
 {
-    return MakeFrame(errorFrameSize, 0xFF, 0xFF, Int32Bytes(static_cast<int32_t>(status)));
+    return MakeFrame(errorFrameSize, serverCommandSet, serverErrorCommandId, Int32Bytes(static_cast<int32_t>(status)));
 }
 
 } // namespace DiagnosticClientTestUtil

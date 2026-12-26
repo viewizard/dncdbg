@@ -848,13 +848,15 @@ TEST(GetGenericParamNamesTest, ReturnsLongGenericParameterName)
 {
     FakeMetaDataImport2 metadataImport;
     const mdTypeDef typeDef = metadataImport.AddTypeDef(W("Ns.Type"));
+    // The name is longer than the stack buffer of MetadataName::ReadName(), so the name is read into a heap buffer.
+    constexpr size_t longNameLength = 200;
     WSTRING longName = W("T");
-    longName.append(200, W('x'));
+    longName.append(longNameLength, W('x'));
     metadataImport.AddGenericParam(typeDef, longName);
 
     const std::vector<std::string> names = GetGenericParamNames(&metadataImport, typeDef);
     ASSERT_EQ(names.size(), 1U);
-    const std::string expectedName = "T" + std::string(200, 'x');
+    const std::string expectedName = "T" + std::string(longNameLength, 'x');
     EXPECT_EQ(names.front(), expectedName);
 }
 
@@ -2033,7 +2035,9 @@ TEST(GetFQDisplayTypeNameTest, TreatsZeroRankAsSingleDimensionAndCapsTooLargeRan
     EXPECT_EQ(arrayTypeName, "[]");
 
     arrayTypeName.clear();
-    arrayType.rank = 40;
+    // A rank above the number of dimensions that the display name prints.
+    constexpr uint32_t tooLargeRank = 40;
+    arrayType.rank = tooLargeRank;
     EXPECT_EQ(GetFQDisplayTypeName(&arrayType, elementTypeName, arrayTypeName), S_OK);
     const std::string expectedCappedSuffix = "[" + std::string(32, ',') + "]";
     EXPECT_EQ(arrayTypeName, expectedCappedSuffix);
@@ -2222,9 +2226,11 @@ TEST(GetFQDisplayTypeNameTest, ReplacesTwoDigitPlaceholderIndices)
     FakeType manyType;
     SetUpTypeClass(manyType, typeClass, typeDef, module, metadataImport);
 
-    std::array<FakeType, 12> argTypes;
+    // The number of type parameters of the type: the placeholder of the type name is two digits long.
+    constexpr size_t argCount = 12;
+    std::array<FakeType, argCount> argTypes;
     std::string expectedName = "Ns.Many<";
-    for (size_t i = 0; i < 12; ++i)
+    for (size_t i = 0; i < argCount; ++i)
     {
         argTypes.at(i).elemType = ELEMENT_TYPE_I4;
         manyType.typeParameters.push_back(&argTypes.at(i));
@@ -2234,7 +2240,7 @@ TEST(GetFQDisplayTypeNameTest, ReplacesTwoDigitPlaceholderIndices)
         }
         expectedName += "int";
     }
-    expectedName += ">";
+    expectedName += '>';
 
     std::string elementTypeName;
     std::string arrayTypeName;
@@ -2807,30 +2813,38 @@ TEST(GetGenericArgsTest, PropagatesTypeResolutionFailureWithoutAddingEmptyArgume
 TEST(GetNativeAddressTest, MapsExactILOffsetToNativeAddress)
 {
     constexpr CORDB_ADDRESS baseAddress = 0x1000;
+    constexpr uint32_t mappedIlOffset = 5;
+    constexpr uint32_t mappedNativeOffset = 0x20;
+    constexpr uint32_t laterIlOffset = 10;
+    constexpr uint32_t laterNativeOffset = 0x40;
     FakeCode code;
     code.address = baseAddress;
     code.ilToNativeMapping = {
         MakeMapping(0, 0),
-        MakeMapping(5, 0x20),
-        MakeMapping(10, 0x40),
+        MakeMapping(mappedIlOffset, mappedNativeOffset),
+        MakeMapping(laterIlOffset, laterNativeOffset),
     };
     FakeFunction function;
     function.pNativeCode = &code;
 
     CORDB_ADDRESS nativeAddress = 0;
-    EXPECT_EQ(GetNativeAddress(&function, 5, nativeAddress), S_OK);
-    EXPECT_EQ(nativeAddress, baseAddress + 0x20);
+    EXPECT_EQ(GetNativeAddress(&function, mappedIlOffset, nativeAddress), S_OK);
+    EXPECT_EQ(nativeAddress, baseAddress + mappedNativeOffset);
 }
 
 TEST(GetNativeAddressTest, MapsToClosestPrecedingILBoundary)
 {
     constexpr CORDB_ADDRESS baseAddress = 0x1000;
+    constexpr uint32_t firstMappedIlOffset = 10;
+    constexpr uint32_t firstNativeOffset = 0x20;
+    constexpr uint32_t secondMappedIlOffset = 20;
+    constexpr uint32_t secondNativeOffset = 0x40;
     FakeCode code;
     code.address = baseAddress;
     code.ilToNativeMapping = {
         MakeMapping(0, 0),
-        MakeMapping(10, 0x20),
-        MakeMapping(20, 0x40),
+        MakeMapping(firstMappedIlOffset, firstNativeOffset),
+        MakeMapping(secondMappedIlOffset, secondNativeOffset),
     };
     FakeFunction function;
     function.pNativeCode = &code;
@@ -2839,92 +2853,105 @@ TEST(GetNativeAddressTest, MapsToClosestPrecedingILBoundary)
     EXPECT_EQ(GetNativeAddress(&function, 2, nativeAddress), S_OK);
     EXPECT_EQ(nativeAddress, baseAddress);
     EXPECT_EQ(GetNativeAddress(&function, 17, nativeAddress), S_OK);
-    EXPECT_EQ(nativeAddress, baseAddress + 0x20);
+    EXPECT_EQ(nativeAddress, baseAddress + firstNativeOffset);
     EXPECT_EQ(GetNativeAddress(&function, 25, nativeAddress), S_OK);
-    EXPECT_EQ(nativeAddress, baseAddress + 0x40);
+    EXPECT_EQ(nativeAddress, baseAddress + secondNativeOffset);
 }
 
 TEST(GetNativeAddressTest, SkipsRuntimeMappingMarkers)
 {
     constexpr CORDB_ADDRESS baseAddress = 0x2000;
+    constexpr uint32_t noMappingNativeOffset = 0x10;
+    constexpr uint32_t prologNativeOffset = 0x20;
+    constexpr uint32_t epilogNativeOffset = 0x30;
+    constexpr uint32_t firstNativeOffset = 0x40;
+    constexpr uint32_t secondIlOffset = 10;
+    constexpr uint32_t secondNativeOffset = 0x50;
     FakeCode code;
     code.address = baseAddress;
     code.ilToNativeMapping = {
-        MakeMapping(static_cast<uint32_t>(NO_MAPPING), 0x10),
-        MakeMapping(static_cast<uint32_t>(PROLOG), 0x20),
-        MakeMapping(static_cast<uint32_t>(EPILOG), 0x30),
-        MakeMapping(0, 0x40),
-        MakeMapping(10, 0x50),
+        MakeMapping(static_cast<uint32_t>(NO_MAPPING), noMappingNativeOffset),
+        MakeMapping(static_cast<uint32_t>(PROLOG), prologNativeOffset),
+        MakeMapping(static_cast<uint32_t>(EPILOG), epilogNativeOffset),
+        MakeMapping(0, firstNativeOffset),
+        MakeMapping(secondIlOffset, secondNativeOffset),
     };
     FakeFunction function;
     function.pNativeCode = &code;
 
     CORDB_ADDRESS nativeAddress = 0;
     EXPECT_EQ(GetNativeAddress(&function, 0, nativeAddress), S_OK);
-    EXPECT_EQ(nativeAddress, baseAddress + 0x40);
+    EXPECT_EQ(nativeAddress, baseAddress + firstNativeOffset);
     EXPECT_EQ(GetNativeAddress(&function, 5, nativeAddress), S_OK);
-    EXPECT_EQ(nativeAddress, baseAddress + 0x40);
-    EXPECT_EQ(GetNativeAddress(&function, 10, nativeAddress), S_OK);
-    EXPECT_EQ(nativeAddress, baseAddress + 0x50);
+    EXPECT_EQ(nativeAddress, baseAddress + firstNativeOffset);
+    EXPECT_EQ(GetNativeAddress(&function, secondIlOffset, nativeAddress), S_OK);
+    EXPECT_EQ(nativeAddress, baseAddress + secondNativeOffset);
 }
 
 TEST(GetNativeAddressTest, FailsWithoutMappingData)
 {
+    constexpr CORDB_ADDRESS sentinelNativeAddress = 0x1234;
     FakeCode code;
     FakeFunction function;
     function.pNativeCode = &code;
 
-    CORDB_ADDRESS nativeAddress = 0x1234;
+    CORDB_ADDRESS nativeAddress = sentinelNativeAddress;
     EXPECT_EQ(GetNativeAddress(&function, 0, nativeAddress), E_FAIL);
     EXPECT_EQ(nativeAddress, 0U);
 }
 
 TEST(GetNativeAddressTest, FailsWithoutPrecedingBoundary)
 {
+    constexpr uint32_t mappedIlOffset = 10;
+    constexpr uint32_t mappedNativeOffset = 0x20;
+    constexpr CORDB_ADDRESS sentinelNativeAddress = 0x1234;
     FakeCode code;
-    code.ilToNativeMapping = {MakeMapping(10, 0x20)};
+    code.ilToNativeMapping = {MakeMapping(mappedIlOffset, mappedNativeOffset)};
     FakeFunction function;
     function.pNativeCode = &code;
 
-    CORDB_ADDRESS nativeAddress = 0x1234;
+    CORDB_ADDRESS nativeAddress = sentinelNativeAddress;
     EXPECT_EQ(GetNativeAddress(&function, 5, nativeAddress), E_FAIL);
     EXPECT_EQ(nativeAddress, 0U);
 }
 
 TEST(GetNativeAddressTest, RejectsNullFunctionAndLeavesOutputUntouched)
 {
-    CORDB_ADDRESS nativeAddress = 0x1234;
+    constexpr CORDB_ADDRESS sentinelNativeAddress = 0x1234;
+    CORDB_ADDRESS nativeAddress = sentinelNativeAddress;
     EXPECT_EQ(GetNativeAddress(static_cast<ICorDebugFunction *>(nullptr), 0, nativeAddress), E_INVALIDARG);
-    EXPECT_EQ(nativeAddress, 0x1234);
+    EXPECT_EQ(nativeAddress, sentinelNativeAddress);
 }
 
 TEST(GetNativeAddressTest, PropagatesFailuresAndResetsOutput)
 {
+    constexpr CORDB_ADDRESS sentinelNativeAddress = 0x1234;
+    constexpr uint32_t mappedNativeOffset = 0x10;
     FakeCode code;
     FakeFunction function;
     function.pNativeCode = &code;
 
-    CORDB_ADDRESS nativeAddress = 0x1234;
+    CORDB_ADDRESS nativeAddress = sentinelNativeAddress;
     function.getNativeCodeResult = E_FAIL;
     EXPECT_EQ(GetNativeAddress(&function, 0, nativeAddress), E_FAIL);
     EXPECT_EQ(nativeAddress, 0U);
     function.getNativeCodeResult = S_OK;
 
-    nativeAddress = 0x1234;
+    nativeAddress = sentinelNativeAddress;
     code.getAddressResult = E_FAIL;
     EXPECT_EQ(GetNativeAddress(&function, 0, nativeAddress), E_FAIL);
     EXPECT_EQ(nativeAddress, 0U);
     code.getAddressResult = S_OK;
 
-    nativeAddress = 0x1234;
+    nativeAddress = sentinelNativeAddress;
     code.ilToNativeMappingResult = E_FAIL;
     EXPECT_EQ(GetNativeAddress(&function, 0, nativeAddress), E_FAIL);
     EXPECT_EQ(nativeAddress, 0U);
     code.ilToNativeMappingResult = S_OK;
 
-    code.ilToNativeMapping = {MakeMapping(0, 0x10)};
+    code.ilToNativeMapping = {MakeMapping(0, mappedNativeOffset)};
     code.ilToNativeMappingFetchResult = E_FAIL;
-    nativeAddress = 0x1234;
+    nativeAddress = sentinelNativeAddress;
     EXPECT_EQ(GetNativeAddress(&function, 0, nativeAddress), E_FAIL);
     EXPECT_EQ(nativeAddress, 0U);
 }

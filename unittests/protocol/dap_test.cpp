@@ -78,6 +78,13 @@ constexpr size_t serverReceiveBufferSize = 64 * 1024;
 // Identifiers that the request handlers and the debugger test double report back.
 constexpr int32_t testThreadId = 7;
 constexpr int32_t stoppedThreadId = 42;
+constexpr DWORD testProcessId = 4321;
+
+// Values that the request tests send in the protocol messages: the line of the breakpoint of the
+// setBreakpoints request, the sequence number of a response and the size of the large request body.
+constexpr int32_t breakpointLine = 10;
+constexpr int32_t responseSequenceNumber = 5;
+constexpr size_t largeBodyPaddingSize = 70 * 1024;
 
 // Captures the standard output stream into an internal buffer. The buffer is protected by a mutex, so a test can
 // wait for a text fragment written by another thread, for example the command worker thread that emits a message.
@@ -188,9 +195,9 @@ class StdinRedirect
   public:
 
     explicit StdinRedirect(const std::string &input)
-        : m_stream(input)
+        : m_stream(input),
+          m_pSavedBuffer(std::cin.rdbuf(m_stream.rdbuf()))
     {
-        m_pSavedBuffer = std::cin.rdbuf(m_stream.rdbuf());
         std::cin.clear();
     }
 
@@ -218,6 +225,7 @@ class BlockingInputBuffer : public std::streambuf
   public:
 
     BlockingInputBuffer() = default;
+    ~BlockingInputBuffer() override = default;
 
     BlockingInputBuffer(const BlockingInputBuffer &) = delete;
     BlockingInputBuffer &operator=(const BlockingInputBuffer &) = delete;
@@ -309,8 +317,8 @@ class BlockingStdin
   public:
 
     BlockingStdin()
+        : m_pSavedBuffer(std::cin.rdbuf(&m_buffer))
     {
-        m_pSavedBuffer = std::cin.rdbuf(&m_buffer);
         std::cin.clear();
     }
 
@@ -372,7 +380,7 @@ std::string SendRequest(int32_t seq, std::string_view command, const json &argum
 json MakeSourceBreakpointsArguments()
 {
     json breakpoint = json::object();
-    breakpoint.emplace("line", 10);
+    breakpoint.emplace("line", breakpointLine);
     json breakpoints = json::array();
     breakpoints.push_back(std::move(breakpoint));
     json source = json::object();
@@ -555,7 +563,7 @@ class DapTest : public ::testing::Test
     // Runs the command loop on the `input` stream text and returns the messages emitted during the run.
     [[nodiscard]] std::vector<ProtocolMessage> RunCommandLoop(const std::string &input)
     {
-        StdinRedirect redirect(input);
+        const StdinRedirect redirect(input);
         DAP::CommandLoop();
         return TakeMessages();
     }
@@ -591,7 +599,7 @@ class DapTest : public ::testing::Test
     static void RunBlockedCommandLoop(const std::string &input, const std::shared_ptr<DebuggerCallBlocker> &pBlocker)
     {
         Stub().blocker = pBlocker;
-        StdinRedirect redirect(input);
+        const StdinRedirect redirect(input);
         std::thread commandLoopThread([] { DAP::CommandLoop(); });
 
         const bool signaled = WaitForCancelHandling(pBlocker);
@@ -799,7 +807,7 @@ TEST_F(DapTest, ReportsHandlerExceptionAsFailedResponse)
     EXPECT_EQ(event.at("type"), "event");
     EXPECT_EQ(event.at("event"), "capabilities");
     const json &response = messages.at(1).message;
-    ExpectResponseFields(response, 5, "initialize", false);
+    ExpectResponseFields(response, responseSequenceNumber, "initialize", false);
     ExpectMessageStartsWith(response, "can't parse: ");
     EXPECT_FALSE(DAP::GetInitialized());
 }
@@ -1003,7 +1011,7 @@ TEST_F(DapTest, ZeroBodyLimitDisablesTheLimit)
 TEST_F(DapTest, ReadsLargeRequestBodyInChunks)
 {
     json arguments = json::object();
-    arguments.emplace("padding", std::string(70U * 1024U, 'x'));
+    arguments.emplace("padding", std::string(largeBodyPaddingSize, 'x'));
 
     const std::vector<ProtocolMessage> messages = RunRequests(SendRequest(1, "threads", arguments));
 
@@ -1059,7 +1067,7 @@ TEST_F(DapTest, InitializeEmitsCapabilitiesBeforeResponseAndInitializedAfter)
     std::thread commandLoopThread([] { DAP::CommandLoop(); });
 
     input.Send(SendRequest(1, "initialize"));
-    const bool initialized = WaitForCapturedText("\"event\":\"initialized\"");
+    const bool initialized = WaitForCapturedText(R"("event":"initialized")");
     input.Close();
     commandLoopThread.join();
 
@@ -1164,7 +1172,7 @@ TEST_F(DapTest, LaunchBeforeConfigurationDoneIsProcessedAfterConfigurationDone)
 
     // The client sends the launch request after the initialize response and the initialized event.
     input.Send(SendRequest(1, "initialize"));
-    const bool initialized = WaitForCapturedText("\"event\":\"initialized\"");
+    const bool initialized = WaitForCapturedText(R"("event":"initialized")");
     if (initialized)
     {
         input.Send(SendRequest(2, "launch", {{"program", "/app/app"}}));
@@ -1200,10 +1208,10 @@ TEST_F(DapTest, AttachBeforeConfigurationDoneIsProcessedAfterConfigurationDone)
 
     // The client sends the attach request after the initialize response and the initialized event.
     input.Send(SendRequest(1, "initialize"));
-    const bool initialized = WaitForCapturedText("\"event\":\"initialized\"");
+    const bool initialized = WaitForCapturedText(R"("event":"initialized")");
     if (initialized)
     {
-        input.Send(SendRequest(2, "attach", {{"processId", 4321}}));
+        input.Send(SendRequest(2, "attach", {{"processId", testProcessId}}));
         input.Send(SendRequest(3, "configurationDone"));
     }
     const bool attachResponded = initialized && WaitForCapturedText("\"request_seq\":2");
@@ -1245,7 +1253,7 @@ TEST_F(DapTest, PendingLaunchIsDiscardedOnDisconnect)
     std::thread commandLoopThread([] { DAP::CommandLoop(); });
 
     input.Send(SendRequest(1, "initialize"));
-    const bool initialized = WaitForCapturedText("\"event\":\"initialized\"");
+    const bool initialized = WaitForCapturedText(R"("event":"initialized")");
     if (initialized)
     {
         input.Send(SendRequest(2, "launch", {{"program", "/app/app"}}));
@@ -1279,7 +1287,7 @@ TEST_F(DapTest, PendingLaunchIsDiscardedOnEndOfInput)
     std::thread commandLoopThread([] { DAP::CommandLoop(); });
 
     input.Send(SendRequest(1, "initialize"));
-    const bool initialized = WaitForCapturedText("\"event\":\"initialized\"");
+    const bool initialized = WaitForCapturedText(R"("event":"initialized")");
     if (initialized)
     {
         input.Send(SendRequest(2, "launch", {{"program", "/app/app"}}));
@@ -1343,7 +1351,7 @@ TEST_F(DapTest, CancelQueuedCommandCancelsIt)
     EXPECT_FALSE(cancelResponse.contains("body"));
     ExpectResponseFields(messages.at(2).message, 1, "setBreakpoints", true);
     ExpectResponseFields(messages.at(3).message, 4, "next", true);
-    ExpectResponseFields(messages.at(4).message, 5, "configurationDone", true);
+    ExpectResponseFields(messages.at(4).message, responseSequenceNumber, "configurationDone", true);
     EXPECT_EQ(Stub().variablesReference, 0U);
     EXPECT_EQ(Stub().sourceBreakpoints.size(), 1U);
     EXPECT_EQ(Stub().stepThreadId, testThreadId);
@@ -1370,7 +1378,7 @@ TEST_F(DapTest, CancelCannotCancelDebuggerSetupCommand)
     ExpectResponseFields(messages.at(1).message, 1, "setBreakpoints", true);
     ExpectResponseFields(messages.at(2).message, 2, "setFunctionBreakpoints", true);
     ExpectResponseFields(messages.at(3).message, 4, "next", true);
-    ExpectResponseFields(messages.at(4).message, 5, "configurationDone", true);
+    ExpectResponseFields(messages.at(4).message, responseSequenceNumber, "configurationDone", true);
     EXPECT_EQ(Stub().sourceBreakpoints.size(), 1U);
     EXPECT_EQ(Stub().functionBreakpoints.size(), 1U);
     EXPECT_EQ(Stub().stepThreadId, testThreadId);
@@ -1414,8 +1422,8 @@ TEST_F(DapTest, CommandExecutionTimeoutReportsFailure)
     ConfigureDap(requestTimeoutMs);
     const auto pBlocker = MakeCallBlocker();
     Stub().blocker = pBlocker;
-    StdinRedirect redirect(SendRequest(1, "setBreakpoints", MakeSourceBreakpointsArguments()) +
-                           SendRequest(2, "configurationDone"));
+    const StdinRedirect redirect(SendRequest(1, "setBreakpoints", MakeSourceBreakpointsArguments()) +
+                                 SendRequest(2, "configurationDone"));
     std::thread commandLoopThread([] { DAP::CommandLoop(); });
 
     const bool timedOut = WaitForCapturedText("Command execution timed out.");

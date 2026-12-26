@@ -557,7 +557,7 @@ TEST(MainOutputTest, PrintBuildinfoWritesVersionBuildDetailsAndCopyright)
 #ifdef CASE_SENSITIVE_FILENAME_COLLISION
     expected += "      CASE_SENSITIVE_FILENAME_COLLISION\n";
 #endif
-    expected += "\n";
+    expected += '\n';
 #endif
 
     expected += "DNCDbg VCS info:   " + std::string(BuildInfo::dncdbgVcsInfo) + "\n\n";

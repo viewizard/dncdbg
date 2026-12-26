@@ -21,8 +21,6 @@
 #include <random>
 #include <string_view>
 #include <sys/socket.h>
-#include <sys/time.h>
-#include <sys/types.h>
 #include <sys/un.h>
 #include <system_error>
 #include <thread>
@@ -51,6 +49,16 @@ constexpr time_t peerTimeoutSec = 10;
 
 // Payload big enough to overflow the socket buffers of both Linux and macOS.
 constexpr size_t largePayloadSize = 8U * 1024U * 1024U;
+
+// Size of the alphabet of the payload bytes, and the values that the tests store in a handle and use as the
+// size of a small read buffer.
+constexpr size_t alphabetSize = 26;
+constexpr IpcHandle staleHandleValue = 42;
+constexpr size_t smallReadBufferSize = 10;
+
+// The chunk size and the delay between the chunks of the payloads that the tests write in pieces.
+constexpr size_t payloadChunkSize = 100;
+constexpr int chunkDelayMs = 20;
 
 // Creates a uniquely named directory under /tmp. The macOS temporary directory is too long for socket
 // paths (sun_path holds only 104 bytes there), so /tmp is used for every socket file.
@@ -240,7 +248,7 @@ std::string MakePayload(size_t size)
     std::string data(size, '\0');
     for (size_t i = 0; i < size; ++i)
     {
-        data[i] = static_cast<char>('a' + (i % 26));
+        data.at(i) = static_cast<char>('a' + (i % alphabetSize));
     }
     return data;
 }
@@ -499,7 +507,7 @@ TEST_F(DiagnosticIpcUnixTest, EndpointResolveUsesTmpWhenTempDirIsUnsetOrEmpty)
 
 TEST_F(DiagnosticIpcUnixTest, StreamOpenRejectsPathAtSunPathLimit)
 {
-    IpcHandle handle = 42;
+    IpcHandle handle = staleHandleValue;
     EXPECT_EQ(ipc::IpcStreamOpen(std::string(sunPathSize, 'a'), handle), E_FAIL);
     EXPECT_EQ(handle, invalidIpcHandle);
 }
@@ -527,7 +535,7 @@ TEST_F(DiagnosticIpcUnixTest, StreamOpenFailsWhenSocketFileHasNoListener)
     const std::string path = SocketPath("stale.sock");
     CreateSocketFile(path);
 
-    IpcHandle handle = 42;
+    IpcHandle handle = staleHandleValue;
     EXPECT_EQ(ipc::IpcStreamOpen(path, handle), E_FAIL);
     EXPECT_EQ(handle, invalidIpcHandle);
 }
@@ -535,7 +543,7 @@ TEST_F(DiagnosticIpcUnixTest, StreamOpenFailsWhenSocketFileHasNoListener)
 TEST_F(DiagnosticIpcUnixTest, StreamOpenConnectsToListeningSocket)
 {
     const std::string path = SocketPath("connect.sock");
-    FileDescriptor listener = Listen(path);
+    const FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
     IpcHandle handle = invalidIpcHandle;
@@ -543,14 +551,14 @@ TEST_F(DiagnosticIpcUnixTest, StreamOpenConnectsToListeningSocket)
     const ipc::IpcStreamGuard guard(handle);
     EXPECT_NE(handle, invalidIpcHandle);
 
-    FileDescriptor peer = Accept(listener);
+    const FileDescriptor peer = Accept(listener);
     EXPECT_GE(peer.Get(), 0);
 }
 
 TEST_F(DiagnosticIpcUnixTest, StreamCloseReleasesDescriptor)
 {
     const std::string path = SocketPath("close.sock");
-    FileDescriptor listener = Listen(path);
+    const FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
     IpcHandle handle = invalidIpcHandle;
@@ -558,14 +566,14 @@ TEST_F(DiagnosticIpcUnixTest, StreamCloseReleasesDescriptor)
     ipc::IpcStreamClose(handle);
 
     errno = 0;
-    EXPECT_EQ(::fcntl(handle, F_GETFD), -1);
+    EXPECT_EQ(::fcntl(handle, F_GETFD, 0), -1);
     EXPECT_EQ(errno, EBADF);
 }
 
 TEST_F(DiagnosticIpcUnixTest, StreamGuardClosesDescriptorOnScopeExit)
 {
     const std::string path = SocketPath("guard.sock");
-    FileDescriptor listener = Listen(path);
+    const FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
     IpcHandle handle = invalidIpcHandle;
@@ -575,7 +583,7 @@ TEST_F(DiagnosticIpcUnixTest, StreamGuardClosesDescriptorOnScopeExit)
     }
 
     errno = 0;
-    EXPECT_EQ(::fcntl(handle, F_GETFD), -1);
+    EXPECT_EQ(::fcntl(handle, F_GETFD, 0), -1);
     EXPECT_EQ(errno, EBADF);
 }
 
@@ -609,13 +617,13 @@ TEST_F(DiagnosticIpcUnixTest, ReadAllAndWriteAllFailOnInvalidHandle)
 TEST_F(DiagnosticIpcUnixTest, RoundTripTransfersDataInBothDirections)
 {
     const std::string path = SocketPath("roundtrip.sock");
-    FileDescriptor listener = Listen(path);
+    const FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
     IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
     const ipc::IpcStreamGuard guard(handle);
-    FileDescriptor peer = Accept(listener);
+    const FileDescriptor peer = Accept(listener);
     ASSERT_GE(peer.Get(), 0);
 
     const std::vector<uint8_t> request = ToBytes("ping");
@@ -631,13 +639,13 @@ TEST_F(DiagnosticIpcUnixTest, RoundTripTransfersDataInBothDirections)
 TEST_F(DiagnosticIpcUnixTest, ReadAllDoesNotReadBeyondRequestedLength)
 {
     const std::string path = SocketPath("exact.sock");
-    FileDescriptor listener = Listen(path);
+    const FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
     IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
     const ipc::IpcStreamGuard guard(handle);
-    FileDescriptor peer = Accept(listener);
+    const FileDescriptor peer = Accept(listener);
     ASSERT_GE(peer.Get(), 0);
 
     ASSERT_TRUE(WriteBytes(peer.Get(), "abcdef"));
@@ -653,23 +661,23 @@ TEST_F(DiagnosticIpcUnixTest, ReadAllDoesNotReadBeyondRequestedLength)
 TEST_F(DiagnosticIpcUnixTest, ReadAllAssemblesDataArrivingInPieces)
 {
     const std::string path = SocketPath("pieces.sock");
-    FileDescriptor listener = Listen(path);
+    const FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
     IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
     const ipc::IpcStreamGuard guard(handle);
-    FileDescriptor peer = Accept(listener);
+    const FileDescriptor peer = Accept(listener);
     ASSERT_GE(peer.Get(), 0);
 
     // The peer sends the data in small pieces, so the reader most likely sees several partial reads.
     const std::string payload = MakePayload(300);
     auto writer = std::async(std::launch::async, [fd = peer.Get(), &payload]
     {
-        for (size_t offset = 0; offset < payload.size(); offset += 100)
+        for (size_t offset = 0; offset < payload.size(); offset += payloadChunkSize)
         {
-            std::this_thread::sleep_for(std::chrono::milliseconds{20});
-            if (!WriteBytes(fd, std::string_view(payload).substr(offset, 100)))
+            std::this_thread::sleep_for(std::chrono::milliseconds{chunkDelayMs});
+            if (!WriteBytes(fd, std::string_view(payload).substr(offset, payloadChunkSize)))
             {
                 return false;
             }
@@ -687,13 +695,13 @@ TEST_F(DiagnosticIpcUnixTest, WriteAllDeliversLargePayloadWhilePeerReads)
 {
     // Much larger than the socket buffers: WriteAll must wait for the reader and not fail.
     const std::string path = SocketPath("large.sock");
-    FileDescriptor listener = Listen(path);
+    const FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
     IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
     const ipc::IpcStreamGuard guard(handle);
-    FileDescriptor peer = Accept(listener);
+    const FileDescriptor peer = Accept(listener);
     ASSERT_GE(peer.Get(), 0);
 
     const std::string payload = MakePayload(largePayloadSize);
@@ -709,7 +717,7 @@ TEST_F(DiagnosticIpcUnixTest, WriteAllDeliversLargePayloadWhilePeerReads)
 TEST_F(DiagnosticIpcUnixTest, ReadAllFailsWhenPeerClosesEarly)
 {
     const std::string path = SocketPath("eof.sock");
-    FileDescriptor listener = Listen(path);
+    const FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
     IpcHandle handle = invalidIpcHandle;
@@ -721,7 +729,7 @@ TEST_F(DiagnosticIpcUnixTest, ReadAllFailsWhenPeerClosesEarly)
     ASSERT_TRUE(WriteBytes(peer.Get(), "abc"));
     peer.Reset();
 
-    std::vector<uint8_t> buffer(10);
+    std::vector<uint8_t> buffer(smallReadBufferSize);
     EXPECT_EQ(ipc::IpcStreamReadAll(handle, buffer.data(), buffer.size()), E_FAIL);
 }
 
@@ -729,7 +737,7 @@ TEST_F(DiagnosticIpcUnixTest, WriteAllFailsWithoutRaisingSigPipeWhenPeerIsGone)
 {
     // Writing to a closed socket must return an error. A raised SIGPIPE would terminate this test binary.
     const std::string path = SocketPath("sigpipe.sock");
-    FileDescriptor listener = Listen(path);
+    const FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
     IpcHandle handle = invalidIpcHandle;
@@ -748,13 +756,13 @@ TEST_F(DiagnosticIpcUnixTest, ReadAllFailsOnIoTimeoutWhenPeerSendsNothing)
 {
     // The peer stays connected and silent: the read must give up after the I/O timeout.
     const std::string path = SocketPath("read_timeout.sock");
-    FileDescriptor listener = Listen(path);
+    const FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
     IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
     const ipc::IpcStreamGuard guard(handle);
-    FileDescriptor peer = Accept(listener);
+    const FileDescriptor peer = Accept(listener);
     ASSERT_GE(peer.Get(), 0);
 
     std::vector<uint8_t> buffer(1);
@@ -766,13 +774,13 @@ TEST_F(DiagnosticIpcUnixTest, WriteAllFailsOnIoTimeoutWhenPeerNeverReads)
     // The payload overflows the socket buffers and the peer never reads: send() returns EAGAIN, and the
     // write must give up after the I/O timeout.
     const std::string path = SocketPath("write_timeout.sock");
-    FileDescriptor listener = Listen(path);
+    const FileDescriptor listener = Listen(path);
     ASSERT_GE(listener.Get(), 0);
 
     IpcHandle handle = invalidIpcHandle;
     ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
     const ipc::IpcStreamGuard guard(handle);
-    FileDescriptor peer = Accept(listener);
+    const FileDescriptor peer = Accept(listener);
     ASSERT_GE(peer.Get(), 0);
 
     const std::vector<uint8_t> payload(largePayloadSize, 0x5A);

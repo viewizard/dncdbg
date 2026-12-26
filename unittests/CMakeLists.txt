@@ -2,6 +2,12 @@
 # Unit tests (GoogleTest)
 # =============================================================================
 
+# clang-tidy for unittests build only (src/CMakeLists.txt does the same for the dncdbg build)
+if(CLANG_TIDY)
+    set(CMAKE_CXX_CLANG_TIDY "clang-tidy")
+    set(CMAKE_OBJCXX_CLANG_TIDY "clang-tidy")
+endif()
+
 # The sources under test are compiled directly into the test executable, so
 # they are listed here the same way as in src/CMakeLists.txt.
 set(DNCDBG_UNIT_TEST_SOURCES

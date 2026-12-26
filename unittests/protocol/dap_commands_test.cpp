@@ -46,7 +46,6 @@ using DNCDbg::ExceptionBreakpoint;
 using DNCDbg::ExceptionBreakpointFilter;
 using DNCDbg::ExceptionCategory;
 using DNCDbg::ExceptionDetails;
-using DNCDbg::ExceptionInfo;
 using DNCDbg::FrameId;
 using DNCDbg::FrameLevel;
 using DNCDbg::FunctionBreakpoint;
@@ -714,7 +713,7 @@ TEST_F(DapCommandsTest, LaunchAcceptsUnsupportedPlatformConsoleMode)
 
 TEST_F(DapCommandsTest, LaunchAppliesDefaultLaunchSettingsProfile)
 {
-    FileSystemTestUtil::TestDirectory dir;
+    const FileSystemTestUtil::TestDirectory dir;
     WriteTestFile(dir.Path() / "Properties" / "launchSettings.json", launchSettingsContent);
 
     PrepareLaunch();
@@ -732,7 +731,7 @@ TEST_F(DapCommandsTest, LaunchAppliesDefaultLaunchSettingsProfile)
 
 TEST_F(DapCommandsTest, LaunchAppliesProfileWorkingDirectoryWithoutRequestCwd)
 {
-    FileSystemTestUtil::TestDirectory dir;
+    const FileSystemTestUtil::TestDirectory dir;
     const fs::path settingsPath = dir.Path() / "launchSettings.json";
     WriteTestFile(settingsPath, launchSettingsContent);
 
@@ -745,7 +744,7 @@ TEST_F(DapCommandsTest, LaunchAppliesProfileWorkingDirectoryWithoutRequestCwd)
 
 TEST_F(DapCommandsTest, LaunchAppliesNamedLaunchSettingsProfile)
 {
-    FileSystemTestUtil::TestDirectory dir;
+    const FileSystemTestUtil::TestDirectory dir;
     WriteTestFile(dir.Path() / "Properties" / "launchSettings.json", launchSettingsContent);
 
     PrepareLaunch();
@@ -766,7 +765,7 @@ TEST_F(DapCommandsTest, LaunchAppliesNamedLaunchSettingsProfile)
 
 TEST_F(DapCommandsTest, LaunchSkipsLaunchSettingsForNullProfile)
 {
-    FileSystemTestUtil::TestDirectory dir;
+    const FileSystemTestUtil::TestDirectory dir;
     WriteTestFile(dir.Path() / "Properties" / "launchSettings.json", launchSettingsContent);
 
     PrepareLaunch();
@@ -781,7 +780,7 @@ TEST_F(DapCommandsTest, LaunchSkipsLaunchSettingsForNullProfile)
 
 TEST_F(DapCommandsTest, LaunchSkipsLaunchSettingsForEmptyProfile)
 {
-    FileSystemTestUtil::TestDirectory dir;
+    const FileSystemTestUtil::TestDirectory dir;
     WriteTestFile(dir.Path() / "Properties" / "launchSettings.json", launchSettingsContent);
 
     PrepareLaunch();
@@ -795,7 +794,7 @@ TEST_F(DapCommandsTest, LaunchSkipsLaunchSettingsForEmptyProfile)
 
 TEST_F(DapCommandsTest, LaunchPrefersRequestOptionsOverLaunchSettingsProfile)
 {
-    FileSystemTestUtil::TestDirectory dir;
+    const FileSystemTestUtil::TestDirectory dir;
     WriteTestFile(dir.Path() / "Properties" / "launchSettings.json", launchSettingsContent);
 
     PrepareLaunch();
@@ -830,7 +829,7 @@ TEST_F(DapCommandsTest, LaunchRejectsNonStringLaunchSettingsOptions)
 
 TEST_F(DapCommandsTest, LaunchReportsMissingExplicitLaunchSettingsFile)
 {
-    FileSystemTestUtil::TestDirectory dir;
+    const FileSystemTestUtil::TestDirectory dir;
     const std::string missingPath = (dir.Path() / "missing.json").u8string();
 
     PrepareLaunch();
@@ -842,7 +841,7 @@ TEST_F(DapCommandsTest, LaunchReportsMissingExplicitLaunchSettingsFile)
 
 TEST_F(DapCommandsTest, LaunchReportsUnparsableLaunchSettingsFile)
 {
-    FileSystemTestUtil::TestDirectory dir;
+    const FileSystemTestUtil::TestDirectory dir;
     const fs::path settingsPath = dir.Path() / "launchSettings.json";
     WriteTestFile(settingsPath, "{ not a JSON file");
 
@@ -856,7 +855,7 @@ TEST_F(DapCommandsTest, LaunchReportsUnparsableLaunchSettingsFile)
 
 TEST_F(DapCommandsTest, LaunchReportsLaunchSettingsWithoutProfiles)
 {
-    FileSystemTestUtil::TestDirectory dir;
+    const FileSystemTestUtil::TestDirectory dir;
     const fs::path settingsPath = dir.Path() / "launchSettings.json";
     WriteTestFile(settingsPath, R"({"profiles": {}})");
 
@@ -871,7 +870,7 @@ TEST_F(DapCommandsTest, LaunchReportsLaunchSettingsWithoutProfiles)
 
 TEST_F(DapCommandsTest, LaunchReportsMissingNamedLaunchSettingsProfile)
 {
-    FileSystemTestUtil::TestDirectory dir;
+    const FileSystemTestUtil::TestDirectory dir;
     const fs::path settingsPath = dir.Path() / "launchSettings.json";
     WriteTestFile(settingsPath, launchSettingsContent);
 
@@ -885,7 +884,7 @@ TEST_F(DapCommandsTest, LaunchReportsMissingNamedLaunchSettingsProfile)
 
 TEST_F(DapCommandsTest, LaunchRejectsUnsupportedLaunchSettingsProfileCommandName)
 {
-    FileSystemTestUtil::TestDirectory dir;
+    const FileSystemTestUtil::TestDirectory dir;
     const fs::path settingsPath = dir.Path() / "launchSettings.json";
     WriteTestFile(settingsPath, R"({"profiles": {"Web": {"commandName": "IISExpress"}}})");
 
@@ -901,7 +900,7 @@ TEST_F(DapCommandsTest, LaunchRejectsUnsupportedLaunchSettingsProfileCommandName
 
 TEST_F(DapCommandsTest, LaunchReportsMissingProjectLaunchSettingsProfile)
 {
-    FileSystemTestUtil::TestDirectory dir;
+    const FileSystemTestUtil::TestDirectory dir;
     const fs::path settingsPath = dir.Path() / "launchSettings.json";
     WriteTestFile(settingsPath, R"({"profiles": {"Tool": {"commandName": "Executable"}}})");
 
@@ -917,7 +916,7 @@ TEST_F(DapCommandsTest, LaunchReportsMissingProjectLaunchSettingsProfile)
 
 TEST_F(DapCommandsTest, LaunchIgnoresDefaultLaunchSettingsWithoutProjectProfile)
 {
-    FileSystemTestUtil::TestDirectory dir;
+    const FileSystemTestUtil::TestDirectory dir;
     WriteTestFile(dir.Path() / "Properties" / "launchSettings.json",
                   R"({"profiles": {"Tool": {"commandName": "Executable", "executablePath": "/app/tool"}}})");
 
@@ -932,7 +931,7 @@ TEST_F(DapCommandsTest, LaunchIgnoresDefaultLaunchSettingsWithoutProjectProfile)
 
 TEST_F(DapCommandsTest, LaunchIgnoresMissingDefaultLaunchSettings)
 {
-    FileSystemTestUtil::TestDirectory dir;
+    const FileSystemTestUtil::TestDirectory dir;
 
     PrepareLaunch();
     const Response response = Send("launch", {{"program", "/app/app"}, {"cwd", dir.Path().u8string()}});
@@ -942,7 +941,7 @@ TEST_F(DapCommandsTest, LaunchIgnoresMissingDefaultLaunchSettings)
 
 TEST_F(DapCommandsTest, LaunchResolvesRelativeLaunchSettingsFilePathAgainstCwd)
 {
-    FileSystemTestUtil::TestDirectory dir;
+    const FileSystemTestUtil::TestDirectory dir;
     WriteTestFile(dir.Path() / "settings" / "profiles.json", launchSettingsContent);
 
     PrepareLaunch();
@@ -954,7 +953,7 @@ TEST_F(DapCommandsTest, LaunchResolvesRelativeLaunchSettingsFilePathAgainstCwd)
 
 TEST_F(DapCommandsTest, LaunchReadsLaunchSettingsWithComments)
 {
-    FileSystemTestUtil::TestDirectory dir;
+    const FileSystemTestUtil::TestDirectory dir;
     const fs::path settingsPath = dir.Path() / "launchSettings.json";
     WriteTestFile(settingsPath, R"({
         // Comments are allowed in launchSettings.json.
@@ -975,7 +974,7 @@ TEST_F(DapCommandsTest, LaunchReadsLaunchSettingsWithComments)
 
 TEST_F(DapCommandsTest, LaunchIgnoresNonStringProfileEnvironmentVariable)
 {
-    FileSystemTestUtil::TestDirectory dir;
+    const FileSystemTestUtil::TestDirectory dir;
     const fs::path settingsPath = dir.Path() / "launchSettings.json";
     WriteTestFile(settingsPath, R"({
         "profiles": {
@@ -1161,7 +1160,7 @@ TEST_F(DapCommandsTest, RestartRejectsNegativeProcessId)
 
 TEST_F(DapCommandsTest, RestartReportsLaunchOptionsFailure)
 {
-    FileSystemTestUtil::TestDirectory dir;
+    const FileSystemTestUtil::TestDirectory dir;
     LaunchSession();
     Stub().haveProcess = true;
 
@@ -1318,17 +1317,19 @@ TEST_F(DapCommandsTest, BreakpointLocationsReportsDebuggerFailure)
 
 TEST_F(DapCommandsTest, SetBreakpointsPassesBreakpointsToDebugger)
 {
+    constexpr int32_t breakpointLine = 10;
+
     Breakpoint breakpoint;
     breakpoint.id = 3;
     breakpoint.verified = true;
-    breakpoint.line = 10;
+    breakpoint.line = breakpointLine;
     Stub().breakpoints = {breakpoint};
 
     const Response response =
         Send("setBreakpoints",
              {{"source", {{"path", "/src/app.cs"}, {"checksums", {{{"algorithm", "sha256"}, {"checksum", "a1b2"}}}}}},
               {"breakpoints",
-               {{{"line", 10},
+               {{{"line", breakpointLine},
                  {"column", 5},
                  {"condition", "count > 0"},
                  {"hitCondition", ">=2"},
@@ -1343,7 +1344,7 @@ TEST_F(DapCommandsTest, SetBreakpointsPassesBreakpointsToDebugger)
 
     ASSERT_EQ(Stub().sourceBreakpoints.size(), 1U);
     const SourceBreakpoint &sourceBreakpoint = Stub().sourceBreakpoints.front();
-    EXPECT_EQ(sourceBreakpoint.line, 10);
+    EXPECT_EQ(sourceBreakpoint.line, breakpointLine);
     EXPECT_EQ(sourceBreakpoint.column, 5);
     EXPECT_EQ(sourceBreakpoint.condition, "count > 0");
     EXPECT_EQ(sourceBreakpoint.hitCondition, (HitCondition{HitConditionOp::GreaterOrEqual, 2}));
@@ -1353,7 +1354,7 @@ TEST_F(DapCommandsTest, SetBreakpointsPassesBreakpointsToDebugger)
     ASSERT_EQ(breakpoints.size(), 1U);
     EXPECT_EQ(breakpoints.at(0).at("id"), 3);
     EXPECT_EQ(breakpoints.at(0).at("verified"), true);
-    EXPECT_EQ(breakpoints.at(0).at("line"), 10);
+    EXPECT_EQ(breakpoints.at(0).at("line"), breakpointLine);
 }
 
 TEST_F(DapCommandsTest, SetBreakpointsMapsZeroBasedClientLines)
@@ -1707,11 +1708,13 @@ TEST_F(DapCommandsTest, EvaluateOmitsEmptyMemoryReference)
 
 TEST_F(DapCommandsTest, EvaluateUsesLastStoppedThreadWhenFrameIdIsOmitted)
 {
-    Stub().lastStoppedThreadId = ThreadId{7};
+    constexpr int32_t stoppedThreadId = 7;
+
+    Stub().lastStoppedThreadId = ThreadId{stoppedThreadId};
 
     const Response response = Send("evaluate", {{"expression", "count"}});
     ASSERT_EQ(response.hr, S_OK);
-    EXPECT_EQ(Stub().frameId.GetThread(), ThreadId{7});
+    EXPECT_EQ(Stub().frameId.GetThread(), ThreadId{stoppedThreadId});
     EXPECT_EQ(Stub().frameId.GetLevel(), FrameLevel{0});
 }
 
@@ -1917,8 +1920,11 @@ TEST_F(DapCommandsTest, SourceRequiresSourceReference)
 
 TEST_F(DapCommandsTest, StackTraceReturnsFrames)
 {
-    StackFrame frame(ThreadId{5}, FrameLevel{1}, "Demo.App.Main()");
-    frame.line = 12;
+    constexpr int32_t threadIdValue = 5;
+    constexpr int32_t frameLine = 12;
+
+    StackFrame frame(ThreadId{threadIdValue}, FrameLevel{1}, "Demo.App.Main()");
+    frame.line = frameLine;
     frame.column = 3;
     frame.source = Source("/src/app.cs", 0);
     Stub().stackFrames = {frame};
@@ -1933,7 +1939,7 @@ TEST_F(DapCommandsTest, StackTraceReturnsFrames)
     const json &frames = response.body.at("stackFrames");
     ASSERT_EQ(frames.size(), 1U);
     EXPECT_EQ(frames.at(0).at("name"), "Demo.App.Main()");
-    EXPECT_EQ(frames.at(0).at("line"), 12);
+    EXPECT_EQ(frames.at(0).at("line"), frameLine);
     EXPECT_EQ(frames.at(0).at("column"), 3);
     EXPECT_EQ(frames.at(0).at("source").at("path"), "/src/app.cs");
 }
@@ -2048,16 +2054,19 @@ TEST_F(DapCommandsTest, VariablesReportsDebuggerFailure)
 
 TEST_F(DapCommandsTest, ThreadsReturnsThreads)
 {
-    Stub().threads = {Thread{ThreadId{5}, "Main"}, Thread{ThreadId{6}, "Worker"}};
+    constexpr int32_t mainThreadId = 5;
+    constexpr int32_t workerThreadId = 6;
+
+    Stub().threads = {Thread{ThreadId{mainThreadId}, "Main"}, Thread{ThreadId{workerThreadId}, "Worker"}};
 
     const Response response = Send("threads");
     ASSERT_EQ(response.hr, S_OK);
 
     const json &threads = response.body.at("threads");
     ASSERT_EQ(threads.size(), 2U);
-    EXPECT_EQ(threads.at(0).at("id"), 5);
+    EXPECT_EQ(threads.at(0).at("id"), mainThreadId);
     EXPECT_EQ(threads.at(0).at("name"), "Main");
-    EXPECT_EQ(threads.at(1).at("id"), 6);
+    EXPECT_EQ(threads.at(1).at("id"), workerThreadId);
     EXPECT_EQ(threads.at(1).at("name"), "Worker");
 }
 
@@ -2075,6 +2084,8 @@ TEST_F(DapCommandsTest, ThreadsReportsDebuggerFailure)
 
 TEST_F(DapCommandsTest, ModulesReturnsModules)
 {
+    constexpr size_t totalModuleCount = 12;
+
     Module module;
     module.id = "1";
     module.name = "app.dll";
@@ -2082,13 +2093,13 @@ TEST_F(DapCommandsTest, ModulesReturnsModules)
     module.isUserCode = true;
     module.symbolStatus = SymbolStatus::Loaded;
     Stub().modules = {module};
-    Stub().totalModules = 12;
+    Stub().totalModules = totalModuleCount;
 
     const Response response = Send("modules", {{"startModule", 1}, {"moduleCount", 2}});
     ASSERT_EQ(response.hr, S_OK);
     EXPECT_EQ(Stub().startModule, 1);
     EXPECT_EQ(Stub().moduleCount, 2);
-    EXPECT_EQ(response.body.at("totalModules"), 12U);
+    EXPECT_EQ(response.body.at("totalModules"), totalModuleCount);
 
     const json &modules = response.body.at("modules");
     ASSERT_EQ(modules.size(), 1U);
@@ -2247,10 +2258,13 @@ TEST_F(DapCommandsTest, GotoRequiresThreadAndTarget)
 
 TEST_F(DapCommandsTest, GotoTargetsReturnsTargets)
 {
+    constexpr uint32_t targetId = 7;
+    constexpr int32_t targetLine = 12;
+
     GotoTarget target;
-    target.id = 7;
+    target.id = targetId;
     target.label = "line 12";
-    target.line = 12;
+    target.line = targetLine;
     target.column = 3;
     Stub().gotoTargets = {target};
 
@@ -2262,9 +2276,9 @@ TEST_F(DapCommandsTest, GotoTargetsReturnsTargets)
 
     const json &targets = response.body.at("targets");
     ASSERT_EQ(targets.size(), 1U);
-    EXPECT_EQ(targets.at(0).at("id"), 7);
+    EXPECT_EQ(targets.at(0).at("id"), targetId);
     EXPECT_EQ(targets.at(0).at("label"), "line 12");
-    EXPECT_EQ(targets.at(0).at("line"), 12);
+    EXPECT_EQ(targets.at(0).at("line"), targetLine);
     EXPECT_EQ(targets.at(0).at("column"), 3);
 }
 

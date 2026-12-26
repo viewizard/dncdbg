@@ -36,6 +36,19 @@ using DNCDbg::Thread;
 using DNCDbg::ThreadId;
 using DNCDbg::Variable;
 
+// Identifiers and offsets that the tests store in the serialized structures. The values are not meaningful for
+// the serializers; they only keep the serialized fields apart from the zero values of the structures.
+constexpr uint32_t testBreakpointId = 5U;
+constexpr uint32_t testGotoTargetId = 7U;
+constexpr uint32_t testFrameIdValue = 1001U;
+constexpr uint32_t testVariablesReference = 9U;
+constexpr int32_t testSourceReference = 42;
+constexpr int32_t testOtherSourceReference = 5;
+constexpr int32_t testLongSourceReference = 7;
+constexpr int32_t testOffset = 8;
+constexpr int32_t testWideOffset = 16;
+constexpr int32_t testFarOffset = 32;
+
 // Internal (1-based) source locations used by the tests that check the client numbering conversion.
 constexpr int32_t testLine = 10;
 constexpr int32_t testColumn = 5;
@@ -180,13 +193,13 @@ TEST_F(ToJsonTest, SourceSerializesReferencedSourceWithoutPath)
 {
     Source source;
     source.name = "embedded.cs";
-    source.sourceReference = 5;
+    source.sourceReference = testOtherSourceReference;
 
     const json j = Serialize(source);
     ASSERT_EQ(j.size(), 3U);
     EXPECT_EQ(j.at("name"), "embedded.cs");
     EXPECT_EQ(j.at("path"), "");
-    EXPECT_EQ(j.at("sourceReference"), 5);
+    EXPECT_EQ(j.at("sourceReference"), testOtherSourceReference);
 }
 
 TEST_F(ToJsonTest, SourceOmitsNegativeReference)
@@ -204,7 +217,7 @@ TEST_F(ToJsonTest, SourceOmitsNegativeReference)
 
 TEST_F(ToJsonTest, SourceSerializesChecksums)
 {
-    Source source("/app/src/main.cs", 7);
+    Source source("/app/src/main.cs", testLongSourceReference);
     source.checksums.emplace_back("md5", "AABB");
     source.checksums.emplace_back("sha256", "CCDD");
 
@@ -248,21 +261,21 @@ TEST_F(ToJsonTest, BreakpointSerializesRequiredFieldsByDefault)
 TEST_F(ToJsonTest, BreakpointSerializesEveryField)
 {
     Breakpoint breakpoint;
-    breakpoint.id = 5U;
+    breakpoint.id = testBreakpointId;
     breakpoint.verified = true;
     breakpoint.message = "Breakpoint resolved.";
-    breakpoint.source = Source("/app/app.cs", 42);
+    breakpoint.source = Source("/app/app.cs", testSourceReference);
     breakpoint.source.checksums.emplace_back("md5", "AABB");
     breakpoint.line = testLine;
     breakpoint.column = testColumn;
     breakpoint.endLine = testEndLine;
     breakpoint.endColumn = testEndColumn;
     breakpoint.instructionReference = "0x1000";
-    breakpoint.offset = 8;
+    breakpoint.offset = testOffset;
 
     const json j = Serialize(breakpoint);
     ASSERT_EQ(j.size(), 10U);
-    EXPECT_EQ(j.at("id"), 5U);
+    EXPECT_EQ(j.at("id"), testBreakpointId);
     EXPECT_EQ(j.at("verified"), true);
     EXPECT_EQ(j.at("message"), "Breakpoint resolved.");
     EXPECT_EQ(j.at("line"), testLine);
@@ -270,11 +283,11 @@ TEST_F(ToJsonTest, BreakpointSerializesEveryField)
     EXPECT_EQ(j.at("endLine"), testEndLine);
     EXPECT_EQ(j.at("endColumn"), testEndColumn);
     EXPECT_EQ(j.at("instructionReference"), "0x1000");
-    EXPECT_EQ(j.at("offset"), 8);
+    EXPECT_EQ(j.at("offset"), testOffset);
     const json &source = j.at("source");
     EXPECT_EQ(source.at("name"), "app.cs");
     EXPECT_EQ(source.at("path"), "/app/app.cs");
-    EXPECT_EQ(source.at("sourceReference"), 42);
+    EXPECT_EQ(source.at("sourceReference"), testSourceReference);
     ASSERT_EQ(source.at("checksums").size(), 1U);
     EXPECT_EQ(source.at("checksums").at(0).at("algorithm"), "md5");
     EXPECT_EQ(source.at("checksums").at(0).at("checksum"), "AABB");
@@ -283,12 +296,12 @@ TEST_F(ToJsonTest, BreakpointSerializesEveryField)
 TEST_F(ToJsonTest, BreakpointOmitsUnsetOptionalFieldsWhenVerified)
 {
     Breakpoint breakpoint;
-    breakpoint.id = 6U;
+    breakpoint.id = testBreakpointId;
     breakpoint.verified = true;
 
     const json j = Serialize(breakpoint);
     ASSERT_EQ(j.size(), 2U);
-    EXPECT_EQ(j.at("id"), 6U);
+    EXPECT_EQ(j.at("id"), testBreakpointId);
     EXPECT_EQ(j.at("verified"), true);
     EXPECT_FALSE(j.contains("message"));
     EXPECT_FALSE(j.contains("line"));
@@ -303,16 +316,16 @@ TEST_F(ToJsonTest, BreakpointOmitsUnsetOptionalFieldsWhenVerified)
 TEST_F(ToJsonTest, BreakpointOmitsResolvedLocationWhenUnverified)
 {
     Breakpoint breakpoint;
-    breakpoint.id = 7U;
+    breakpoint.id = testBreakpointId;
     breakpoint.verified = false;
     breakpoint.message = "Unbound breakpoint.";
-    breakpoint.source = Source("/app/app.cs", 42);
+    breakpoint.source = Source("/app/app.cs", testSourceReference);
     breakpoint.line = testLine;
     breakpoint.column = testColumn;
     breakpoint.endLine = testEndLine;
     breakpoint.endColumn = testEndColumn;
     breakpoint.instructionReference = "0x2000";
-    breakpoint.offset = 16;
+    breakpoint.offset = testWideOffset;
 
     const json j = Serialize(breakpoint);
     // The source and the end of the range are only reported for verified breakpoints, while the line, the column,
@@ -322,7 +335,7 @@ TEST_F(ToJsonTest, BreakpointOmitsResolvedLocationWhenUnverified)
     EXPECT_EQ(j.at("column"), testColumn);
     EXPECT_EQ(j.at("message"), "Unbound breakpoint.");
     EXPECT_EQ(j.at("instructionReference"), "0x2000");
-    EXPECT_EQ(j.at("offset"), 16);
+    EXPECT_EQ(j.at("offset"), testWideOffset);
     EXPECT_FALSE(j.contains("endLine"));
     EXPECT_FALSE(j.contains("endColumn"));
     EXPECT_FALSE(j.contains("source"));
@@ -331,9 +344,9 @@ TEST_F(ToJsonTest, BreakpointOmitsResolvedLocationWhenUnverified)
 TEST_F(ToJsonTest, BreakpointOmitsOffsetWithoutInstructionReference)
 {
     Breakpoint breakpoint;
-    breakpoint.id = 8U;
+    breakpoint.id = testBreakpointId;
     breakpoint.verified = true;
-    breakpoint.offset = 32;
+    breakpoint.offset = testFarOffset;
 
     const json j = Serialize(breakpoint);
     EXPECT_FALSE(j.contains("instructionReference"));
@@ -343,7 +356,7 @@ TEST_F(ToJsonTest, BreakpointOmitsOffsetWithoutInstructionReference)
 TEST_F(ToJsonTest, BreakpointSerializesZeroOffsetWithInstructionReference)
 {
     Breakpoint breakpoint;
-    breakpoint.id = 9U;
+    breakpoint.id = testBreakpointId;
     breakpoint.verified = true;
     breakpoint.instructionReference = "0x3000";
 
@@ -358,7 +371,7 @@ TEST_F(ToJsonTest, BreakpointMapsLocationToZeroBasedClientNumbering)
     Config::SetColumnsStartAt1(false);
 
     Breakpoint breakpoint;
-    breakpoint.id = 10U;
+    breakpoint.id = testBreakpointId;
     breakpoint.verified = true;
     breakpoint.line = testLine;
     breakpoint.column = 1;
@@ -378,7 +391,7 @@ TEST_F(ToJsonTest, BreakpointMapsLinesAndColumnsIndependently)
     Config::SetColumnsStartAt1(true);
 
     Breakpoint breakpoint;
-    breakpoint.id = 11U;
+    breakpoint.id = testBreakpointId;
     breakpoint.verified = true;
     breakpoint.line = testLine;
     breakpoint.column = testColumn;
@@ -415,9 +428,9 @@ TEST_F(ToJsonTest, StackFrameSerializesBaseFieldsByDefault)
 
 TEST_F(ToJsonTest, StackFrameSerializesEveryField)
 {
-    StackFrame frame(FrameId{1001});
+    StackFrame frame(FrameId{testFrameIdValue});
     frame.name = "Demo.App.Main()";
-    frame.source = Source("/src/app.cs", 42);
+    frame.source = Source("/src/app.cs", testSourceReference);
     frame.source.checksums.emplace_back("sha256", "AABB");
     frame.line = testLine;
     frame.column = testColumn;
@@ -429,7 +442,7 @@ TEST_F(ToJsonTest, StackFrameSerializesEveryField)
 
     const json j = Serialize(frame);
     ASSERT_EQ(j.size(), 10U);
-    EXPECT_EQ(j.at("id"), 1001);
+    EXPECT_EQ(j.at("id"), testFrameIdValue);
     EXPECT_EQ(j.at("name"), "Demo.App.Main()");
     EXPECT_EQ(j.at("line"), testLine);
     EXPECT_EQ(j.at("column"), testColumn);
@@ -441,15 +454,15 @@ TEST_F(ToJsonTest, StackFrameSerializesEveryField)
     const json &source = j.at("source");
     EXPECT_EQ(source.at("name"), "app.cs");
     EXPECT_EQ(source.at("path"), "/src/app.cs");
-    EXPECT_EQ(source.at("sourceReference"), 42);
+    EXPECT_EQ(source.at("sourceReference"), testSourceReference);
     ASSERT_EQ(source.at("checksums").size(), 1U);
     EXPECT_EQ(source.at("checksums").at(0).at("checksum"), "AABB");
 }
 
 TEST_F(ToJsonTest, StackFrameSerializesReferencedSourceWithoutPath)
 {
-    StackFrame frame(FrameId{1002});
-    frame.source.sourceReference = 5;
+    StackFrame frame(FrameId{testFrameIdValue});
+    frame.source.sourceReference = testOtherSourceReference;
 
     const json j = Serialize(frame);
     ASSERT_TRUE(j.contains("source"));
@@ -462,7 +475,7 @@ TEST_F(ToJsonTest, StackFrameSerializesReferencedSourceWithoutPath)
 
 TEST_F(ToJsonTest, StackFrameSerializesSourceWithNameOnly)
 {
-    StackFrame frame(FrameId{1003});
+    StackFrame frame(FrameId{testFrameIdValue});
     frame.source.name = "embedded.cs";
 
     const json j = Serialize(frame);
@@ -478,7 +491,7 @@ TEST_F(ToJsonTest, StackFrameMapsLocationToZeroBasedClientNumbering)
     Config::SetLinesStartAt1(false);
     Config::SetColumnsStartAt1(false);
 
-    StackFrame frame(FrameId{1004});
+    StackFrame frame(FrameId{testFrameIdValue});
     frame.line = testLine;
     frame.column = 0;
     frame.endLine = 1;
@@ -497,7 +510,7 @@ TEST_F(ToJsonTest, StackFrameMapsLinesAndColumnsIndependently)
     Config::SetLinesStartAt1(false);
     Config::SetColumnsStartAt1(true);
 
-    StackFrame frame(FrameId{1005});
+    StackFrame frame(FrameId{testFrameIdValue});
     frame.line = testLine;
     frame.column = testColumn;
     frame.endLine = testEndLine;
@@ -569,7 +582,7 @@ TEST_F(ToJsonTest, VariableSerializesEveryField)
     variable.value = "42";
     variable.type = "System.Int32";
     variable.evaluateName = "count";
-    variable.variablesReference = 9U;
+    variable.variablesReference = testVariablesReference;
     variable.memoryReference = "0x1000";
     // Variable.presentationHint is not supported, so it is not part of the serialized object even when set.
     variable.presentationHint.kind = "virtual";
@@ -583,7 +596,7 @@ TEST_F(ToJsonTest, VariableSerializesEveryField)
     EXPECT_EQ(j.at("value"), "42");
     EXPECT_EQ(j.at("type"), "System.Int32");
     EXPECT_EQ(j.at("evaluateName"), "count");
-    EXPECT_EQ(j.at("variablesReference"), 9U);
+    EXPECT_EQ(j.at("variablesReference"), testVariablesReference);
     EXPECT_EQ(j.at("memoryReference"), "0x1000");
     EXPECT_FALSE(j.contains("presentationHint"));
 }
@@ -688,7 +701,7 @@ TEST_F(ToJsonTest, GotoTargetSerializesRequiredFieldsOnlyByDefault)
 TEST_F(ToJsonTest, GotoTargetSerializesEveryField)
 {
     GotoTarget target;
-    target.id = 7U;
+    target.id = testGotoTargetId;
     target.label = "Demo.App.Main()";
     target.line = testLine;
     target.column = testColumn;
@@ -698,7 +711,7 @@ TEST_F(ToJsonTest, GotoTargetSerializesEveryField)
 
     const json j = Serialize(target);
     ASSERT_EQ(j.size(), 7U);
-    EXPECT_EQ(j.at("id"), 7U);
+    EXPECT_EQ(j.at("id"), testGotoTargetId);
     EXPECT_EQ(j.at("label"), "Demo.App.Main()");
     EXPECT_EQ(j.at("line"), testLine);
     EXPECT_EQ(j.at("column"), testColumn);
@@ -713,7 +726,7 @@ TEST_F(ToJsonTest, GotoTargetMapsLocationToZeroBasedClientNumbering)
     Config::SetColumnsStartAt1(false);
 
     GotoTarget target;
-    target.id = 8U;
+    target.id = testGotoTargetId;
     target.label = "Target";
     target.line = 0;
     target.column = 1;
@@ -734,7 +747,7 @@ TEST_F(ToJsonTest, GotoTargetMapsLinesAndColumnsIndependently)
     Config::SetColumnsStartAt1(true);
 
     GotoTarget target;
-    target.id = 9U;
+    target.id = testGotoTargetId;
     target.label = "Target";
     target.line = testLine;
     target.column = testColumn;

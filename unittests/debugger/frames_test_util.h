@@ -194,7 +194,7 @@ class FakeExceptionObjectCallStackEnum final : public ICorDebugExceptionObjectCa
 
     // Like the managed debugging API, the call returns S_OK when it reports all the requested frames and S_FALSE
     // when the enumeration is exhausted before that.
-    HRESULT STDMETHODCALLTYPE Next(ULONG celt, CorDebugExceptionObjectStackFrame values[], ULONG *pceltFetched) override
+    HRESULT STDMETHODCALLTYPE Next(ULONG celt, CorDebugExceptionObjectStackFrame *values, ULONG *pceltFetched) override
     {
         if (values == nullptr || pceltFetched == nullptr || celt == 0)
         {
@@ -320,7 +320,7 @@ class FakeCode final : public ICorDebugCode
     }
 
     HRESULT STDMETHODCALLTYPE GetCode(ULONG32 /*startOffset*/, ULONG32 /*endOffset*/, ULONG32 /*cBufferAlloc*/,
-                                      BYTE /*buffer*/[], ULONG32 * /*pcBufferSize*/) override
+                                      BYTE * /*buffer*/, ULONG32 * /*pcBufferSize*/) override
     {
         return E_NOTIMPL;
     }
@@ -334,7 +334,7 @@ class FakeCode final : public ICorDebugCode
     // copies as many of them as fit into the caller's buffer, so a call with a null buffer is the way to query
     // the number of entries.
     HRESULT STDMETHODCALLTYPE GetILToNativeMapping(ULONG32 cMap, ULONG32 *pcMap,
-                                                   COR_DEBUG_IL_TO_NATIVE_MAP map[]) override
+                                                   COR_DEBUG_IL_TO_NATIVE_MAP *map) override
     {
         if (pcMap == nullptr)
         {
@@ -357,7 +357,7 @@ class FakeCode final : public ICorDebugCode
     }
 
     HRESULT STDMETHODCALLTYPE GetEnCRemapSequencePoints(ULONG32 /*cMap*/, ULONG32 * /*pcMap*/,
-                                                        ULONG32 /*offsets*/[]) override
+                                                        ULONG32 * /*offsets*/) override
     {
         return E_NOTIMPL;
     }
@@ -548,7 +548,7 @@ class FakeModule final : public ICorDebugModule
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetName(ULONG32 /*cchName*/, ULONG32 * /*pcchName*/, WCHAR /*szName*/[]) override
+    HRESULT STDMETHODCALLTYPE GetName(ULONG32 /*cchName*/, ULONG32 * /*pcchName*/, WCHAR * /*szName*/) override
     {
         return E_NOTIMPL;
     }
@@ -1308,7 +1308,7 @@ class FakeFrameEnum final : public ICorDebugFrameEnum
 
     // Like the managed debugging API, the call returns S_OK when it reports all the requested frames and S_FALSE
     // when the enumeration is exhausted before that.
-    HRESULT STDMETHODCALLTYPE Next(ULONG celt, ICorDebugFrame *frames[], ULONG *pceltFetched) override
+    HRESULT STDMETHODCALLTYPE Next(ULONG celt, ICorDebugFrame **frames, ULONG *pceltFetched) override
     {
         if (frames == nullptr || pceltFetched == nullptr || celt == 0)
         {
@@ -1571,7 +1571,7 @@ class FakeChainEnum final : public ICorDebugChainEnum
 
     // Like the managed debugging API, the call returns S_OK when it reports all the requested chains and S_FALSE
     // when the enumeration is exhausted before that.
-    HRESULT STDMETHODCALLTYPE Next(ULONG celt, ICorDebugChain *chains[], ULONG *pceltFetched) override
+    HRESULT STDMETHODCALLTYPE Next(ULONG celt, ICorDebugChain **chains, ULONG *pceltFetched) override
     {
         if (chains == nullptr || pceltFetched == nullptr || celt == 0)
         {

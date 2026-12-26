@@ -50,6 +50,11 @@ std::string ReadFileText(const std::filesystem::path &path)
     return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
 }
 
+// Sequence number of a response and thread id of an event that the tests store in the protocol messages. The values
+// are not meaningful for the protocol layer; they only keep the fields apart from the zero values.
+constexpr int testSequenceNumber = 7;
+constexpr int testEventThreadId = 7;
+
 // A name-sorted lookup table with the same shape as the command tables of the protocol loop (see protocol/dap.cpp).
 constexpr std::array filterNames{
     std::string_view{"all"},
@@ -386,7 +391,7 @@ TEST_F(InternalHelpersTest, AddCapabilitiesSetsTheDocumentedCapabilitySet)
     json capabilities = json::object();
     DAP::AddCapabilitiesTo(capabilities);
 
-    const json::object_t &members = capabilities.get_ref<const json::object_t &>();
+    const auto &members = capabilities.get_ref<const json::object_t &>();
     ASSERT_EQ(members.size(), expectedCapabilityNames.size());
     size_t index = 0;
     for (const auto &member : members)
@@ -415,7 +420,7 @@ TEST_F(InternalHelpersTest, AddCapabilitiesKeepsUnrelatedFields)
     // The capabilities are added to the response body, which may already contain other fields.
     json capabilities = json::object();
     capabilities.emplace("type", "response");
-    capabilities.emplace("seq", 7);
+    capabilities.emplace("seq", testSequenceNumber);
     capabilities.emplace("request_seq", 3);
 
     DAP::AddCapabilitiesTo(capabilities);
@@ -822,7 +827,7 @@ TEST_F(InternalHelpersTest, EmitEventLogsTheSameMessageThatIsEmitted)
 
     json body = json::object();
     body.emplace("reason", "pause");
-    body.emplace("threadId", 7);
+    body.emplace("threadId", testEventThreadId);
     DAP::EmitEvent("stopped", std::move(body));
     DAP::CloseProtocolLogInternal();
 

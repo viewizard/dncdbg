@@ -148,24 +148,24 @@ class TestTimeoutListener final : public ::testing::EmptyTestEventListener
 {
   public:
 
-    explicit TestTimeoutListener(TestTimeoutWatchdog &watchdog)
-        : m_watchdog(watchdog)
+    explicit TestTimeoutListener(TestTimeoutWatchdog *pWatchdog)
+        : m_pWatchdog(pWatchdog)
     {
     }
 
     void OnTestStart(const ::testing::TestInfo &testInfo) override
     {
-        m_watchdog.StartTest(std::string(testInfo.test_suite_name()) + "." + testInfo.name());
+        m_pWatchdog->StartTest(std::string(testInfo.test_suite_name()) + "." + testInfo.name());
     }
 
     void OnTestEnd(const ::testing::TestInfo & /*testInfo*/) override
     {
-        m_watchdog.StopTest();
+        m_pWatchdog->StopTest();
     }
 
   private:
 
-    TestTimeoutWatchdog &m_watchdog;
+    TestTimeoutWatchdog *m_pWatchdog;
 };
 
 } // unnamed namespace
@@ -188,7 +188,7 @@ int main(int argc, char **argv)
     // listener is only used while RUN_ALL_TESTS() is running, so it never touches the watchdog after
     // the local watchdog object is destroyed.
     TestTimeoutWatchdog watchdog;
-    auto listener = std::make_unique<TestTimeoutListener>(watchdog);
+    auto listener = std::make_unique<TestTimeoutListener>(&watchdog);
     ::testing::UnitTest::GetInstance()->listeners().Append(listener.release());
 
     return RUN_ALL_TESTS();

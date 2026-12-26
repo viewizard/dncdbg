@@ -24,8 +24,6 @@
 #include <random>
 #include <string_view>
 #include <sys/socket.h>
-#include <sys/time.h>
-#include <sys/types.h>
 #include <sys/un.h>
 #include <system_error>
 #include <thread>
@@ -59,6 +57,9 @@ constexpr int backlog = 8;
 constexpr int peerTimeoutMs = 10000;
 // Upper bound for every blocking read on the fake runtime side.
 constexpr time_t peerTimeoutSec = 10;
+
+// Delay between the response chunks that the fake runtime sends, and the size of the chunked response.
+constexpr int chunkDelayMs = 5;
 
 // Name of the runtime's default diagnostic socket for testPid.
 std::string EndpointName()
@@ -291,7 +292,7 @@ ServerScript Respond(std::string response)
 
 // Fake runtime: accepts one connection, reads the request, sends the scripted response and closes.
 // Returns the request bytes that were received.
-std::string RunServer(FileDescriptor listener, ServerScript script)
+std::string RunServer(FileDescriptor listener, const ServerScript &script)
 {
     const FileDescriptor connection = Accept(listener.Get());
     if (connection.Get() < 0 || !script.readRequest)
@@ -309,7 +310,7 @@ std::string RunServer(FileDescriptor listener, ServerScript script)
     {
         for (size_t offset = 0; offset < script.response.size(); offset += script.chunkSize)
         {
-            std::this_thread::sleep_for(std::chrono::milliseconds{5});
+            std::this_thread::sleep_for(std::chrono::milliseconds{chunkDelayMs});
             if (!WriteBytes(connection.Get(), std::string_view(script.response).substr(offset, script.chunkSize)))
             {
                 break;
@@ -534,9 +535,9 @@ TEST_F(DiagnosticClientUnixTest, ResumeRuntimeRejectsUnexpectedCommandIdentifier
 TEST_F(DiagnosticClientUnixTest, ResumeRuntimeRejectsMalformedHeaders)
 {
     std::string badMagic = OkFrame();
-    badMagic[0] = 'X';
+    badMagic.at(0) = 'X';
     std::string missingTerminator = OkFrame();
-    missingTerminator[13] = 'x'; // the NUL terminating the magic
+    missingTerminator.at(ipc::magicSize - 1) = 'x'; // the NUL terminating the magic
     const std::array<std::string, 4> malformed{
         badMagic,
         missingTerminator,
@@ -546,7 +547,7 @@ TEST_F(DiagnosticClientUnixTest, ResumeRuntimeRejectsMalformedHeaders)
 
     for (size_t i = 0; i < malformed.size(); ++i)
     {
-        EXPECT_EQ(Resume(Respond(malformed[i])), ipc::DS_IPC_E_BAD_ENCODING) << "malformed frame " << i;
+        EXPECT_EQ(Resume(Respond(malformed.at(i))), ipc::DS_IPC_E_BAD_ENCODING) << "malformed frame " << i;
     }
 }
 
@@ -598,7 +599,7 @@ TEST_F(DiagnosticClientUnixTest, ResumeRuntimeFailsWhenEndpointHasNoListener)
 // Waits for the full I/O timeout (ioTimeoutMs, 2 seconds): the server accepts and reads the request, then stays silent.
 TEST_F(DiagnosticClientUnixTest, ResumeRuntimeFailsWhenServerNeverAnswers)
 {
-    HeldServer server(EndpointPath(), ServerScript{});
+    const HeldServer server(EndpointPath(), ServerScript{});
 
     const auto start = std::chrono::steady_clock::now();
     const HRESULT hr = client::ResumeRuntime(testPid);
@@ -613,7 +614,7 @@ TEST_F(DiagnosticClientUnixTest, ResumeRuntimeSucceedsWithoutWaitingForServerToC
     // The runtime closes the connection after the response, but the client must finish as soon as the
     // response is complete. The server keeps the connection open here, so a client that waited for EOF
     // would hit the I/O timeout and fail.
-    HeldServer server(EndpointPath(), Respond(OkFrame()));
+    const HeldServer server(EndpointPath(), Respond(OkFrame()));
     EXPECT_EQ(client::ResumeRuntime(testPid), S_OK);
 }
 
