@@ -27,6 +27,10 @@
 #include <cassert>
 #include <string>
 
+#ifdef _WIN32
+#include <limits>
+#endif
+
 #if (defined(__APPLE__) && defined(__MACH__))
 #include "utils/kqueue.h"
 #elif defined(__linux__)
@@ -171,8 +175,8 @@ ULONG STDMETHODCALLTYPE ManagedCallback::Release()
     const ULONG refCount = m_refCount.fetch_sub(1, std::memory_order_acq_rel);
     assert(refCount > 0);
 
-    // Note, we don't provide "delete" call for object itself for our fake "COM".
-    // External holder will care about this object during debugger lifetime.
+    // Note, the object itself is never deleted here: the external holder keeps the object alive during the
+    // debugger lifetime, so our fake "COM" only counts the references.
 
     return refCount - 1;
 }
@@ -243,11 +247,11 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::EvalException(ICorDebugAppDomain * /*
 // CORDBG_E_NOTREADY before the CreateProcess callback.
 HRESULT STDMETHODCALLTYPE ManagedCallback::CreateProcess(ICorDebugProcess *pProcess)
 {
-    // Important! Care about callback queue before NotifyProcessCreated() call.
-    // In case of `attach`, NotifyProcessCreated() call will notify debugger that debuggee process attached and debugger
-    // should stop debuggee process by direct `Pause()` call. From another side, callback queue has a bunch of
-    // asynchronous added entries and, for example, `CreateThread()` could be called after this callback and break our
-    // debugger logic.
+    // Important! Take care of the callback queue before the NotifyProcessCreated() call.
+    // In case of `attach`, the NotifyProcessCreated() call notifies the debugger that the debuggee process is
+    // attached, and the debugger should stop the debuggee process by a direct `Pause()` call. On the other hand,
+    // the callback queue has a bunch of asynchronously added entries and, for example, `CreateThread()` could be
+    // called after this callback and break our debugger logic.
     ToRelease<ICorDebugAppDomainEnum> trAppDomainEnum;
     if (SUCCEEDED(pProcess->EnumerateAppDomains(&trAppDomainEnum)))
     {

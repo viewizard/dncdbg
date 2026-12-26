@@ -38,6 +38,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -84,6 +85,12 @@ struct CallbacksQueueStub
     // The threads for which GetFirstStackFrameWithSource() finds a user code frame. The call fails for a thread
     // that is not in the list, the same way it fails for a thread without user code.
     std::vector<ThreadId> threadsWithSource;
+
+    // The source location that GetFirstStackFrameWithSource() reports for the threads with source. An empty
+    // source path reports a frame without source data, the same way as a frame that has no source file.
+    std::string stackFrameSourcePath;
+    int32_t stackFrameLine{0};
+    int32_t stackFrameColumn{0};
 
     // Number of calls of the notify-process-created callback that Initialize() registered.
     int notifyProcessCreatedCount{0};

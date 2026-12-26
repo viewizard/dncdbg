@@ -241,6 +241,12 @@ HRESULT GetFirstStackFrameWithSource(ICorDebugThread *pThread, ThreadId threadId
     }
 
     stackFrame = StackFrame(threadId, FrameLevel{0}, "Main");
+    if (!stub.stackFrameSourcePath.empty())
+    {
+        stackFrame.source = Source(stub.stackFrameSourcePath, 0);
+    }
+    stackFrame.line = stub.stackFrameLine;
+    stackFrame.column = stub.stackFrameColumn;
     NotifyStub();
     return S_OK;
 }
