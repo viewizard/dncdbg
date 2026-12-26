@@ -5,7 +5,8 @@
 #ifndef UNITTESTS_DEBUGINFO_DEBUGINFO_TEST_STUB_H
 #define UNITTESTS_DEBUGINFO_DEBUGINFO_TEST_STUB_H
 
-// Test doubles of the layers that the debug info layer and the async info layer use (src/debuginfo).
+// Test doubles of the layers that the debug info layer, the async info layer and the goto layer use
+// (src/debuginfo).
 //
 // The debug info layer reads the PDB identity and the embedded PDB of a module from the module image through
 // the managed debugging API, and reads the PDB data through the PDB reader layer. The doubles of this stub
@@ -22,6 +23,7 @@
 #include <array>
 #include <cstdint>
 #include <deque>
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -181,6 +183,31 @@ struct DebugInfoStub
         int32_t sourceColumn{0};
     };
     std::vector<ResolveBreakpointsRequest> resolveBreakpointsRequests;
+
+    // -------------------------------------------------------------------------
+    // PDB reader doubles of the goto targets
+    // -------------------------------------------------------------------------
+
+    // The goto targets that PDBReader::GetGotoTarget() reports, keyed by the method token. A method whose position
+    // has no executable code is stored with the result of the call and the reason that the reader reports. A token
+    // that is not in the map fails the call without a reason, the same way as a method without sequence points.
+    struct PdbGotoTarget
+    {
+        HRESULT result{S_OK};
+        DNCDbg::PDB::SequencePoint sequencePoint;
+        std::string reason;
+    };
+    std::map<mdMethodDef, PdbGotoTarget> gotoTargets;
+
+    // The requests of PDBReader::GetGotoTarget(), in call order.
+    struct GotoTargetRequest
+    {
+        mdhandle_t pdbHandle{nullptr};
+        mdMethodDef methodToken{mdMethodDefNil};
+        int32_t line{0};
+        int32_t column{0};
+    };
+    std::vector<GotoTargetRequest> getGotoTargetRequests;
 
     // -------------------------------------------------------------------------
     // Source reference doubles

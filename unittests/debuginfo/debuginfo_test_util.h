@@ -12,7 +12,8 @@
 // so a test builds the module image it needs (see PeImageBuilder) and checks how the debug info layer
 // interprets it. The frame doubles provide the stack frames of the stepping functions. The metadata import
 // double provides the type definitions and the methods of a module, which the debug sources layer enumerates
-// to find the constructors of the module.
+// to find the constructors of the module. The module, function and code doubles provide the functions of a
+// module and the native code of a function, which the debugger uses to resolve the native address of an IL offset.
 //
 // The doubles are created and owned by the debuggee state of the tests (see debuginfo_test_stub.h). The member
 // variables of a double are public, so a test sets up the state of the debuggee directly and checks what the code
@@ -34,6 +35,7 @@
 #include <cstdint>
 #include <cstring>
 #include <deque>
+#include <map>
 #include <optional>
 #include <string>
 #include <type_traits>
@@ -1162,7 +1164,8 @@ class FakeMetaDataImport final : public IMetaDataImport
 // Module of a fake debuggee process. The image of the module is read through the memory of the process at the
 // module base address, so the module and the process share the image. The metadata of the module is served by the
 // metadata import assigned to pMetaDataImport, and a module without a metadata import reports that it has no
-// metadata. The result members inject failures of the methods that the debug info layer calls.
+// metadata. The functions of the module are served by the functions map, and the result members inject failures
+// of the methods that the code under test calls.
 class FakeModule final : public ICorDebugModule
 {
   public:
@@ -1286,10 +1289,29 @@ class FakeModule final : public ICorDebugModule
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetFunctionFromToken(mdMethodDef /*methodDef*/,
-                                                   ICorDebugFunction ** /*ppFunction*/) override
+    HRESULT STDMETHODCALLTYPE GetFunctionFromToken(mdMethodDef methodDef, ICorDebugFunction **ppFunction) override
     {
-        return E_NOTIMPL;
+        if (FAILED(functionFromTokenResult))
+        {
+            return functionFromTokenResult;
+        }
+
+        if (ppFunction == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        // Like the managed debugging API, the module serves the functions of the methods that it has.
+        const auto findIt = functions.find(methodDef);
+        if (findIt == functions.cend())
+        {
+            *ppFunction = nullptr;
+            return E_FAIL;
+        }
+
+        *ppFunction = findIt->second;
+        (*ppFunction)->AddRef();
+        return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE GetFunctionFromRVA(CORDB_ADDRESS /*rva*/, ICorDebugFunction ** /*ppFunction*/) override
@@ -1363,6 +1385,8 @@ class FakeModule final : public ICorDebugModule
     bool inMemory{false};
     // The metadata import that GetMetaDataInterface() returns, or nullptr when the module has no metadata.
     FakeMetaDataImport *pMetaDataImport{nullptr};
+    // The functions of the module, keyed by the method token, reported by GetFunctionFromToken().
+    std::map<mdMethodDef, ICorDebugFunction *> functions;
 
     // Results of the methods that a test can force to fail. The GetBaseAddress() results are consumed by the
     // calls in order, so a test can make the second call fail; a call after the last result succeeds.
@@ -1370,6 +1394,7 @@ class FakeModule final : public ICorDebugModule
     std::vector<HRESULT> baseAddressResults;
     HRESULT isInMemoryResult{S_OK};
     HRESULT metaDataInterfaceResult{S_OK};
+    HRESULT functionFromTokenResult{S_OK};
 
     // Returns the number of references that the code under test holds to the module.
     [[nodiscard]] ULONG RefCount() const noexcept
@@ -1383,7 +1408,8 @@ class FakeModule final : public ICorDebugModule
     ULONG m_refCount{1};
 };
 
-// IL code of a fake function.
+// Code of a fake function. The code reports the size of its IL code, and the native code also reports the address
+// of the code and the IL-to-native mapping, which the debugger uses to resolve the native address of an IL offset.
 class FakeCode final : public ICorDebugCode
 {
   public:
@@ -1451,9 +1477,20 @@ class FakeCode final : public ICorDebugCode
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetAddress(CORDB_ADDRESS * /*pStart*/) override
+    HRESULT STDMETHODCALLTYPE GetAddress(CORDB_ADDRESS *pStart) override
     {
-        return E_NOTIMPL;
+        if (FAILED(addressResult))
+        {
+            return addressResult;
+        }
+
+        if (pStart == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        *pStart = address;
+        return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE CreateBreakpoint(ULONG32 /*offset*/,
@@ -1473,10 +1510,30 @@ class FakeCode final : public ICorDebugCode
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetILToNativeMapping(ULONG32 /*cMap*/, ULONG32 * /*pcMap*/,
-                                                   COR_DEBUG_IL_TO_NATIVE_MAP /*map*/[]) override
+    // Like the managed debugging API, the call reports the full number of the mapping entries in `pcMap` and
+    // copies as many of them as fit into the caller's buffer, so a call with a null buffer is the way to query
+    // the number of entries.
+    HRESULT STDMETHODCALLTYPE GetILToNativeMapping(ULONG32 cMap, ULONG32 *pcMap,
+                                                   COR_DEBUG_IL_TO_NATIVE_MAP map[]) override
     {
-        return E_NOTIMPL;
+        if (pcMap == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (FAILED(ilToNativeMappingResult))
+        {
+            return ilToNativeMappingResult;
+        }
+
+        *pcMap = static_cast<ULONG32>(ilToNativeMap.size());
+        if (map != nullptr)
+        {
+            const size_t copyCount = std::min<size_t>(cMap, ilToNativeMap.size());
+            std::copy_n(ilToNativeMap.cbegin(), copyCount, map);
+        }
+
+        return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE GetEnCRemapSequencePoints(ULONG32 /*cMap*/, ULONG32 * /*pcMap*/,
@@ -1487,16 +1544,23 @@ class FakeCode final : public ICorDebugCode
 
     // The size of the IL code in bytes, as reported by GetSize().
     uint32_t size{0};
+    // The address of the native code, as reported by GetAddress().
+    CORDB_ADDRESS address{0};
+    // The IL-to-native mapping of the native code, reported by GetILToNativeMapping() in the order it was set by
+    // the test.
+    std::vector<COR_DEBUG_IL_TO_NATIVE_MAP> ilToNativeMap;
 
     // Results of the methods that a test can force to fail.
     HRESULT sizeResult{S_OK};
+    HRESULT addressResult{S_OK};
+    HRESULT ilToNativeMappingResult{S_OK};
 
     // The number of references to the object.
     ULONG m_refCount{1};
 };
 
-// Function of a fake module. The function, the module and the IL code form a chain of pointers to each other,
-// so a test sets the links it needs.
+// Function of a fake module. The function, the module, the IL code and the native code of the function form a
+// chain of pointers to each other, so a test sets the links it needs.
 class FakeFunction final : public ICorDebugFunction
 {
   public:
@@ -1603,9 +1667,28 @@ class FakeFunction final : public ICorDebugFunction
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetNativeCode(ICorDebugCode ** /*ppCode*/) override
+    HRESULT STDMETHODCALLTYPE GetNativeCode(ICorDebugCode **ppCode) override
     {
-        return E_NOTIMPL;
+        if (FAILED(nativeCodeResult))
+        {
+            return nativeCodeResult;
+        }
+
+        if (ppCode == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        // A method that is not compiled yet has no native code.
+        if (pNativeCode == nullptr)
+        {
+            *ppCode = nullptr;
+            return E_FAIL;
+        }
+
+        *ppCode = pNativeCode;
+        pNativeCode->AddRef();
+        return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE CreateBreakpoint(ICorDebugFunctionBreakpoint ** /*ppBreakpoint*/) override
@@ -1623,9 +1706,10 @@ class FakeFunction final : public ICorDebugFunction
         return E_NOTIMPL;
     }
 
-    // The module that contains the function and the IL code of the function.
+    // The module that contains the function, the IL code and the native code of the function.
     FakeModule *pModule{nullptr};
     FakeCode *pIlCode{nullptr};
+    FakeCode *pNativeCode{nullptr};
     // The method token of the function, as reported by GetToken().
     mdMethodDef token{mdMethodDefNil};
 
@@ -1633,6 +1717,7 @@ class FakeFunction final : public ICorDebugFunction
     HRESULT moduleResult{S_OK};
     HRESULT tokenResult{S_OK};
     HRESULT ilCodeResult{S_OK};
+    HRESULT nativeCodeResult{S_OK};
 
     // The number of references to the object.
     ULONG m_refCount{1};

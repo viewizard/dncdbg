@@ -2,7 +2,8 @@
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
-// Test doubles of the layers that the debug info layer and the async info layer use (src/debuginfo).
+// Test doubles of the layers that the debug info layer, the async info layer and the goto layer use
+// (src/debuginfo).
 // See debuginfo_test_stub.h for the description of the stub state and of the doubles.
 
 #include "unittests/debuginfo/debuginfo_test_stub.h"
@@ -395,6 +396,38 @@ HRESULT ResolveBreakpoints(mdhandle_t pdbHandle, const std::vector<mdMethodDef> 
 
     // Like the real function, a breakpoint that was not found in the PDB is an error.
     return resolvedBreakpoints.empty() ? E_FAIL : S_OK;
+}
+
+HRESULT GetGotoTarget(mdhandle_t pdbHandle, mdMethodDef methodToken, int32_t line, int32_t column,
+                      PDB::SequencePoint &sequencePoint, std::string &output)
+{
+    DebugInfoStub &stub = GetStub();
+    stub.getGotoTargetRequests.push_back(DebugInfoStub::GotoTargetRequest{pdbHandle, methodToken, line, column});
+
+    // Like the real function, the call resets the outputs before it reports the result, so a failed call reports an
+    // empty sequence point and, except for a position that has no executable code, an empty reason.
+    sequencePoint = PDB::SequencePoint{};
+    output.clear();
+
+    if (FindOpenedPdb(pdbHandle) == nullptr)
+    {
+        return E_INVALIDARG;
+    }
+
+    const auto findIt = stub.gotoTargets.find(methodToken);
+    if (findIt == stub.gotoTargets.cend())
+    {
+        return E_FAIL;
+    }
+
+    if (FAILED(findIt->second.result))
+    {
+        output = findIt->second.reason;
+        return findIt->second.result;
+    }
+
+    sequencePoint = findIt->second.sequencePoint;
+    return S_OK;
 }
 
 } // namespace DNCDbg::PDBReader
