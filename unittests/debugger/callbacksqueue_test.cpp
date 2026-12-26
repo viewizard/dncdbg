@@ -198,11 +198,10 @@ class CallbacksQueueTest : public ::testing::Test
         AddEntry(entry, true);
     }
 
-    // Adds an entry to the queue without notifying the worker thread, so the entry stays in the queue until the
-    // test wakes the worker (see ContinueProcess() and ContinueAppDomain()). The debuggee must be stopped (see
-    // StopAtBreakpoint()): the worker thread dispatches a queued callback whenever it leaves the wait while the
-    // debuggee is reported as running, even without a notification, the same way it dispatches the callback of a
-    // notification.
+    // Adds an entry to the queue without notifying the worker thread, so the entry stays in the queue until another
+    // request notifies the worker thread (see Continue(), ContinueProcess() and ContinueAppDomain()). The debuggee
+    // must be stopped (see StopAtBreakpoint()): while the debuggee is reported as running, any notification of the
+    // worker thread makes it dispatch the queued entry, even if the notification is not for this entry.
     void AddPendingEntry(const QueueEntry &entry)
     {
         AddEntry(entry, false);
@@ -314,6 +313,8 @@ class CallbacksQueueTest : public ::testing::Test
         EXPECT_TRUE(messages.empty()) << messages.size() << " message(s) written";
     }
 
+  public:
+
     // The fake debuggee: a process with two threads, the app domain of the process and a breakpoint.
     FakeProcess m_process;
     FakeAppDomain m_appDomain;
@@ -321,11 +322,10 @@ class CallbacksQueueTest : public ::testing::Test
     FakeThread m_secondThread{secondThreadId};
     FakeBreakpoint m_breakpoint;
 
-    // Number of the breakpoint callbacks that the test made the worker thread dispatch (see AddBreakpointCallback()).
+    // Number of breakpoint callbacks that the test made the worker thread dispatch (see AddBreakpointCallback()).
     size_t m_breakpointCallbackCount{0};
 
-  private:
-
+    // The capture of the protocol stream, so the tests check the messages that the debugger wrote.
     StdoutCapture m_capture;
 };
 
@@ -350,12 +350,31 @@ TEST_F(CallbacksQueueTest, ShutdownDropsQueuedCallbacks)
     EXPECT_TRUE(GetStub().stepCompleteCalls.empty());
 
     // The queue can be initialized again for a new debug session, and the new worker thread dispatches the
-    // callbacks that the new session queues.
+    // callbacks that the new session queues. The debuggee is reported as running again, since the new session has
+    // no stop event in process.
     CallbacksQueue::Initialize([] {});
+    EXPECT_TRUE(CallbacksQueue::IsRunning());
     AddBreakpointCallback();
     EXPECT_FALSE(CallbacksQueue::IsRunning());
     EXPECT_TRUE(GetStub().stepCompleteCalls.empty());
     ASSERT_FALSE(TakeStoppedEventBody("breakpoint", firstThreadId).empty());
+}
+
+TEST_F(CallbacksQueueTest, ShutdownReleasesReferencesOfDroppedEntries)
+{
+    // The debuggee is stopped, so the queued entry stays in the queue and keeps the references that the callback
+    // took.
+    StopAtBreakpoint();
+    AddPendingEntry(MakeBreakpointEntry());
+    EXPECT_EQ(m_appDomain.m_refCount, 2U);
+    EXPECT_EQ(m_firstThread.m_refCount, 2U);
+    EXPECT_EQ(m_breakpoint.m_refCount, 2U);
+
+    // Shutdown() drops the queued entry, so the queue releases its references.
+    CallbacksQueue::Shutdown();
+    EXPECT_EQ(m_appDomain.m_refCount, 1U);
+    EXPECT_EQ(m_firstThread.m_refCount, 1U);
+    EXPECT_EQ(m_breakpoint.m_refCount, 1U);
 }
 
 TEST_F(CallbacksQueueTest, CleanupDropsQueuedCallbacks)
@@ -380,6 +399,23 @@ TEST_F(CallbacksQueueTest, CleanupResetsTheStoppedState)
 
     CallbacksQueue::Cleanup();
     EXPECT_TRUE(CallbacksQueue::IsRunning());
+}
+
+TEST_F(CallbacksQueueTest, CleanupReleasesReferencesOfDroppedEntries)
+{
+    // The debuggee is stopped, so the queued entry stays in the queue and keeps the references that the callback
+    // took.
+    StopAtBreakpoint();
+    AddPendingEntry(MakeBreakpointEntry());
+    EXPECT_EQ(m_appDomain.m_refCount, 2U);
+    EXPECT_EQ(m_firstThread.m_refCount, 2U);
+    EXPECT_EQ(m_breakpoint.m_refCount, 2U);
+
+    // Cleanup() drops the queued entry, so the queue releases its references.
+    CallbacksQueue::Cleanup();
+    EXPECT_EQ(m_appDomain.m_refCount, 1U);
+    EXPECT_EQ(m_firstThread.m_refCount, 1U);
+    EXPECT_EQ(m_breakpoint.m_refCount, 1U);
 }
 
 // -----------------------------------------------------------------------------
@@ -440,6 +476,23 @@ TEST_F(CallbacksQueueTest, AddCallbackToQueueNotifiesTheWorkerWhenTheProcessRequ
     EXPECT_TRUE(m_appDomain.continueCalls.empty());
 }
 
+TEST_F(CallbacksQueueTest, AddCallbackToQueueTreatsFailedQueuedCallbacksCheckAsNoCallbacks)
+{
+    m_process.hasQueuedCallbacksResult = E_FAIL;
+
+    AddEntry(MakeBreakpointEntry());
+    ASSERT_TRUE(WaitForStub([&] { return GetStub().breakpointCalls.size() == 1U; }));
+    ASSERT_FALSE(CallbacksQueue::IsRunning());
+
+    // The queue ignores the result of the queued callbacks request and treats the process as one without queued
+    // callbacks, so it notifies the worker thread, which dispatches the callback and stops the debuggee at the
+    // breakpoint.
+    ExpectCallLog({"eval_waiter.is_eval_running", "app_domain.get_process", "process.has_queued_callbacks",
+                   "steppers.managed_callback_breakpoint", "breakpoints.managed_callback_breakpoint",
+                   "steppers.disable_all(app_domain)", "threads.set_last_stopped_thread(thread)", "thread.get_id"});
+    EXPECT_TRUE(m_appDomain.continueCalls.empty());
+}
+
 TEST_F(CallbacksQueueTest, AddCallbackToQueueContinuesTheProcessDuringEval)
 {
     GetStub().evalRunning = true;
@@ -491,11 +544,30 @@ TEST_F(CallbacksQueueTest, ContinueAppDomainNotifiesTheWorkerWithoutQueuedCallba
     ClearCallLog();
 
     // The process reported no queued callbacks, so the queue continues nothing and only notifies the worker thread:
-    // the callback that queued the entry is the only domain continue so far.
+    // the only domain continue so far is the one of AddCallbackToQueue() for the queued entry.
     const size_t continueCalls = m_appDomain.continueCalls.size();
     EXPECT_EQ(CallbacksQueue::ContinueAppDomain(&m_appDomain), S_OK);
     EXPECT_EQ(m_appDomain.continueCalls.size(), continueCalls);
     ExpectCallLog({"eval_waiter.is_eval_running", "app_domain.get_process", "process.has_queued_callbacks"});
+}
+
+TEST_F(CallbacksQueueTest, ContinueAppDomainNotifiesTheWorkerWhenTheProcessRequestFails)
+{
+    // The debuggee is stopped, so the queued callback waits for the worker thread to be notified.
+    StopAtBreakpoint();
+    AddPendingEntry(MakeStepCompleteEntry());
+    ClearCallLog();
+    m_appDomain.getProcessResult = E_FAIL;
+
+    // The process of the domain is unknown, so the queue can't check for queued callbacks and notifies the worker
+    // thread instead of continuing the domain. The worker thread stays in its wait while the debuggee is stopped,
+    // so the queued callback waits for the continue request.
+    const size_t continueCalls = m_appDomain.continueCalls.size();
+    EXPECT_EQ(CallbacksQueue::ContinueAppDomain(&m_appDomain), S_OK);
+    EXPECT_FALSE(CallbacksQueue::IsRunning());
+    EXPECT_TRUE(GetStub().stepCompleteCalls.empty());
+    EXPECT_EQ(m_appDomain.continueCalls.size(), continueCalls);
+    ExpectCallLog({"eval_waiter.is_eval_running", "app_domain.get_process"});
 }
 
 TEST_F(CallbacksQueueTest, ContinueAppDomainContinuesTheDomainDuringEval)
@@ -521,6 +593,28 @@ TEST_F(CallbacksQueueTest, ContinueAppDomainReturnsNotImplForNullDomain)
     ClearCallLog();
     EXPECT_EQ(CallbacksQueue::ContinueAppDomain(nullptr), E_NOTIMPL);
     ExpectCallLog({"eval_waiter.is_eval_running"});
+}
+
+TEST_F(CallbacksQueueTest, ContinueAppDomainNotifiesTheWorkerForNullDomainWithQueuedCallbacks)
+{
+    // The debuggee is stopped, so the queued callback waits for the worker thread to be notified.
+    StopAtBreakpoint();
+    AddPendingEntry(MakeStepCompleteEntry());
+    ClearCallLog();
+
+    // The queue is not empty, so the request notifies the worker thread instead of failing. The worker thread stays
+    // in its wait while the debuggee is stopped, so the queued callback waits for the continue request.
+    EXPECT_EQ(CallbacksQueue::ContinueAppDomain(nullptr), S_OK);
+    EXPECT_FALSE(CallbacksQueue::IsRunning());
+    EXPECT_TRUE(GetStub().stepCompleteCalls.empty());
+    ExpectCallLog({"eval_waiter.is_eval_running"});
+
+    // The queued callback is not lost: the continue request dispatches it.
+    bool allThreadsContinued = false;
+    ASSERT_EQ(CallbacksQueue::Continue(&m_process, ThreadId{firstThreadId}, false, allThreadsContinued), S_OK);
+    ASSERT_TRUE(WaitForStub([&] { return GetStub().stepCompleteCalls.size() == 1U; }));
+    ASSERT_FALSE(CallbacksQueue::IsRunning());
+    ASSERT_FALSE(TakeStoppedEventBody("step", firstThreadId).empty());
 }
 
 // -----------------------------------------------------------------------------
@@ -603,6 +697,29 @@ TEST_F(CallbacksQueueTest, ContinueProcessReturnsNotImplForNullProcess)
     ExpectCallLog({"eval_waiter.is_eval_running"});
 }
 
+TEST_F(CallbacksQueueTest, ContinueProcessNotifiesTheWorkerForNullProcessWithQueuedCallbacks)
+{
+    // The debuggee is stopped, so the queued callback waits for the worker thread to be notified.
+    StopAtBreakpoint();
+    AddPendingEntry(MakeStepCompleteEntry());
+    ClearCallLog();
+
+    // The queue is not empty, so the request notifies the worker thread instead of failing. The worker thread stays
+    // in its wait while the debuggee is stopped, so the queued callback waits for the continue request.
+    EXPECT_EQ(CallbacksQueue::ContinueProcess(nullptr), S_OK);
+    EXPECT_FALSE(CallbacksQueue::IsRunning());
+    EXPECT_TRUE(GetStub().stepCompleteCalls.empty());
+    EXPECT_TRUE(m_process.continueCalls.empty());
+    ExpectCallLog({"eval_waiter.is_eval_running"});
+
+    // The queued callback is not lost: the continue request dispatches it.
+    bool allThreadsContinued = false;
+    ASSERT_EQ(CallbacksQueue::Continue(&m_process, ThreadId{firstThreadId}, false, allThreadsContinued), S_OK);
+    ASSERT_TRUE(WaitForStub([&] { return GetStub().stepCompleteCalls.size() == 1U; }));
+    ASSERT_FALSE(CallbacksQueue::IsRunning());
+    ASSERT_FALSE(TakeStoppedEventBody("step", firstThreadId).empty());
+}
+
 // -----------------------------------------------------------------------------
 // Worker thread: breakpoint callbacks
 // -----------------------------------------------------------------------------
@@ -633,7 +750,7 @@ TEST_F(CallbacksQueueTest, BreakpointCallbackReportsStoppedEvent)
 
     const json body = TakeStoppedEventBody("breakpoint", firstThreadId);
     ASSERT_FALSE(body.empty());
-    const json hitBreakpointIds = body.at("hitBreakpointIds");
+    const json &hitBreakpointIds = body.at("hitBreakpointIds");
     ASSERT_EQ(hitBreakpointIds.size(), 2U);
     EXPECT_EQ(hitBreakpointIds.at(0), firstBreakpointId);
     EXPECT_EQ(hitBreakpointIds.at(1), secondBreakpointId);
@@ -771,7 +888,7 @@ TEST_F(CallbacksQueueTest, BreakCallbackIgnoresUnreportedBreak)
     ASSERT_TRUE(WaitForStub([&] { return GetStub().breakCalls.size() == 1U; }));
     ASSERT_TRUE(CallbacksQueue::IsRunning());
 
-    // The breakpoints layer did not report the break (for example, stop in non-user code with enabled JMC), so the
+    // The breakpoints layer did not report the break (for example, stop in non-user code with JMC enabled), so the
     // queue continues the process and emits no stop event.
     ExpectNoMessages();
     ExpectCallLog({"eval_waiter.is_eval_running", "app_domain.get_process", "process.has_queued_callbacks",
@@ -934,6 +1051,50 @@ TEST_F(CallbacksQueueTest, WorkerWaitsForContinueWhileAStopEventIsInProcess)
     EXPECT_TRUE(m_process.continueCalls.empty());
 }
 
+TEST_F(CallbacksQueueTest, WorkerKeepsQueuedCallbacksWhenAnEntryStopsTheDebuggee)
+{
+    // The debuggee is stopped, so both callbacks stay queued until the continue wakes the worker thread.
+    StopAtBreakpoint();
+    AddPendingEntry(MakeBreakpointEntry());
+    AddPendingEntry(MakeStepCompleteEntry());
+
+    // The continue wakes the worker thread, which dispatches the queued breakpoint entry. The entry stops the
+    // debuggee, so the worker dispatches no further entries and resumes nothing: the queued step callback waits for
+    // the next continue.
+    bool allThreadsContinued = false;
+    ASSERT_EQ(CallbacksQueue::Continue(&m_process, ThreadId{firstThreadId}, false, allThreadsContinued), S_OK);
+    EXPECT_TRUE(allThreadsContinued);
+    // The first breakpoint call is the one of StopAtBreakpoint(), the second one is the dispatched entry.
+    ASSERT_TRUE(WaitForStub([&] { return GetStub().breakpointCalls.size() == 2U; }));
+    ASSERT_FALSE(CallbacksQueue::IsRunning());
+    EXPECT_TRUE(GetStub().stepCompleteCalls.empty());
+    ASSERT_FALSE(TakeStoppedEventBody("breakpoint", firstThreadId).empty());
+    // The two continues recorded so far are the ones of AddCallbackToQueue() for the queued callbacks.
+    ASSERT_EQ(m_appDomain.continueCalls.size(), 2U);
+    EXPECT_TRUE(m_process.continueCalls.empty());
+
+    // The next continue dispatches the queued step callback, which stops the debuggee again, so the worker still
+    // resumes nothing.
+    ASSERT_EQ(CallbacksQueue::Continue(&m_process, ThreadId{firstThreadId}, false, allThreadsContinued), S_OK);
+    ASSERT_TRUE(WaitForStub([&] { return GetStub().stepCompleteCalls.size() == 1U; }));
+    ASSERT_FALSE(CallbacksQueue::IsRunning());
+    ASSERT_FALSE(TakeStoppedEventBody("step", firstThreadId).empty());
+    ASSERT_EQ(m_appDomain.continueCalls.size(), 2U);
+    EXPECT_TRUE(m_process.continueCalls.empty());
+}
+
+TEST_F(CallbacksQueueTest, WorkerReleasesReferencesOfDispatchedEntry)
+{
+    AddBreakpointCallback();
+    ASSERT_FALSE(CallbacksQueue::IsRunning());
+
+    // The dispatched entry is destroyed after the callback is processed, so the queue released the references that
+    // the callback took for the entry.
+    EXPECT_EQ(m_appDomain.m_refCount, 1U);
+    EXPECT_EQ(m_firstThread.m_refCount, 1U);
+    EXPECT_EQ(m_breakpoint.m_refCount, 1U);
+}
+
 // -----------------------------------------------------------------------------
 // Continue()
 // -----------------------------------------------------------------------------
@@ -1049,22 +1210,82 @@ TEST_F(CallbacksQueueTest, ContinueFailsWhenThreadStateRequestFails)
                    "thread_enum.next", "thread.get_id", "thread.set_debug_state"});
 }
 
+TEST_F(CallbacksQueueTest, ContinueFailsWhenTheProcessCannotBeContinued)
+{
+    StopAtBreakpoint();
+    ClearCallLog();
+    m_process.continueResult = E_UNEXPECTED;
+
+    bool allThreadsContinued = false;
+    EXPECT_EQ(CallbacksQueue::Continue(&m_process, ThreadId{firstThreadId}, false, allThreadsContinued), E_UNEXPECTED);
+
+    // The process was not resumed, so the queue reports the debuggee as still stopped and the client can retry
+    // the continue request.
+    EXPECT_FALSE(CallbacksQueue::IsRunning());
+    ExpectCallLog({"process.enumerate_threads", "thread_enum.next", "thread.get_id", "thread.set_debug_state",
+                   "thread_enum.next", "thread.get_id", "thread.set_debug_state", "thread_enum.next",
+                   "process.continue"});
+    ExpectNoMessages();
+}
+
 TEST_F(CallbacksQueueTest, ContinueSkipsExitedThread)
 {
     StopAtBreakpoint();
     ClearCallLog();
-    m_firstThread.setDebugStateResult = CORDBG_E_BAD_THREAD_STATE;
+    m_secondThread.setDebugStateResult = CORDBG_E_BAD_THREAD_STATE;
 
+    // The thread has exited, so the queue skips it and resumes the remaining threads.
     bool allThreadsContinued = false;
     ASSERT_EQ(CallbacksQueue::Continue(&m_process, ThreadId{firstThreadId}, false, allThreadsContinued), S_OK);
 
-    // The thread has exited, so the queue skips it and resumes the remaining threads.
     EXPECT_TRUE(allThreadsContinued);
     EXPECT_TRUE(CallbacksQueue::IsRunning());
     ASSERT_EQ(m_firstThread.setDebugStateRequests.size(), 1U);
     EXPECT_EQ(m_firstThread.setDebugStateRequests.front(), THREAD_RUN);
     ASSERT_EQ(m_secondThread.setDebugStateRequests.size(), 1U);
     EXPECT_EQ(m_secondThread.setDebugStateRequests.front(), THREAD_RUN);
+    ASSERT_EQ(m_process.continueCalls.size(), 1U);
+}
+
+TEST_F(CallbacksQueueTest, ContinueSkipsExitedTargetThread)
+{
+    StopAtBreakpoint();
+    ClearCallLog();
+    m_firstThread.setDebugStateResult = CORDBG_E_BAD_THREAD_STATE;
+
+    // The target thread has exited, but an all-threads continue resumes every other thread, so the queue skips the
+    // exited target thread and continues the process.
+    bool allThreadsContinued = false;
+    ASSERT_EQ(CallbacksQueue::Continue(&m_process, ThreadId{firstThreadId}, false, allThreadsContinued), S_OK);
+
+    EXPECT_TRUE(allThreadsContinued);
+    EXPECT_TRUE(CallbacksQueue::IsRunning());
+    ASSERT_EQ(m_firstThread.setDebugStateRequests.size(), 1U);
+    EXPECT_EQ(m_firstThread.setDebugStateRequests.front(), THREAD_RUN);
+    ASSERT_EQ(m_secondThread.setDebugStateRequests.size(), 1U);
+    EXPECT_EQ(m_secondThread.setDebugStateRequests.front(), THREAD_RUN);
+    ASSERT_EQ(m_process.continueCalls.size(), 1U);
+}
+
+TEST_F(CallbacksQueueTest, ContinueSkipsExitedThreadForSingleThread)
+{
+    StopAtBreakpoint();
+    ClearCallLog();
+    m_secondThread.setDebugStateResult = CORDBG_E_BAD_THREAD_STATE;
+
+    // The other thread has exited, so there is no thread left to suspend: the queue runs the target thread and
+    // continues the process.
+    bool allThreadsContinued = false;
+    ASSERT_EQ(CallbacksQueue::Continue(&m_process, ThreadId{firstThreadId}, true, allThreadsContinued), S_OK);
+
+    // The queue can't suspend the exited thread, so no thread is left suspended and the queue reports that all
+    // threads continue.
+    EXPECT_TRUE(allThreadsContinued);
+    EXPECT_TRUE(CallbacksQueue::IsRunning());
+    ASSERT_EQ(m_firstThread.setDebugStateRequests.size(), 1U);
+    EXPECT_EQ(m_firstThread.setDebugStateRequests.front(), THREAD_RUN);
+    ASSERT_EQ(m_secondThread.setDebugStateRequests.size(), 1U);
+    EXPECT_EQ(m_secondThread.setDebugStateRequests.front(), THREAD_SUSPEND);
     ASSERT_EQ(m_process.continueCalls.size(), 1U);
 }
 
@@ -1105,16 +1326,39 @@ TEST_F(CallbacksQueueTest, ContinueWithQueuedCallbacksReportsAllThreadsRunning)
                    "thread.get_id", "threads.set_last_stopped_thread(thread)"});
 }
 
-TEST_F(CallbacksQueueTest, ContinueWithQueuedCallbacksReportsSuspendedThread)
+TEST_F(CallbacksQueueTest, ContinueWithQueuedCallbacksReportsSuspendedThreadForSingleThread)
 {
     StopAtBreakpoint();
     m_firstThread.debugState = THREAD_SUSPEND;
     AddPendingEntry(MakeStepCompleteEntry());
     ClearCallLog();
 
-    // A suspended thread reports that not every thread continues.
+    // The queue does not change the debug states while the callbacks are queued: it scans the debug states and
+    // stops at the suspended thread, so it reports that not every thread continues.
     bool allThreadsContinued = true;
     ASSERT_EQ(CallbacksQueue::Continue(&m_process, ThreadId{firstThreadId}, true, allThreadsContinued), S_OK);
+    EXPECT_FALSE(allThreadsContinued);
+
+    ASSERT_TRUE(WaitForStub([&] { return GetStub().stepCompleteCalls.size() == 1U; }));
+    ASSERT_FALSE(CallbacksQueue::IsRunning());
+    // The scan stops at the suspended thread.
+    ExpectCallLog({"process.enumerate_threads", "thread_enum.next", "thread.get_debug_state",
+                   "steppers.managed_callback_step_complete", "thread.get_id",
+                   "threads.set_last_stopped_thread(thread)"});
+}
+
+TEST_F(CallbacksQueueTest, ContinueWithQueuedCallbacksReportsSuspendedThreadForAllThreads)
+{
+    StopAtBreakpoint();
+    m_firstThread.debugState = THREAD_SUSPEND;
+    AddPendingEntry(MakeStepCompleteEntry());
+    ClearCallLog();
+
+    // Even for an all-threads continue request, the queue does not change the debug states while the callbacks are
+    // queued: it scans the debug states and stops at the suspended thread, so it reports that not every thread
+    // continues.
+    bool allThreadsContinued = true;
+    ASSERT_EQ(CallbacksQueue::Continue(&m_process, ThreadId{firstThreadId}, false, allThreadsContinued), S_OK);
     EXPECT_FALSE(allThreadsContinued);
 
     ASSERT_TRUE(WaitForStub([&] { return GetStub().stepCompleteCalls.size() == 1U; }));
@@ -1299,6 +1543,22 @@ TEST_F(CallbacksQueueTest, PauseFailsForUnknownThread)
     // the process that it stopped.
     EXPECT_EQ(CallbacksQueue::Pause(&m_process, ThreadId{secondThreadId}), E_FAIL);
     EXPECT_TRUE(CallbacksQueue::IsRunning());
+    EXPECT_EQ(m_process.stopCalls, 1);
+    ASSERT_EQ(m_process.continueCalls.size(), 1U);
+    EXPECT_EQ(m_process.continueCalls.front(), FALSE);
+    ExpectCallLog({"process.stop", "steppers.disable_all(process)", "threads.get_threads", "process.continue"});
+    EXPECT_TRUE(GetStub().lastStoppedProcessThreads.empty());
+}
+
+TEST_F(CallbacksQueueTest, PauseFailsWhenTheProcessCannotBeContinued)
+{
+    GetStub().threads = {Thread(ThreadId{firstThreadId}, "first")};
+    m_process.continueResult = E_UNEXPECTED;
+
+    // The client paused at a thread that the debuggee does not have, and the queue can't resume the process that it
+    // stopped: the pause request fails with the failed resume error and the debuggee stays reported as stopped.
+    EXPECT_EQ(CallbacksQueue::Pause(&m_process, ThreadId{secondThreadId}), E_UNEXPECTED);
+    EXPECT_FALSE(CallbacksQueue::IsRunning());
     EXPECT_EQ(m_process.stopCalls, 1);
     ASSERT_EQ(m_process.continueCalls.size(), 1U);
     EXPECT_EQ(m_process.continueCalls.front(), FALSE);

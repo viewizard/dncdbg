@@ -545,7 +545,7 @@ class FakeProcess final : public ICorDebugProcess
         LogCall("process.continue");
         continueCalls.push_back(fIsOutOfBand);
         NotifyStub();
-        return S_OK;
+        return continueResult;
     }
 
     HRESULT STDMETHODCALLTYPE IsRunning(BOOL * /*pbRunning*/) override
@@ -748,10 +748,11 @@ class FakeProcess final : public ICorDebugProcess
 
     // Results of the methods that a test can force to fail.
     HRESULT stopResult{S_OK};
+    HRESULT continueResult{S_OK};
     HRESULT hasQueuedCallbacksResult{S_OK};
     HRESULT enumerateThreadsResult{S_OK};
 
-    // Number of the Stop() calls.
+    // Number of Stop() calls.
     int stopCalls{0};
 
     // The flags of the Continue() calls and the thread IDs of the GetThread() calls, in call order.
