@@ -7,6 +7,7 @@
 set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/buildinfo.cpp
     ${PROJECT_SOURCE_DIR}/src/config/config.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/callbacksqueue.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/asyncinfo.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/debuginfo.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/debugsources.cpp
@@ -36,6 +37,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/utils/print.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/utf.cpp
     config/config_test.cpp
+    debugger/callbacksqueue_test.cpp
+    debugger/callbacksqueue_test_stub.cpp
     debuginfo/asyncinfo_test.cpp
     debuginfo/debuginfo_test.cpp
     debuginfo/debuginfo_test_stub.cpp
