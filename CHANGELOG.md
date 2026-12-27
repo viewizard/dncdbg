@@ -9,6 +9,7 @@ Upcoming changes compared to the previous version.
 - Fixed the launch command line dropping an empty argument: the debuggee process now receives an empty argument as `""`.
 - Fixed the `DOTNET_DiagnosticPorts` value normalization keeping an empty port spec for a leading or repeated `;`; empty port specs are now skipped.
 - Fixed the thread name lookup dereferencing a null managed thread object or a null `_name` field value; such a thread keeps the default `<No name>` name.
+- Fixed printing a string value that holds a null character: the text after the null character is no longer dropped.
 
 <br>
 <br>

@@ -549,7 +549,8 @@ HRESULT PrintStringValue(ICorDebugValue *pValue, std::string &output)
     uint32_t cchValueReturned = 0;
     IfFailRet(trStringValue->GetString(cchValue, &cchValueReturned, str.data()));
 
-    output = ToUtf8(str.c_str());
+    // The text is converted using its length, because a managed string can hold null characters.
+    AssignUtf8Name(WSTRING_VIEW(str.data(), cchValueReturned), output);
 
     return S_OK;
 }
