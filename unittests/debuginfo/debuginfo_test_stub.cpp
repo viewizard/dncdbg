@@ -272,6 +272,20 @@ HRESULT GetSequencePointByILOffset(mdhandle_t /*pdbHandle*/, mdMethodDef methodT
     DebugInfoStub &stub = GetStub();
     stub.getSequencePointRequests.push_back(DebugInfoStub::MethodRequest{methodToken, ilOffset});
     sequencePoint = PDB::SequencePoint{};
+
+    const auto findIt = stub.sequencePoints.find(std::make_pair(methodToken, ilOffset));
+    if (findIt != stub.sequencePoints.cend())
+    {
+        const DebugInfoStub::PdbSequencePoint &entry = findIt->second;
+        if (FAILED(entry.result))
+        {
+            return entry.result;
+        }
+
+        sequencePoint = entry.sequencePoint;
+        return S_OK;
+    }
+
     if (FAILED(stub.getSequencePointResult))
     {
         return stub.getSequencePointResult;

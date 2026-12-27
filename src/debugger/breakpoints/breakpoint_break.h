@@ -19,8 +19,8 @@ namespace DNCDbg::BreakBreakpoint
 
 void SetLastStoppedIlOffset(ICorDebugThread *pThread);
 
-// Important! Callbacks related methods must control return for succeeded return code.
-// Do not allow debugger API return succeeded (uncontrolled) return code.
+// Important! Callback-related methods must control the return codes they report.
+// Do not allow the debugger API to return succeeded (uncontrolled) return codes.
 // Bad :
 //     return pThread->GetID(&threadId);
 // Good:

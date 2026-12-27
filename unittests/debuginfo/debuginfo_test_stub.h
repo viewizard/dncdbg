@@ -27,6 +27,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace DebugInfoTestUtil
@@ -103,6 +104,16 @@ struct DebugInfoStub // NOLINT(clang-analyzer-optin.performance.Padding)
     uint32_t nextUserCodeIlOffset{0};
     HRESULT getSequencePointResult{S_OK};
     DNCDbg::PDB::SequencePoint sequencePoint;
+    // The sequence points of PDBReader::GetSequencePointByILOffset(), keyed by the method token and the IL offset. A
+    // request that has no entry reports `getSequencePointResult` and `sequencePoint`, so a test either reports the
+    // same sequence point for every code point through those fields, or lists the code points that report a
+    // different sequence point.
+    struct PdbSequencePoint
+    {
+        HRESULT result{S_OK};
+        DNCDbg::PDB::SequencePoint sequencePoint;
+    };
+    std::map<std::pair<mdMethodDef, uint32_t>, PdbSequencePoint> sequencePoints;
     HRESULT getLocalConstantsResult{S_OK};
     std::vector<DNCDbg::PDB::LocalConstant> localConstants;
     std::unordered_map<uint32_t, uint32_t> moveNextToKickoff;

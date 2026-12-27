@@ -42,7 +42,8 @@ FullyQualifiedIlOffset &GetLastStoppedIlOffset()
     return lastStoppedIlOffset;
 }
 
-// pFunction must be the function of pFrame. The caller owns it, so it is not queried again here.
+// pFunction must be the function of pFrame. The caller already holds the function, so it is not queried from the
+// frame again.
 HRESULT GetFullyQualifiedIlOffset(ICorDebugFrame *pFrame, ICorDebugFunction *pFunction,
                                   FullyQualifiedIlOffset &fullyQualifiedIlOffset)
 {
@@ -135,7 +136,8 @@ HRESULT ManagedCallbackBreak(ICorDebugThread *pThread, ThreadId lastStoppedThrea
     ToRelease<ICorDebugFunction> trFunction;
     IfFailRet(trFrame->GetFunction(&trFunction));
 
-    // Ignore break on Break() outside of code with loaded PDB (see JMC setup during module load).
+    // Ignore a break of Debugger.Break() in non-user code (the code without a loaded PDB, see the JMC setup
+    // during module load).
     ToRelease<ICorDebugFunction2> trFunction2;
     IfFailRet(trFunction->QueryInterface(IID_ICorDebugFunction2, reinterpret_cast<void **>(&trFunction2)));
     BOOL JMCStatus = FALSE;
