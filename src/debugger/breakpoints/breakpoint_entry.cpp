@@ -81,13 +81,20 @@ mdMethodDef GetEntryPointTokenFromFile(const std::string &path)
         return mdMethodDefNil;
     }
 
+    // Only the PE32 and PE32+ optional headers are supported: the other optional header formats place the data
+    // directories at a different offset, so the entry point token lookup rejects them.
+    const bool isPe32 = optionalHeaderMagic == VAL16(IMAGE_NT_OPTIONAL_HDR32_MAGIC);
+    if (!isPe32 && optionalHeaderMagic != VAL16(IMAGE_NT_OPTIONAL_HDR64_MAGIC))
+    {
+        return mdMethodDefNil;
+    }
+
     // Locate the COM descriptor data directory entry (the PE32 and PE32+ optional header layouts differ).
     const std::streamoff optionalHeaderOffset =
         peOffset + static_cast<std::streamoff>(sizeof(DWORD) + sizeof(IMAGE_FILE_HEADER));
     const std::streamoff dataDirectoryOffset =
-        (optionalHeaderMagic == VAL16(IMAGE_NT_OPTIONAL_HDR32_MAGIC))
-            ? static_cast<std::streamoff>(offsetof(IMAGE_OPTIONAL_HEADER32, DataDirectory))
-            : static_cast<std::streamoff>(offsetof(IMAGE_OPTIONAL_HEADER64, DataDirectory));
+        isPe32 ? static_cast<std::streamoff>(offsetof(IMAGE_OPTIONAL_HEADER32, DataDirectory))
+               : static_cast<std::streamoff>(offsetof(IMAGE_OPTIONAL_HEADER64, DataDirectory));
     const std::streamoff comDataDirectoryOffset =
         dataDirectoryOffset + (static_cast<std::streamoff>(IMAGE_DIRECTORY_ENTRY_COMHEADER) *
                                static_cast<std::streamoff>(sizeof(IMAGE_DATA_DIRECTORY)));
@@ -159,7 +166,7 @@ mdMethodDef GetEntryPointTokenFromFile(const std::string &path)
 // [in] pMDImport - metadata import interface for pModule;
 // [in] mdMainClass - class token with Main method in module pModule;
 // [out] entryPointToken - corrected method token;
-// [out] entryPointOffset - corrected IL offset on first user code line.
+// [out] entryPointOffset - corrected IL offset of the first user code line.
 HRESULT TrySetupAsyncEntryBreakpoint(ICorDebugModule *pModule, IMetaDataImport *pMDImport, mdTypeDef mdMainClass,
                                      mdMethodDef &entryPointToken, uint32_t &entryPointOffset)
 {
@@ -297,6 +304,8 @@ HRESULT CheckBreakpointHit(ICorDebugBreakpoint *pBreakpoint)
         return S_FALSE;
     }
 
+    // The hit is reported even when the deactivation fails: the debugger must stop at the entry point, and the
+    // entry breakpoint stays set, so the next hit of the entry breakpoint retries the deactivation.
     BreakpointHelpers::DeactivateManagedBreakpoint(trEntryBreakpoint);
     return S_OK;
 }
