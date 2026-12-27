@@ -3,9 +3,9 @@
 // See the LICENSE file in the project root for more information.
 
 // The ManagedDebugger test double shared by the DAP protocol tests. The debugger itself
-// (src/debugger/manageddebugger.cpp) is not part of the test binary, since it requires the managed debugging
-// API of the debuggee process. The doubles below replace it: every double records the arguments it receives
-// in the shared DebuggerStub and returns the values stored there.
+// (src/debugger/manageddebugger.cpp) is compiled under the ManagedDebuggerTest namespace (see
+// unittests/CMakeLists.txt), so the protocol layer is linked with the doubles below: every double records the
+// arguments it receives in the shared DebuggerStub and returns the values stored there.
 
 #include "unittests/protocol/debugger_test_stub.h"
 #include <gsl/span>

@@ -34,16 +34,6 @@ ManagedCallbackStub &GetStub()
 
 } // namespace ManagedCallbackTestUtil
 
-#ifdef FEATURE_PAL
-
-// The corguids library that the project links does not provide the IID_IUnknown symbol: the project defines it in
-// src/debugger/manageddebugger.cpp for FEATURE_PAL, and that source is not compiled into the tests. The managed
-// callback object compares the interface ID requested by QueryInterface() with IID_IUnknown, so the symbol is
-// defined here for the tests.
-extern "C" const IID IID_IUnknown = {0x00000000, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
-
-#endif // FEATURE_PAL
-
 // -----------------------------------------------------------------------------
 // Test doubles of the threads layer
 // -----------------------------------------------------------------------------

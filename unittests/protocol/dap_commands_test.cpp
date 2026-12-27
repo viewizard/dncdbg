@@ -5,8 +5,8 @@
 // DAP requests handling (src/protocol/dap_commands.cpp). The tests send requests to the command dispatcher
 // (HandleCommand()) and check the response together with the calls that the request handler made to the debugger.
 //
-// The debugger itself (src/debugger/manageddebugger.cpp) is not part of the test binary, since it requires the
-// managed debugging API of the debuggee process. It is replaced by the shared test double
+// The debugger itself (src/debugger/manageddebugger.cpp) is compiled under the ManagedDebuggerTest namespace (see
+// unittests/CMakeLists.txt), so the protocol layer is linked with the shared test double
 // (protocol/debugger_test_stub.h), which records every call and returns the results prepared by the test. The
 // protocol helpers that the request handlers rely on (protocol/internal_helpers.cpp and protocol/to_json.cpp)
 // are compiled into the test binary as is.

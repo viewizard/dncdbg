@@ -43,9 +43,8 @@ namespace MetadataTestUtil
 using DNCDbg::WSTRING;
 
 // The interface ID of IUnknown. The corguids library that the project links does not provide the IID_IUnknown
-// symbol (the project defines it in src/debugger/manageddebugger.cpp for FEATURE_PAL, and that source is not
-// compiled into the tests), so the QueryInterface() double compares the requested interface ID with this value
-// itself.
+// symbol (the project defines it in src/debugger/manageddebugger.cpp for FEATURE_PAL), so the QueryInterface() double
+// compares the requested interface ID with this value itself.
 inline constexpr GUID unknownIid{0x00000000U, 0x0000U, 0x0000U, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 
 // Metadata import of a fake module, the implementation that the IMetaDataImport and IMetaDataImport2 doubles

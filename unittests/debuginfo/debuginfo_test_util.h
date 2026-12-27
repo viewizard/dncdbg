@@ -58,9 +58,8 @@ inline constexpr uint32_t rsdsSignature = 0x53445352; // "RSDS"
 inline constexpr uint32_t mpdbSignature = 0x4244504D; // "MPDB"
 
 // The interface ID of IUnknown. The corguids library that the project links does not provide the IID_IUnknown
-// symbol (the project defines it in src/debugger/manageddebugger.cpp for FEATURE_PAL, and that source is not
-// compiled into the tests), so the QueryInterface() doubles compare the requested interface ID with this value
-// themselves.
+// symbol (the project defines it in src/debugger/manageddebugger.cpp for FEATURE_PAL), so the QueryInterface() doubles
+// compare the requested interface ID with this value themselves.
 inline constexpr GUID unknownIid{0x00000000U, 0x0000U, 0x0000U, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 
 // Sizes and offsets of the PE structures that the debug info layer reads.

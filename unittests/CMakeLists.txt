@@ -17,6 +17,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/manageddebugger.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/asyncinfo.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/debuginfo.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/debugsources.cpp
@@ -42,6 +43,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/utils/diagnostic_ipc.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/filesystem.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/ioredirect.cpp
+    ${PROJECT_SOURCE_DIR}/src/utils/launch_helpers.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/logger.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/print.cpp
     ${PROJECT_SOURCE_DIR}/src/utils/utf.cpp
@@ -53,6 +55,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/goto_test.cpp
     debugger/managedcallback_test.cpp
     debugger/managedcallback_test_stub.cpp
+    debugger/manageddebugger_test.cpp
+    debugger/manageddebugger_test_stub.cpp
     debuginfo/asyncinfo_test.cpp
     debuginfo/debuginfo_test.cpp
     debuginfo/debuginfo_test_stub.cpp
@@ -95,6 +99,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     utils/function_ref_test.cpp
     utils/int_to_string_test.cpp
     utils/ioredirect_test.cpp
+    utils/launch_helpers_test.cpp
     utils/logger_test.cpp
     utils/memorybuffer_test.cpp
     utils/platform_test.cpp
@@ -144,6 +149,15 @@ set_source_files_properties(
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     debugger/frames_test.cpp
     PROPERTIES COMPILE_DEFINITIONS "GetFirstStackFrameWithSource=GetFirstStackFrameWithSourceTest"
+)
+
+# The DAP protocol tests double the ManagedDebugger namespace in protocol/debugger_test_stub.cpp, so the managed
+# debugger and its tests are compiled under the ManagedDebuggerTest namespace, which lets the real debugger and its
+# double be linked into the test executable.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/manageddebugger.cpp
+    debugger/manageddebugger_test.cpp
+    PROPERTIES COMPILE_DEFINITIONS "ManagedDebugger=ManagedDebuggerTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
