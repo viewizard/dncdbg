@@ -15,6 +15,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/config/config.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoint_break.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoint_entry.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoints_exception.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/callbacksqueue.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
@@ -56,6 +57,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/breakpoints/breakpoint_break_test.cpp
     debugger/breakpoints/breakpoint_entry_test.cpp
     debugger/breakpoints/breakpoint_entry_test_stub.cpp
+    debugger/breakpoints/breakpoints_exception_test.cpp
+    debugger/breakpoints/breakpoints_exception_test_stub.cpp
     debugger/callbacksqueue_test.cpp
     debugger/callbacksqueue_test_stub.cpp
     debugger/frames_test.cpp
@@ -221,6 +224,17 @@ set_source_files_properties(
 set_source_files_properties(
     debugger/variables_test.cpp
     PROPERTIES COMPILE_DEFINITIONS "Variables=VariablesTest"
+)
+
+# The exception breakpoints tests double the walkers, the evaluation helpers, the metadata helpers and the value
+# printer, which the other test suites double as well. The exception breakpoints layer and the doubles of its tests are
+# therefore compiled with those names renamed, which lets the real exception breakpoints layer and the doubles of the
+# layers that it calls be linked into the test executable together with the doubles of the other test suites.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoints_exception.cpp
+    debugger/breakpoints/breakpoints_exception_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "Walkers=WalkersExceptionTest;EvalValueHelpers=EvalValueHelpersExceptionTest;EvalMetadataHelpers=EvalMetadataHelpersExceptionTest;MetadataHelpers=MetadataHelpersExceptionTest;PrintValue=PrintValueExceptionTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
