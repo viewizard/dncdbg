@@ -408,17 +408,24 @@ class FakeModule final : public ICorDebugModule
             return E_INVALIDARG;
         }
 
-        // A module without a metadata import has no metadata to return, and only the interface that the metadata
-        // layer requests is served.
-        if (pMetaDataImport == nullptr || riid != IID_IMetaDataImport)
+        // A module without a metadata import has no metadata to return, and only the interfaces that the test
+        // provided are served.
+        if (riid == IID_IMetaDataImport && pMetaDataImport != nullptr)
         {
-            *ppObj = nullptr;
-            return E_NOINTERFACE;
+            *ppObj = static_cast<IUnknown *>(pMetaDataImport);
+            pMetaDataImport->AddRef();
+            return S_OK;
         }
 
-        *ppObj = static_cast<IUnknown *>(pMetaDataImport);
-        pMetaDataImport->AddRef();
-        return S_OK;
+        if (riid == IID_IMetaDataAssemblyImport && pMetaDataAssemblyImport != nullptr)
+        {
+            *ppObj = static_cast<IUnknown *>(pMetaDataAssemblyImport);
+            pMetaDataAssemblyImport->AddRef();
+            return S_OK;
+        }
+
+        *ppObj = nullptr;
+        return E_NOINTERFACE;
     }
 
     HRESULT STDMETHODCALLTYPE GetToken(mdModule * /*pToken*/) override
@@ -469,6 +476,10 @@ class FakeModule final : public ICorDebugModule
 
     // The metadata import that GetMetaDataInterface() returns, or nullptr when the module has no metadata.
     IMetaDataImport *pMetaDataImport{nullptr};
+
+    // The assembly metadata import that GetMetaDataInterface() returns for IID_IMetaDataAssemblyImport, or nullptr
+    // when the module has no assembly metadata. The tests that read the assembly metadata of a module set it.
+    IMetaDataAssemblyImport *pMetaDataAssemblyImport{nullptr};
 
     // The ICorDebugModule2 interface of the module and whether QueryInterface() returns that interface to the code
     // under test.

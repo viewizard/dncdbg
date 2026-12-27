@@ -8,12 +8,13 @@
 // Test doubles of the metadata import API (IMetaDataImport and IMetaDataImport2), used by the metadata tests.
 //
 // The metadata layer reads the names of types and members, the custom attributes of the metadata tokens, the
-// members declared by the types, the generic parameters declared by the types and methods, and the parameters of
-// the methods through the metadata import API. The doubles below serve that metadata from the data that a test adds
-// with the Add*() methods, so a test builds the metadata it needs and checks how the metadata layer interprets
-// it. The doubles are not metadata readers: type definitions are served with or without an enclosing type, type
-// references without resolution scopes, type specifications with the signature bytes the test provides, and
-// enumerated tokens in token order, the same way as the tables of a real module.
+// members declared by the types, the attributes, signatures and constant values of the fields, the generic
+// parameters declared by the types and methods, and the parameters of the methods through the metadata import API.
+// The doubles below serve that metadata from the data that a test adds with the Add*() methods, so a test builds the
+// metadata it needs and checks how the metadata layer interprets it. The doubles are not metadata readers: type
+// definitions are served with or without an enclosing type, type references without resolution scopes, type
+// specifications with the signature bytes the test provides, and enumerated tokens in token order, the same way as
+// the tables of a real module.
 //
 // FakeMetaDataImportBase holds the implementation that both doubles share. FakeMetaDataImport implements
 // IMetaDataImport, and FakeMetaDataImport2 implements IMetaDataImport2, which adds the generic parameter
@@ -65,6 +66,18 @@ class FakeMetaDataImportBase : public ImportInterface
     {
         mdToken parent{mdTokenNil};
         WSTRING name;
+    };
+
+    // A field of the metadata: the type definition that declares the field, the name of the field, the field
+    // attributes (for example, fdStatic, fdLiteral or fdHasDefault), the signature bytes of the field and the
+    // constant value of the field, which the metadata API serves from the Constant table.
+    struct Field
+    {
+        mdTypeDef parent{mdTypeDefNil};
+        WSTRING name;
+        DWORD flags{0};
+        std::vector<uint8_t> signature;
+        std::vector<uint8_t> constant;
     };
 
     // An interface implementation of a type definition: the token of the type definition that implements the
@@ -164,11 +177,14 @@ class FakeMetaDataImportBase : public ImportInterface
         return token;
     }
 
-    // Adds a field with the given name to the type definition with token `parentType` and returns its token.
-    mdFieldDef AddFieldDef(mdTypeDef parentType, const WSTRING &name)
+    // Adds a field with the given name, attributes, signature bytes and constant value to the type definition with
+    // token `parentType` and returns its token. A field without a constant value reports no value through
+    // GetFieldProps(), the same way as a field that the Constant table of a real module does not hold.
+    mdFieldDef AddFieldDef(mdTypeDef parentType, const WSTRING &name, DWORD flags = 0,
+                           std::vector<uint8_t> signature = {}, std::vector<uint8_t> constant = {})
     {
         const mdFieldDef token = MakeToken(m_fieldDefs.size() + 1, mdtFieldDef);
-        m_fieldDefs.emplace(token, Member{parentType, name});
+        m_fieldDefs.emplace(token, Field{parentType, name, flags, std::move(signature), std::move(constant)});
         return token;
     }
 
@@ -254,6 +270,7 @@ class FakeMetaDataImportBase : public ImportInterface
     HRESULT enumCustomAttributesResult{S_OK};
     HRESULT enumGenericParamsResult{S_OK};
     HRESULT getCustomAttributePropsResult{S_OK};
+    HRESULT getFieldPropsResult{S_OK};
     HRESULT getMemberPropsResult{S_OK};
     HRESULT getNestedClassPropsResult{S_OK};
     HRESULT getParamForMethodIndexResult{S_OK};
@@ -818,13 +835,15 @@ class FakeMetaDataImportBase : public ImportInterface
         }
 
         // The double serves the fields and methods it tracks; other member tables are not tracked.
-        const Member *pMember = nullptr;
+        mdToken parent = mdTokenNil;
+        const WSTRING *pName = nullptr;
         if (TypeFromToken(mb) == mdtFieldDef)
         {
             const auto findIt = m_fieldDefs.find(mb);
             if (findIt != m_fieldDefs.end())
             {
-                pMember = &findIt->second;
+                parent = findIt->second.parent;
+                pName = &findIt->second.name;
             }
         }
         else if (TypeFromToken(mb) == mdtMethodDef)
@@ -832,30 +851,70 @@ class FakeMetaDataImportBase : public ImportInterface
             const auto findIt = m_methodDefs.find(mb);
             if (findIt != m_methodDefs.end())
             {
-                pMember = &findIt->second;
+                parent = findIt->second.parent;
+                pName = &findIt->second.name;
             }
         }
 
-        if (pMember == nullptr)
+        if (pName == nullptr)
         {
             return E_INVALIDARG;
         }
 
         if (pClass != nullptr)
         {
-            *pClass = pMember->parent;
+            *pClass = parent;
         }
 
-        return WriteName(pMember->name, szMember, cchMember, pchMember);
+        return WriteName(*pName, szMember, cchMember, pchMember);
     }
 
-    HRESULT STDMETHODCALLTYPE GetFieldProps(mdFieldDef /*mb*/, mdTypeDef * /*pClass*/, LPWSTR /*szField*/,
-                                            ULONG /*cchField*/, ULONG * /*pchField*/, DWORD * /*pdwAttr*/,
-                                            PCCOR_SIGNATURE * /*ppvSigBlob*/, ULONG * /*pcbSigBlob*/,
-                                            DWORD * /*pdwCPlusTypeFlag*/, UVCP_CONSTANT * /*ppValue*/,
-                                            ULONG * /*pcchValue*/) override
+    // Mirrors IMetaDataImport::GetFieldProps(): the double serves the name, the attributes, the signature bytes and
+    // the constant value of the fields it tracks. A field without a constant value reports a null constant, the same
+    // way as a field that the Constant table of a real module does not hold.
+    HRESULT STDMETHODCALLTYPE GetFieldProps(mdFieldDef mb, mdTypeDef *pClass, LPWSTR szField, ULONG cchField,
+                                            ULONG *pchField, DWORD *pdwAttr, PCCOR_SIGNATURE *ppvSigBlob,
+                                            ULONG *pcbSigBlob, DWORD * /*pdwCPlusTypeFlag*/, UVCP_CONSTANT *ppValue,
+                                            ULONG *pcchValue) override
     {
-        return E_NOTIMPL;
+        if (FAILED(getFieldPropsResult))
+        {
+            return getFieldPropsResult;
+        }
+
+        const auto findIt = m_fieldDefs.find(mb);
+        if (findIt == m_fieldDefs.end())
+        {
+            return E_INVALIDARG;
+        }
+
+        const Field &field = findIt->second;
+        if (pClass != nullptr)
+        {
+            *pClass = field.parent;
+        }
+        if (pdwAttr != nullptr)
+        {
+            *pdwAttr = field.flags;
+        }
+        if (ppvSigBlob != nullptr)
+        {
+            *ppvSigBlob = field.signature.data();
+        }
+        if (pcbSigBlob != nullptr)
+        {
+            *pcbSigBlob = static_cast<ULONG>(field.signature.size());
+        }
+        if (ppValue != nullptr)
+        {
+            *ppValue = field.constant.empty() ? nullptr : field.constant.data();
+        }
+        if (pcchValue != nullptr)
+        {
+            *pcchValue = static_cast<ULONG>(field.constant.size());
+        }
+
+        return WriteName(field.name, szField, cchField, pchField);
     }
 
     HRESULT STDMETHODCALLTYPE GetPropertyProps(mdProperty /*prop*/, mdTypeDef * /*pClass*/, LPCWSTR /*szProperty*/,
@@ -1007,7 +1066,7 @@ class FakeMetaDataImportBase : public ImportInterface
     // The fields, properties, interface implementations, generic parameters and method parameters served by the
     // double. The token of an item is assigned in the order the items are added, so iterating the map returns the
     // items in token order, the same way as the tables of a real module.
-    std::map<mdFieldDef, Member> m_fieldDefs;
+    std::map<mdFieldDef, Field> m_fieldDefs;
     std::map<mdProperty, Member> m_propertyDefs;
     std::map<mdInterfaceImpl, InterfaceImpl> m_interfaceImpls;
     std::map<mdGenericParam, Member> m_genericParams;
