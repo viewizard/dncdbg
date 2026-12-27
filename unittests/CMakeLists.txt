@@ -20,6 +20,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/manageddebugger.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/threads.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/valueprint.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/variables.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/asyncinfo.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/debuginfo.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/debugsources.cpp
@@ -63,6 +64,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/threads_test_stub.cpp
     debugger/valueprint_test.cpp
     debugger/valueprint_test_stub.cpp
+    debugger/variables_test.cpp
+    debugger/variables_test_stub.cpp
     debuginfo/asyncinfo_test.cpp
     debuginfo/debuginfo_test.cpp
     debuginfo/debuginfo_test_stub.cpp
@@ -180,19 +183,39 @@ set_source_files_properties(
     PROPERTIES COMPILE_DEFINITIONS "Threads=ThreadsTest"
 )
 
-# The threads tests double PrintStringValue() and the frames tests double the evaluation helpers, so the value
-# printer and the doubles of the layers that it calls are compiled with those names renamed, which lets the real
-# value printer and the doubles of its tests be linked into the test executable together with the doubles of the
-# other test suites.
+# The threads tests double PrintStringValue() and the variables tests double PrintValue(), so the value printer is
+# compiled with both functions renamed to PrintStringValueTest and PrintValueTest, which lets the real value printer
+# and the doubles of those functions be linked into the test executable together. The frames tests double the
+# evaluation helpers, so the value printer and the doubles of the layers that it calls are compiled with those names
+# renamed as well.
 set_source_files_properties(
     ${PROJECT_SOURCE_DIR}/src/debugger/valueprint.cpp
     debugger/valueprint_test_stub.cpp
     PROPERTIES COMPILE_DEFINITIONS
-    "PrintStringValue=PrintStringValueTest;EvalValueHelpers=EvalValueHelpersValuePrintTest;EvalExec=EvalExecValuePrintTest;EvalTextHelpers=EvalTextHelpersValuePrintTest"
+    "PrintValue=PrintValueTest;PrintStringValue=PrintStringValueTest;EvalValueHelpers=EvalValueHelpersValuePrintTest;EvalExec=EvalExecValuePrintTest;EvalTextHelpers=EvalTextHelpersValuePrintTest"
 )
 set_source_files_properties(
     debugger/valueprint_test.cpp
-    PROPERTIES COMPILE_DEFINITIONS "PrintStringValue=PrintStringValueTest"
+    PROPERTIES COMPILE_DEFINITIONS "PrintValue=PrintValueTest;PrintStringValue=PrintStringValueTest"
+)
+
+# The managed debugger tests double the Variables namespace, so the variables layer and its tests are compiled under
+# the VariablesTest namespace, which lets the real variables layer and its tests be linked into the test executable
+# together with the double of the managed debugger tests. The threads, frames and value printer tests double the
+# walkers, the format specifier parser, the expression evaluation, the evaluation helpers and the display text
+# builder, which are the layers that the variables layer calls, so the variables layer and the doubles of its tests
+# are compiled with those names renamed as well. The value printer is not renamed for the variables tests: the double
+# of variables_test_stub.cpp provides PrintValue() for the variables layer, since the real value printer is compiled
+# with PrintValue() renamed (see above).
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/variables.cpp
+    debugger/variables_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "Variables=VariablesTest;Walkers=WalkersVariablesTest;EvalStackMachine=EvalStackMachineVariablesTest;EvalFormatSpecifiers=EvalFormatSpecifiersVariablesTest;EvalExec=EvalExecVariablesTest;EvalValueHelpers=EvalValueHelpersVariablesTest;EvalTextHelpers=EvalTextHelpersVariablesTest"
+)
+set_source_files_properties(
+    debugger/variables_test.cpp
+    PROPERTIES COMPILE_DEFINITIONS "Variables=VariablesTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
