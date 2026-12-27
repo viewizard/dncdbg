@@ -68,7 +68,8 @@ void GetThreadNameInternal(ICorDebugThread *pThread, std::string &threadName)
     threadName = noThreadName;
 
     ToRelease<ICorDebugValue> trThreadObject;
-    if (pThread == nullptr || FAILED(pThread->GetObject(&trThreadObject)))
+    // Note, the thread has no name when the request fails or the thread has no managed object value.
+    if (pThread == nullptr || FAILED(pThread->GetObject(&trThreadObject)) || trThreadObject == nullptr)
     {
         return;
     }
@@ -78,9 +79,9 @@ void GetThreadNameInternal(ICorDebugThread *pThread, std::string &threadName)
                          [&](ICorDebugType *, bool, const std::string &memberName,
                              const Walkers::GetValueCallback &getValue, Walkers::SetterData *, std::string *) -> HRESULT
     {
-        // Note, only the field here (not the `Name` property), since we can't guarantee code execution (calling the
-        // property's getter): this thread can be in an inconsistent state for evaluation, or the thread could have
-        // broken in optimized code.
+        // Note, only the field is used here (not the `Name` property), since we can't guarantee code execution
+        // (calling the property's getter): this thread can be in an inconsistent state for evaluation, or it could be
+        // stopped in optimized code.
         if (memberName != "_name")
         {
             return S_OK;
@@ -88,6 +89,10 @@ void GetThreadNameInternal(ICorDebugThread *pThread, std::string &threadName)
 
         ToRelease<ICorDebugValue> trResultValue;
         IfFailRet(getValue(&trResultValue, nullptr));
+        if (trResultValue == nullptr)
+        {
+            return S_CAN_EXIT; // Fast exit from the loop, since the field has no value.
+        }
 
         BOOL isNull = TRUE;
         ToRelease<ICorDebugValue> trValue;
@@ -190,9 +195,9 @@ void Add(ICorDebugThread *pThread, ThreadId threadId)
 
     UserThreads &userThreads = state.userThreads;
     const auto it = LowerBound(userThreads, threadId);
+    // Note, an already tracked thread keeps its name, so only a new thread is inserted here.
     if (it == userThreads.end() || it->first != threadId)
     {
-        // Note, an already tracked thread keeps its name.
         userThreads.emplace(it, threadId, std::move(threadName));
     }
 }
