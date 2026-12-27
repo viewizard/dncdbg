@@ -108,6 +108,7 @@ set(DNCDBG_SOURCES
     utils/ioredirect_win32.cpp
     utils/ioredirect.cpp
     utils/kqueue.cpp
+    utils/launch_helpers.cpp
     utils/logger.cpp
     utils/memorybuffer_unix.cpp
     utils/memorybuffer_win32.cpp

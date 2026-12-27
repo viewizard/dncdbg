@@ -6,6 +6,8 @@ Upcoming changes compared to the previous version.
 - Fixed `Continue()` leaving the stop event flag cleared when resuming the process fails, so `IsRunning()` no longer reports a stopped debuggee as running.
 - Fixed `Pause()` clearing the stop event flag when the thread ID is unknown and resuming fails, so a stopped debuggee was reported as running.
 - Fixed `Goto::GetTarget()` dropping the reason of a method without executable code when a later method reports none, and reporting that reason when targets resolve.
+- Fixed the launch command line dropping an empty argument: the debuggee process now receives an empty argument as `""`.
+- Fixed the `DOTNET_DiagnosticPorts` value normalization keeping an empty port spec for a leading or repeated `;`; empty port specs are now skipped.
 
 <br>
 <br>
