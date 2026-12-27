@@ -25,8 +25,8 @@ HRESULT SetExceptionBreakpoints(const std::vector<ExceptionBreakpoint> &exceptio
                                 std::vector<Breakpoint> &breakpoints, const FunctionRef<uint32_t()> &getId);
 HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo);
 
-// Important! Callbacks related methods must control return for succeeded return code.
-// Do not allow debugger API return succeeded (uncontrolled) return code.
+// Important! Callback-related methods must control the success codes they return.
+// Do not let the debugger API return an uncontrolled success code.
 // Bad :
 //     return pThread->GetID(&threadId);
 // Good:

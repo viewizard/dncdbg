@@ -13,6 +13,8 @@ Upcoming changes compared to the previous version.
 - Fixed the `setVariable` and `setExpression` requests dereferencing a null value that the debugger cannot obtain; the assignment now fails with an error.
 - Fixed the `Static members` entry of a variable missing when its static members come after the first page of the members.
 - Fixed the entry point token lookup treating an unknown optional header format as PE32+; a module file with such a header is now rejected.
+- Fixed the assert failure in the exception callback for an exception thrown outside user code and caught in user code.
+- Fixed the exception breakpoint hash treating exception type conditions and wildcard conditions with the same exception types as the same breakpoint.
 
 <br>
 <br>

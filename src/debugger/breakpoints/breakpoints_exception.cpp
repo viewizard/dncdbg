@@ -9,7 +9,7 @@
 #include "debugger/evaluation/evalhelpers/metadata.h"
 #include "debugger/evaluation/evalhelpers/value.h"
 #include "debugger/evaluation/walkers/walkers.h"
-#include "debugger/valueprint.h"
+#include "debugger/valueprint.h" // NOLINT(misc-include-cleaner) - unit tests related nolint
 #include "metadata/helpers.h"
 #include "utils/hresult.h"
 #include "utils/torelease.h"
@@ -37,6 +37,11 @@ size_t CalculateExceptionBreakpointHash(const ExceptionBreakpoint &expb) noexcep
 
         // Hash categoryHint (enum value)
         hash = BreakpointHelpers::HashCombine(hash, static_cast<size_t>(expb.categoryHint));
+
+        // Note, the number of exception type conditions is hashed as well, since the same exception types form
+        // different breakpoints as exception type conditions and as wildcard conditions: an exception type condition
+        // matches the exception type exactly, while a wildcard condition matches it as a prefix.
+        hash = BreakpointHelpers::HashCombine(hash, expb.conditions.size());
 
         // Hash all conditions in a deterministic order
         // Note, unordered_set iteration order is not guaranteed, so we need to sort
@@ -346,7 +351,7 @@ std::unordered_map<DWORD, ExceptionCallbackType> &GetThreadsExceptionCallbackTyp
 }
 
 // Note, exception callbacks are called with different exception callback types,
-// and we need to know the exception type related to the current stop event.
+// and we need to know the break mode of the exception that the current stop event reports.
 std::unordered_map<DWORD, ExceptionBreakMode> &GetThreadsExceptionBreakMode()
 {
     static std::unordered_map<DWORD, ExceptionBreakMode> threadsExceptionBreakMode;
@@ -479,7 +484,7 @@ bool CoveredByFilter(ExceptionBreakpointFilter filterId, const std::string &excT
             continue;
         }
 
-        // Note, a breakpoint with no condition covers all exception types.
+        // Note, a breakpoint without conditions covers all exception types.
         // Note, a breakpoint with only wildcard conditions is not handled here,
         // since such a breakpoint covers only exception types matched by its wildcards.
         if (expb.second.conditions.empty())
@@ -718,7 +723,7 @@ HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
     enabled  JMC: throw                           none                                 unhandled (reset thread status)
     disabled JMC: throw                           none                                 unhandled (reset thread status)
 
-    Reset exception thread status not only for `catch` but for `unhandled` too, since we may have not fatal unhandled exceptions,
+    Reset exception thread status not only for `catch` but for `unhandled` too, since we may have non-fatal unhandled exceptions,
     for example, System.AppDomainUnloadedException (https://docs.microsoft.com/en-us/dotnet/api/system.appdomainunloadedexception).
 
     More related info:
@@ -838,7 +843,6 @@ HRESULT ManagedCallbackException(ICorDebugThread *pThread, ExceptionCallbackType
         case ExceptionCallbackType::UserCatchHandlerFound:
         {
             assert(threadsExceptionCallbackType.find(tid) != threadsExceptionCallbackType.cend());
-            assert(threadsExceptionCallbackType.at(tid) == ExceptionCallbackType::UserFirstChance);
 
             threadsExceptionCallbackType.erase(tid);
             return S_IGNORE;
