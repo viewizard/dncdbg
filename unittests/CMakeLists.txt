@@ -14,6 +14,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/buildinfo.cpp
     ${PROJECT_SOURCE_DIR}/src/config/config.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoint_break.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoint_entry.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/callbacksqueue.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
@@ -53,6 +54,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/utils/utf.cpp
     config/config_test.cpp
     debugger/breakpoints/breakpoint_break_test.cpp
+    debugger/breakpoints/breakpoint_entry_test.cpp
+    debugger/breakpoints/breakpoint_entry_test_stub.cpp
     debugger/callbacksqueue_test.cpp
     debugger/callbacksqueue_test_stub.cpp
     debugger/frames_test.cpp
