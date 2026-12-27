@@ -18,6 +18,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/manageddebugger.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/threads.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/asyncinfo.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/debuginfo.cpp
     ${PROJECT_SOURCE_DIR}/src/debuginfo/debugsources.cpp
@@ -57,6 +58,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/managedcallback_test_stub.cpp
     debugger/manageddebugger_test.cpp
     debugger/manageddebugger_test_stub.cpp
+    debugger/threads_test.cpp
+    debugger/threads_test_stub.cpp
     debuginfo/asyncinfo_test.cpp
     debuginfo/debuginfo_test.cpp
     debuginfo/debuginfo_test_stub.cpp
@@ -158,6 +161,20 @@ set_source_files_properties(
     ${PROJECT_SOURCE_DIR}/src/debugger/manageddebugger.cpp
     debugger/manageddebugger_test.cpp
     PROPERTIES COMPILE_DEFINITIONS "ManagedDebugger=ManagedDebuggerTest"
+)
+
+# The callbacks queue, managed callback and managed debugger tests double the Threads namespace, and the frames tests
+# double the EvalValueHelpers namespace. The threads layer and the doubles of its tests are therefore compiled with
+# both namespaces renamed, which lets the real threads layer and the doubles of the layers that resolve the thread
+# name be linked into the test executable together with the doubles of the other test suites.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/threads.cpp
+    debugger/threads_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS "Threads=ThreadsTest;EvalValueHelpers=EvalValueHelpersTest"
+)
+set_source_files_properties(
+    debugger/threads_test.cpp
+    PROPERTIES COMPILE_DEFINITIONS "Threads=ThreadsTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
