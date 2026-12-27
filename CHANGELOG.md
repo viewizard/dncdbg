@@ -10,6 +10,8 @@ Upcoming changes compared to the previous version.
 - Fixed the `DOTNET_DiagnosticPorts` value normalization keeping an empty port spec for a leading or repeated `;`; empty port specs are now skipped.
 - Fixed the thread name lookup dereferencing a null managed thread object or a null `_name` field value; such a thread keeps the default `<No name>` name.
 - Fixed printing a string value that holds a null character: the text after the null character is no longer dropped.
+- Fixed the `setVariable` and `setExpression` requests dereferencing a null value that the debugger cannot obtain; the assignment now fails with an error.
+- Fixed the `Static members` entry of a variable missing when its static members come after the first page of the members.
 
 <br>
 <br>

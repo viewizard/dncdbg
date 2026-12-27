@@ -186,9 +186,26 @@ HRESULT FetchFieldsAndProperties(ICorDebugThread *pThread, const VariableReferen
     HRESULT hr = S_OK;
 
     uint32_t count = 0;
+    bool hasMore = false;
+
     // Members per page before a "[More]" entry is added; a zero limit would produce an endless number of "[More]"
     // entries.
     const uint32_t maxCount = std::max<uint32_t>(Config::GetMembersPerPageLimit(), 1);
+
+    // The "Static members" entry is reported for the first page only (see GetChildren()), and the static members can
+    // be reported after the instance members, so the walk continues past the page until a static member is found.
+    // Note, an array reports its elements only, without the members of the type, so the walk of an array stops at the
+    // page instead of visiting every element.
+    bool detectStaticMembers = ref.valueKind == ValueKind::Variable && ref.skipToChildIndex == 0;
+    if (detectStaticMembers)
+    {
+        CorElementType elemType = ELEMENT_TYPE_MAX;
+        if (SUCCEEDED(ref.trValue->GetType(&elemType)) &&
+            (elemType == ELEMENT_TYPE_ARRAY || elemType == ELEMENT_TYPE_SZARRAY))
+        {
+            detectStaticMembers = false;
+        }
+    }
 
     IfFailRet(Walkers::WalkMembers(ref.trValue, pThread, ref.frameId.GetLevel(), false, ref.specifier,
                                    [&](ICorDebugType *pType, bool isStatic, const std::string &name,
@@ -215,10 +232,12 @@ HRESULT FetchFieldsAndProperties(ICorDebugThread *pThread, const VariableReferen
 
         if (count - ref.skipToChildIndex > maxCount)
         {
-            ref.trValue->AddRef();
-            members.emplace_back("[More]", std::string{}, std::string{}, ref.trValue, nullptr,
-                                 static_cast<uint32_t>(ref.skipToChildIndex + maxCount), true);
-            return S_CAN_EXIT;
+            hasMore = true;
+            if (!detectStaticMembers || hasStaticMembers)
+            {
+                return S_CAN_EXIT; // Fast exit from the loop.
+            }
+            return S_OK; // Return success to continue walking.
         }
 
         // Note, an error here is not fatal, but if the protocol side needs to
@@ -240,6 +259,13 @@ HRESULT FetchFieldsAndProperties(ICorDebugThread *pThread, const VariableReferen
                              trResultValue.Detach(), pType);
         return S_OK; // Return success to continue walking.
     }));
+
+    if (hasMore)
+    {
+        ref.trValue->AddRef();
+        members.emplace_back("[More]", std::string{}, std::string{}, ref.trValue, nullptr,
+                             ref.skipToChildIndex + maxCount, true);
+    }
 
     return S_OK;
 }
@@ -336,7 +362,9 @@ HRESULT SetValue(ICorDebugThread *pThread, FrameLevel frameLevel, ToRelease<ICor
                  const Walkers::GetValueCallback *pGetValue, const Walkers::SetterData *pSetterData,
                  const std::string &value, std::string &output)
 {
-    if (pThread == nullptr)
+    // Note, the walk and the evaluation report no value when the value of the variable or of the member cannot be
+    // obtained, so there is nothing to assign.
+    if (pThread == nullptr || trPrevValue == nullptr)
     {
         return E_FAIL;
     }
@@ -430,6 +458,10 @@ HRESULT SetValue(ICorDebugThread *pThread, FrameLevel frameLevel, ToRelease<ICor
         trValue.Free();
         IfFailRet(EvalStackMachine::EvaluateExpression(pThread, frameLevel, value, FormatSpecifier::None, nullptr,
                                                        &trValue, nullptr, output));
+        if (trValue == nullptr)
+        {
+            return E_FAIL;
+        }
 
         IfFailRet(trValue->GetType(&elemType));
         if (elemType != ELEMENT_TYPE_STRING)
@@ -793,7 +825,7 @@ HRESULT GetChildren(const VariableReference &ref, ICorDebugThread *pThread, std:
     {
         Variable var;
         var.name = "Static members";
-        // do not expose the type for this fake variable
+        // Note, the fake variable reports no type of its own.
         IfFailRet(MetadataHelpers::GetFQDisplayTypeName(ref.trValue, var.evaluateName));
         IfFailRet(AddVariableReference(pThread, var, ref.frameId, ref.trValue, ValueKind::Static, ref.specifier, 0));
         variables.push_back(std::move(var));
