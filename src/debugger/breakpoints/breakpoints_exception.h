@@ -27,7 +27,7 @@ HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
 
 // Important! Callback-related methods must control the success codes they return.
 // Do not let the debugger API return an uncontrolled success code.
-// Bad :
+// Bad:
 //     return pThread->GetID(&threadId);
 // Good:
 //     IfFailRet(pThread->GetID(&threadId));

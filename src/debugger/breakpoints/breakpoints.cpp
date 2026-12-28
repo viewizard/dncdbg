@@ -110,10 +110,10 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugThread *pThread, ICorDebugBreakpoint 
 {
     // CheckBreakpointHit return:
     //     S_OK - breakpoint hit
-    //     S_FALSE - no breakpoint hit.
+    //     S_FALSE - no breakpoint hit
     // ManagedCallbackBreakpoint return:
-    //     S_OK - callback execution should not be interrupted with stop event emit
-    //     S_IGNORE - callback execution should be interrupted without event emit
+    //     S_OK - the breakpoint is hit, so the debuggee stops and the debugger emits the stop event
+    //     S_IGNORE - the breakpoint is ignored, so the debuggee continues without the stop event
 
     HRESULT hr = S_OK;
     atEntry = false;

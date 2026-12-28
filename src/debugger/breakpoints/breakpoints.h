@@ -41,9 +41,9 @@ HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo)
 size_t GetBreakpointsCount();
 #endif // DEBUG_INTERNAL_TESTS
 
-// Important! Callback-related methods must control the return of succeeded return codes.
-// Do not allow debugger API to return succeeded (uncontrolled) return codes.
-// Bad :
+// Important! Callback-related methods must control the success codes they return.
+// Do not let the debugger API return an uncontrolled success code.
+// Bad:
 //     return pThread->GetID(&threadId);
 // Good:
 //     IfFailRet(pThread->GetID(&threadId));

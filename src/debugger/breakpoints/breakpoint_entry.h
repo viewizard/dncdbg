@@ -20,9 +20,9 @@ namespace DNCDbg::EntryBreakpoint
 // S_FALSE - no breakpoint hit
 HRESULT CheckBreakpointHit(ICorDebugBreakpoint *pBreakpoint);
 
-// Important! Callback-related methods must control the return codes they report.
-// Do not return an uncontrolled success code of the debugger API.
-// Bad :
+// Important! Callback-related methods must control the success codes they return.
+// Do not let the debugger API return an uncontrolled success code.
+// Bad:
 //     return pThread->GetID(&threadId);
 // Good:
 //     IfFailRet(pThread->GetID(&threadId));
