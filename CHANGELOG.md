@@ -22,6 +22,7 @@ Upcoming changes compared to the previous version.
 - Fixed a source breakpoint reported as verified when the activation of a later resolved location failed; the breakpoint is now unverified.
 - Fixed the source breakpoints layer keeping an empty file entry after removing the last breakpoint of the file.
 - Fixed the breakpoint helpers dereferencing a null breakpoint output pointer; the activation of a managed breakpoint now fails with `E_INVALIDARG`.
+- Fixed the async stepper dereferencing a null async ID value; the async step now continues when the builder property getter reports no result.
 
 <br>
 <br>

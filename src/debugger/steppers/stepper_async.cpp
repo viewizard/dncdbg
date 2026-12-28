@@ -121,28 +121,27 @@ mdMethodDef &GetAsyncStepNotifyDebuggerMethodDef()
 
 // Get the '<>t__builder' field value for the builder from the frame.
 // [in] pFrame - frame used to get all info needed (function, module, etc);
-// [out] ppValue_builder - result value.
-HRESULT GetAsyncTBuilder(ICorDebugFrame *pFrame, ICorDebugValue **ppValue_builder)
+// [out] ppBuilderValue - result value.
+HRESULT GetAsyncTBuilder(ICorDebugFrame *pFrame, ICorDebugValue **ppBuilderValue)
 {
     HRESULT hr = S_OK;
 
     // Find 'this'.
     ToRelease<ICorDebugFunction> trFunction;
     IfFailRet(pFrame->GetFunction(&trFunction));
-    ToRelease<IMetaDataImport> trMDImport_this;
+    ToRelease<IMetaDataImport> trMDImport;
     {
-        ToRelease<ICorDebugModule> trModule_this;
-        IfFailRet(trFunction->GetModule(&trModule_this));
-        IfFailRet(
-            trModule_this->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport_this)));
+        ToRelease<ICorDebugModule> trModule;
+        IfFailRet(trFunction->GetModule(&trModule));
+        IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
     }
     mdMethodDef methodDef = mdMethodDefNil;
     IfFailRet(trFunction->GetToken(&methodDef));
     trFunction.Free();
 
     DWORD methodAttr = 0;
-    IfFailRet(trMDImport_this->GetMethodProps(methodDef, nullptr, nullptr, 0, nullptr, &methodAttr, nullptr, nullptr,
-                                              nullptr, nullptr));
+    IfFailRet(trMDImport->GetMethodProps(methodDef, nullptr, nullptr, 0, nullptr, &methodAttr, nullptr, nullptr,
+                                         nullptr, nullptr));
     if ((methodAttr & mdStatic) != 0)
     {
         return E_FAIL;
@@ -150,56 +149,56 @@ HRESULT GetAsyncTBuilder(ICorDebugFrame *pFrame, ICorDebugValue **ppValue_builde
 
     // For an instance method the first argument is always 'this'; read it directly
     // instead of enumerating all arguments.
-    ToRelease<ICorDebugValue> trRefValue_this;
+    ToRelease<ICorDebugValue> trThisRefValue;
     {
         ToRelease<ICorDebugILFrame> trILFrame;
         IfFailRet(pFrame->QueryInterface(IID_ICorDebugILFrame, reinterpret_cast<void **>(&trILFrame)));
-        IfFailRet(trILFrame->GetArgument(0, &trRefValue_this));
+        IfFailRet(trILFrame->GetArgument(0, &trThisRefValue));
     }
-    if (trRefValue_this == nullptr)
+    if (trThisRefValue == nullptr)
     {
         return E_FAIL;
     }
 
     // Find '<>t__builder' field.
-    ToRelease<ICorDebugValue> trValue_this;
-    IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(trRefValue_this, &trValue_this, nullptr));
-    ToRelease<ICorDebugValue2> trValue2_this;
-    IfFailRet(trValue_this->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2_this)));
-    ToRelease<ICorDebugType> trType_this;
-    IfFailRet(trValue2_this->GetExactType(&trType_this));
-    ToRelease<ICorDebugClass> trClass_this;
-    IfFailRet(trType_this->GetClass(&trClass_this));
-    mdTypeDef typeDef_this = mdTypeDefNil;
-    IfFailRet(trClass_this->GetToken(&typeDef_this));
+    ToRelease<ICorDebugValue> trThisValue;
+    IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(trThisRefValue, &trThisValue, nullptr));
+    ToRelease<ICorDebugValue2> trThisValue2;
+    IfFailRet(trThisValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trThisValue2)));
+    ToRelease<ICorDebugType> trThisType;
+    IfFailRet(trThisValue2->GetExactType(&trThisType));
+    ToRelease<ICorDebugClass> trThisClass;
+    IfFailRet(trThisType->GetClass(&trThisClass));
+    mdTypeDef thisTypeDef = mdTypeDefNil;
+    IfFailRet(trThisClass->GetToken(&thisTypeDef));
 
-    ToRelease<ICorDebugObjectValue> trObjValue_this;
-    if (FAILED(trValue_this->QueryInterface(IID_ICorDebugObjectValue, reinterpret_cast<void **>(&trObjValue_this))))
+    ToRelease<ICorDebugObjectValue> trThisObjectValue;
+    if (FAILED(trThisValue->QueryInterface(IID_ICorDebugObjectValue, reinterpret_cast<void **>(&trThisObjectValue))))
     {
         return E_FAIL;
     }
 
     // Find the '<>t__builder' field by name in the metadata, skipping enumeration of all fields.
-    mdFieldDef fieldDef_builder = mdFieldDefNil;
+    mdFieldDef builderFieldDef = mdFieldDefNil;
     {
         HCORENUM hEnum = nullptr;
         ULONG fieldsFetched = 0;
-        const HRESULT enumStatus = trMDImport_this->EnumFieldsWithName(&hEnum, typeDef_this, W("<>t__builder"),
-                                                                       &fieldDef_builder, 1, &fieldsFetched);
-        trMDImport_this->CloseEnum(hEnum);
+        const HRESULT enumStatus =
+            trMDImport->EnumFieldsWithName(&hEnum, thisTypeDef, W("<>t__builder"), &builderFieldDef, 1, &fieldsFetched);
+        trMDImport->CloseEnum(hEnum);
         if (FAILED(enumStatus) || fieldsFetched != 1)
         {
             return E_FAIL;
         }
     }
 
-    ToRelease<ICorDebugValue> trRefValue_t_builder;
-    IfFailRet(trObjValue_this->GetFieldValue(trClass_this, fieldDef_builder, &trRefValue_t_builder));
-    if (trRefValue_t_builder == nullptr)
+    ToRelease<ICorDebugValue> trBuilderRefValue;
+    IfFailRet(trThisObjectValue->GetFieldValue(trThisClass, builderFieldDef, &trBuilderRefValue));
+    if (trBuilderRefValue == nullptr)
     {
         return E_FAIL;
     }
-    IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(trRefValue_t_builder, ppValue_builder, nullptr));
+    IfFailRet(EvalValueHelpers::DereferenceAndUnboxValue(trBuilderRefValue, ppBuilderValue, nullptr));
 
     return S_OK;
 }
@@ -209,6 +208,7 @@ HRESULT GetAsyncTBuilder(ICorDebugFrame *pFrame, ICorDebugValue **ppValue_builde
 // [in] pThread - managed thread for evaluation (related to pFrame);
 // [in] pFrame - frame used to get all info needed (function, module, etc);
 // [out] ppValueAsyncIdRef - result value (reference to object created by builder).
+// Note, the result value is never null on success and is left unchanged on failure.
 HRESULT GetAsyncIdReference(ICorDebugThread *pThread, ICorDebugFrame *pFrame, ICorDebugValue **ppValueAsyncIdRef)
 {
     HRESULT hr = S_OK;
@@ -232,26 +232,37 @@ HRESULT GetAsyncIdReference(ICorDebugThread *pThread, ICorDebugFrame *pFrame, IC
 
     // The C# compiler emits the property getter as the 'get_ObjectIdForDebugger' method, so a direct method lookup
     // by name is enough and avoids walking all properties of the builder type.
-    mdMethodDef mdObjectIdForDebuggerGetter = mdMethodDefNil;
+    mdMethodDef objectIdForDebuggerMethodDef = mdMethodDefNil;
     IfFailRet(MetadataEnumerations::ForEachMethodWithName(trMDImport, W("get_ObjectIdForDebugger"), typeDef,
                                                           [&](mdMethodDef methodDef) -> HRESULT
     {
-        mdObjectIdForDebuggerGetter = methodDef;
+        objectIdForDebuggerMethodDef = methodDef;
         return S_CAN_EXIT; // Fast exit from the loop.
     }));
 
-    if (mdObjectIdForDebuggerGetter == mdMethodDefNil)
+    if (objectIdForDebuggerMethodDef == mdMethodDefNil)
     {
         return E_FAIL;
     }
 
     // Call 'ObjectIdForDebugger' property getter ('get_ObjectIdForDebugger' method).
     ToRelease<ICorDebugFunction> trFunc;
-    IfFailRet(trModule->GetFunctionFromToken(mdObjectIdForDebuggerGetter, &trFunc));
+    IfFailRet(trModule->GetFunctionFromToken(objectIdForDebuggerMethodDef, &trFunc));
+    // Note, the result is kept as a local value until it is checked, so a failure leaves the output of the caller
+    // unchanged.
+    ToRelease<ICorDebugValue> trValueAsyncIdRef;
     // Note, builder (`this` value) could be a generic type - Task<TResult>, the type must be provided too.
     IfFailRet(EvalExec::CallFunction(pThread, trFunc, trType.GetPtr(), nullptr, trValue.GetRef(), 1,
-                                     FormatSpecifier::ForceEvaluation, ppValueAsyncIdRef));
+                                     FormatSpecifier::ForceEvaluation, &trValueAsyncIdRef));
 
+    // Note, a function without a result (for example, void) completes with CORDBG_S_FUNC_EVAL_HAS_NO_RESULT
+    // and no value, so the result must be checked before use.
+    if (trValueAsyncIdRef == nullptr)
+    {
+        return E_FAIL;
+    }
+
+    *ppValueAsyncIdRef = trValueAsyncIdRef.Detach();
     return S_OK;
 }
 
@@ -277,15 +288,15 @@ HRESULT SetNotificationForWaitCompletion(ICorDebugThread *pThread, ICorDebugValu
     ToRelease<IMetaDataImport> trMDImport;
     IfFailRet(trModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 
-    mdMethodDef setNotificationDef = mdMethodDefNil;
+    mdMethodDef setNotificationMethodDef = mdMethodDefNil;
     IfFailRet(MetadataEnumerations::ForEachMethodWithName(trMDImport, W("SetNotificationForWaitCompletion"), typeDef,
                                                           [&](mdMethodDef methodDef) -> HRESULT
     {
-        setNotificationDef = methodDef;
+        setNotificationMethodDef = methodDef;
         return S_CAN_EXIT; // Fast exit from the loop.
     }));
 
-    if (setNotificationDef == mdMethodDefNil)
+    if (setNotificationMethodDef == mdMethodDefNil)
     {
         return E_FAIL;
     }
@@ -296,7 +307,7 @@ HRESULT SetNotificationForWaitCompletion(ICorDebugThread *pThread, ICorDebugValu
 
     // Call this.<>t__builder.SetNotificationForWaitCompletion(TRUE).
     ToRelease<ICorDebugFunction> trFunc;
-    IfFailRet(trModule->GetFunctionFromToken(setNotificationDef, &trFunc));
+    IfFailRet(trModule->GetFunctionFromToken(setNotificationMethodDef, &trFunc));
 
     std::array<ICorDebugValue *, 2> argsValue{pBuilderValue, trNewBoolean.GetPtr()};
     // Note, builder (`this` value) could be a generic type - Task<TResult>, the type must be provided too.
@@ -661,7 +672,7 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugThread *pThread)
         }
 
         // Create and activate the second breakpoint (resume offset) before changing the state,
-        // so a failure leaves the yield breakpoint and the async step state untouched.
+        // so the state is switched to the resume offset only when the new breakpoint is ready.
         ToRelease<ICorDebugCode> trCode;
         ToRelease<ICorDebugFunctionBreakpoint> trResumeBreakpoint;
         if (FAILED(trFunc->GetILCode(&trCode)) ||
@@ -686,8 +697,8 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugThread *pThread)
         asyncStep->m_breakpoint.ilOffset = asyncStep->m_resumeOffset;
         asyncStep->m_stepStatus = AsyncStepStatus::ResumeOffsetBreakpoint;
 
-        // Note, the async ID handle is kept as a local value until the whole setup succeeds,
-        // so a failure leaves no stale handle in the async step state.
+        // Note, the async ID handle is kept as a local value until the handle type is checked,
+        // so a failure does not leave an unusable handle in the async step state.
         // Note, we need only a strong or pinned handle here, which will not be invalidated on continue-break.
         CorDebugHandleType handleType = CorDebugHandleType::HANDLE_PINNED;
         ToRelease<ICorDebugValue> trValue;
