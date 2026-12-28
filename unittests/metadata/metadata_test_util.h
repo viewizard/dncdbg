@@ -61,11 +61,13 @@ class FakeMetaDataImportBase : public ImportInterface
 
     // A named member of the metadata: a field, a property or a method of a type definition, or a generic parameter
     // of a type definition or a method. `parent` is the token of the type definition or the method that declares
-    // the member.
+    // the member. `flags` are the attributes of a method definition (for example, mdStatic), which GetMethodProps()
+    // reports.
     struct Member
     {
         mdToken parent{mdTokenNil};
         WSTRING name;
+        DWORD flags{0};
     };
 
     // A field of the metadata: the type definition that declares the field, the name of the field, the field
@@ -168,12 +170,12 @@ class FakeMetaDataImportBase : public ImportInterface
         return token;
     }
 
-    // Adds a method definition with the given name to the type definition with token `parentType` and returns
-    // its token.
-    mdMethodDef AddMethodDef(mdTypeDef parentType, const WSTRING &name)
+    // Adds a method definition with the given name and method attributes (for example, mdStatic) to the type
+    // definition with token `parentType` and returns its token.
+    mdMethodDef AddMethodDef(mdTypeDef parentType, const WSTRING &name, DWORD flags = 0)
     {
         const mdMethodDef token = MakeToken(m_methodDefs.size() + 1, mdtMethodDef);
-        m_methodDefs.emplace(token, Member{parentType, name});
+        m_methodDefs.emplace(token, Member{parentType, name, flags});
         return token;
     }
 
@@ -266,6 +268,7 @@ class FakeMetaDataImportBase : public ImportInterface
     HRESULT enumMethodsResult{S_OK};
     HRESULT enumMethodsWithNameResult{S_OK};
     HRESULT enumFieldsResult{S_OK};
+    HRESULT enumFieldsWithNameResult{S_OK};
     HRESULT enumPropertiesResult{S_OK};
     HRESULT enumCustomAttributesResult{S_OK};
     HRESULT enumGenericParamsResult{S_OK};
@@ -484,7 +487,7 @@ class FakeMetaDataImportBase : public ImportInterface
         }
 
         return ServeEnumeration(enumMethodsWithNameResult, phEnum, rMethods, cMax, pcTokens,
-                                [&] { return CollectNamedMethods(m_methodDefs, cl, szName); });
+                                [&] { return CollectNamedMembers(m_methodDefs, cl, szName); });
     }
 
     HRESULT STDMETHODCALLTYPE EnumFields(HCORENUM *phEnum, mdTypeDef cl, mdFieldDef *rFields, ULONG cMax,
@@ -494,11 +497,16 @@ class FakeMetaDataImportBase : public ImportInterface
                                 [&] { return CollectOwnedTokens(m_fieldDefs, cl); });
     }
 
-    HRESULT STDMETHODCALLTYPE EnumFieldsWithName(HCORENUM * /*phEnum*/, mdTypeDef /*cl*/, LPCWSTR /*szName*/,
-                                                 mdFieldDef * /*rFields*/, ULONG /*cMax*/,
-                                                 ULONG * /*pcTokens*/) override
+    HRESULT STDMETHODCALLTYPE EnumFieldsWithName(HCORENUM *phEnum, mdTypeDef cl, LPCWSTR szName, mdFieldDef *rFields,
+                                                 ULONG cMax, ULONG *pcTokens) override
     {
-        return E_NOTIMPL;
+        if (szName == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        return ServeEnumeration(enumFieldsWithNameResult, phEnum, rFields, cMax, pcTokens,
+                                [&] { return CollectNamedMembers(m_fieldDefs, cl, szName); });
     }
 
     HRESULT STDMETHODCALLTYPE EnumParams(HCORENUM * /*phEnum*/, mdMethodDef /*mb*/, mdParamDef * /*rParams*/,
@@ -551,7 +559,7 @@ class FakeMetaDataImportBase : public ImportInterface
     }
 
     HRESULT STDMETHODCALLTYPE GetMethodProps(mdMethodDef mb, mdTypeDef *pClass, LPWSTR szMethod, ULONG cchMethod,
-                                             ULONG *pchMethod, DWORD * /*pdwAttr*/, PCCOR_SIGNATURE * /*ppvSigBlob*/,
+                                             ULONG *pchMethod, DWORD *pdwAttr, PCCOR_SIGNATURE * /*ppvSigBlob*/,
                                              ULONG * /*pcbSigBlob*/, ULONG * /*pulCodeRVA*/,
                                              DWORD * /*pdwImplFlags*/) override
     {
@@ -564,6 +572,11 @@ class FakeMetaDataImportBase : public ImportInterface
         if (pClass != nullptr)
         {
             *pClass = findIt->second.parent;
+        }
+
+        if (pdwAttr != nullptr)
+        {
+            *pdwAttr = findIt->second.flags;
         }
 
         return WriteName(findIt->second.name, szMethod, cchMethod, pchMethod);
@@ -1132,14 +1145,15 @@ class FakeMetaDataImportBase : public ImportInterface
         return tokens;
     }
 
-    // Returns the tokens of the methods in `methods` that belong to the type definition with token `parentType`
-    // and have the name `pName`, in token order.
-    [[nodiscard]] static std::vector<mdToken> CollectNamedMethods(const std::map<mdMethodDef, Member> &methods,
+    // Returns the tokens of the members (methods, fields) in `members` that belong to the type definition with
+    // token `parentType` and have the name `pName`, in token order.
+    template <typename EntryToken, typename Entry>
+    [[nodiscard]] static std::vector<mdToken> CollectNamedMembers(const std::map<EntryToken, Entry> &members,
                                                                   mdTypeDef parentType, const WCHAR *pName)
     {
         std::vector<mdToken> tokens;
-        tokens.reserve(methods.size());
-        for (const auto &entry : methods)
+        tokens.reserve(members.size());
+        for (const auto &entry : members)
         {
             if (entry.second.parent == parentType && entry.second.name == pName)
             {
