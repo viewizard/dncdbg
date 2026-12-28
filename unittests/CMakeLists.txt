@@ -17,6 +17,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoint_entry.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoints_exception.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoints_function.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoints_source.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/callbacksqueue.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
@@ -62,6 +63,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/breakpoints/breakpoints_exception_test_stub.cpp
     debugger/breakpoints/breakpoints_function_test.cpp
     debugger/breakpoints/breakpoints_function_test_stub.cpp
+    debugger/breakpoints/breakpoints_source_test.cpp
+    debugger/breakpoints/breakpoints_source_test_stub.cpp
     debugger/callbacksqueue_test.cpp
     debugger/callbacksqueue_test_stub.cpp
     debugger/frames_test.cpp
@@ -249,6 +252,18 @@ set_source_files_properties(
     debugger/breakpoints/breakpoints_function_test_stub.cpp
     PROPERTIES COMPILE_DEFINITIONS
     "BreakpointHelpers=BreakpointHelpersFunctionTest;DebugInfo=DebugInfoFunctionTest;MetadataHelpers=MetadataHelpersFunctionTest"
+)
+
+# The source breakpoints tests double the breakpoint helpers, the debug info layer, the metadata helpers, the source
+# reference layer, the evaluation helpers, the threads layer and the frames layer, which the other test suites double
+# as well. The source breakpoints layer and the doubles of its tests are therefore compiled with those names renamed,
+# which lets the real source breakpoints layer and the doubles of the layers that it calls be linked into the test
+# executable together with the doubles of the other test suites.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoints_source.cpp
+    debugger/breakpoints/breakpoints_source_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "BreakpointHelpers=BreakpointHelpersSourceTest;DebugInfo=DebugInfoSourceTest;EvalMetadataHelpers=EvalMetadataHelpersSourceTest;EvalTextHelpers=EvalTextHelpersSourceTest;GetStackFrames=GetStackFramesSourceTest;MetadataHelpers=MetadataHelpersSourceTest;SourceReference=SourceReferenceSourceTest;Threads=ThreadsSourceTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
