@@ -26,6 +26,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/manageddebugger.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/steppers/stepper_async.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/steppers/stepper_simple.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/threads.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/valueprint.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/variables.cpp
@@ -83,6 +84,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/manageddebugger_test_stub.cpp
     debugger/steppers/stepper_async_test.cpp
     debugger/steppers/stepper_async_test_stub.cpp
+    debugger/steppers/stepper_simple_test.cpp
+    debugger/steppers/stepper_simple_test_stub.cpp
     debugger/threads_test.cpp
     debugger/threads_test_stub.cpp
     debugger/valueprint_test.cpp
@@ -232,6 +235,16 @@ set_source_files_properties(
     debugger/steppers/stepper_async_test_stub.cpp
     PROPERTIES COMPILE_DEFINITIONS
     "AsyncInfo=AsyncInfoAsyncStepperTest;EvalExec=EvalExecAsyncStepperTest;EvalMetadataHelpers=EvalMetadataHelpersAsyncStepperTest;EvalValueHelpers=EvalValueHelpersAsyncStepperTest;SimpleStepper=SimpleStepperAsyncStepperTest;Threads=ThreadsAsyncStepperTest"
+)
+
+# The simple stepper tests double the debug info layer and the threads layer. The test executable links the real debug
+# info layer and the doubles of the other test suites, so the simple stepper and the doubles of its tests are compiled
+# with those names renamed, which lets the real simple stepper and the doubles of its tests be linked into the test
+# executable together with them.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/steppers/stepper_simple.cpp
+    debugger/steppers/stepper_simple_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS "DebugInfo=DebugInfoSimpleStepperTest;Threads=ThreadsSimpleStepperTest"
 )
 
 # The managed debugger tests double the Variables namespace, so the variables layer and its tests are compiled under
