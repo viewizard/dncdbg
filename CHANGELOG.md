@@ -15,6 +15,9 @@ Upcoming changes compared to the previous version.
 - Fixed the entry point token lookup treating an unknown optional header format as PE32+; a module file with such a header is now rejected.
 - Fixed the assert failure in the exception callback for an exception thrown outside user code and caught in user code.
 - Fixed the exception breakpoint hash treating exception type conditions and wildcard conditions with the same exception types as the same breakpoint.
+- Fixed the breakpoint changed event of a function breakpoint being dropped when a failed resolution left some locations resolved.
+- Fixed the condition error message of a function breakpoint doubling the parentheses of the parameter list filter, which reported `((int))` instead of `(int)`.
+- Fixed the breakpoint changed event of a function breakpoint reporting only the condition when both the condition and the hit condition changed.
 
 <br>
 <br>

@@ -537,9 +537,10 @@ HRESULT CheckBreakpointHit(ICorDebugThread *pThread, ICorDebugBreakpoint *pBreak
                     breakpoint.message += output;
                     breakpoint.message += "'. - ";
                     breakpoint.message += fbp.name;
-                    breakpoint.message += '(';
-                    breakpoint.message += fbp.params;
-                    breakpoint.message += ")\n";
+                    // The parameter list filter already carries its parentheses, for example "(int)", so only an
+                    // empty filter needs them added.
+                    breakpoint.message += fbp.params.empty() ? "()" : fbp.params;
+                    breakpoint.message += '\n';
                     DAP::EmitOutputEvent({OutputCategory::StdErr, breakpoint.message});
                     DAP::EmitBreakpointEvent({BreakpointEventReason::Changed, breakpoint});
                     fbp.condition.clear();
@@ -570,11 +571,9 @@ HRESULT ManagedCallbackLoadModule(ICorDebugModule *pModule)
 
         const size_t resolvedCountBefore = fb.resolvedBreakpoints.size();
 
-        if (FAILED(ResolveFunctionBreakpointInModule(pModule, fb)))
-        {
-            continue;
-        }
-
+        // If the activation of a match fails, the locations activated before the failure stay resolved, so the
+        // breakpoint is reported with them regardless of the result of the resolution.
+        ResolveFunctionBreakpointInModule(pModule, fb);
         if (fb.resolvedBreakpoints.size() == resolvedCountBefore)
         {
             continue; // the module has no matching functions for this breakpoint, nothing to report
@@ -735,14 +734,24 @@ HRESULT SetFunctionBreakpoints(bool haveProcess, const std::vector<FunctionBreak
             fbp.ToBreakpoint(breakpoint);
             if (changedCondition || changedHitCondition)
             {
+                std::string changed;
+
                 if (changedCondition)
                 {
-                    breakpoint.message = "Breakpoint condition changed.";
+                    changed = "condition";
                 }
-                else
+                if (changedHitCondition)
                 {
-                    breakpoint.message = "Breakpoint hitCondition changed.";
+                    if (changedCondition)
+                    {
+                        changed += ", ";
+                    }
+                    changed += "hitCondition";
                 }
+
+                breakpoint.message = "Breakpoint ";
+                breakpoint.message += changed;
+                breakpoint.message += " changed.";
                 const BreakpointEvent event(BreakpointEventReason::Changed, breakpoint);
                 DAP::EmitBreakpointEvent(event);
                 breakpoint.message.clear();
