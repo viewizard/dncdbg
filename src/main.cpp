@@ -5,17 +5,17 @@
 
 #include "main.h"
 #include "buildinfo.h"
-#include "debugger/manageddebugger.h" // NOLINT(misc-include-cleaner)
-#include "protocol/dap.h"             // NOLINT(misc-include-cleaner)
-#include "utils/logger.h"             // NOLINT(misc-include-cleaner)
-#include "utils/remote_server.h"      // NOLINT(misc-include-cleaner)
-#include <algorithm>                  // NOLINT(misc-include-cleaner)
+#include "debugger/manageddebugger.h" // NOLINT(misc-include-cleaner) - unit tests related nolint
+#include "protocol/dap.h"             // NOLINT(misc-include-cleaner) - unit tests related nolint
+#include "utils/logger.h"             // NOLINT(misc-include-cleaner) - unit tests related nolint
+#include "utils/remote_server.h"      // NOLINT(misc-include-cleaner) - unit tests related nolint
+#include <algorithm>                  // NOLINT(misc-include-cleaner) - unit tests related nolint
 #include <array>
 #include <charconv>
-#include <clocale>   // NOLINT(misc-include-cleaner)
-#include <cstdlib>   // NOLINT(misc-include-cleaner)
-#include <cstring>   // NOLINT(misc-include-cleaner)
-#include <exception> // NOLINT(misc-include-cleaner)
+#include <clocale>   // NOLINT(misc-include-cleaner) - unit tests related nolint
+#include <cstdlib>   // NOLINT(misc-include-cleaner) - unit tests related nolint
+#include <cstring>   // NOLINT(misc-include-cleaner) - unit tests related nolint
+#include <exception> // NOLINT(misc-include-cleaner) - unit tests related nolint
 #include <iostream>
 #include <system_error>
 

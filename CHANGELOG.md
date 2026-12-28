@@ -18,6 +18,9 @@ Upcoming changes compared to the previous version.
 - Fixed the breakpoint changed event of a function breakpoint being dropped when a failed resolution left some locations resolved.
 - Fixed the condition error message of a function breakpoint doubling the parentheses of the parameter list filter, which reported `((int))` instead of `(int)`.
 - Fixed the breakpoint changed event of a function breakpoint reporting only the condition when both the condition and the hit condition changed.
+- Fixed a source breakpoint request that repeats a location, which duplicated the breakpoint and triggered an assert on the next request.
+- Fixed a source breakpoint reported as verified when the activation of a later resolved location failed; the breakpoint is now unverified.
+- Fixed the source breakpoints layer keeping an empty file entry after removing the last breakpoint of the file.
 
 <br>
 <br>

@@ -7,7 +7,7 @@
 #include "debugger/breakpoints/internal_helpers.h"
 #include "debugger/evaluation/evalhelpers/metadata.h"
 #include "debugger/evaluation/evalhelpers/textwitheval.h"
-#include "debugger/frames.h"
+#include "debugger/frames.h" // NOLINT(misc-include-cleaner) - unit tests related nolint
 #include "debugger/threads.h"
 #include "debuginfo/debuginfo.h"
 #include "debuginfo/pdb.h"
@@ -1015,6 +1015,10 @@ HRESULT SetSourceBreakpoints(bool haveProcess, const Source &source,
         if (bList_it->second.empty())
         {
             bMap_it->second.erase(bList_it);
+            if (bMap_it->second.empty())
+            {
+                sourceResolvedBreakpoints.erase(bMap_it);
+            }
         }
 
         return S_OK;
@@ -1110,7 +1114,9 @@ HRESULT SetSourceBreakpoints(bool haveProcess, const Source &source,
         Breakpoint breakpoint;
 
         const auto b = findRequested(LineColumn(line, column));
-        if (b == breakpointsInSourceMap.end() || b->second == nullptr)
+        // The request table is built from the requested locations, so the location is always found.
+        assert(b != breakpointsInSourceMap.end());
+        if (b->second == nullptr)
         {
             ManagedSourceBreakpointMapping initialBreakpoint;
             initialBreakpoint.breakpoint = sb;
@@ -1155,6 +1161,9 @@ HRESULT SetSourceBreakpoints(bool haveProcess, const Source &source,
             else
             {
                 bp.ToBreakpoint(breakpoint, source.path, source.sourceReference);
+                // The locations activated before the failure are deactivated together with the temporary breakpoint,
+                // so the breakpoint stays unverified.
+                breakpoint.verified = false;
                 if (!haveProcess)
                 {
                     breakpoint.message = "The breakpoint is pending and will be resolved when debugging starts.";
@@ -1167,6 +1176,9 @@ HRESULT SetSourceBreakpoints(bool haveProcess, const Source &source,
             }
 
             breakpointsInSource.push_back(std::move(initialBreakpoint));
+            // Store the new breakpoint in the request table as well, so the repeated requests of the same location
+            // report this breakpoint instead of creating another one.
+            b->second = &breakpointsInSource.back();
         }
         else
         {
