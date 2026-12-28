@@ -27,6 +27,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/manageddebugger.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/steppers/stepper_async.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/steppers/stepper_simple.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/steppers/steppers.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/threads.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/valueprint.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/variables.cpp
@@ -86,6 +87,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/steppers/stepper_async_test_stub.cpp
     debugger/steppers/stepper_simple_test.cpp
     debugger/steppers/stepper_simple_test_stub.cpp
+    debugger/steppers/steppers_test.cpp
+    debugger/steppers/steppers_test_stub.cpp
     debugger/threads_test.cpp
     debugger/threads_test_stub.cpp
     debugger/valueprint_test.cpp
@@ -245,6 +248,21 @@ set_source_files_properties(
     ${PROJECT_SOURCE_DIR}/src/debugger/steppers/stepper_simple.cpp
     debugger/steppers/stepper_simple_test_stub.cpp
     PROPERTIES COMPILE_DEFINITIONS "DebugInfo=DebugInfoSimpleStepperTest;Threads=ThreadsSimpleStepperTest"
+)
+
+# The steppers facade tests double the simple stepper, the async stepper and the debug info layer, which the other
+# test suites double as well. The steppers facade and the doubles of its tests are therefore compiled with those
+# names renamed, which lets the real steppers facade and the doubles of the layers that it calls be linked into the
+# test executable together with the doubles of the other test suites.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/steppers/steppers.cpp
+    debugger/steppers/steppers_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "AsyncStepper=AsyncStepperSteppersTest;DebugInfo=DebugInfoSteppersTest;SimpleStepper=SimpleStepperSteppersTest;Steppers=SteppersTest"
+)
+set_source_files_properties(
+    debugger/steppers/steppers_test.cpp
+    PROPERTIES COMPILE_DEFINITIONS "Steppers=SteppersTest"
 )
 
 # The managed debugger tests double the Variables namespace, so the variables layer and its tests are compiled under

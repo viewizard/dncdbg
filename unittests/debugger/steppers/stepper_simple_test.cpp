@@ -528,8 +528,8 @@ TEST_F(StepperSimpleTest, IgnoresBreakpointWhenStepperEnumerationFails)
     ASSERT_EQ(SetupStep(), S_OK);
     m_appDomain.stepperEnum.nextResult = E_FAIL;
 
-    // The enumeration of the steppers failed on the first stepper, so no stepper of the pending step is reached and
-    // the step is considered finished.
+    // The enumeration of the steppers fails before the first stepper, so no stepper of the pending step is reached
+    // and the step is considered finished.
     EXPECT_EQ(HitBreakpoint(), S_IGNORE);
     EXPECT_EQ(m_stepper.isActiveCalls, 0U);
     ExpectDisarmedBreakpointHit();

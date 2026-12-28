@@ -596,7 +596,7 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugThread *pThread)
     if (!asyncStep)
     {
         // Note the special case here, when we step out from an async method with await blocks
-        // and NotifyDebuggerOfWaitCompletion magic happens with breakpoint in this method.
+        // and NotifyDebuggerOfWaitCompletion magic happens with a breakpoint in this method.
         // Note, if we hit NotifyDebuggerOfWaitCompletion breakpoint, it's ours no matter which thread.
 
         if (modAddress != GetPrivateCoreLibModAddress())

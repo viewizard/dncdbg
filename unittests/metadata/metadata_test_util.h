@@ -8,8 +8,9 @@
 // Test doubles of the metadata import API (IMetaDataImport and IMetaDataImport2), used by the metadata tests.
 //
 // The metadata layer reads the names of types and members, the custom attributes of the metadata tokens, the
-// members declared by the types, the attributes, signatures and constant values of the fields, the generic
-// parameters declared by the types and methods, and the parameters of the methods through the metadata import API.
+// members declared by the types, the accessors of the properties, the attributes, signatures and constant values of
+// the fields, the generic parameters declared by the types and methods, and the parameters of the methods through
+// the metadata import API.
 // The doubles below serve that metadata from the data that a test adds with the Add*() methods, so a test builds the
 // metadata it needs and checks how the metadata layer interprets it. The doubles are not metadata readers: type
 // definitions are served with or without an enclosing type, type references without resolution scopes, type
@@ -50,19 +51,19 @@ inline constexpr GUID unknownIid{0x00000000U, 0x0000U, 0x0000U, {0xC0, 0x00, 0x0
 
 // Metadata import of a fake module, the implementation that the IMetaDataImport and IMetaDataImport2 doubles
 // share. The double serves the names of type references, type definitions, member references and methods, the
-// custom attributes of the tokens, the members declared by the types and the parameters of the methods. The
-// metadata is added by the tests (see the Add*() methods). The member variables of the double are public, so a
-// test reads the requests of the code under test and makes selected calls fail.
+// custom attributes of the tokens, the members declared by the types, the accessors of the properties and the
+// parameters of the methods. The metadata is added by the tests (see the Add*() methods). The member variables of
+// the double are public, so a test reads the requests of the code under test and makes selected calls fail.
 // `ImportInterface` is the interface that the double implements: IMetaDataImport or IMetaDataImport2.
 template <typename ImportInterface>
 class FakeMetaDataImportBase : public ImportInterface
 {
   public:
 
-    // A named member of the metadata: a field, a property or a method of a type definition, or a generic parameter
-    // of a type definition or a method. `parent` is the token of the type definition or the method that declares
-    // the member. `flags` are the attributes of a method definition (for example, mdStatic), which GetMethodProps()
-    // reports.
+    // A named member of the metadata: a member reference, a method definition of a type definition, or a generic
+    // parameter of a type definition or a method. `parent` is the token of the type definition or the method that
+    // declares the member. `flags` are the attributes of a method definition (for example, mdStatic), which
+    // GetMethodProps() reports.
     struct Member
     {
         mdToken parent{mdTokenNil};
@@ -80,6 +81,17 @@ class FakeMetaDataImportBase : public ImportInterface
         DWORD flags{0};
         std::vector<uint8_t> signature;
         std::vector<uint8_t> constant;
+    };
+
+    // A property of a type definition: the type definition that declares the property, the name of the property and
+    // the tokens of the accessor methods of the property. GetPropertyProps() reports the accessor tokens of the
+    // property.
+    struct Property
+    {
+        mdTypeDef parent{mdTypeDefNil};
+        WSTRING name;
+        mdMethodDef setter{mdMethodDefNil};
+        mdMethodDef getter{mdMethodDefNil};
     };
 
     // An interface implementation of a type definition: the token of the type definition that implements the
@@ -190,11 +202,14 @@ class FakeMetaDataImportBase : public ImportInterface
         return token;
     }
 
-    // Adds a property with the given name to the type definition with token `parentType` and returns its token.
-    mdProperty AddPropertyDef(mdTypeDef parentType, const WSTRING &name)
+    // Adds a property with the given name and accessor methods to the type definition with token `parentType` and
+    // returns its token. `setter` and `getter` are the tokens of the method definitions of the property accessors,
+    // or the nil token for a property without the accessor.
+    mdProperty AddPropertyDef(mdTypeDef parentType, const WSTRING &name, mdMethodDef setter = mdMethodDefNil,
+                              mdMethodDef getter = mdMethodDefNil)
     {
         const mdProperty token = MakeToken(m_propertyDefs.size() + 1, mdtProperty);
-        m_propertyDefs.emplace(token, Member{parentType, name});
+        m_propertyDefs.emplace(token, Property{parentType, name, setter, getter});
         return token;
     }
 
@@ -278,6 +293,7 @@ class FakeMetaDataImportBase : public ImportInterface
     HRESULT getNestedClassPropsResult{S_OK};
     HRESULT getParamForMethodIndexResult{S_OK};
     HRESULT getParamPropsResult{S_OK};
+    HRESULT getPropertyPropsResult{S_OK};
     HRESULT getScopePropsResult{S_OK};
     HRESULT getTypeDefPropsResult{S_OK};
     HRESULT getTypeRefPropsResult{S_OK};
@@ -930,15 +946,78 @@ class FakeMetaDataImportBase : public ImportInterface
         return WriteName(field.name, szField, cchField, pchField);
     }
 
-    HRESULT STDMETHODCALLTYPE GetPropertyProps(mdProperty /*prop*/, mdTypeDef * /*pClass*/, LPCWSTR /*szProperty*/,
-                                               ULONG /*cchProperty*/, ULONG * /*pchProperty*/, DWORD * /*pdwPropFlags*/,
-                                               PCCOR_SIGNATURE * /*ppvSig*/, ULONG * /*pbSig*/,
-                                               DWORD * /*pdwCPlusTypeFlag*/, UVCP_CONSTANT * /*ppDefaultValue*/,
-                                               ULONG * /*pcchDefaultValue*/, mdMethodDef * /*pmdSetter*/,
-                                               mdMethodDef * /*pmdGetter*/, mdMethodDef * /*rmdOtherMethod*/,
-                                               ULONG /*cMax*/, ULONG * /*pcOtherMethod*/) override
+    // Mirrors IMetaDataImport::GetPropertyProps(): the double reports the setter and the getter of the properties it
+    // tracks, and reports zero flags, no signature and no default value. The metadata API declares the property name
+    // parameter as read-only (LPCWSTR) even though it is an output buffer, so the double reports no property name.
+    HRESULT STDMETHODCALLTYPE GetPropertyProps(mdProperty prop, mdTypeDef *pClass, LPCWSTR /*szProperty*/,
+                                               ULONG /*cchProperty*/, ULONG *pchProperty, DWORD *pdwPropFlags,
+                                               PCCOR_SIGNATURE *ppvSig, ULONG *pbSig, DWORD *pdwCPlusTypeFlag,
+                                               UVCP_CONSTANT *ppDefaultValue, ULONG *pcchDefaultValue,
+                                               mdMethodDef *pmdSetter, mdMethodDef *pmdGetter,
+                                               mdMethodDef *rmdOtherMethod, ULONG cMax, ULONG *pcOtherMethod) override
     {
-        return E_NOTIMPL;
+        if (FAILED(getPropertyPropsResult))
+        {
+            return getPropertyPropsResult;
+        }
+
+        const auto findIt = m_propertyDefs.find(prop);
+        if (findIt == m_propertyDefs.end())
+        {
+            return E_INVALIDARG;
+        }
+
+        const Property &property = findIt->second;
+        if (pClass != nullptr)
+        {
+            *pClass = property.parent;
+        }
+        if (pchProperty != nullptr)
+        {
+            *pchProperty = 0;
+        }
+        if (pdwPropFlags != nullptr)
+        {
+            *pdwPropFlags = 0;
+        }
+        if (ppvSig != nullptr)
+        {
+            *ppvSig = nullptr;
+        }
+        if (pbSig != nullptr)
+        {
+            *pbSig = 0;
+        }
+        if (pdwCPlusTypeFlag != nullptr)
+        {
+            *pdwCPlusTypeFlag = 0;
+        }
+        if (ppDefaultValue != nullptr)
+        {
+            *ppDefaultValue = nullptr;
+        }
+        if (pcchDefaultValue != nullptr)
+        {
+            *pcchDefaultValue = 0;
+        }
+        if (pmdSetter != nullptr)
+        {
+            *pmdSetter = property.setter;
+        }
+        if (pmdGetter != nullptr)
+        {
+            *pmdGetter = property.getter;
+        }
+        if (rmdOtherMethod != nullptr && cMax > 0)
+        {
+            *rmdOtherMethod = mdMethodDefNil;
+        }
+        if (pcOtherMethod != nullptr)
+        {
+            *pcOtherMethod = 0;
+        }
+
+        return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE GetParamProps(mdParamDef tk, mdMethodDef *pmd, ULONG *pulSequence, LPWSTR szName,
@@ -1080,7 +1159,7 @@ class FakeMetaDataImportBase : public ImportInterface
     // double. The token of an item is assigned in the order the items are added, so iterating the map returns the
     // items in token order, the same way as the tables of a real module.
     std::map<mdFieldDef, Field> m_fieldDefs;
-    std::map<mdProperty, Member> m_propertyDefs;
+    std::map<mdProperty, Property> m_propertyDefs;
     std::map<mdInterfaceImpl, InterfaceImpl> m_interfaceImpls;
     std::map<mdGenericParam, Member> m_genericParams;
     std::map<mdParamDef, Param> m_params;

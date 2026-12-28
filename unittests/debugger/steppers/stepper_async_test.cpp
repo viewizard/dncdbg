@@ -696,8 +696,8 @@ TEST_F(StepperAsyncTest, ReportsFailureWhenStateMachineValueTypeIsUnavailable)
 {
     m_stateMachineValue.supportsValue2 = false;
 
-    // The state machine type is read through the exact type of the state machine object, so the missing value type
-    // interface stops the step-out with the QueryInterface() failure.
+    // The state machine type is read through the exact type of the state machine object, so the missing
+    // ICorDebugValue2 interface stops the step-out with the QueryInterface() failure.
     EXPECT_EQ(SetupStep(StepType::StepOut), E_NOINTERFACE);
     ExpectDisarmedBreakpointHit();
 }

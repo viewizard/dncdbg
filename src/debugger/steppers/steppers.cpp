@@ -320,14 +320,14 @@ HRESULT ManagedCallbackStepComplete(ICorDebugThread *pThread, CorDebugStepReason
                 }
             }
         }
-        // Current IL offset is less than the IL offset of the next user code line (for example, step-in into an async
+        // Current IL offset is less than the IL offset of the next user code line (for example, a step into an async
         // method)
         else if (reason == CorDebugStepReason::STEP_CALL && ipOffset < ilNextUserCodeOffset)
         {
             IfFailRet(SimpleStepper::SetupStep(pThread, StepType::StepOver));
             return S_IGNORE;
         }
-        // returned from filtered method
+        // Returned from a filtered method
         else if (reason == CorDebugStepReason::STEP_RETURN && prevFilteredPrevStep)
         {
             IfFailRet(SimpleStepper::SetupStep(pThread, StepType::StepIn));
