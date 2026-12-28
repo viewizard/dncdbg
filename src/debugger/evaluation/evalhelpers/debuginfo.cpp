@@ -39,7 +39,7 @@ void ApplyTokenDisplayNames(IMetaDataImport *pMDImport, std::vector<PDB::Imports
             argsStorage.clear();
             // Reset the fields left over from the previous entry.
             sigType.Clear();
-            // The element type name isn't needed here, only the generic type arguments collected by the parser.
+            // Only the generic type arguments collected by the parser are needed here; the element type name is not.
             if (FAILED(pMDImport->GetTypeSpecFromToken(entry.token, &pSig, &cbSig)) ||
                 FAILED(ParseElementType(pMDImport, pSig, pSig + cbSig, 0, sigType, &argsStorage, false)))
             {

@@ -21,6 +21,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoints_source.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/internal_helpers.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/callbacksqueue.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/debuginfo.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
@@ -76,6 +77,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/breakpoints/internal_helpers_test_stub.cpp
     debugger/callbacksqueue_test.cpp
     debugger/callbacksqueue_test_stub.cpp
+    debugger/evaluation/evalhelpers/debuginfo_test.cpp
+    debugger/evaluation/evalhelpers/debuginfo_test_stub.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
@@ -346,6 +349,17 @@ set_source_files_properties(
 set_source_files_properties(
     debugger/breakpoints/internal_helpers_test.cpp
     PROPERTIES COMPILE_DEFINITIONS "BreakpointHelpers=BreakpointHelpersInternalTest"
+)
+
+# The eval debug info helpers tests double the debug info layer, the metadata helpers and the signature parser, which
+# the other test suites double as well. The eval debug info helpers layer and the doubles of its tests are therefore
+# compiled with those names renamed, which lets the real eval debug info helpers layer and the doubles of the layers
+# that it calls be linked into the test executable together with the doubles of the other test suites.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/debuginfo.cpp
+    debugger/evaluation/evalhelpers/debuginfo_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "DebugInfo=DebugInfoEvalDebugInfoHelpersTest;MetadataHelpers=MetadataHelpersEvalDebugInfoHelpersTest;ParseElementType=ParseElementTypeEvalDebugInfoHelpersTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
