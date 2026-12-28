@@ -15,6 +15,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/config/config.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoint_break.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoint_entry.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoints.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoints_exception.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoints_function.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoints_source.cpp
@@ -65,6 +66,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/breakpoints/breakpoints_function_test_stub.cpp
     debugger/breakpoints/breakpoints_source_test.cpp
     debugger/breakpoints/breakpoints_source_test_stub.cpp
+    debugger/breakpoints/breakpoints_test.cpp
+    debugger/breakpoints/breakpoints_test_stub.cpp
     debugger/callbacksqueue_test.cpp
     debugger/callbacksqueue_test_stub.cpp
     debugger/frames_test.cpp
@@ -264,6 +267,21 @@ set_source_files_properties(
     debugger/breakpoints/breakpoints_source_test_stub.cpp
     PROPERTIES COMPILE_DEFINITIONS
     "BreakpointHelpers=BreakpointHelpersSourceTest;DebugInfo=DebugInfoSourceTest;EvalMetadataHelpers=EvalMetadataHelpersSourceTest;EvalTextHelpers=EvalTextHelpersSourceTest;GetStackFrames=GetStackFramesSourceTest;MetadataHelpers=MetadataHelpersSourceTest;SourceReference=SourceReferenceSourceTest;Threads=ThreadsSourceTest"
+)
+
+# The breakpoints facade tests double the breakpoint layers and the breakpoint helpers, which the other test suites
+# double as well. The breakpoints facade and the doubles of its tests are therefore compiled with those names renamed,
+# which lets the real breakpoints facade and the doubles of the layers that it calls be linked into the test executable
+# together with the doubles of the other test suites.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/breakpoints/breakpoints.cpp
+    debugger/breakpoints/breakpoints_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "BreakBreakpoint=BreakBreakpointTest;BreakpointHelpers=BreakpointHelpersTest;Breakpoints=BreakpointsTest;EntryBreakpoint=EntryBreakpointTest;ExceptionBreakpoints=ExceptionBreakpointsTest;FunctionBreakpoints=FunctionBreakpointsTest;SourceBreakpoints=SourceBreakpointsTest"
+)
+set_source_files_properties(
+    debugger/breakpoints/breakpoints_test.cpp
+    PROPERTIES COMPILE_DEFINITIONS "Breakpoints=BreakpointsTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
