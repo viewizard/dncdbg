@@ -6,7 +6,7 @@
 #include "debugger/breakpoints/internal_helpers.h"
 #include "config/config.h"
 #include "debugger/evaluation/stackmachine/stackmachine.h"
-#include "debugger/valueprint.h"
+#include "debugger/valueprint.h" // NOLINT(misc-include-cleaner) - unit tests related nolint
 #include "metadata/attributes.h"
 #include "metadata/helpers.h"
 #include "utils/hresult.h"
@@ -75,10 +75,10 @@ std::mutex &GetManagedBreakpointsMutex()
     return managedBreakpointsMutex;
 }
 
-using mbp_t = std::unordered_map<BreakpointLocation, BreakpointData, BreakpointLocationHash>;
-mbp_t &GetManagedBreakpoints()
+using ManagedBreakpoints = std::unordered_map<BreakpointLocation, BreakpointData, BreakpointLocationHash>;
+ManagedBreakpoints &GetManagedBreakpoints()
 {
-    static mbp_t managedBreakpoints;
+    static ManagedBreakpoints managedBreakpoints;
     return managedBreakpoints;
 }
 
@@ -93,12 +93,12 @@ HRESULT IsSameFunctionBreakpoint(ICorDebugFunctionBreakpoint *pBreakpoint1, ICor
         return E_FAIL;
     }
 
-    uint32_t nOffset1 = 0;
-    uint32_t nOffset2 = 0;
-    IfFailRet(pBreakpoint1->GetOffset(&nOffset1));
-    IfFailRet(pBreakpoint2->GetOffset(&nOffset2));
+    uint32_t ilOffset1 = 0;
+    uint32_t ilOffset2 = 0;
+    IfFailRet(pBreakpoint1->GetOffset(&ilOffset1));
+    IfFailRet(pBreakpoint2->GetOffset(&ilOffset2));
 
-    if (nOffset1 != nOffset2)
+    if (ilOffset1 != ilOffset2)
     {
         return S_FALSE;
     }
@@ -108,12 +108,12 @@ HRESULT IsSameFunctionBreakpoint(ICorDebugFunctionBreakpoint *pBreakpoint1, ICor
     IfFailRet(pBreakpoint1->GetFunction(&trFunction1));
     IfFailRet(pBreakpoint2->GetFunction(&trFunction2));
 
-    mdMethodDef methodDef1 = mdMethodDefNil;
-    mdMethodDef methodDef2 = mdMethodDefNil;
-    IfFailRet(trFunction1->GetToken(&methodDef1));
-    IfFailRet(trFunction2->GetToken(&methodDef2));
+    mdMethodDef methodToken1 = mdMethodDefNil;
+    mdMethodDef methodToken2 = mdMethodDefNil;
+    IfFailRet(trFunction1->GetToken(&methodToken1));
+    IfFailRet(trFunction2->GetToken(&methodToken2));
 
-    if (methodDef1 != methodDef2)
+    if (methodToken1 != methodToken2)
     {
         return S_FALSE;
     }
@@ -251,16 +251,21 @@ HRESULT GetBreakpointNativeAddress(ICorDebugFunctionBreakpoint *pBreakpoint, COR
 HRESULT ActivateManagedBreakpoint(CORDB_ADDRESS modAddress, uint32_t methodToken, uint32_t ilOffset,
                                   ICorDebugModule *pModule, ICorDebugFunctionBreakpoint **ppFuncBreakpoint)
 {
+    if (ppFuncBreakpoint == nullptr)
+    {
+        return E_INVALIDARG;
+    }
+
     const std::scoped_lock lock(GetManagedBreakpointsMutex());
 
-    mbp_t &managedBreakpoints = GetManagedBreakpoints();
+    ManagedBreakpoints &managedBreakpoints = GetManagedBreakpoints();
 
-    const auto find = managedBreakpoints.find({modAddress, methodToken, ilOffset});
-    if (find != managedBreakpoints.cend())
+    const auto findBreakpoint = managedBreakpoints.find({modAddress, methodToken, ilOffset});
+    if (findBreakpoint != managedBreakpoints.cend())
     {
-        find->second.trBreakpoint->AddRef();
-        find->second.refCount++;
-        *ppFuncBreakpoint = find->second.trBreakpoint;
+        findBreakpoint->second.trBreakpoint->AddRef();
+        findBreakpoint->second.refCount++;
+        *ppFuncBreakpoint = findBreakpoint->second.trBreakpoint;
         return S_OK;
     }
 
@@ -301,23 +306,23 @@ HRESULT DeactivateManagedBreakpoint(ToRelease<ICorDebugFunctionBreakpoint> &trFu
 
     const std::scoped_lock lock(GetManagedBreakpointsMutex());
 
-    mbp_t &managedBreakpoints = GetManagedBreakpoints();
+    ManagedBreakpoints &managedBreakpoints = GetManagedBreakpoints();
 
-    const auto find = managedBreakpoints.find({modAddress, methodToken, ilOffset});
-    if (find == managedBreakpoints.cend())
+    const auto findBreakpoint = managedBreakpoints.find({modAddress, methodToken, ilOffset});
+    if (findBreakpoint == managedBreakpoints.cend())
     {
         return E_FAIL;
     }
 
     trFuncBreakpoint.Free();
-    find->second.refCount--;
+    findBreakpoint->second.refCount--;
 
-    assert(find->second.refCount >= 1);
+    assert(findBreakpoint->second.refCount >= 1);
 
-    if (find->second.refCount == 1)
+    if (findBreakpoint->second.refCount == 1)
     {
-        find->second.trBreakpoint->Activate(FALSE);
-        managedBreakpoints.erase(find);
+        findBreakpoint->second.trBreakpoint->Activate(FALSE);
+        managedBreakpoints.erase(findBreakpoint);
     }
     return S_OK;
 }
