@@ -321,7 +321,7 @@ using VariablesTestUtil::VariablesStub;
 // Records the called function and the arguments that the variables layer passes to it. The double reports no
 // evaluation result, since the variables layer calls a setter for its side effect only.
 HRESULT CallFunction(ICorDebugThread *pThread, ICorDebugFunction *pFunc, ICorDebugType *pArgType,
-                     // NOLINTNEXTLINE(misc-const-correctness)
+                     // NOLINTNEXTLINE(misc-const-correctness) - preserve the method signature
                      std::vector<ToRelease<ICorDebugType>> * /*pTrMethodGenericTypes*/, ICorDebugValue **ppArgsValue,
                      uint32_t argsValueCount, FormatSpecifier specifier, ICorDebugValue ** /*ppEvalResult*/)
 {
