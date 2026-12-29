@@ -15,8 +15,8 @@
 // - FakeValue reports the element type, the size and the raw bytes of a value, and the interfaces that the value
 //   printer requests through QueryInterface() (ICorDebugGenericValue, ICorDebugStringValue, ICorDebugArrayValue,
 //   ICorDebugReferenceValue and ICorDebugValue2);
-// - FakeMetaDataAssemblyImport reports the token of the assembly of the metadata scope, which the custom attributes
-//   of an assembly level DebuggerDisplayAttribute are attached to.
+// - FakeMetaDataAssemblyImport (see metadata_test_util.h) reports the token of the assembly of the metadata scope,
+//   which the custom attributes of an assembly level DebuggerDisplayAttribute are attached to.
 //
 // The metadata type names, the custom attributes and the constants of the enumeration fields are served by the real
 // metadata layer, which is driven by the doubles of unittests/metadata/ (see metadata_test_util.h and
@@ -148,165 +148,9 @@ struct ValuePrintStub
 // layers that verify the value and build the display text through their free functions.
 ValuePrintStub &GetStub();
 
-// Assembly metadata import of a fake module. Only the value printer reads the metadata of an assembly, to find the
-// DebuggerDisplayAttribute that targets a type by its name, so the double serves the assembly token of the scope
-// through GetAssemblyFromScope() and the rest of the interface is not implemented. The custom attributes of the
-// assembly are registered in the metadata import of the module (see MetadataTestUtil::FakeMetaDataImport).
-class FakeMetaDataAssemblyImport final : public IMetaDataAssemblyImport
-{
-  public:
-
-    // IUnknown
-
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppvObject) override
-    {
-        if (ppvObject == nullptr)
-        {
-            return E_INVALIDARG;
-        }
-
-        if (riid == MetadataTestUtil::unknownIid || riid == IID_IMetaDataAssemblyImport)
-        {
-            *ppvObject = static_cast<IMetaDataAssemblyImport *>(this);
-            AddRef();
-            return S_OK;
-        }
-
-        *ppvObject = nullptr;
-        return E_NOINTERFACE;
-    }
-
-    ULONG STDMETHODCALLTYPE AddRef() override
-    {
-        return ++m_refCount;
-    }
-
-    ULONG STDMETHODCALLTYPE Release() override
-    {
-        if (m_refCount > 0)
-        {
-            --m_refCount;
-        }
-
-        return m_refCount;
-    }
-
-    // IMetaDataAssemblyImport
-
-    HRESULT STDMETHODCALLTYPE GetAssemblyProps(mdAssembly /*mda*/, const void ** /*ppbPublicKey*/,
-                                               ULONG * /*pcbPublicKey*/, ULONG * /*pulHashAlgId*/, LPWSTR /*szName*/,
-                                               ULONG /*cchName*/, ULONG * /*pchName*/, ASSEMBLYMETADATA * /*pMetaData*/,
-                                               DWORD * /*pdwAssemblyFlags*/) override
-    {
-        return E_NOTIMPL;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetAssemblyRefProps(mdAssemblyRef /*mdar*/, const void ** /*ppbPublicKeyOrToken*/,
-                                                  ULONG * /*pcbPublicKeyOrToken*/, LPWSTR /*szName*/, ULONG /*cchName*/,
-                                                  ULONG * /*pchName*/, ASSEMBLYMETADATA * /*pMetaData*/,
-                                                  const void ** /*ppbHashValue*/, ULONG * /*pcbHashValue*/,
-                                                  DWORD * /*pdwAssemblyRefFlags*/) override
-    {
-        return E_NOTIMPL;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetFileProps(mdFile /*mdf*/, LPWSTR /*szName*/, ULONG /*cchName*/, ULONG * /*pchName*/,
-                                           const void ** /*ppbHashValue*/, ULONG * /*pcbHashValue*/,
-                                           DWORD * /*pdwFileFlags*/) override
-    {
-        return E_NOTIMPL;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetExportedTypeProps(mdExportedType /*mdct*/, LPWSTR /*szName*/, ULONG /*cchName*/,
-                                                   ULONG * /*pchName*/, mdToken * /*ptkImplementation*/,
-                                                   mdTypeDef * /*ptkTypeDef*/,
-                                                   DWORD * /*pdwExportedTypeFlags*/) override
-    {
-        return E_NOTIMPL;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetManifestResourceProps(mdManifestResource /*mdmr*/, LPWSTR /*szName*/,
-                                                       ULONG /*cchName*/, ULONG * /*pchName*/,
-                                                       mdToken * /*ptkImplementation*/, DWORD * /*pdwOffset*/,
-                                                       DWORD * /*pdwResourceFlags*/) override
-    {
-        return E_NOTIMPL;
-    }
-
-    HRESULT STDMETHODCALLTYPE EnumAssemblyRefs(HCORENUM * /*phEnum*/, mdAssemblyRef * /*rAssemblyRefs*/, ULONG /*cMax*/,
-                                               ULONG * /*pcTokens*/) override
-    {
-        return E_NOTIMPL;
-    }
-
-    HRESULT STDMETHODCALLTYPE EnumFiles(HCORENUM * /*phEnum*/, mdFile * /*rFiles*/, ULONG /*cMax*/,
-                                        ULONG * /*pcTokens*/) override
-    {
-        return E_NOTIMPL;
-    }
-
-    HRESULT STDMETHODCALLTYPE EnumExportedTypes(HCORENUM * /*phEnum*/, mdExportedType * /*rExportedTypes*/,
-                                                ULONG /*cMax*/, ULONG * /*pcTokens*/) override
-    {
-        return E_NOTIMPL;
-    }
-
-    HRESULT STDMETHODCALLTYPE EnumManifestResources(HCORENUM * /*phEnum*/, mdManifestResource * /*rManifestResources*/,
-                                                    ULONG /*cMax*/, ULONG * /*pcTokens*/) override
-    {
-        return E_NOTIMPL;
-    }
-
-    // Mirrors IMetaDataAssemblyImport::GetAssemblyFromScope(): the double reports the token of the assembly of the
-    // metadata scope, which the custom attributes of the assembly are attached to.
-    HRESULT STDMETHODCALLTYPE GetAssemblyFromScope(mdAssembly *ptkAssembly) override
-    {
-        if (ptkAssembly == nullptr)
-        {
-            return E_INVALIDARG;
-        }
-
-        if (FAILED(getAssemblyFromScopeResult))
-        {
-            return getAssemblyFromScopeResult;
-        }
-
-        *ptkAssembly = assemblyToken;
-        return S_OK;
-    }
-
-    HRESULT STDMETHODCALLTYPE FindExportedTypeByName(LPCWSTR /*szName*/, mdToken /*mdtExportedType*/,
-                                                     mdExportedType * /*ptkExportedType*/) override
-    {
-        return E_NOTIMPL;
-    }
-
-    HRESULT STDMETHODCALLTYPE FindManifestResourceByName(LPCWSTR /*szName*/,
-                                                         mdManifestResource * /*ptkManifestResource*/) override
-    {
-        return E_NOTIMPL;
-    }
-
-    void STDMETHODCALLTYPE CloseEnum(HCORENUM /*hEnum*/) override
-    {
-    }
-
-    HRESULT STDMETHODCALLTYPE FindAssembliesByName(LPCWSTR /*szAppBase*/, LPCWSTR /*szPrivateBin*/,
-                                                   LPCWSTR /*szAssemblyName*/, IUnknown ** /*ppIUnk*/, ULONG /*cMax*/,
-                                                   ULONG * /*pcAssemblies*/) override
-    {
-        return E_NOTIMPL;
-    }
-
-    // The token of the assembly of the metadata scope, reported by GetAssemblyFromScope().
-    mdAssembly assemblyToken{TokenFromRid(1U, mdtAssembly)};
-
-    // Result of GetAssemblyFromScope() that a test can force to fail.
-    HRESULT getAssemblyFromScopeResult{S_OK};
-
-    // The number of references to the object.
-    ULONG m_refCount{1};
-};
+// Assembly metadata import of a fake module, which serves the token of the assembly of the metadata scope to the
+// assembly level attribute lookup of the value printer (see MetadataTestUtil::FakeMetaDataAssemblyImport).
+using MetadataTestUtil::FakeMetaDataAssemblyImport;
 
 // Value of a fake debuggee. The value implements every value interface that the value printer reads, and the
 // `support*` flags select the interfaces that QueryInterface() reports as supported, so a test builds the value kind

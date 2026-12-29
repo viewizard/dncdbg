@@ -29,6 +29,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/metadata.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/systemtypes.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/textwitheval.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/typeproxy.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
@@ -97,6 +98,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/evalhelpers/systemtypes_test.cpp
     debugger/evaluation/evalhelpers/textwitheval_test.cpp
     debugger/evaluation/evalhelpers/textwitheval_test_stub.cpp
+    debugger/evaluation/evalhelpers/typeproxy_test.cpp
+    debugger/evaluation/evalhelpers/typeproxy_test_stub.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
@@ -461,6 +464,21 @@ set_source_files_properties(
     debugger/evaluation/evalhelpers/textwitheval_test_stub.cpp
     PROPERTIES COMPILE_DEFINITIONS
     "EvalStackMachine=EvalStackMachineTextWithEvalTest;PrintValue=PrintValueTextWithEvalTest"
+)
+
+# The type proxy tests double the expression evaluation and the modules layer, which the other test suites double as
+# well, and the managed callback tests double the type proxy helpers. The type proxy helpers and the doubles of its
+# tests are therefore compiled with those names renamed, which lets the real type proxy helpers and the doubles of
+# their tests be linked into the test executable together with the doubles of the other test suites.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/typeproxy.cpp
+    debugger/evaluation/evalhelpers/typeproxy_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "EvalExec=EvalExecTypeProxyTest;Modules=ModulesTypeProxyTest;TypeProxy=TypeProxyTest"
+)
+set_source_files_properties(
+    debugger/evaluation/evalhelpers/typeproxy_test.cpp
+    PROPERTIES COMPILE_DEFINITIONS "TypeProxy=TypeProxyTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})

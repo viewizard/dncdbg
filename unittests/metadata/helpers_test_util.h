@@ -735,8 +735,8 @@ class FakeClass final : public ICorDebugClass
 };
 
 // Type of a fake debuggee. The type is a node of a type graph: its element type, its class (for class and value
-// types), the wrapped type of an array, pointer or by-ref type, the rank of an array type and the generic type
-// parameters that EnumerateTypeParameters() serves.
+// types), its base type, the wrapped type of an array, pointer or by-ref type, the rank of an array type and the
+// generic type parameters that EnumerateTypeParameters() serves.
 class FakeType final : public ICorDebugType
 {
   public:
@@ -871,9 +871,27 @@ class FakeType final : public ICorDebugType
         return S_OK;
     }
 
-    HRESULT STDMETHODCALLTYPE GetBase(ICorDebugType ** /*pBase*/) override
+    // Mirrors ICorDebugType::GetBase(): the double reports the configured base type, and a type without a base type
+    // reports a null base type, the same way as the managed debugging API reports a class without a base class.
+    HRESULT STDMETHODCALLTYPE GetBase(ICorDebugType **ppBase) override
     {
-        return E_NOTIMPL;
+        if (FAILED(getBaseResult))
+        {
+            return getBaseResult;
+        }
+
+        if (ppBase == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        *ppBase = pBase;
+        if (pBase != nullptr)
+        {
+            pBase->AddRef();
+        }
+
+        return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE GetStaticFieldValue(mdFieldDef /*fieldDef*/, ICorDebugFrame * /*pFrame*/,
@@ -898,9 +916,10 @@ class FakeType final : public ICorDebugType
         return S_OK;
     }
 
-    // The element type, the class (for class and value types) and the wrapped type of a wrapper type.
+    // The element type, the class (for class and value types), the base type and the wrapped type of a wrapper type.
     CorElementType elemType{ELEMENT_TYPE_MAX};
     FakeClass *pClass{nullptr};
+    FakeType *pBase{nullptr};
     FakeType *pFirstTypeParameter{nullptr};
 
     // The rank of an array type, as reported by GetRank().
@@ -913,6 +932,7 @@ class FakeType final : public ICorDebugType
     // Results of the methods that a test can force to fail.
     HRESULT getTypeResult{S_OK};
     HRESULT getClassResult{S_OK};
+    HRESULT getBaseResult{S_OK};
     HRESULT enumerateTypeParametersResult{S_OK};
     HRESULT getFirstTypeParameterResult{S_OK};
     HRESULT getRankResult{S_OK};
@@ -2949,7 +2969,8 @@ class FakeProcess final : public ICorDebugProcess
     ULONG m_refCount{1};
 };
 
-// Thread of a fake debuggee. The thread serves the process whose application domains the module walk traverses.
+// Thread of a fake debuggee. The thread serves the process whose application domains the module walk traverses and
+// creates the eval object that the tests configure.
 class FakeThread final : public ICorDebugThread
 {
   public:
@@ -3095,9 +3116,28 @@ class FakeThread final : public ICorDebugThread
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE CreateEval(ICorDebugEval ** /*ppEval*/) override
+    // Reports the configured eval object of the thread. A thread without an eval object fails the call, the same way
+    // as a thread that cannot create an eval object does.
+    HRESULT STDMETHODCALLTYPE CreateEval(ICorDebugEval **ppEval) override
     {
-        return E_NOTIMPL;
+        if (FAILED(createEvalResult))
+        {
+            return createEvalResult;
+        }
+
+        if (ppEval == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (pEval == nullptr)
+        {
+            return E_FAIL;
+        }
+
+        *ppEval = pEval;
+        pEval->AddRef();
+        return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE GetObject(ICorDebugValue ** /*ppObject*/) override
@@ -3105,14 +3145,16 @@ class FakeThread final : public ICorDebugThread
         return E_NOTIMPL;
     }
 
-    // The process that contains the thread, served by GetProcess(), and the application domain that contains the
-    // thread, served by GetAppDomain().
+    // The process that contains the thread, served by GetProcess(), the application domain that contains the thread,
+    // served by GetAppDomain(), and the eval object of the thread, served by CreateEval().
     ICorDebugProcess *pProcess{nullptr};
     ICorDebugAppDomain *pAppDomain{nullptr};
+    ICorDebugEval *pEval{nullptr};
 
     // Results of the methods that a test can force to fail.
     HRESULT getProcessResult{S_OK};
     HRESULT getAppDomainResult{S_OK};
+    HRESULT createEvalResult{S_OK};
 
     // The number of references to the object.
     ULONG m_refCount{1};

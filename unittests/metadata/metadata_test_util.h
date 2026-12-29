@@ -5,7 +5,8 @@
 #ifndef UNITTESTS_METADATA_METADATA_TEST_UTIL_H
 #define UNITTESTS_METADATA_METADATA_TEST_UTIL_H
 
-// Test doubles of the metadata import API (IMetaDataImport and IMetaDataImport2), used by the metadata tests.
+// Test doubles of the metadata import API (IMetaDataImport, IMetaDataImport2 and IMetaDataAssemblyImport), used by the
+// metadata and debugger tests.
 //
 // The metadata layer reads the names of types and members, the custom attributes of the metadata tokens, the
 // members declared by the types, the accessors of the properties, the attributes, signatures and constant values of
@@ -296,6 +297,7 @@ class FakeMetaDataImportBase : public ImportInterface
     HRESULT enumGenericParamsResult{S_OK};
     HRESULT getCustomAttributePropsResult{S_OK};
     HRESULT getFieldPropsResult{S_OK};
+    HRESULT getInterfaceImplPropsResult{S_OK};
     HRESULT getMemberPropsResult{S_OK};
     HRESULT getNestedClassPropsResult{S_OK};
     HRESULT getParamForMethodIndexResult{S_OK};
@@ -478,10 +480,32 @@ class FakeMetaDataImportBase : public ImportInterface
         return WriteName(findIt->second, szTypeDef, cchTypeDef, pchTypeDef);
     }
 
-    HRESULT STDMETHODCALLTYPE GetInterfaceImplProps(mdInterfaceImpl /*iiImpl*/, mdTypeDef * /*pClass*/,
-                                                    mdToken * /*ptkIface*/) override
+    // Mirrors IMetaDataImport::GetInterfaceImplProps(): the double reports the type definition that implements the
+    // interface and the type of the implemented interface, which the tests add with AddInterfaceImpl().
+    HRESULT STDMETHODCALLTYPE GetInterfaceImplProps(mdInterfaceImpl iiImpl, mdTypeDef *pClass,
+                                                    mdToken *ptkIface) override
     {
-        return E_NOTIMPL;
+        if (FAILED(getInterfaceImplPropsResult))
+        {
+            return getInterfaceImplPropsResult;
+        }
+
+        const auto findIt = m_interfaceImpls.find(iiImpl);
+        if (findIt == m_interfaceImpls.end())
+        {
+            return E_INVALIDARG;
+        }
+
+        if (pClass != nullptr)
+        {
+            *pClass = findIt->second.parent;
+        }
+        if (ptkIface != nullptr)
+        {
+            *ptkIface = findIt->second.interfaceType;
+        }
+
+        return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE GetTypeRefProps(mdTypeRef tr, mdToken * /*ptkResolutionScope*/, LPWSTR szName,
@@ -1491,6 +1515,167 @@ class FakeMetaDataImport2 final : public FakeMetaDataImportBase<IMetaDataImport2
     {
         return E_NOTIMPL;
     }
+};
+
+// Assembly metadata import of a fake module. The metadata layer reads the metadata of an assembly only to find the
+// assembly level DebuggerDisplayAttribute or DebuggerTypeProxyAttribute that names the type it applies to, so the
+// double serves the token of the assembly of the metadata scope through GetAssemblyFromScope() and the rest of the
+// interface is not implemented. The custom attributes of the assembly are registered in the metadata import of the
+// module (see FakeMetaDataImportBase::AddCustomAttribute()).
+class FakeMetaDataAssemblyImport final : public IMetaDataAssemblyImport
+{
+  public:
+
+    // IUnknown
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppvObject) override
+    {
+        if (ppvObject == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (riid == unknownIid || riid == IID_IMetaDataAssemblyImport)
+        {
+            *ppvObject = static_cast<IMetaDataAssemblyImport *>(this);
+            AddRef();
+            return S_OK;
+        }
+
+        *ppvObject = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override
+    {
+        return ++m_refCount;
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override
+    {
+        if (m_refCount > 0)
+        {
+            --m_refCount;
+        }
+
+        return m_refCount;
+    }
+
+    // IMetaDataAssemblyImport
+
+    HRESULT STDMETHODCALLTYPE GetAssemblyProps(mdAssembly /*mda*/, const void ** /*ppbPublicKey*/,
+                                               ULONG * /*pcbPublicKey*/, ULONG * /*pulHashAlgId*/, LPWSTR /*szName*/,
+                                               ULONG /*cchName*/, ULONG * /*pchName*/, ASSEMBLYMETADATA * /*pMetaData*/,
+                                               DWORD * /*pdwAssemblyFlags*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetAssemblyRefProps(mdAssemblyRef /*mdar*/, const void ** /*ppbPublicKeyOrToken*/,
+                                                  ULONG * /*pcbPublicKeyOrToken*/, LPWSTR /*szName*/, ULONG /*cchName*/,
+                                                  ULONG * /*pchName*/, ASSEMBLYMETADATA * /*pMetaData*/,
+                                                  const void ** /*ppbHashValue*/, ULONG * /*pcbHashValue*/,
+                                                  DWORD * /*pdwAssemblyRefFlags*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetFileProps(mdFile /*mdf*/, LPWSTR /*szName*/, ULONG /*cchName*/, ULONG * /*pchName*/,
+                                           const void ** /*ppbHashValue*/, ULONG * /*pcbHashValue*/,
+                                           DWORD * /*pdwFileFlags*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetExportedTypeProps(mdExportedType /*mdct*/, LPWSTR /*szName*/, ULONG /*cchName*/,
+                                                   ULONG * /*pchName*/, mdToken * /*ptkImplementation*/,
+                                                   mdTypeDef * /*ptkTypeDef*/,
+                                                   DWORD * /*pdwExportedTypeFlags*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetManifestResourceProps(mdManifestResource /*mdmr*/, LPWSTR /*szName*/,
+                                                       ULONG /*cchName*/, ULONG * /*pchName*/,
+                                                       mdToken * /*ptkImplementation*/, DWORD * /*pdwOffset*/,
+                                                       DWORD * /*pdwResourceFlags*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumAssemblyRefs(HCORENUM * /*phEnum*/, mdAssemblyRef * /*rAssemblyRefs*/, ULONG /*cMax*/,
+                                               ULONG * /*pcTokens*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumFiles(HCORENUM * /*phEnum*/, mdFile * /*rFiles*/, ULONG /*cMax*/,
+                                        ULONG * /*pcTokens*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumExportedTypes(HCORENUM * /*phEnum*/, mdExportedType * /*rExportedTypes*/,
+                                                ULONG /*cMax*/, ULONG * /*pcTokens*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE EnumManifestResources(HCORENUM * /*phEnum*/, mdManifestResource * /*rManifestResources*/,
+                                                    ULONG /*cMax*/, ULONG * /*pcTokens*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    // Mirrors IMetaDataAssemblyImport::GetAssemblyFromScope(): the double reports the token of the assembly of the
+    // metadata scope, which the custom attributes of the assembly are attached to.
+    HRESULT STDMETHODCALLTYPE GetAssemblyFromScope(mdAssembly *ptkAssembly) override
+    {
+        if (ptkAssembly == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (FAILED(getAssemblyFromScopeResult))
+        {
+            return getAssemblyFromScopeResult;
+        }
+
+        *ptkAssembly = assemblyToken;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE FindExportedTypeByName(LPCWSTR /*szName*/, mdToken /*mdtExportedType*/,
+                                                     mdExportedType * /*ptkExportedType*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE FindManifestResourceByName(LPCWSTR /*szName*/,
+                                                         mdManifestResource * /*ptkManifestResource*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    void STDMETHODCALLTYPE CloseEnum(HCORENUM /*hEnum*/) override
+    {
+    }
+
+    HRESULT STDMETHODCALLTYPE FindAssembliesByName(LPCWSTR /*szAppBase*/, LPCWSTR /*szPrivateBin*/,
+                                                   LPCWSTR /*szAssemblyName*/, IUnknown ** /*ppIUnk*/, ULONG /*cMax*/,
+                                                   ULONG * /*pcAssemblies*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    // The token of the assembly of the metadata scope, reported by GetAssemblyFromScope().
+    mdAssembly assemblyToken{static_cast<mdAssembly>(TokenFromRid(1U, mdtAssembly))};
+
+    // Result of GetAssemblyFromScope() that a test can force to fail.
+    HRESULT getAssemblyFromScopeResult{S_OK};
+
+    // The number of references to the object.
+    ULONG m_refCount{1};
 };
 
 } // namespace MetadataTestUtil
