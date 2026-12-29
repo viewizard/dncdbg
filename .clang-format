@@ -85,6 +85,10 @@ EmptyLineAfterAccessModifier: Always
 # Blank line before an access modifier, unless it directly follows the "{" of
 # the class/struct.
 EmptyLineBeforeAccessModifier: LogicalBlock
+# Keep a single empty line at the end of the file
+InsertNewlineAtEOF: true
+KeepEmptyLines:
+  AtEndOfFile: false
 
 # ---------------------------------------------------------------------------
 # Namespaces
