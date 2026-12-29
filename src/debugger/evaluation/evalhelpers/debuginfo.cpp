@@ -3,7 +3,7 @@
 // See the LICENSE file in the project root for more information.
 
 #include "debugger/evaluation/evalhelpers/debuginfo.h"
-#include "debugger/frames.h"
+#include "debugger/frames.h" // NOLINT(misc-include-cleaner) - unit tests related nolint
 #include "debuginfo/debuginfo.h"
 #include "metadata/helpers.h"
 #include "utils/hresult.h"

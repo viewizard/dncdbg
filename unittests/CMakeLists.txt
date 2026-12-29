@@ -23,6 +23,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/callbacksqueue.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/debuginfo.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/evalexec.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/evalresolver.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
@@ -82,6 +83,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/evalhelpers/debuginfo_test_stub.cpp
     debugger/evaluation/evalhelpers/evalexec_test.cpp
     debugger/evaluation/evalhelpers/evalexec_test_stub.cpp
+    debugger/evaluation/evalhelpers/evalresolver_test.cpp
+    debugger/evaluation/evalhelpers/evalresolver_test_stub.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
@@ -186,13 +189,15 @@ set_source_files_properties(
     PROPERTIES COMPILE_DEFINITIONS "SourceReference=SourceReferenceTest"
 )
 
-# The callbacks queue tests double GetFirstStackFrameWithSource() in debugger/callbacksqueue_test_stub.cpp, so the
-# frames layer and its tests are compiled with the function renamed to GetFirstStackFrameWithSourceTest, which lets
-# the real function and its double be linked into the test executable.
+# The callbacks queue tests double GetFirstStackFrameWithSource() in debugger/callbacksqueue_test_stub.cpp and the
+# eval resolver tests double GetFrameAt() in debugger/evaluation/evalhelpers/evalresolver_test_stub.cpp, so the frames
+# layer and its tests are compiled with these functions renamed, which lets the real functions and their doubles be
+# linked into the test executable.
 set_source_files_properties(
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     debugger/frames_test.cpp
-    PROPERTIES COMPILE_DEFINITIONS "GetFirstStackFrameWithSource=GetFirstStackFrameWithSourceTest"
+    PROPERTIES COMPILE_DEFINITIONS
+    "GetFirstStackFrameWithSource=GetFirstStackFrameWithSourceTest;GetFrameAt=GetFrameAtTest"
 )
 
 # The DAP protocol tests double the ManagedDebugger namespace in protocol/debugger_test_stub.cpp, so the managed
@@ -355,14 +360,15 @@ set_source_files_properties(
 )
 
 # The eval debug info helpers tests double the debug info layer, the metadata helpers and the signature parser, which
-# the other test suites double as well. The eval debug info helpers layer and the doubles of its tests are therefore
-# compiled with those names renamed, which lets the real eval debug info helpers layer and the doubles of the layers
-# that it calls be linked into the test executable together with the doubles of the other test suites.
+# the other test suites double as well. The eval resolver tests double GetFrameAt(), which the eval debug info helpers
+# layer calls as well. The eval debug info helpers layer and the doubles of its tests are therefore compiled with
+# those names renamed, which lets the real eval debug info helpers layer and the doubles of the layers that it calls
+# be linked into the test executable together with the doubles of the other test suites.
 set_source_files_properties(
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/debuginfo.cpp
     debugger/evaluation/evalhelpers/debuginfo_test_stub.cpp
     PROPERTIES COMPILE_DEFINITIONS
-    "DebugInfo=DebugInfoEvalDebugInfoHelpersTest;MetadataHelpers=MetadataHelpersEvalDebugInfoHelpersTest;ParseElementType=ParseElementTypeEvalDebugInfoHelpersTest"
+    "DebugInfo=DebugInfoEvalDebugInfoHelpersTest;GetFrameAt=GetFrameAtTest;MetadataHelpers=MetadataHelpersEvalDebugInfoHelpersTest;ParseElementType=ParseElementTypeEvalDebugInfoHelpersTest"
 )
 
 # The eval exec helpers tests double the eval waiter, the evaluation metadata helpers, the evaluation value helpers,
@@ -375,6 +381,24 @@ set_source_files_properties(
     debugger/evaluation/evalhelpers/evalexec_test_stub.cpp
     PROPERTIES COMPILE_DEFINITIONS
     "EvalMetadataHelpers=EvalMetadataHelpersEvalExecTest;EvalValueHelpers=EvalValueHelpersEvalExecTest;EvalWaiter=EvalWaiterEvalExecTest;MetadataHelpers=MetadataHelpersEvalExecTest;Modules=ModulesEvalExecTest;PrimitiveTypes=PrimitiveTypesEvalExecTest;PrintStringValue=PrintStringValueEvalExecTest;SystemTypes=SystemTypesEvalExecTest;Walkers=WalkersEvalExecTest"
+)
+
+# The eval resolver tests double the eval debug info helpers, the evaluation metadata helpers, the metadata helpers
+# and the walkers, which the other test suites double as well. The eval resolver layer and the doubles of its tests
+# are therefore compiled with those names renamed, which lets the real eval resolver layer and the doubles of the
+# layers that it calls be linked into the test executable together with the doubles of the other test suites. The
+# frames layer is compiled with GetFrameAt() renamed (see above) and the eval resolver doubles it, so the eval
+# resolver calls the GetFrameAt() of its own tests. The resolver declares the setter data of the walkers in its own
+# interface, so the eval resolver tests are compiled with the walkers renamed as well.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/evalresolver.cpp
+    debugger/evaluation/evalhelpers/evalresolver_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "EvalDebugInfoHelpers=EvalDebugInfoHelpersEvalResolverTest;EvalMetadataHelpers=EvalMetadataHelpersEvalResolverTest;MetadataHelpers=MetadataHelpersEvalResolverTest;Walkers=WalkersEvalResolverTest"
+)
+set_source_files_properties(
+    debugger/evaluation/evalhelpers/evalresolver_test.cpp
+    PROPERTIES COMPILE_DEFINITIONS "Walkers=WalkersEvalResolverTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
