@@ -393,13 +393,16 @@ HRESULT ResolveIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICor
 
     if ((trResolvedValue == nullptr) && (trThisValue != nullptr)) // check this/this.*
     {
+        // Note, the "this" lookup works with a local copy of the start index, so a failed member lookup does not
+        // change the index that the type lookups below start from.
+        int nextThisIdentifier = nextIdentifier;
         if (firstIdentifier == "this")
         {
-            nextIdentifier++; // skip first identifier with "this" (we have it in trThisValue), check rest
+            nextThisIdentifier++; // skip the "this" identifier, since the value of "this" is in trThisValue
         }
 
         if (SUCCEEDED(FollowIdentifiers(pThread, frameLevel, trThisValue, nullptr, ValueKind::Variable, identifiers,
-                                        nextIdentifier, specifier, &trResolvedValue, pRealDisplayTypeName,
+                                        nextThisIdentifier, specifier, &trResolvedValue, pRealDisplayTypeName,
                                         pResultSetterData)))
         {
             *ppResultValue = trResolvedValue.Detach();
