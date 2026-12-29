@@ -27,6 +27,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/evalwaiter.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/formatspecifier.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/metadata.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/systemtypes.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
@@ -92,6 +93,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/evalhelpers/formatspecifier_test.cpp
     debugger/evaluation/evalhelpers/metadata_test.cpp
     debugger/evaluation/evalhelpers/metadata_test_stub.cpp
+    debugger/evaluation/evalhelpers/systemtypes_test.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
@@ -433,6 +435,17 @@ set_source_files_properties(
 set_source_files_properties(
     debugger/evaluation/evalhelpers/metadata_test.cpp
     PROPERTIES COMPILE_DEFINITIONS "EvalMetadataHelpers=EvalMetadataHelpersTest"
+)
+
+# The managed callback tests and the eval exec helpers tests double the system types layer in
+# debugger/managedcallback_test_stub.cpp and debugger/evaluation/evalhelpers/evalexec_test_stub.cpp, so the system
+# types layer and its tests are compiled under the SystemTypesTest namespace, which lets the real system types layer
+# and the doubles of the other test suites be linked into the test executable together. The system types tests serve
+# the managed debugging API with the doubles of systemtypes_test_util.h, so they need no stub of their own.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/systemtypes.cpp
+    debugger/evaluation/evalhelpers/systemtypes_test.cpp
+    PROPERTIES COMPILE_DEFINITIONS "SystemTypes=SystemTypesTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})

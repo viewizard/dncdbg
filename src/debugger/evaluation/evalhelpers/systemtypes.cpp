@@ -142,8 +142,9 @@ constexpr size_t CountMappedElementTypes()
 static_assert(CountMappedElementTypes() == elementTypeEntries.size(),
               "The element type table must cover all built-in element types without duplicates.");
 
-// A zero-valued slot (ELEMENT_TYPE_END) left in `elementTypeEntries` would map to SystemType::Void, so
-// the check verifies that ELEMENT_TYPE_END is not mapped to a system type.
+// An entry of `elementTypeEntries` that omits the system type takes the default `SystemType` value, which is
+// `SystemType::Void` and has the same value as `ELEMENT_TYPE_END`. The check verifies that `ELEMENT_TYPE_END` is not
+// mapped to a system type.
 static_assert(elementToSystemTypes.at(static_cast<size_t>(ELEMENT_TYPE_END)) == SystemType::Size,
               "ELEMENT_TYPE_END must not be mapped to a system type.");
 
