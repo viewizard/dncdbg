@@ -24,6 +24,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/debuginfo.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/evalexec.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/evalresolver.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/evalwaiter.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
@@ -85,6 +86,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/evalhelpers/evalexec_test_stub.cpp
     debugger/evaluation/evalhelpers/evalresolver_test.cpp
     debugger/evaluation/evalhelpers/evalresolver_test_stub.cpp
+    debugger/evaluation/evalhelpers/evalwaiter_test.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
@@ -399,6 +401,16 @@ set_source_files_properties(
 set_source_files_properties(
     debugger/evaluation/evalhelpers/evalresolver_test.cpp
     PROPERTIES COMPILE_DEFINITIONS "Walkers=WalkersEvalResolverTest"
+)
+
+# The other test suites double the eval waiter, so the eval waiter and its tests are compiled under the
+# EvalWaiterTest namespace, which lets the real eval waiter and the doubles of the other test suites be linked into
+# the test executable together. The eval waiter tests serve the managed debugging API with the doubles of
+# evalwaiter_test_util.h, so they need no stub of their own.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/evalwaiter.cpp
+    debugger/evaluation/evalhelpers/evalwaiter_test.cpp
+    PROPERTIES COMPILE_DEFINITIONS "EvalWaiter=EvalWaiterTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
