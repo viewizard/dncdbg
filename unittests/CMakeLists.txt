@@ -28,6 +28,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/formatspecifier.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/metadata.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/systemtypes.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/textwitheval.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
@@ -94,6 +95,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/evalhelpers/metadata_test.cpp
     debugger/evaluation/evalhelpers/metadata_test_stub.cpp
     debugger/evaluation/evalhelpers/systemtypes_test.cpp
+    debugger/evaluation/evalhelpers/textwitheval_test.cpp
+    debugger/evaluation/evalhelpers/textwitheval_test_stub.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
@@ -446,6 +449,18 @@ set_source_files_properties(
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/systemtypes.cpp
     debugger/evaluation/evalhelpers/systemtypes_test.cpp
     PROPERTIES COMPILE_DEFINITIONS "SystemTypes=SystemTypesTest"
+)
+
+# The text with eval tests double the stack machine and the value printer, which the other test suites double as
+# well. The text with eval helpers and the doubles of its tests are therefore compiled with those names renamed,
+# which lets the real text with eval helpers and the doubles of its tests be linked into the test executable together
+# with the doubles of the other test suites. PrintValue() is renamed as well, since the variables tests link their own
+# PrintValue() double without a rename (see above).
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/textwitheval.cpp
+    debugger/evaluation/evalhelpers/textwitheval_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "EvalStackMachine=EvalStackMachineTextWithEvalTest;PrintValue=PrintValueTextWithEvalTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
