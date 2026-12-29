@@ -19,7 +19,8 @@ namespace DNCDbg::EvalTextHelpers
 {
 
 // Split text containing `{expression}` parts into pairs of literal text and expression parts.
-// The parts are appended to `textWithEvalParts`; empty literal text is never added.
+// The parts are appended to `textWithEvalParts`; empty literal text is never added. Braces inside a
+// string or character literal of an expression are part of the expression.
 void CreateTextWithEvalParts(const std::string &textWithEval,
                              std::vector<std::pair<std::string, bool>> &textWithEvalParts);
 

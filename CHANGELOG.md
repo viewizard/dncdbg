@@ -28,6 +28,7 @@ Upcoming changes compared to the previous version.
 - Fixed the type lookup after a failed `this.<member>` lookup starting from the identifier after `this`, which could resolve a wrong name.
 - Fixed `EvalWaiter` completing a later eval of a thread with the result of a dropped eval that the runtime reported late.
 - Fixed a hang building the parameter list of a real code method name for an instance method whose frame reports no arguments.
+- Fixed splitting a `DebuggerDisplayAttribute` or logpoint message into expression parts when an expression contains a brace in a string or character literal.
 
 <br>
 <br>

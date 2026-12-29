@@ -5,13 +5,59 @@
 #include "debugger/evaluation/evalhelpers/textwitheval.h"
 #include "debugger/evaluation/evalhelpers/formatspecifier.h"
 #include "debugger/evaluation/stackmachine/stackmachine.h"
-#include "debugger/valueprint.h"
+#include "debugger/valueprint.h" // NOLINT(misc-include-cleaner) - unit tests related nolint
 #include "utils/torelease.h"
 #include <algorithm>
 #include <string_view>
 
 namespace DNCDbg::EvalTextHelpers
 {
+
+namespace
+{
+
+// Returns the position right after the string or character literal that starts at `quotePos`, or
+// std::string_view::npos when the literal is not closed. A backslash escapes the next character of a string and
+// of a character literal, while a verbatim string (@"...", $@"..." or @$"...") keeps its backslashes as literal
+// characters and escapes a quote by doubling it.
+[[nodiscard]] size_t FindLiteralEnd(std::string_view text, size_t quotePos)
+{
+    const char quote = text.at(quotePos);
+    const size_t textSize = text.size();
+
+    // The '@' of a verbatim string stands right before the quote (`@"` or `$@"`), or before the '$' of `@$"`.
+    const bool isVerbatim =
+        (quote == '"') && ((quotePos > 0 && text.at(quotePos - 1) == '@') ||
+                           (quotePos > 1 && text.at(quotePos - 1) == '$' && text.at(quotePos - 2) == '@'));
+
+    for (size_t pos = quotePos + 1; pos < textSize; pos++)
+    {
+        const char c = text.at(pos);
+        if (!isVerbatim && c == '\\')
+        {
+            // Skip the escaped character, so an escaped quote does not close the literal.
+            if (pos + 1 < textSize)
+            {
+                pos++;
+            }
+        }
+        else if (c == quote)
+        {
+            if (isVerbatim && pos + 1 < textSize && text.at(pos + 1) == '"')
+            {
+                // A doubled quote in a verbatim string is an escaped quote, not the end of the string.
+                pos++;
+                continue;
+            }
+
+            return pos + 1;
+        }
+    }
+
+    return std::string_view::npos;
+}
+
+} // unnamed namespace
 
 void CreateTextWithEvalParts(const std::string &textWithEval,
                              std::vector<std::pair<std::string, bool>> &textWithEvalParts)
@@ -42,14 +88,27 @@ void CreateTextWithEvalParts(const std::string &textWithEval,
             textWithEvalParts.emplace_back(textWithEval.substr(prevPos, openPos - prevPos), false);
         }
 
-        // Find the matching closing '}' by counting the brace depth; `endPos` ends up right after it.
+        // Find the matching closing '}' by counting the brace depth; `endPos` ends up right after it. The string and
+        // character literals inside the expression are skipped, so a brace inside a literal is part of the expression.
         size_t endPos = openPos + 1;
         size_t braceDepth = 1;
         while (endPos < textSize)
         {
             const char c = textWithEval.at(endPos);
-            endPos++;
+            if (c == '"' || c == '\'')
+            {
+                const size_t literalEnd = FindLiteralEnd(textWithEval, endPos);
+                if (literalEnd == std::string_view::npos)
+                {
+                    // The literal is not closed, so the closing brace cannot be reached.
+                    break;
+                }
 
+                endPos = literalEnd;
+                continue;
+            }
+
+            endPos++;
             if (c == '{')
             {
                 braceDepth++;
@@ -100,30 +159,26 @@ void ApplyInterpolationFormats(std::vector<std::pair<std::string, bool>> &textWi
 
         const size_t textSize = text.size();
         int depth = 0;
-        char quote = '\0';
         size_t colon = std::string::npos;
         for (size_t i = 0; i < textSize; i++)
         {
             const char c = text.at(i);
-            if (quote != '\0')
+            if (c == '"' || c == '\'')
             {
-                // Skip the escaped character, so an escaped quote does not close the literal.
-                if (c == '\\' && i + 1 < textSize)
+                // A colon inside a string or a character literal is not a format separator. An unclosed literal
+                // runs to the end of the expression, so no separator can follow it.
+                const size_t literalEnd = FindLiteralEnd(text, i);
+                if (literalEnd == std::string_view::npos)
                 {
-                    i++;
+                    break;
                 }
-                else if (c == quote)
-                {
-                    quote = '\0';
-                }
+
+                // Continue with the character after the literal.
+                i = literalEnd - 1;
                 continue;
             }
 
-            if (c == '"' || c == '\'')
-            {
-                quote = c;
-            }
-            else if (c == '(' || c == '[' || c == '{')
+            if (c == '(' || c == '[' || c == '{')
             {
                 depth++;
             }
