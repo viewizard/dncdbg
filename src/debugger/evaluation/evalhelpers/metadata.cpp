@@ -6,7 +6,7 @@
 #include "debugger/evaluation/evalhelpers/metadata.h"
 #include "debugger/evaluation/evalhelpers/value.h"
 #include "debugger/evaluation/walkers/walkers.h"
-#include "debugger/frames.h"
+#include "debugger/frames.h" // NOLINT(misc-include-cleaner) - unit tests related nolint
 #include "debuginfo/debuginfo.h"
 #include "metadata/enumerations.h"
 #include "metadata/helpers.h"
@@ -815,8 +815,9 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugFrame *pFrame, std::string &disp
             ToRelease<ICorDebugValueEnum> trArgumentEnum;
             IfFailRet(trILFrame->EnumerateArguments(&trArgumentEnum));
             IfFailRet(trArgumentEnum->GetCount(&cArguments));
-            // Decrement argument count to exclude `this` for instance methods.
-            if ((methodAttr & mdStatic) == 0)
+            // Decrement argument count to exclude `this` for instance methods. A frame that reports no arguments
+            // keeps the zero count, since there is no `this` reference to exclude.
+            if ((methodAttr & mdStatic) == 0 && cArguments > 0)
             {
                 cArguments--;
             }
@@ -893,7 +894,7 @@ HRESULT GetFQDisplayRealCodeMethodName(ICorDebugFrame *pFrame, std::string &disp
                  asyncParam != asyncMethodParams.cend() &&
                  SUCCEEDED(MetadataHelpers::GetFQDisplayTypeName(asyncParam->second, displayTypeName))) ||
                 (!asyncMethod &&
-                 SUCCEEDED(hr = trILFrame->GetArgument((methodAttr & mdStatic) == 0 ? i + 1 : i, &trValue)) &&
+                 SUCCEEDED(trILFrame->GetArgument((methodAttr & mdStatic) == 0 ? i + 1 : i, &trValue)) &&
                  SUCCEEDED(MetadataHelpers::GetFQDisplayTypeName(trValue, displayTypeName))))
             {
                 result.append(displayTypeName);
