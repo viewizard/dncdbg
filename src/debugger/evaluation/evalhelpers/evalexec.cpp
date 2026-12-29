@@ -11,7 +11,7 @@
 #include "debugger/evaluation/evalhelpers/value.h"
 #include "debugger/evaluation/primitivetypes/types.h"
 #include "debugger/evaluation/walkers/walkers.h"
-#include "debugger/valueprint.h"
+#include "debugger/valueprint.h" // NOLINT(misc-include-cleaner) - unit tests related nolint
 #include "metadata/helpers.h"
 #include "metadata/modules.h"
 #include "utils/utf.h"
@@ -95,7 +95,7 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
             return E_INVALIDARG;
         }
 
-        return Modules::ForEachModule(pThread, [&](ICorDebugModule *pModule) -> HRESULT
+        IfFailRet(Modules::ForEachModule(pThread, [&](ICorDebugModule *pModule) -> HRESULT
         {
             if (pModule == nullptr)
             {
@@ -114,7 +114,16 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
 
             IfFailRet(createByTypeDef(pModule, typeDef));
             return S_CAN_EXIT; // Fast exit from the loop.
-        });
+        }));
+
+        // Note, the walk reports success even when no module declares the type, so the created value stays unset
+        // when the type was not found.
+        if (*ppLiteralValue == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        return S_OK;
     };
 
     const auto createNullObjectValue = [&]() -> HRESULT
@@ -158,12 +167,21 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
             IfFailRet(pThread->GetActiveFrame(&trFrame));
             if (trFrame == nullptr)
             {
-                return E_FAIL; // The active frame is native, there is no module to resolve the constant type in.
+                return E_FAIL; // The active frame is native, so there is no module to resolve the constant type in.
             }
             ToRelease<ICorDebugFunction> trFunction;
             IfFailRet(trFrame->GetFunction(&trFunction));
             ToRelease<ICorDebugModule> trModule;
             IfFailRet(trFunction->GetModule(&trModule));
+
+            // The signature value holds the whole 13-byte decimal, so a shorter value is a malformed signature.
+            // Check it before the debuggee allocates the value, so nothing is created for a malformed signature.
+            const bool isSignatureDecimal = valueInlineInSig && sigElementType.metadataTypeName == "System.Decimal";
+            constexpr size_t decimalSignatureValueSize = 13;
+            if (isSignatureDecimal && rawValueLength < decimalSignatureValueSize)
+            {
+                return E_INVALIDARG; // Do not read the value past its end.
+            }
 
             ToRelease<ICorDebugClass> trClass;
             if (TypeFromToken(typeToken) == mdtTypeDef)
@@ -239,14 +257,14 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
             ToRelease<ICorDebugGenericValue> trGenericValue;
             IfFailRet(trValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
 
-            // Note, for local constants Roslyn serializes System.Decimal in the
-            // DecimalConstantAttribute format (13 bytes: 1 scale byte and three uint32 values lo, mid, hi),
-            // not as the raw 16-byte in-memory struct (flags, hi, lo, mid).
+            // Note, for local constants Roslyn serializes System.Decimal in the PDB local constant signature
+            // format (13 bytes: 1 scale byte with the sign in bit 7 and three uint32 values lo, mid, hi), not as the
+            // raw 16-byte in-memory struct (flags, hi, lo, mid).
             const void *pSetValueData = pRawValue;
             DecimalMemoryLayout decimalValue{};
-            if (valueInlineInSig && sigElementType.metadataTypeName == "System.Decimal")
+            if (isSignatureDecimal)
             {
-                // DecimalConstantAttribute blob layout:
+                // Local constant signature decimal layout:
                 //   byte 0:     packed scale byte (sign in bit 7, scale in bits 0-6)
                 //   bytes 1-4:  lo  (uint32 LE)
                 //   bytes 5-8:  mid (uint32 LE)
@@ -256,7 +274,7 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
                 // Flags uint32 encoding (scale in bits 16-23, sign in bit 31).
                 constexpr uint32_t flagsScaleShift = 16;
                 constexpr uint32_t flagsSignBit = 0x80000000U;
-                // DecimalConstantAttribute blob byte offsets (LE uint32 after the scale byte).
+                // Local constant signature decimal byte offsets (LE uint32 after the scale byte).
                 constexpr size_t blobOffLo = 1;
                 constexpr size_t blobOffMid = 5;
                 constexpr size_t blobOffHi = 9;
@@ -294,7 +312,7 @@ HRESULT CreateLiteralValueImpl(ICorDebugThread *pThread, const SigConstant &sigC
             IfFailRet(pThread->GetActiveFrame(&trFrame));
             if (trFrame == nullptr)
             {
-                return E_FAIL; // The active frame is native, there is no module to resolve the constant type in.
+                return E_FAIL; // The active frame is native, so there is no module to resolve the constant type in.
             }
             ToRelease<ICorDebugFunction> trFunction;
             IfFailRet(trFrame->GetFunction(&trFunction));

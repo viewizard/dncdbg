@@ -23,6 +23,8 @@ Upcoming changes compared to the previous version.
 - Fixed the source breakpoints layer keeping an empty file entry after removing the last breakpoint of the file.
 - Fixed the breakpoint helpers dereferencing a null breakpoint output pointer; the activation of a managed breakpoint now fails with `E_INVALIDARG`.
 - Fixed the async stepper dereferencing a null async ID value; the async step now continues when the builder property getter reports no result.
+- Fixed a class constant whose type no loaded module declares being reported as a null value; the literal value creation now fails.
+- Fixed the literal local constant creation reading a truncated `System.Decimal` value past its end; the creation now reports `E_INVALIDARG`.
 
 <br>
 <br>
