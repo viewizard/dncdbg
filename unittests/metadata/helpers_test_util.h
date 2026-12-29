@@ -96,9 +96,20 @@ class FakeTypeEnum final : public ICorDebugTypeEnum
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetCount(ULONG * /*pcelt*/) override
+    HRESULT STDMETHODCALLTYPE GetCount(ULONG *pcelt) override
     {
-        return E_NOTIMPL;
+        if (FAILED(getCountResult))
+        {
+            return getCountResult;
+        }
+
+        if (pcelt == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        *pcelt = (countOverride != 0) ? countOverride : static_cast<ULONG>(pTypes != nullptr ? pTypes->size() : 0);
+        return S_OK;
     }
 
     // ICorDebugTypeEnum
@@ -110,7 +121,12 @@ class FakeTypeEnum final : public ICorDebugTypeEnum
     std::vector<FakeType *> *pTypes{nullptr};
     size_t next{0};
 
-    // Result of the method that a test can force to fail.
+    // The count that GetCount() reports, or 0 to report the number of the types that the enumeration serves. A test
+    // sets it to a larger count to simulate an enumeration that reports more types than it returns.
+    ULONG countOverride{0};
+
+    // Results of the methods that a test can force to fail.
+    HRESULT getCountResult{S_OK};
     HRESULT nextResult{S_OK};
 
     // The number of references to the object.
@@ -512,7 +528,9 @@ class FakeModule final : public ICorDebugModule
 };
 
 // The ICorDebugClass2 interface of a fake class. The interface keeps the JMC status of the class, which the JMC
-// setup turns off for the classes that are not user code.
+// setup turns off for the classes that are not user code, and serves the parameterized type of the class, which the
+// metadata layer creates the type of a type definition through. GetParameterizedType() is defined after FakeType,
+// since it adds a reference to the type it reports.
 class FakeClass2 final : public ICorDebugClass2
 {
   public:
@@ -554,12 +572,8 @@ class FakeClass2 final : public ICorDebugClass2
 
     // ICorDebugClass2
 
-    HRESULT STDMETHODCALLTYPE GetParameterizedType(CorElementType /*elementType*/, ULONG32 /*nTypeArgs*/,
-                                                   ICorDebugType ** /*ppTypeArgs*/,
-                                                   ICorDebugType ** /*ppType*/) override
-    {
-        return E_NOTIMPL;
-    }
+    HRESULT STDMETHODCALLTYPE GetParameterizedType(CorElementType elementType, ULONG32 nTypeArgs,
+                                                   ICorDebugType **ppTypeArgs, ICorDebugType **ppType) override;
 
     HRESULT STDMETHODCALLTYPE SetJMCStatus(BOOL bIsJustMyCode) override
     {
@@ -574,12 +588,29 @@ class FakeClass2 final : public ICorDebugClass2
         return S_OK;
     }
 
+    // A request of GetParameterizedType(): the element type of the type and the generic type arguments that the
+    // caller passed.
+    struct ParameterizedTypeRequest
+    {
+        CorElementType elementType{ELEMENT_TYPE_END};
+        std::vector<ICorDebugType *> typeArgs;
+    };
+
     // The JMC status of the class and the status values passed to SetJMCStatus(), in call order.
     BOOL jmcStatus{FALSE};
     std::vector<BOOL> setJMCStatusCalls;
 
-    // Result of the method that a test can force to fail.
+    // The type that GetParameterizedType() reports, or nullptr when the class has no parameterized type. The type is
+    // reported for a request without generic type arguments as well, since the metadata layer creates the type of
+    // every type definition through this call.
+    FakeType *pParameterizedType{nullptr};
+
+    // The requests of GetParameterizedType(), in call order.
+    std::vector<ParameterizedTypeRequest> getParameterizedTypeRequests;
+
+    // Results of the methods that a test can force to fail.
     HRESULT setJMCStatusResult{S_OK};
+    HRESULT getParameterizedTypeResult{S_OK};
 
     // The number of references to the object.
     ULONG m_refCount{1};
@@ -889,6 +920,37 @@ class FakeType final : public ICorDebugType
     // The number of references to the object.
     ULONG m_refCount{1};
 };
+
+inline HRESULT STDMETHODCALLTYPE FakeClass2::GetParameterizedType(CorElementType elementType, ULONG32 nTypeArgs,
+                                                                  ICorDebugType **ppTypeArgs, ICorDebugType **ppType)
+{
+    ParameterizedTypeRequest request;
+    request.elementType = elementType;
+    for (ULONG32 i = 0; i < nTypeArgs; ++i)
+    {
+        request.typeArgs.push_back((ppTypeArgs != nullptr) ? ppTypeArgs[i] : nullptr);
+    }
+    getParameterizedTypeRequests.push_back(std::move(request));
+
+    if (FAILED(getParameterizedTypeResult))
+    {
+        return getParameterizedTypeResult;
+    }
+
+    if (ppType == nullptr)
+    {
+        return E_INVALIDARG;
+    }
+
+    if (pParameterizedType == nullptr)
+    {
+        return E_FAIL;
+    }
+
+    *ppType = pParameterizedType;
+    pParameterizedType->AddRef();
+    return S_OK;
+}
 
 inline HRESULT STDMETHODCALLTYPE FakeTypeEnum::Next(ULONG celt, ICorDebugType **values, ULONG *pceltFetched)
 {
@@ -1239,14 +1301,43 @@ class FakeFunction final : public ICorDebugFunction
         return S_OK;
     }
 
-    HRESULT STDMETHODCALLTYPE GetClass(ICorDebugClass ** /*ppClass*/) override
+    HRESULT STDMETHODCALLTYPE GetClass(ICorDebugClass **ppClass) override
     {
-        return E_NOTIMPL;
+        if (FAILED(getClassResult))
+        {
+            return getClassResult;
+        }
+
+        if (ppClass == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (pClass == nullptr)
+        {
+            return E_FAIL;
+        }
+
+        *ppClass = pClass;
+        pClass->AddRef();
+        return S_OK;
     }
 
-    HRESULT STDMETHODCALLTYPE GetToken(mdMethodDef * /*pMethodDef*/) override
+    // Reports the configured method token of the function.
+    HRESULT STDMETHODCALLTYPE GetToken(mdMethodDef *pMethodDef) override
     {
-        return E_NOTIMPL;
+        if (FAILED(getTokenResult))
+        {
+            return getTokenResult;
+        }
+
+        if (pMethodDef == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        *pMethodDef = token;
+        return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE GetILCode(ICorDebugCode ** /*ppCode*/) override
@@ -1291,8 +1382,11 @@ class FakeFunction final : public ICorDebugFunction
         return E_NOTIMPL;
     }
 
-    // The module that contains the function and the native code of the function.
+    // The module that contains the function, the class that declares the function, the method definition token of
+    // the function and the native code of the function.
     FakeModule *pModule{nullptr};
+    FakeClass *pClass{nullptr};
+    mdMethodDef token{mdMethodDefNil};
     FakeCode *pNativeCode{nullptr};
 
     // The ICorDebugFunction2 interface of the function and whether QueryInterface() returns that interface to the
@@ -1302,6 +1396,8 @@ class FakeFunction final : public ICorDebugFunction
 
     // Results of the methods that a test can force to fail.
     HRESULT getModuleResult{S_OK};
+    HRESULT getClassResult{S_OK};
+    HRESULT getTokenResult{S_OK};
     HRESULT getNativeCodeResult{S_OK};
 
     // The number of references to the object.
@@ -1657,8 +1753,172 @@ class FakeValue2 final : public ICorDebugValue2
     ULONG m_refCount{1};
 };
 
-// Value of a fake debuggee. The value serves its exact type through the ICorDebugValue2 interface, which
-// QueryInterface() returns when the test enables it.
+// The ICorDebugObjectValue interface of a fake value. The interface serves the values of the fields of the object,
+// which the metadata layer reads to follow the generated fields of the compiler generated classes: the value of a
+// field is looked up by the type definition token of the class of the object and the token of the field.
+class FakeObjectValue final : public ICorDebugObjectValue
+{
+  public:
+
+    // A request of GetFieldValue(): the type definition token of the class of the object and the token of the field.
+    struct FieldValueRequest
+    {
+        mdTypeDef classToken{mdTypeDefNil};
+        mdFieldDef fieldDef{mdFieldDefNil};
+    };
+
+    // IUnknown
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppvObject) override
+    {
+        if (ppvObject == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (riid == unknownIid || riid == IID_ICorDebugObjectValue)
+        {
+            *ppvObject = static_cast<ICorDebugObjectValue *>(this);
+            AddRef();
+            return S_OK;
+        }
+
+        if (riid == IID_ICorDebugValue)
+        {
+            *ppvObject = static_cast<ICorDebugValue *>(this);
+            AddRef();
+            return S_OK;
+        }
+
+        *ppvObject = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override
+    {
+        return ++m_refCount;
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override
+    {
+        if (m_refCount > 0)
+        {
+            --m_refCount;
+        }
+
+        return m_refCount;
+    }
+
+    // ICorDebugValue
+
+    HRESULT STDMETHODCALLTYPE GetType(CorElementType * /*pType*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetSize(ULONG32 * /*pSize*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetAddress(CORDB_ADDRESS * /*pAddress*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE CreateBreakpoint(ICorDebugValueBreakpoint ** /*ppBreakpoint*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    // ICorDebugObjectValue
+
+    HRESULT STDMETHODCALLTYPE GetClass(ICorDebugClass ** /*ppClass*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    // Counts the request and reports the configured value of the field of the class of the object. The class token
+    // is read from the class double that the caller passes, so a test checks the class of the requested field as
+    // well.
+    HRESULT STDMETHODCALLTYPE GetFieldValue(ICorDebugClass *pClass, mdFieldDef fieldDef,
+                                            ICorDebugValue **ppValue) override
+    {
+        mdTypeDef classToken = mdTypeDefNil;
+        if (pClass != nullptr)
+        {
+            const HRESULT hr = pClass->GetToken(&classToken);
+            if (FAILED(hr))
+            {
+                return hr;
+            }
+        }
+
+        getFieldValueRequests.push_back(FieldValueRequest{classToken, fieldDef});
+
+        if (FAILED(getFieldValueResult))
+        {
+            return getFieldValueResult;
+        }
+
+        if (ppValue == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        *ppValue = nullptr;
+        const auto findIt = fieldValues.find({classToken, fieldDef});
+        if (findIt == fieldValues.end() || findIt->second == nullptr)
+        {
+            return E_FAIL;
+        }
+
+        findIt->second->AddRef();
+        *ppValue = findIt->second;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetVirtualMethod(mdMemberRef /*memberRef*/, ICorDebugFunction ** /*ppFunction*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetContext(ICorDebugContext ** /*ppContext*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE IsValueClass(BOOL * /*pbIsValueClass*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetManagedCopy(IUnknown ** /*ppObject*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    HRESULT STDMETHODCALLTYPE SetFromManagedCopy(IUnknown * /*pObject*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    // The values of the fields of the object, keyed by the type definition token of the class of the object and the
+    // token of the field. The values are owned by the test.
+    std::map<std::pair<mdTypeDef, mdFieldDef>, ICorDebugValue *> fieldValues;
+
+    // The requests of GetFieldValue(), in call order.
+    std::vector<FieldValueRequest> getFieldValueRequests;
+
+    // Result of the method that a test can force to fail.
+    HRESULT getFieldValueResult{S_OK};
+
+    // The number of references to the object.
+    ULONG m_refCount{1};
+};
+
+// Value of a fake debuggee. The value serves its exact type through the ICorDebugValue2 interface and its fields
+// through the ICorDebugObjectValue interface, which QueryInterface() returns when the test enables them.
 class FakeValue final : public ICorDebugValue
 {
   public:
@@ -1683,6 +1943,13 @@ class FakeValue final : public ICorDebugValue
         {
             *ppvObject = static_cast<ICorDebugValue2 *>(&value2);
             value2.AddRef();
+            return S_OK;
+        }
+
+        if (riid == IID_ICorDebugObjectValue && supportObjectValue)
+        {
+            *ppvObject = static_cast<ICorDebugObjectValue *>(&objectValue);
+            objectValue.AddRef();
             return S_OK;
         }
 
@@ -1732,6 +1999,11 @@ class FakeValue final : public ICorDebugValue
 
     // Whether QueryInterface() returns the ICorDebugValue2 interface of the value.
     bool supportValue2{true};
+
+    // The ICorDebugObjectValue interface of the value and whether QueryInterface() returns that interface to the
+    // code under test.
+    FakeObjectValue objectValue;
+    bool supportObjectValue{true};
 
     // The number of references to the object.
     ULONG m_refCount{1};
@@ -2044,6 +2316,120 @@ class FakeAssemblyEnum final : public ICorDebugAssemblyEnum
     ULONG m_refCount{1};
 };
 
+// The ICorDebugAppDomain2 interface of a fake application domain. The interface serves the array types of the
+// application domain, which the metadata layer creates for the array ranks of the type names.
+class FakeAppDomain2 final : public ICorDebugAppDomain2
+{
+  public:
+
+    // An array type served by GetArrayOrPointerType(): the element type and the rank of the request, the type of the
+    // element that the request passes and the type that the call reports.
+    struct ArrayType
+    {
+        CorElementType elementType{ELEMENT_TYPE_END};
+        ULONG32 rank{0};
+        ICorDebugType *pElementType{nullptr};
+        FakeType *pResultType{nullptr};
+    };
+
+    // A request of GetArrayOrPointerType(): the element type and the rank of the type and the type of the element.
+    struct ArrayTypeRequest
+    {
+        CorElementType elementType{ELEMENT_TYPE_END};
+        ULONG32 rank{0};
+        ICorDebugType *pElementType{nullptr};
+    };
+
+    // IUnknown
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppvObject) override
+    {
+        if (ppvObject == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (riid == unknownIid || riid == IID_ICorDebugAppDomain2)
+        {
+            *ppvObject = static_cast<ICorDebugAppDomain2 *>(this);
+            AddRef();
+            return S_OK;
+        }
+
+        *ppvObject = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override
+    {
+        return ++m_refCount;
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override
+    {
+        if (m_refCount > 0)
+        {
+            --m_refCount;
+        }
+
+        return m_refCount;
+    }
+
+    // ICorDebugAppDomain2
+
+    // Counts the request and reports the configured array type of the request. The array types are looked up by the
+    // element type, the rank and the type of the element, so a test configures the type of every request that the
+    // code under test makes.
+    HRESULT STDMETHODCALLTYPE GetArrayOrPointerType(CorElementType elementType, ULONG32 nRank, ICorDebugType *pTypeArg,
+                                                    ICorDebugType **ppType) override
+    {
+        arrayTypeRequests.push_back(ArrayTypeRequest{elementType, nRank, pTypeArg});
+
+        if (FAILED(getArrayOrPointerTypeResult))
+        {
+            return getArrayOrPointerTypeResult;
+        }
+
+        if (ppType == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        *ppType = nullptr;
+        const auto findIt = std::find_if(arrayTypes.cbegin(), arrayTypes.cend(), [&](const ArrayType &arrayType) {
+            return arrayType.elementType == elementType &&
+                   arrayType.rank == nRank &&
+                   arrayType.pElementType == pTypeArg;
+        });
+        if (findIt == arrayTypes.cend() || findIt->pResultType == nullptr)
+        {
+            return E_FAIL;
+        }
+
+        *ppType = findIt->pResultType;
+        findIt->pResultType->AddRef();
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetFunctionPointerType(ULONG32 /*nTypeArgs*/, ICorDebugType ** /*ppTypeArgs*/,
+                                                     ICorDebugType ** /*ppType*/) override
+    {
+        return E_NOTIMPL;
+    }
+
+    // The array types that GetArrayOrPointerType() serves.
+    std::vector<ArrayType> arrayTypes;
+
+    // The requests of GetArrayOrPointerType(), in call order.
+    std::vector<ArrayTypeRequest> arrayTypeRequests;
+
+    // Result of the method that a test can force to fail.
+    HRESULT getArrayOrPointerTypeResult{S_OK};
+
+    // The number of references to the object.
+    ULONG m_refCount{1};
+};
+
 // Application domain of a fake debuggee. The domain serves the assembly enumeration that a test fills through
 // assemblyEnum.assemblies.
 class FakeAppDomain final : public ICorDebugAppDomain
@@ -2063,6 +2449,13 @@ class FakeAppDomain final : public ICorDebugAppDomain
         {
             *ppvObject = static_cast<ICorDebugAppDomain *>(this);
             AddRef();
+            return S_OK;
+        }
+
+        if (riid == IID_ICorDebugAppDomain2 && supportAppDomain2)
+        {
+            *ppvObject = static_cast<ICorDebugAppDomain2 *>(&appDomain2);
+            appDomain2.AddRef();
             return S_OK;
         }
 
@@ -2210,6 +2603,11 @@ class FakeAppDomain final : public ICorDebugAppDomain
 
     // The assembly enumeration of the application domain, which EnumerateAssemblies() restarts.
     FakeAssemblyEnum assemblyEnum;
+
+    // The ICorDebugAppDomain2 interface of the application domain and whether QueryInterface() returns that
+    // interface to the code under test.
+    FakeAppDomain2 appDomain2;
+    bool supportAppDomain2{true};
 
     // Result of the method that a test can force to fail.
     HRESULT enumerateAssembliesResult{S_OK};
@@ -2625,9 +3023,26 @@ class FakeThread final : public ICorDebugThread
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE GetAppDomain(ICorDebugAppDomain ** /*ppAppDomain*/) override
+    HRESULT STDMETHODCALLTYPE GetAppDomain(ICorDebugAppDomain **ppAppDomain) override
     {
-        return E_NOTIMPL;
+        if (FAILED(getAppDomainResult))
+        {
+            return getAppDomainResult;
+        }
+
+        if (ppAppDomain == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        if (pAppDomain == nullptr)
+        {
+            return E_FAIL;
+        }
+
+        *ppAppDomain = pAppDomain;
+        pAppDomain->AddRef();
+        return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE SetDebugState(CorDebugThreadState /*state*/) override
@@ -2690,11 +3105,14 @@ class FakeThread final : public ICorDebugThread
         return E_NOTIMPL;
     }
 
-    // The process that contains the thread, served by GetProcess().
+    // The process that contains the thread, served by GetProcess(), and the application domain that contains the
+    // thread, served by GetAppDomain().
     ICorDebugProcess *pProcess{nullptr};
+    ICorDebugAppDomain *pAppDomain{nullptr};
 
-    // Result of the method that a test can force to fail.
+    // Results of the methods that a test can force to fail.
     HRESULT getProcessResult{S_OK};
+    HRESULT getAppDomainResult{S_OK};
 
     // The number of references to the object.
     ULONG m_refCount{1};

@@ -63,12 +63,14 @@ class FakeMetaDataImportBase : public ImportInterface
     // A named member of the metadata: a member reference, a method definition of a type definition, or a generic
     // parameter of a type definition or a method. `parent` is the token of the type definition or the method that
     // declares the member. `flags` are the attributes of a method definition (for example, mdStatic), which
-    // GetMethodProps() reports.
+    // GetMethodProps() reports. `signature` are the signature bytes of a method definition, which GetMethodProps()
+    // reports, or empty for the members that have no signature.
     struct Member
     {
         mdToken parent{mdTokenNil};
         WSTRING name;
         DWORD flags{0};
+        std::vector<uint8_t> signature;
     };
 
     // A field of the metadata: the type definition that declares the field, the name of the field, the field
@@ -147,21 +149,25 @@ class FakeMetaDataImportBase : public ImportInterface
         return token;
     }
 
-    // Adds a type definition with the given name and returns its token. The type definition is not nested.
-    mdTypeDef AddTypeDef(const WSTRING &name)
+    // Adds a type definition with the given name and the token of the type it extends (mdTokenNil for the types
+    // without a base type) and returns its token. The type definition is not nested.
+    mdTypeDef AddTypeDef(const WSTRING &name, mdToken extends = mdTokenNil)
     {
         const mdTypeDef token = MakeToken(m_typeDefNames.size() + 1, mdtTypeDef);
         m_typeDefNames.emplace(token, name);
+        m_typeDefExtends.emplace(token, extends);
         return token;
     }
 
     // Adds a type definition with the given name nested inside the type definition with token `enclosingType` and
     // returns its token. The name is the simple type name, as the metadata API reports nested type definitions.
-    mdTypeDef AddNestedTypeDef(const WSTRING &name, mdTypeDef enclosingType)
+    // `extends` is the token of the type the type definition extends (mdTokenNil for the types without a base type).
+    mdTypeDef AddNestedTypeDef(const WSTRING &name, mdTypeDef enclosingType, mdToken extends = mdTokenNil)
     {
         const mdTypeDef token = MakeToken(m_typeDefNames.size() + 1, mdtTypeDef);
         m_typeDefNames.emplace(token, name);
         m_enclosingTypes.emplace(token, enclosingType);
+        m_typeDefExtends.emplace(token, extends);
         return token;
     }
 
@@ -182,12 +188,13 @@ class FakeMetaDataImportBase : public ImportInterface
         return token;
     }
 
-    // Adds a method definition with the given name and method attributes (for example, mdStatic) to the type
-    // definition with token `parentType` and returns its token.
-    mdMethodDef AddMethodDef(mdTypeDef parentType, const WSTRING &name, DWORD flags = 0)
+    // Adds a method definition with the given name, method attributes (for example, mdStatic) and signature bytes to
+    // the type definition with token `parentType` and returns its token.
+    mdMethodDef AddMethodDef(mdTypeDef parentType, const WSTRING &name, DWORD flags = 0,
+                             std::vector<uint8_t> signature = {})
     {
         const mdMethodDef token = MakeToken(m_methodDefs.size() + 1, mdtMethodDef);
-        m_methodDefs.emplace(token, Member{parentType, name, flags});
+        m_methodDefs.emplace(token, Member{parentType, name, flags, std::move(signature)});
         return token;
     }
 
@@ -385,10 +392,29 @@ class FakeMetaDataImportBase : public ImportInterface
         return E_NOTIMPL;
     }
 
-    HRESULT STDMETHODCALLTYPE FindTypeDefByName(LPCWSTR /*szTypeDef*/, mdToken /*tkEnclosingClass*/,
-                                                mdTypeDef * /*ptd*/) override
+    // Mirrors IMetaDataImport::FindTypeDefByName(): the double resolves the name of the type definition inside the
+    // enclosing type definition (the nil token for a type definition that is not nested). The name of a nested type
+    // definition is its simple name, the same way as the metadata API reports it.
+    HRESULT STDMETHODCALLTYPE FindTypeDefByName(LPCWSTR szTypeDef, mdToken tkEnclosingClass, mdTypeDef *ptd) override
     {
-        return E_NOTIMPL;
+        if (szTypeDef == nullptr || ptd == nullptr)
+        {
+            return E_INVALIDARG;
+        }
+
+        *ptd = mdTypeDefNil;
+        for (const auto &entry : m_typeDefNames)
+        {
+            const auto findIt = m_enclosingTypes.find(entry.first);
+            const mdToken enclosingType = (findIt != m_enclosingTypes.end()) ? findIt->second : mdTypeDefNil;
+            if (enclosingType == tkEnclosingClass && entry.second == szTypeDef)
+            {
+                *ptd = entry.first;
+                return S_OK;
+            }
+        }
+
+        return E_FAIL; // The metadata of the double does not declare the type definition.
     }
 
     // Mirrors IMetaDataImport::GetScopeProps(): the double serves the MVID of the metadata scope. The scope name
@@ -424,7 +450,7 @@ class FakeMetaDataImportBase : public ImportInterface
     }
 
     HRESULT STDMETHODCALLTYPE GetTypeDefProps(mdTypeDef td, LPWSTR szTypeDef, ULONG cchTypeDef, ULONG *pchTypeDef,
-                                              DWORD *pdwTypeDefFlags, mdToken * /*ptkExtends*/) override
+                                              DWORD *pdwTypeDefFlags, mdToken *ptkExtends) override
     {
         if (FAILED(getTypeDefPropsResult))
         {
@@ -441,6 +467,12 @@ class FakeMetaDataImportBase : public ImportInterface
         {
             // A nested type definition is reported as a nested type with public visibility, so IsTdNested() is true.
             *pdwTypeDefFlags = (m_enclosingTypes.find(td) != m_enclosingTypes.end()) ? tdNestedPublic : 0;
+        }
+
+        if (ptkExtends != nullptr)
+        {
+            const auto extendsIt = m_typeDefExtends.find(td);
+            *ptkExtends = (extendsIt != m_typeDefExtends.end()) ? extendsIt->second : mdTokenNil;
         }
 
         return WriteName(findIt->second, szTypeDef, cchTypeDef, pchTypeDef);
@@ -574,9 +606,11 @@ class FakeMetaDataImportBase : public ImportInterface
         return E_NOTIMPL;
     }
 
+    // Mirrors IMetaDataImport::GetMethodProps(): the double serves the declaring type, the name, the attributes and
+    // the signature bytes of the method definitions it tracks.
     HRESULT STDMETHODCALLTYPE GetMethodProps(mdMethodDef mb, mdTypeDef *pClass, LPWSTR szMethod, ULONG cchMethod,
-                                             ULONG *pchMethod, DWORD *pdwAttr, PCCOR_SIGNATURE * /*ppvSigBlob*/,
-                                             ULONG * /*pcbSigBlob*/, ULONG * /*pulCodeRVA*/,
+                                             ULONG *pchMethod, DWORD *pdwAttr, PCCOR_SIGNATURE *ppvSigBlob,
+                                             ULONG *pcbSigBlob, ULONG * /*pulCodeRVA*/,
                                              DWORD * /*pdwImplFlags*/) override
     {
         const auto findIt = m_methodDefs.find(mb);
@@ -593,6 +627,15 @@ class FakeMetaDataImportBase : public ImportInterface
         if (pdwAttr != nullptr)
         {
             *pdwAttr = findIt->second.flags;
+        }
+
+        if (ppvSigBlob != nullptr)
+        {
+            *ppvSigBlob = findIt->second.signature.data();
+        }
+        if (pcbSigBlob != nullptr)
+        {
+            *pcbSigBlob = static_cast<ULONG>(findIt->second.signature.size());
         }
 
         return WriteName(findIt->second.name, szMethod, cchMethod, pchMethod);
@@ -1148,6 +1191,8 @@ class FakeMetaDataImportBase : public ImportInterface
     // stored in the enclosing type map, which also marks the type definition as nested.
     std::map<mdTypeRef, WSTRING> m_typeRefNames;
     std::map<mdTypeDef, WSTRING> m_typeDefNames;
+    // The tokens of the types that the type definitions extend, which GetTypeDefProps() reports.
+    std::map<mdTypeDef, mdToken> m_typeDefExtends;
     std::map<mdTypeDef, mdTypeDef> m_enclosingTypes;
     std::map<mdMemberRef, Member> m_memberRefs;
     std::map<mdMethodDef, Member> m_methodDefs;

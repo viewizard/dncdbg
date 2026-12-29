@@ -26,6 +26,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/evalresolver.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/evalwaiter.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/formatspecifier.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/metadata.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
@@ -89,6 +90,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/evalhelpers/evalresolver_test_stub.cpp
     debugger/evaluation/evalhelpers/evalwaiter_test.cpp
     debugger/evaluation/evalhelpers/formatspecifier_test.cpp
+    debugger/evaluation/evalhelpers/metadata_test.cpp
+    debugger/evaluation/evalhelpers/metadata_test_stub.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
@@ -413,6 +416,23 @@ set_source_files_properties(
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/evalwaiter.cpp
     debugger/evaluation/evalhelpers/evalwaiter_test.cpp
     PROPERTIES COMPILE_DEFINITIONS "EvalWaiter=EvalWaiterTest"
+)
+
+# The eval metadata helpers tests double the frames layer, the modules layer, the walkers, the evaluation value
+# helpers and the debug info layer, which the other test suites double as well. The eval metadata helpers layer and
+# the doubles of its tests are therefore compiled with those names renamed, which lets the real eval metadata helpers
+# layer and the doubles of the layers that it calls be linked into the test executable together with the doubles of
+# the other test suites. The eval metadata helpers are compiled under the EvalMetadataHelpersTest namespace, so the
+# other test suites, whose stubs double the eval metadata helpers, keep their own doubles.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/metadata.cpp
+    debugger/evaluation/evalhelpers/metadata_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "DebugInfo=DebugInfoEvalMetadataHelpersTest;EvalMetadataHelpers=EvalMetadataHelpersTest;EvalValueHelpers=EvalValueHelpersEvalMetadataHelpersTest;GetFrameAt=GetFrameAtEvalMetadataHelpersTest;Modules=ModulesEvalMetadataHelpersTest;Walkers=WalkersEvalMetadataHelpersTest"
+)
+set_source_files_properties(
+    debugger/evaluation/evalhelpers/metadata_test.cpp
+    PROPERTIES COMPILE_DEFINITIONS "EvalMetadataHelpers=EvalMetadataHelpersTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
