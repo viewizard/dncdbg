@@ -29,6 +29,7 @@ Upcoming changes compared to the previous version.
 - Fixed `EvalWaiter` completing a later eval of a thread with the result of a dropped eval that the runtime reported late.
 - Fixed a hang building the parameter list of a real code method name for an instance method whose frame reports no arguments.
 - Fixed splitting a `DebuggerDisplayAttribute` or logpoint message into expression parts when an expression contains a brace in a string or character literal.
+- Fixed the type proxy helpers calling the proxy constructor before reading the module addresses; a failed address query now fails without calling the constructor.
 
 <br>
 <br>

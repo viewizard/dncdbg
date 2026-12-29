@@ -66,7 +66,7 @@ TypeProxyModuleCache &GetDebuggerTypeProxyModuleCache()
     return debuggerTypeProxyModuleCache;
 }
 
-// Helper function to remove leading and trailing whitespace from a std::string_view.
+// Removes the leading and trailing whitespace from a std::string_view.
 std::string_view TrimString(std::string_view str)
 {
     const auto first = str.find_first_not_of(" \t\r\n");
@@ -93,7 +93,8 @@ void ParseTypeName(std::string_view proxyTypeName, std::vector<std::string_view>
         const auto nextComma = remainder.find(',');
         const std::string_view assemblyPart = TrimString(remainder.substr(0, nextComma));
 
-        // Per the C# spec, the assembly name cannot start with properties like "Version=", "Culture=", etc.
+        // The assembly name cannot start with an assembly property, such as "Version=", "Culture=" or
+        // "PublicKeyToken=".
         if (!assemblyPart.empty() &&
             assemblyPart.rfind("Version=", 0) != 0 &&
             assemblyPart.rfind("Culture=", 0) != 0 &&
@@ -364,8 +365,8 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
     IfFailRet(trProxyTypeModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trMDImport)));
 
     mdTypeDef typeDef = mdTypeDefNil;
-    // A simple name without a namespace can only be a type nested in the type with the attribute,
-    // so it is looked up directly, without walking the name parts.
+    // A simple name is the name of a class nested in the type that declares the attribute, so it is looked up in the
+    // scope of that type, without walking the name parts.
     if (proxyTypeNameParts.size() == 1 &&
         assemblyName.empty() &&
         proxyTypeNameParts.front().find('.') == std::string_view::npos)
@@ -385,15 +386,16 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
         }
     }
 
-    // Get the proper fully-qualified proxy type name.
+    // Get the fully-qualified proxy type name, which names the resolved type and its enclosing types.
     std::string fullProxyTypeName;
     IfFailRet(MetadataHelpers::GetFQMDTypeNameByToken(typeDef, trMDImport, fullProxyTypeName));
     proxyTypeNameParts.clear();
     std::string ignoredAssemblyName; // Assembly name is not needed for the resolved type.
     ParseTypeName(fullProxyTypeName, proxyTypeNameParts, ignoredAssemblyName);
 
-    // proxyAttrTypeDef is a token of the attribute module, which is not always the proxy type module,
-    // so the attribute module metadata is used to collect the names of the constructor argument candidates.
+    // proxyAttrTypeDef is a token in the metadata of the module of the type that the attribute was read for, which is
+    // not always the module of the proxy type, so the names of the constructor argument candidates are collected from
+    // the metadata of the attribute module.
     ToRelease<IMetaDataImport> trAttrMDImport;
     IfFailRet(pAttrModule->GetMetaDataInterface(IID_IMetaDataImport, reinterpret_cast<IUnknown **>(&trAttrMDImport)));
 
@@ -405,6 +407,13 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
     IfFailRet(GetConstructorFunction(trProxyTypeModule, trMDImport, typeDef, parameterMetadataTypeNames,
                                      constrMethodDef, &trConstrFunction));
 
+    // The cache is keyed by the module addresses, so the addresses are read before the constructor of the proxy class
+    // is called: a module without a base address fails the call without running the constructor.
+    CORDB_ADDRESS modAddress = 0;
+    IfFailRet(pModule->GetBaseAddress(&modAddress));
+    CORDB_ADDRESS proxyTypeModAddress = 0;
+    IfFailRet(trProxyTypeModule->GetBaseAddress(&proxyTypeModAddress));
+
     // Type parameters of the enclosing classes are passed before the proxy class ones.
     uint32_t enclosingTypesParamCount = 0;
     for (size_t i = 0; i + 1 < proxyTypeNameParts.size(); i++)
@@ -415,11 +424,6 @@ HRESULT GetDebuggerTypeProxyValueImpl(ICorDebugThread *pThread, ICorDebugModule 
     std::vector<ToRelease<ICorDebugType>> trTypeParams;
     IfFailRet(GetConstructorTypeParams(pThread, pType, enclosingTypesParamCount, trTypeParams));
     IfFailRet(EvalExec::CallConstructor(pThread, trConstrFunction, trTypeParams, &pFrontValue, 1, ppTypeProxyValue));
-
-    CORDB_ADDRESS modAddress = 0;
-    IfFailRet(pModule->GetBaseAddress(&modAddress));
-    CORDB_ADDRESS proxyTypeModAddress = 0;
-    IfFailRet(trProxyTypeModule->GetBaseAddress(&proxyTypeModAddress));
 
     const std::scoped_lock lock(GetDebuggerTypeProxyMutex());
 
