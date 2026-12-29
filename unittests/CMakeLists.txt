@@ -25,6 +25,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/evalexec.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/evalresolver.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/evalwaiter.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/formatspecifier.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
@@ -87,6 +88,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/evalhelpers/evalresolver_test.cpp
     debugger/evaluation/evalhelpers/evalresolver_test_stub.cpp
     debugger/evaluation/evalhelpers/evalwaiter_test.cpp
+    debugger/evaluation/evalhelpers/formatspecifier_test.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp

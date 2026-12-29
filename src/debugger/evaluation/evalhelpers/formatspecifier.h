@@ -12,9 +12,11 @@
 namespace DNCDbg::EvalFormatSpecifiers
 {
 
-// Parse the format specifier suffix (e.g. "expression,raw,h") from an expression to evaluate:
+// Splits an expression with a format specifier suffix (e.g. "expression,raw,h") into the expression to evaluate and
+// the format specifier flags:
 // "expression" receives the expression without the format specifier suffix,
 // "specifier" receives the flags of all recognized format specifiers.
+// Both outputs are overwritten, so the flags that the caller passes in "specifier" are not preserved.
 void ParseFormatSpecifier(std::string_view expressionWithFormat, std::string &expression, FormatSpecifier &specifier);
 
 } // namespace DNCDbg::EvalFormatSpecifiers
