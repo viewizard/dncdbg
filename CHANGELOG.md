@@ -26,6 +26,7 @@ Upcoming changes compared to the previous version.
 - Fixed a class constant whose type no loaded module declares being reported as a null value; the literal value creation now fails.
 - Fixed the literal local constant creation reading a truncated `System.Decimal` value past its end; the creation now reports `E_INVALIDARG`.
 - Fixed the type lookup after a failed `this.<member>` lookup starting from the identifier after `this`, which could resolve a wrong name.
+- Fixed `EvalWaiter` completing a later eval of a thread with the result of a dropped eval that the runtime reported late.
 
 <br>
 <br>

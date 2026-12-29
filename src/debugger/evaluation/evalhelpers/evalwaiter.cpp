@@ -42,7 +42,7 @@ struct EvalState
     EvalState &operator=(EvalState &&) = delete;
     ~EvalState() = default;
 
-    // Id of the thread the eval was started for.
+    // ID of the thread that the eval was started for.
     DWORD threadId = 0;
     // Eval in progress. The interface is owned by the debugger API; it is cleared together with isRunning,
     // so a late notification can't use a stale pointer.
@@ -215,7 +215,7 @@ HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult,
         ToRelease<ICorDebugThreadEnum> trThreadEnum;
         if (FAILED(trProcess->EnumerateThreads(&trThreadEnum)))
         {
-            LOGE(log << "EnumerateThreads() failed, threads state was not changed.");
+            LOGE(log << "EnumerateThreads() failed, the thread states were not changed.");
             return;
         }
 
@@ -234,14 +234,14 @@ HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult,
                 }
                 else
                 {
-                    LOGW(log << "SetDebugState(THREAD_RUN) during eval failed. Process state was not restored.");
+                    LOGW(log << "SetDebugState(THREAD_RUN) failed. The process state was not restored.");
                 }
             }
             trThread.Free();
         }
     };
 
-    bool evalTimeOut = false;
+    bool evalTimedOut = false;
     const auto WaitResult = [&]() -> HRESULT
     {
         ChangeThreadsState(THREAD_SUSPEND);
@@ -276,7 +276,7 @@ HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult,
                 }
             }
 
-            evalTimeOut = true;
+            evalTimedOut = true;
             trProcess->Continue(0);
 
             // Wait for the abort timeout, giving `Abort()` a chance.
@@ -338,7 +338,7 @@ HRESULT WaitEvalResult(ICorDebugThread *pThread, ICorDebugValue **ppEvalResult,
     }
     // In this case we have the same behavior as MS vsdbg and the MSVS C# debugger - in case it was aborted by timeout,
     // show a proper error.
-    else if (evalTimeOut)
+    else if (evalTimedOut)
     {
         hr = (hr == E_UNEXPECTED) ? E_UNEXPECTED : COR_E_TIMEOUT;
     }
@@ -372,6 +372,14 @@ void NotifyEvalComplete(ICorDebugThread *pThread, ICorDebugEval *pEval)
     else
     {
         if (!evalState.isRunning || evalState.threadId != threadId)
+        {
+            return;
+        }
+
+        // The exit of the thread is reported without an eval, which breaks the eval that runs now. A completion of
+        // another eval is a late completion of an eval that the waiter dropped before (an eval that timed out, for
+        // example), so it must not complete the eval that runs now.
+        if (pEval != nullptr && pEval != evalState.pEval)
         {
             return;
         }
