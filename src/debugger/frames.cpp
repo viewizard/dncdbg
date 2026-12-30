@@ -601,7 +601,7 @@ HRESULT WalkFrames(ICorDebugThread *pThread, const WalkFramesCallback &cb)
                 continue;
             }
 
-            trFrame = trNextFrame.Detach();
+            trFrame = std::move(trNextFrame);
             frameFetched = true;
             break;
         }

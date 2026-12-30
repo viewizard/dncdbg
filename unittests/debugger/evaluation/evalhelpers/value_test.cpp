@@ -440,6 +440,7 @@ TEST_F(EvalValueHelpersLayerTest, BoxedValueIsUnboxed)
 
     EXPECT_EQ(boxValue.getObjectCalls, 1U);
     EXPECT_EQ(boxValue.m_refCount, 1U);
+    EXPECT_EQ(m_enumValue.valueInterfaceCalls, 1U);
     EXPECT_EQ(m_enumValue.m_refCount, 2U);
 }
 
@@ -462,6 +463,7 @@ TEST_F(EvalValueHelpersLayerTest, ReferenceToBoxedValueIsDereferencedAndUnboxed)
     EXPECT_EQ(boxValue.getObjectCalls, 1U);
     EXPECT_EQ(referenceValue.m_refCount, 1U);
     EXPECT_EQ(boxValue.m_refCount, 1U);
+    EXPECT_EQ(m_enumValue.valueInterfaceCalls, 1U);
     EXPECT_EQ(m_enumValue.m_refCount, 2U);
 }
 

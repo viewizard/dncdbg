@@ -18,6 +18,7 @@
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #ifdef _MSC_VER
@@ -279,7 +280,7 @@ HRESULT ManagedCallbackLoadModule(ICorDebugModule *pModule)
     ToRelease<ICorDebugFunctionBreakpoint> trFuncBreakpoint;
     IfFailRet(BreakpointHelpers::ActivateManagedBreakpoint(modAddress, entryPointToken, entryPointOffset, pModule,
                                                            &trFuncBreakpoint));
-    trEntryBreakpoint = trFuncBreakpoint.Detach();
+    trEntryBreakpoint = std::move(trFuncBreakpoint);
 
     return S_OK;
 }

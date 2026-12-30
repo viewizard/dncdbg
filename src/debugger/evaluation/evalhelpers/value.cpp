@@ -78,7 +78,10 @@ HRESULT DereferenceAndUnboxValue(ICorDebugValue *pValue, ICorDebugValue **ppOutp
                 return E_FAIL;
             }
 
-            trCurrentValue = trUnboxedValue.Detach();
+            // ToRelease does not take over a pointer of another type, so the value interface of the object value is
+            // requested by QueryInterface(), which takes a reference of its own.
+            trCurrentValue.Free();
+            IfFailRet(trUnboxedValue->QueryInterface(IID_ICorDebugValue, reinterpret_cast<void **>(&trCurrentValue)));
             continue;
         }
 

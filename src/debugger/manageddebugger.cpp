@@ -346,8 +346,8 @@ HRESULT Startup(IUnknown *pUnknown)
 
     const std::unique_lock writeLock(GetDebugProcessMutex());
 
-    GetTrProcess() = trProcess.Detach();
-    GetTrDebug() = trDebug.Detach();
+    GetTrProcess() = std::move(trProcess);
+    GetTrDebug() = std::move(trDebug);
 
     return S_OK;
 }

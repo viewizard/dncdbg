@@ -782,8 +782,7 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
 
                         if (hasValue)
                         {
-                            trValue.Free();
-                            trValue = trValueValue.Detach();
+                            trValue = std::move(trValueValue);
                             ToRelease<ICorDebugValue2> trValue2;
                             IfFailRet(
                                 trValue->QueryInterface(IID_ICorDebugValue2, reinterpret_cast<void **>(&trValue2)));
@@ -1144,7 +1143,7 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
                 if (metadataBaseTypeName != "System.Object" && metadataBaseTypeName != "System.ValueType")
                 {
                     // Add fields of the base class.
-                    trType = trBaseType.Detach();
+                    trType = std::move(trBaseType);
                 }
             }
             else
@@ -1524,7 +1523,7 @@ HRESULT WalkStaticMembers(ICorDebugType *pInputType, ICorDebugThread *pThread, F
                 if (metadataBaseTypeName != "System.Object" && metadataBaseTypeName != "System.ValueType")
                 {
                     // Add fields of the base class.
-                    trType = trBaseType.Detach();
+                    trType = std::move(trBaseType);
                 }
             }
             else

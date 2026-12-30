@@ -155,7 +155,7 @@ HRESULT ResolveSingleType(ICorDebugType *pType, std::string &elementTypeName, st
         ToRelease<ICorDebugType> trFirstParameter;
         if (SUCCEEDED(trCurrentType->GetFirstTypeParameter(&trFirstParameter)))
         {
-            trCurrentType = trFirstParameter.Detach();
+            trCurrentType = std::move(trFirstParameter);
             return true; // Continue processing the inner type
         }
         elementTypeName = "<unknown>";
@@ -342,7 +342,7 @@ HRESULT ResolveMDSingleType(ICorDebugType *pType, std::string &elementTypeName, 
         ToRelease<ICorDebugType> trFirstParameter;
         if (SUCCEEDED(trCurrentType->GetFirstTypeParameter(&trFirstParameter)))
         {
-            trCurrentType = trFirstParameter.Detach();
+            trCurrentType = std::move(trFirstParameter);
             return true; // Continue processing the inner type
         }
         elementTypeName = "<unknown>";

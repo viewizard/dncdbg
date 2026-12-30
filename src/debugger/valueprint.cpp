@@ -714,7 +714,7 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
                     if (hasValue)
                     {
                         // Iterative handling: set trCurrentValue to the inner value and continue the loop
-                        trCurrentValue = trValueValue.Detach();
+                        trCurrentValue = std::move(trValueValue);
                         continue;
                     }
                     else
@@ -754,7 +754,7 @@ HRESULT PrintValue(ICorDebugThread *pThread, ICorDebugValue *pInputValue, Format
                     ToRelease<ICorDebugValue> trItemValue;
                     IfFailRet(EvalValueHelpers::GetDictionaryItemValue(pThread, trValue, specifier, &trItemValue));
                     // Iterative handling: set trCurrentValue to the inner value and continue the loop
-                    trCurrentValue = trItemValue.Detach();
+                    trCurrentValue = std::move(trItemValue);
                     continue;
                 }
                 else

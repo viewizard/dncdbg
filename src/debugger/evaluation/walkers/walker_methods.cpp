@@ -10,6 +10,7 @@
 #include "metadata/sigparse.h"
 #include "utils/hresult.h"
 #include "utils/torelease.h"
+#include <utility>
 
 namespace DNCDbg::Walkers
 {
@@ -114,7 +115,7 @@ HRESULT WalkMethods(ICorDebugType *pInputType, bool walkBaseType, ICorDebugType 
         ToRelease<ICorDebugType> trBaseType;
         if (walkBaseType && SUCCEEDED(trInputType->GetBase(&trBaseType)) && trBaseType != nullptr)
         {
-            trInputType = trBaseType.Detach();
+            trInputType = std::move(trBaseType);
         }
         else
         {

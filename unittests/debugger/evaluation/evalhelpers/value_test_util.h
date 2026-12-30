@@ -588,6 +588,13 @@ class FakeObjectValue final : public ICorDebugObjectValue, public ICorDebugValue
 
         if (riid == MetadataTestUtil::unknownIid || riid == IID_ICorDebugValue)
         {
+            // The request for the value interface is counted, since the code under test takes the value interface of
+            // an object value through QueryInterface() only.
+            if (riid == IID_ICorDebugValue)
+            {
+                ++valueInterfaceCalls;
+            }
+
             *ppvObject = AsValue();
             AddRef();
             return S_OK;
@@ -765,6 +772,9 @@ class FakeObjectValue final : public ICorDebugObjectValue, public ICorDebugValue
     // The number of GetExactType() calls and the requests of GetFieldValue(), in call order.
     size_t getExactTypeCalls{0};
     std::vector<FieldValueRequest> getFieldValueRequests;
+
+    // The number of QueryInterface() requests for the value interface of the object value.
+    size_t valueInterfaceCalls{0};
 
     // The number of references to the object.
     ULONG m_refCount{1};

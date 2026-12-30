@@ -22,6 +22,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 namespace DNCDbg::ExceptionBreakpoints
 {
@@ -193,7 +194,6 @@ HRESULT GetExceptionDetails(ICorDebugThread *pThread, ICorDebugValue *pException
     constexpr std::string_view formattedMessageOpen = " '";
     constexpr std::string_view messageClose = "'";
 
-    ToRelease<ICorDebugValue> trInnerExceptionValue;
     pExceptionValue->AddRef();
     ToRelease<ICorDebugValue> trExceptionValue(pExceptionValue);
 
@@ -202,6 +202,10 @@ HRESULT GetExceptionDetails(ICorDebugThread *pThread, ICorDebugValue *pException
 
     while (pDetails != nullptr)
     {
+        // The inner exception is collected for the next node of the chain, so the holder is local to the iteration:
+        // the value of the previous node is moved into the walk and is not used again.
+        ToRelease<ICorDebugValue> trInnerExceptionValue;
+
         if (FAILED(MetadataHelpers::GetFQDisplayTypeName(trExceptionValue, pDetails->fullTypeName)))
         {
             pDetails->fullTypeName = "<unknown exception>";
@@ -285,7 +289,7 @@ HRESULT GetExceptionDetails(ICorDebugThread *pThread, ICorDebugValue *pException
             }
             else if (getMemberValue("InnerException", false, trMemberValue))
             {
-                trInnerExceptionValue = trMemberValue.Detach();
+                trInnerExceptionValue = std::move(trMemberValue);
             }
 
             return S_OK; // Return success to continue walking.
@@ -314,7 +318,7 @@ HRESULT GetExceptionDetails(ICorDebugThread *pThread, ICorDebugValue *pException
         {
             pDetails->innerException = std::make_unique<ExceptionDetails>();
             pDetails = pDetails->innerException.get();
-            trExceptionValue = trInnerExceptionValue.Detach();
+            trExceptionValue = std::move(trInnerExceptionValue);
             innerExceptionCount++;
         }
         else

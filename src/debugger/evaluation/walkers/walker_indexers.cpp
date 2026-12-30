@@ -8,6 +8,7 @@
 #include "metadata/helpers.h"
 #include "utils/hresult.h"
 #include "utils/torelease.h"
+#include <utility>
 
 namespace DNCDbg::Walkers
 {
@@ -104,7 +105,7 @@ HRESULT WalkIndexers(ICorDebugType *pInputType, const WalkIndexersCallback &cb)
         ToRelease<ICorDebugType> trBaseType;
         if (SUCCEEDED(trInputType->GetBase(&trBaseType)) && trBaseType != nullptr)
         {
-            trInputType = trBaseType.Detach();
+            trInputType = std::move(trBaseType);
         }
         else
         {

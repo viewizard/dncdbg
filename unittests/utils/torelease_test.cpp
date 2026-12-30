@@ -54,6 +54,33 @@ class FakeObject
     int m_value = defaultValue;
 };
 
+// COM-like interface and an interface that derives from it. The debugger interfaces convert to each other by
+// QueryInterface() only, so holders of different interfaces must never take over each other's pointer.
+class FakeInterface
+{
+  public:
+
+    uint32_t Release()
+    {
+        ++m_releaseCount;
+        return m_releaseCount;
+    }
+
+    [[nodiscard]] uint32_t ReleaseCount() const
+    {
+        return m_releaseCount;
+    }
+
+  private:
+
+    uint32_t m_releaseCount = 0;
+};
+
+// An interface that derives from FakeInterface, so its pointer converts to the base interface implicitly.
+class FakeDerivedInterface : public FakeInterface
+{
+};
+
 TEST(ToReleaseTypeTraitsTest, IsMoveOnlyAndNothrowMovable)
 {
     EXPECT_FALSE(std::is_copy_constructible_v<ToRelease<FakeObject>>);
@@ -69,6 +96,22 @@ TEST(ToReleaseTypeTraitsTest, PointerConstructorIsExplicit)
     // Taking ownership must be explicit, so a raw pointer never turns into a holder implicitly.
     EXPECT_TRUE((std::is_constructible_v<ToRelease<FakeObject>, FakeObject *>));
     EXPECT_FALSE((std::is_convertible_v<FakeObject *, ToRelease<FakeObject>>));
+}
+
+// A holder of one interface never takes over the pointer of a holder of another interface, not even of the interface
+// that it converts to: the interfaces of the debugger API are converted by QueryInterface() only, which takes a
+// reference of its own. A holder would otherwise assign the pointer through the conversion operator without
+// detaching the source, so both holders would keep the object and release it twice.
+TEST(ToReleaseTypeTraitsTest, HoldersOfDifferentTypesDoNotConvert)
+{
+    EXPECT_FALSE((std::is_constructible_v<ToRelease<FakeInterface>, ToRelease<FakeDerivedInterface> &&>));
+    EXPECT_FALSE((std::is_assignable_v<ToRelease<FakeInterface> &, ToRelease<FakeDerivedInterface> &&>));
+    EXPECT_FALSE((std::is_constructible_v<ToRelease<FakeInterface>, ToRelease<FakeDerivedInterface> &>));
+    EXPECT_FALSE((std::is_assignable_v<ToRelease<FakeInterface> &, ToRelease<FakeDerivedInterface> &>));
+    EXPECT_FALSE((std::is_constructible_v<ToRelease<FakeDerivedInterface>, ToRelease<FakeInterface> &&>));
+    EXPECT_FALSE((std::is_assignable_v<ToRelease<FakeDerivedInterface> &, ToRelease<FakeInterface> &&>));
+    EXPECT_FALSE((std::is_constructible_v<ToRelease<FakeObject>, ToRelease<FakeInterface> &&>));
+    EXPECT_FALSE((std::is_assignable_v<ToRelease<FakeObject> &, ToRelease<FakeInterface> &&>));
 }
 
 TEST(ToReleaseTest, DefaultConstructedHoldsNull)

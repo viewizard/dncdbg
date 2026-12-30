@@ -22,6 +22,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <utility>
 
 namespace DNCDbg::AsyncStepper
 {
@@ -476,7 +477,7 @@ HRESULT SetupStep(ICorDebugThread *pThread, StepType stepType)
     IfFailRet(trFunc->GetILCode(&trCode));
     IfFailRet(trCode->CreateBreakpoint(newAsyncStep->m_breakpoint.ilOffset, &trFuncBreakpoint));
     IfFailRet(trFuncBreakpoint->Activate(TRUE));
-    newAsyncStep->m_breakpoint.trFuncBreakpoint = trFuncBreakpoint.Detach();
+    newAsyncStep->m_breakpoint.trFuncBreakpoint = std::move(trFuncBreakpoint);
 
     GetAsyncStep() = std::move(newAsyncStep);
     GetAsyncSteppingArmed().store(true, std::memory_order_release);
@@ -693,7 +694,7 @@ HRESULT ManagedCallbackBreakpoint(ICorDebugThread *pThread)
         {
             asyncStep->m_breakpoint.trFuncBreakpoint->Activate(FALSE);
         }
-        asyncStep->m_breakpoint.trFuncBreakpoint = trResumeBreakpoint.Detach();
+        asyncStep->m_breakpoint.trFuncBreakpoint = std::move(trResumeBreakpoint);
         asyncStep->m_breakpoint.ilOffset = asyncStep->m_resumeOffset;
         asyncStep->m_stepStatus = AsyncStepStatus::ResumeOffsetBreakpoint;
 

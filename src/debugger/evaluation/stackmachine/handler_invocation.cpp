@@ -390,7 +390,9 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
         }
         else if (trFunc != nullptr && trResultType != nullptr)
         {
-            trType = trResultType.Detach();
+            // The walk may stop at the input type itself, so the result may be the type that trType already holds.
+            // Move instead of Detach(), so the previous reference is released by the move assignment itself.
+            trType = std::move(trResultType);
         }
 
         return trFunc != nullptr ? S_OK : E_INVALIDARG;

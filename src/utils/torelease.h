@@ -125,6 +125,18 @@ class ToRelease
     }
     ToRelease(const ToRelease &) = delete;
     ToRelease &operator=(const ToRelease &) = delete;
+    // A holder never takes over the pointer of a holder of another type: the interfaces are converted by
+    // QueryInterface() only, which takes a reference of its own. Without these deletions, such a transfer would
+    // assign the pointer through the conversion operator, which does not detach the source, so both holders would
+    // keep the object and release it twice.
+    template <class U>
+    ToRelease(ToRelease<U> &&) = delete;
+    template <class U>
+    ToRelease &operator=(ToRelease<U> &&) = delete;
+    template <class U>
+    ToRelease(const ToRelease<U> &) = delete;
+    template <class U>
+    ToRelease &operator=(const ToRelease<U> &) = delete;
 
   private:
 

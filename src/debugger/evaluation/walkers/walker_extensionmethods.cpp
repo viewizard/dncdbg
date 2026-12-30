@@ -15,6 +15,7 @@
 #include <mutex>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace DNCDbg::Walkers
@@ -160,7 +161,7 @@ HRESULT FillClassAndInterfaceNames(ICorDebugType *pInputType, std::vector<std::s
         {
             break;
         }
-        trCurrentType = trBaseType.Detach();
+        trCurrentType = std::move(trBaseType);
     }
     return S_OK;
 }

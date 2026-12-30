@@ -35,6 +35,8 @@ Upcoming changes compared to the previous version.
 - Fixed undefined behavior in the floating-point division evaluation: a zero divisor now yields an infinity or a NaN, the same way as C# does.
 - Fixed a bool value of the debuggee with a non-canonical byte being read as false; any non-zero byte is now true.
 - Fixed the method invocation resolving the call target against an imported type whose display name could not be resolved; such imports are now skipped.
+- Fixed the method invocation leaking the reference to the type reported by the method lookup when the lookup stops at the input type.
+- Fixed `ToRelease` taking over the pointer of a holder of another type without detaching the source; such conversions are now rejected.
 
 <br>
 <br>
