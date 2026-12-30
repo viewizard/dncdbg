@@ -103,7 +103,7 @@ HRESULT GetValueLookupType(ToRelease<ICorDebugValue> &trValue, CorElementType el
     }
     else
     {
-        // Boxing a built-in element type into a value type in order to call methods.
+        // Box a built-in element type into a value type in order to call methods.
         // Note, ELEMENT_TYPE_STRING is a reference type and does not need boxing.
         if (elemType != ELEMENT_TYPE_STRING)
         {
@@ -190,7 +190,8 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
     assert(!evalStack.front().identifiers.empty()); // We must have at least a method name (identifier).
 
     // Note, the method name is not needed in the entry anymore, so it is moved out instead of copied.
-    // TODO: locally defined functions (the compiler will create such functions with names like `<Calc1>g__Calc2|0_0`)
+    // TODO: support locally defined functions (the compiler creates such functions with names like
+    // `<Calc1>g__Calc2|0_0`).
     const std::string methodDisplayName = std::move(evalStack.front().identifiers.back());
     evalStack.front().identifiers.pop_back();
 
@@ -259,6 +260,12 @@ HRESULT InvocationExpression(const Parser::Opcode &opcode, std::list<EvalStackEn
                 {
                     for (const auto &entry : importType->second)
                     {
+                        // Skip entries whose target type display name could not be resolved.
+                        if (entry.displayName.empty())
+                        {
+                            continue;
+                        }
+
                         // The identifiers of the import come first, followed by the identifiers being resolved.
                         std::vector<std::string> testIdents =
                             MetadataHelpers::SplitFQDisplayTypeName(entry.displayName);

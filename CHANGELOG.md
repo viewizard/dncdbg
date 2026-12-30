@@ -34,6 +34,7 @@ Upcoming changes compared to the previous version.
 - Fixed the integer remainder of `int.MinValue` or `long.MinValue` by -1 returning zero instead of reporting an overflow error, as C# does.
 - Fixed undefined behavior in the floating-point division evaluation: a zero divisor now yields an infinity or a NaN, the same way as C# does.
 - Fixed a bool value of the debuggee with a non-canonical byte being read as false; any non-zero byte is now true.
+- Fixed the method invocation resolving the call target against an imported type whose display name could not be resolved; such imports are now skipped.
 
 <br>
 <br>
