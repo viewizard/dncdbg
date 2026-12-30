@@ -108,6 +108,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/evalhelpers/value_test_stub.cpp
     debugger/evaluation/primitivetypes/binaryoperators_test.cpp
     debugger/evaluation/primitivetypes/cast_test.cpp
+    debugger/evaluation/primitivetypes/types_test.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
