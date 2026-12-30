@@ -37,6 +37,8 @@ Upcoming changes compared to the previous version.
 - Fixed the method invocation resolving the call target against an imported type whose display name could not be resolved; such imports are now skipped.
 - Fixed the method invocation leaking the reference to the type reported by the method lookup when the lookup stops at the input type.
 - Fixed `ToRelease` taking over the pointer of a holder of another type without detaching the source; such conversions are now rejected.
+- Fixed the conditional access member binding dropping the generic type arguments of the member, so a generic method call now passes them.
+- Fixed the conditional access member binding leaking a reference to the object value that the stack entry already holds.
 
 <br>
 <br>

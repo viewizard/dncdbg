@@ -32,8 +32,8 @@ HRESULT GenericName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &eva
     HRESULT hr = S_OK;
     const uint32_t argCount = opcode.count;
     // Note, the generic types are collected back to front, since the front stack entry holds the last generic argument.
-    std::vector<ToRelease<ICorDebugType>> trGenericValues;
-    trGenericValues.reserve(argCount);
+    std::vector<ToRelease<ICorDebugType>> trGenericTypes;
+    trGenericTypes.reserve(argCount);
     for (uint32_t i = 0; i < argCount; ++i)
     {
         ToRelease<ICorDebugValue> trValue;
@@ -50,7 +50,7 @@ HRESULT GenericName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &eva
             IfFailRet(GetFrontStackEntryType(evalStack, ed, &trType, output));
         }
 
-        trGenericValues.emplace_back(trType.Detach());
+        trGenericTypes.emplace_back(trType.Detach());
         evalStack.pop_front();
     }
 
@@ -67,14 +67,14 @@ HRESULT GenericName(const Parser::Opcode &opcode, std::list<EvalStackEntry> &eva
             argString.push_back(',');
         }
 
-        IfFailRet(MetadataHelpers::GetFQDisplayTypeName(trGenericValues.at(i - 1).GetPtr(), genericTypeName));
+        IfFailRet(MetadataHelpers::GetFQDisplayTypeName(trGenericTypes.at(i - 1).GetPtr(), genericTypeName));
         argString += genericTypeName;
     }
     argString.push_back('>');
 
     EvalStackEntry &entry = evalStack.emplace_front();
     entry.identifiers.emplace_back(std::move(argString));
-    entry.trGenericTypeCache = std::move(trGenericValues);
+    entry.trGenericTypeCache = std::move(trGenericTypes);
     entry.editable = true;
     return S_OK;
 }
@@ -88,6 +88,10 @@ HRESULT MemberBindingExpression(const Parser::Opcode & /*opcode*/, std::list<Eva
 
     // The identifier is moved out, since the entry holding it is removed from the stack.
     std::string identifier = std::move(evalStack.front().identifiers.at(0));
+    // Only the member's generics are needed, so the cache is moved out together with the identifier and is then
+    // either moved to the entry of the object or dropped. Move-assignment replaces (and so releases) any generics
+    // cached for the object.
+    std::vector<ToRelease<ICorDebugType>> trGenericTypes = std::move(evalStack.front().trGenericTypeCache);
     evalStack.pop_front();
 
     EvalStackEntry &resultEntry = evalStack.front();
@@ -100,7 +104,9 @@ HRESULT MemberBindingExpression(const Parser::Opcode & /*opcode*/, std::list<Eva
     ToRelease<ICorDebugValue> trValue;
     std::unique_ptr<Walkers::SetterData> setterData;
     IfFailRet(GetFrontStackEntryValue(evalStack, ed, &trValue, &setterData, output));
-    resultEntry.trValue = trValue.Detach();
+    // The resolved value may be the value that the entry already holds, so the previous reference is released
+    // by the move assignment itself; assigning the detached pointer would not release it.
+    resultEntry.trValue = std::move(trValue);
     resultEntry.realDisplayTypeName.clear();
     resultEntry.identifiers.clear();
     resultEntry.setterData = std::move(setterData);
@@ -119,6 +125,7 @@ HRESULT MemberBindingExpression(const Parser::Opcode & /*opcode*/, std::list<Eva
     else
     {
         resultEntry.identifiers.emplace_back(std::move(identifier));
+        resultEntry.trGenericTypeCache = std::move(trGenericTypes);
     }
 
     return S_OK;
@@ -135,12 +142,12 @@ HRESULT SimpleMemberAccessExpression(const Parser::Opcode & /*opcode*/, std::lis
     std::string identifier = std::move(evalStack.front().identifiers.at(0));
     // Only the method's generics are needed, so the cache is moved out and then either moved to the left
     // operand entry or dropped. Move-assignment replaces (and so releases) any generics cached for the left operand.
-    std::vector<ToRelease<ICorDebugType>> trDebugTypes = std::move(evalStack.front().trGenericTypeCache);
+    std::vector<ToRelease<ICorDebugType>> trGenericTypes = std::move(evalStack.front().trGenericTypeCache);
     evalStack.pop_front();
     if (!evalStack.front().preventBinding)
     {
         evalStack.front().identifiers.emplace_back(std::move(identifier));
-        evalStack.front().trGenericTypeCache = std::move(trDebugTypes);
+        evalStack.front().trGenericTypeCache = std::move(trGenericTypes);
     }
     return S_OK;
 }
