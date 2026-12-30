@@ -73,6 +73,11 @@ HRESULT DereferenceAndUnboxValue(ICorDebugValue *pValue, ICorDebugValue **ppOutp
         {
             ToRelease<ICorDebugObjectValue> trUnboxedValue;
             IfFailRet(trBoxedValue->GetObject(&trUnboxedValue));
+            if (trUnboxedValue == nullptr)
+            {
+                return E_FAIL;
+            }
+
             trCurrentValue = trUnboxedValue.Detach();
             continue;
         }
@@ -121,6 +126,8 @@ HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, 
     ToRelease<ICorDebugObjectValue> trObjValue;
     IfFailRet(trUnboxedValue->QueryInterface(IID_ICorDebugObjectValue, reinterpret_cast<void **>(&trObjValue)));
 
+    ToRelease<ICorDebugValue> trValueValue;
+    ToRelease<ICorDebugValue> trHasValueValue;
     IfFailRet(MetadataEnumerations::ForEachField(trMDImport, currentTypeDef, [&](mdFieldDef fieldDef) -> HRESULT
     {
         const auto readFieldName = [&](WCHAR *pBuffer, ULONG size, ULONG *pNeeded) -> HRESULT
@@ -140,19 +147,30 @@ HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, 
             isHasValueField = (fieldName == nullableHasValueFieldName);
         }));
 
+        // System.Nullable<T> declares each field once, so a field name declared more than once fails the call.
         // https://github.com/dotnet/runtime/blob/adba54da2298de9c715922b506bfe17a974a3650/src/libraries/System.Private.CoreLib/src/System/Nullable.cs#L24
         if (isValueField)
         {
-            IfFailRet(trObjValue->GetFieldValue(trClass, fieldDef, ppValueValue));
+            if (trValueValue != nullptr)
+            {
+                return E_FAIL;
+            }
+
+            IfFailRet(trObjValue->GetFieldValue(trClass, fieldDef, &trValueValue));
         }
 
         // https://github.com/dotnet/runtime/blob/adba54da2298de9c715922b506bfe17a974a3650/src/libraries/System.Private.CoreLib/src/System/Nullable.cs#L23
         if (isHasValueField)
         {
-            IfFailRet(trObjValue->GetFieldValue(trClass, fieldDef, ppHasValueValue));
+            if (trHasValueValue != nullptr)
+            {
+                return E_FAIL;
+            }
+
+            IfFailRet(trObjValue->GetFieldValue(trClass, fieldDef, &trHasValueValue));
         }
 
-        if (*ppValueValue != nullptr && *ppHasValueValue != nullptr)
+        if (trValueValue != nullptr && trHasValueValue != nullptr)
         {
             return S_CAN_EXIT; // Fast exit from the loop, since both fields are found.
         }
@@ -160,14 +178,27 @@ HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, 
         return S_OK; // Return success to continue walking.
     }));
 
-    return (*ppValueValue == nullptr || *ppHasValueValue == nullptr) ? E_FAIL : S_OK;
+    if (trValueValue == nullptr || trHasValueValue == nullptr)
+    {
+        return E_FAIL;
+    }
+
+    *ppValueValue = trValueValue.Detach();
+    *ppHasValueValue = trHasValueValue.Detach();
+
+    return S_OK;
 }
 
 HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, bool &hasValue)
 {
+    *ppValueValue = nullptr;
+    hasValue = false;
+
     HRESULT hr = S_OK;
+
+    ToRelease<ICorDebugValue> trValueValue;
     ToRelease<ICorDebugValue> trHasValueValue;
-    IfFailRet(GetNullableValue(pValue, ppValueValue, &trHasValueValue));
+    IfFailRet(GetNullableValue(pValue, &trValueValue, &trHasValueValue));
 
     // The `hasValue` field is a bool, so its value is always a generic value: no reference or box to unwrap.
     ToRelease<ICorDebugGenericValue> trGenericValue;
@@ -183,7 +214,9 @@ HRESULT GetNullableValue(ICorDebugValue *pValue, ICorDebugValue **ppValueValue, 
 
     IfFailRet(trGenericValue->GetValue(&boolHasValue));
 
-    hasValue = (boolHasValue == 1);
+    // Any non-zero byte is true, the same way the value printer treats a bool value.
+    hasValue = (boolHasValue != 0);
+    *ppValueValue = trValueValue.Detach();
 
     return S_OK;
 }
@@ -214,6 +247,8 @@ HRESULT GetDictionaryItemValue(ICorDebugThread *pThread, ICorDebugValue *pValue,
 
 HRESULT GetArrayElement(ICorDebugValue *pInputValue, std::vector<uint32_t> &indexes, ICorDebugValue **ppResultValue)
 {
+    *ppResultValue = nullptr;
+
     HRESULT hr = S_OK;
 
     if (indexes.empty())

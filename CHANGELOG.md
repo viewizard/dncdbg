@@ -30,6 +30,7 @@ Upcoming changes compared to the previous version.
 - Fixed a hang building the parameter list of a real code method name for an instance method whose frame reports no arguments.
 - Fixed splitting a `DebuggerDisplayAttribute` or logpoint message into expression parts when an expression contains a brace in a string or character literal.
 - Fixed the type proxy helpers calling the proxy constructor before reading the module addresses; a failed address query now fails without calling the constructor.
+- Fixed the value helpers unboxing a box without an object value, reporting partial `System.Nullable<T>` fields, misreading non-canonical `hasValue` bytes, and keeping a stale array element.
 
 <br>
 <br>
