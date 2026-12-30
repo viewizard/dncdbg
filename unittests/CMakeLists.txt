@@ -32,6 +32,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/typeproxy.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/value.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/primitivetypes/binaryoperators.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/primitivetypes/cast.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/primitivetypes/types.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
@@ -106,6 +107,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/evalhelpers/value_test.cpp
     debugger/evaluation/evalhelpers/value_test_stub.cpp
     debugger/evaluation/primitivetypes/binaryoperators_test.cpp
+    debugger/evaluation/primitivetypes/cast_test.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
@@ -500,6 +502,16 @@ set_source_files_properties(
 set_source_files_properties(
     debugger/evaluation/evalhelpers/value_test.cpp
     PROPERTIES COMPILE_DEFINITIONS "EvalValueHelpers=EvalValueHelpersValueTest;SystemTypes=SystemTypesValueTest"
+)
+
+# The cast tests double no project layer: the cast layer follows the references and unboxes the values through the
+# evaluation value helpers, which the other test suites double. The cast layer is therefore compiled with the
+# evaluation value helpers renamed the same way as in the evaluation value helper tests (see above), which lets it run
+# against the real evaluation value helpers of those tests. The primitive types layer that the cast layer calls is
+# compiled into the test executable without a rename.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/primitivetypes/cast.cpp
+    PROPERTIES COMPILE_DEFINITIONS "EvalValueHelpers=EvalValueHelpersValueTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
