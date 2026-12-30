@@ -31,6 +31,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/textwitheval.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/typeproxy.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/value.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/primitivetypes/binaryoperators.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/primitivetypes/types.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
@@ -103,6 +105,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/evalhelpers/typeproxy_test_stub.cpp
     debugger/evaluation/evalhelpers/value_test.cpp
     debugger/evaluation/evalhelpers/value_test_stub.cpp
+    debugger/evaluation/primitivetypes/binaryoperators_test.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
