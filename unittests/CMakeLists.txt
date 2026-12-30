@@ -35,6 +35,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/primitivetypes/cast.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/primitivetypes/types.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/primitivetypes/unaryoperators.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/handler_elementaccess.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
@@ -111,6 +112,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/primitivetypes/cast_test.cpp
     debugger/evaluation/primitivetypes/types_test.cpp
     debugger/evaluation/primitivetypes/unaryoperators_test.cpp
+    debugger/evaluation/stackmachine/handler_elementaccess_test.cpp
+    debugger/evaluation/stackmachine/handler_elementaccess_test_stub.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
@@ -515,6 +518,20 @@ set_source_files_properties(
 set_source_files_properties(
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/primitivetypes/cast.cpp
     PROPERTIES COMPILE_DEFINITIONS "EvalValueHelpers=EvalValueHelpersValueTest"
+)
+
+# The element access handler tests double the evaluation exec helpers, the evaluation value helpers and the primitive
+# types layer, which the other test suites double as well. The element access handler and the doubles of its tests are
+# therefore compiled with those names renamed, which lets the real element access handler and the doubles of the
+# layers that it calls be linked into the test executable together with the doubles of the other test suites. The
+# walkers are not renamed: only these tests double WalkIndexers(), and the stack entries that the handler and the tests
+# share hold the setter data of the walkers, so the setter data type must stay the same in every translation unit of
+# these tests.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/handler_elementaccess.cpp
+    debugger/evaluation/stackmachine/handler_elementaccess_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "EvalExec=EvalExecElementAccessTest;EvalValueHelpers=EvalValueHelpersElementAccessTest;PrimitiveTypes=PrimitiveTypesElementAccessTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
