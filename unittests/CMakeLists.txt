@@ -36,6 +36,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/primitivetypes/types.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/primitivetypes/unaryoperators.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/handler_elementaccess.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/handler_invocation.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
@@ -114,6 +115,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/primitivetypes/unaryoperators_test.cpp
     debugger/evaluation/stackmachine/handler_elementaccess_test.cpp
     debugger/evaluation/stackmachine/handler_elementaccess_test_stub.cpp
+    debugger/evaluation/stackmachine/handler_invocation_test.cpp
+    debugger/evaluation/stackmachine/handler_invocation_test_stub.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
@@ -532,6 +535,25 @@ set_source_files_properties(
     debugger/evaluation/stackmachine/handler_elementaccess_test_stub.cpp
     PROPERTIES COMPILE_DEFINITIONS
     "EvalExec=EvalExecElementAccessTest;EvalValueHelpers=EvalValueHelpersElementAccessTest;PrimitiveTypes=PrimitiveTypesElementAccessTest"
+)
+
+# The method invocation and object creation handler tests double the stack machine helpers, the evaluation debug info
+# helpers, the evaluation metadata helpers, the eval resolver, the evaluation exec helpers, the system types layer
+# and the evaluation value helpers, which the other test suites double as well. The invocation handler and the doubles
+# of its tests are therefore compiled with the names of those layers renamed, which lets the real handler and the
+# doubles of its tests be linked into the test executable together with the doubles of the other test suites. The
+# stack machine namespace is renamed as well, since the handler and its tests exchange the stack entries and the
+# evaluation data of that namespace, and the element access handler tests link their own stack machine helpers without
+# a rename. The tests double the walkers too, but the walkers are not renamed: the stack entries that the handler and
+# the tests share hold the setter data of the walkers, so the setter data type must stay the same in every translation
+# unit of these tests. The metadata helpers (MetadataHelpers) are not renamed either: the name helpers that the
+# handler calls are the real ones.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/handler_invocation.cpp
+    debugger/evaluation/stackmachine/handler_invocation_test.cpp
+    debugger/evaluation/stackmachine/handler_invocation_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "EvalDebugInfoHelpers=EvalDebugInfoHelpersInvocationTest;EvalExec=EvalExecInvocationTest;EvalMetadataHelpers=EvalMetadataHelpersInvocationTest;EvalResolver=EvalResolverInvocationTest;EvalStackMachine=EvalStackMachineInvocationTest;EvalValueHelpers=EvalValueHelpersInvocationTest;SystemTypes=SystemTypesInvocationTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
