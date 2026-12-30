@@ -158,7 +158,7 @@ constexpr std::optional<T> SafeDivide(T left, T right)
     return left / right;
 }
 
-// C# integer remainder: division by zero raises an exception, x % -1 is 0 for every x (no overflow).
+// C# integer remainder: division by zero and MinValue % -1 raise exceptions (reported here as errors).
 template <typename T>
 constexpr std::optional<T> SafeModulo(T left, T right)
 {
@@ -168,12 +168,33 @@ constexpr std::optional<T> SafeModulo(T left, T right)
     }
     if constexpr (std::is_signed_v<T>)
     {
-        if (right == -1)
+        if (right == -1 && left == std::numeric_limits<T>::min())
         {
-            return T{};
+            return std::nullopt;
         }
     }
     return left % right;
+}
+
+// C# floating-point division: IEEE 754 division by zero yields an infinity or a NaN value without an error,
+// while division by zero is undefined behavior in C++, so a zero divisor is handled explicitly.
+template <typename T>
+T IeeeDivide(T left, T right)
+{
+    if (right != T{0})
+    {
+        return left / right;
+    }
+
+    if (left == T{0} || std::isnan(left))
+    {
+        return std::numeric_limits<T>::quiet_NaN();
+    }
+
+    // A non-zero dividend divided by a zero divisor is an infinity with the sign of the dividend, inverted by a
+    // negative zero divisor.
+    const T signedInfinity = std::copysign(std::numeric_limits<T>::infinity(), left);
+    return std::signbit(right) ? -signedInfinity : signedInfinity;
 }
 
 // Integer arithmetic; a nullopt result is an error (division by zero or overflow).
@@ -277,7 +298,7 @@ HRESULT DivideExpression(const PrimitiveValue &leftValue, const PrimitiveValue &
                          std::string &output)
 {
     return ArithmeticExpressionImpl(leftValue, rightValue, outputValue, output, "/",
-                                    [](const auto &left, const auto &right) { return left / right; },
+                                    [](const auto &left, const auto &right) { return IeeeDivide(left, right); },
                                     [](const auto &left, const auto &right) { return SafeDivide(left, right); });
 }
 

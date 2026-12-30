@@ -31,6 +31,8 @@ Upcoming changes compared to the previous version.
 - Fixed splitting a `DebuggerDisplayAttribute` or logpoint message into expression parts when an expression contains a brace in a string or character literal.
 - Fixed the type proxy helpers calling the proxy constructor before reading the module addresses; a failed address query now fails without calling the constructor.
 - Fixed the value helpers unboxing a box without an object value, reporting partial `System.Nullable<T>` fields, misreading non-canonical `hasValue` bytes, and keeping a stale array element.
+- Fixed the integer remainder of `int.MinValue` or `long.MinValue` by -1 returning zero instead of reporting an overflow error, as C# does.
+- Fixed undefined behavior in the floating-point division evaluation: a zero divisor now yields an infinity or a NaN, the same way as C# does.
 
 <br>
 <br>
