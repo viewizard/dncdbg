@@ -28,8 +28,6 @@ constexpr std::string_view unknownTypePrefix = "error: The type or namespace nam
 constexpr std::string_view unknownTypeSuffix = "' couldn't be found";
 constexpr std::string_view variableAsTypePrefix = "error: '";
 constexpr std::string_view variableAsTypeSuffix = "' is a variable but is used like a type";
-// The temporary replacements of internal names share this prefix.
-constexpr std::string_view internalReplacementPrefix = "__INTERNAL_DNCDBG_";
 
 // The internal variable names and their temporary replacements used during the C# syntax analysis.
 using InternalNamePair = std::pair<std::string_view, std::string_view>;

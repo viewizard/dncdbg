@@ -12,7 +12,6 @@
 #include "utils/utf.h"
 #include <cstddef>
 #include <cstdint>
-#include <string_view>
 #include <vector>
 
 namespace DNCDbg::EvalStackMachine
@@ -20,10 +19,6 @@ namespace DNCDbg::EvalStackMachine
 
 namespace
 {
-
-// Prefix of the temporary replacements created by ReplaceInternalNames(). A string literal that doesn't
-// contain it holds no internal names, so it can be used as is, without copying and restoring it.
-constexpr std::string_view internalNamePrefix = "__INTERNAL_DNCDBG_";
 
 // A code point up to U+FFFF takes 1 to 3 bytes of UTF-8 and is encoded as a single UTF-16 code unit.
 // A code point beyond U+FFFF takes 4 bytes of UTF-8 and is encoded as a surrogate pair (two code units).
@@ -35,12 +30,12 @@ constexpr size_t maxCharacterLiteralUtf8Size = 3;
 HRESULT NumericLiteralExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack,
                                  std::string &output, const EvalData &ed)
 {
-    const bool argRealLiteral = (opcode.count == 1);
+    const bool isRealLiteral = (opcode.count == 1);
     CorElementType elemType = ELEMENT_TYPE_MAX;
     std::vector<uint8_t> data;
 
     HRESULT hr = S_OK;
-    IfFailRet(Parser::DetermineNumericTypeAndData(opcode.str, argRealLiteral, elemType, data, output));
+    IfFailRet(Parser::DetermineNumericTypeAndData(opcode.str, isRealLiteral, elemType, data, output));
 
     EvalStackEntry &entry = evalStack.emplace_front();
     entry.literal = true;
@@ -59,7 +54,9 @@ HRESULT NumericLiteralExpression(const Parser::Opcode &opcode, std::list<EvalSta
 HRESULT StringLiteralExpression(const Parser::Opcode &opcode, std::list<EvalStackEntry> &evalStack,
                                 std::string & /*output*/, const EvalData &ed)
 {
-    const bool hasInternalNames = (opcode.str.find(internalNamePrefix) != std::string::npos);
+    // A string literal that holds no temporary replacements of internal names is used as is, without copying and
+    // restoring it.
+    const bool hasInternalNames = (opcode.str.find(internalReplacementPrefix) != std::string::npos);
     std::string restoredString;
     if (hasInternalNames)
     {

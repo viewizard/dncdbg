@@ -102,6 +102,11 @@ HRESULT GetRealValueWithType(ICorDebugValue *pValue, ICorDebugValue **ppResultVa
 // Internal names start with `internalNameMarker` and must be replaced before the C# syntax analysis.
 inline constexpr char internalNameMarker = '$';
 
+// The temporary replacements of the internal names share this prefix. A text that does not contain it holds no
+// temporary replacements, so a string literal is not copied and restored, and ReplaceInternalNames() skips the search
+// when restoring.
+inline constexpr std::string_view internalReplacementPrefix = "__INTERNAL_DNCDBG_";
+
 void ReplaceInternalNames(std::string &expression, bool restore = false);
 
 } // namespace DNCDbg::EvalStackMachine
