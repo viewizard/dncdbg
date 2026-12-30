@@ -9,6 +9,7 @@
 #include <cassert>
 #include <charconv>
 #include <cstddef>
+#include <system_error>
 #include <type_traits>
 
 namespace DNCDbg::PrimitiveTypes
@@ -55,15 +56,19 @@ HRESULT GetPrimitiveData(ICorDebugValue *pValue, PrimitiveValue &primValue)
     {
         uint8_t boolValue = 0;
         IfFailRet(trGenValue->GetValue(&boolValue));
-        primValue.emplace<bool>(boolValue == 1);
+        primValue.emplace<bool>(boolValue != 0);
         return S_OK;
     }
 
     const auto readValue = [&](auto typeDummy) -> HRESULT
     {
         using T = decltype(typeDummy);
-        auto &addr = primValue.emplace<T>();
-        return trGenValue->GetValue(&addr);
+
+        T value{};
+        IfFailRet(trGenValue->GetValue(&value));
+
+        primValue.emplace<T>(value);
+        return S_OK;
     };
 
     switch (elemType)
@@ -234,13 +239,13 @@ std::string ToString(const PrimitiveValue &primValue)
         }
         else if constexpr (std::is_same_v<T, WCHAR>)
         {
-            const std::array<WCHAR, 2> tmp{arg, WCHAR{0}};
-            return ToUtf8(tmp.data());
+            const std::array<WCHAR, 2> chars{arg, WCHAR{0}};
+            return ToUtf8(chars.data());
         }
         else
         {
-            constexpr size_t maxSymbols = 48;
-            std::array<char, maxSymbols> buffer{};
+            constexpr size_t maxTextLength = 48;
+            std::array<char, maxTextLength> buffer{};
 
             const auto [pEnd, ec] = std::to_chars(buffer.data(), buffer.data() + buffer.size(), arg);
 
