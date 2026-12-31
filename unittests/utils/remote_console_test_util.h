@@ -517,11 +517,19 @@ inline bool WaitForBytes(const Recorder &recorder, size_t size)
     return WaitUntil([&recorder, size] { return recorder.Size() >= size; });
 }
 
-// Base fixture: every test gets its own server instance, and the server's destructor closes it
-// if the test did not call Close().
+// Base fixture: every test gets its own server instance, and the server is closed when the test
+// ends, whether the test called Close() or not.
 class RemoteConsoleTest : public ::testing::Test
 {
   protected:
+
+    // Closes the server and verifies that it released its sockets, so that a test that failed
+    // before calling Close() does not keep the listening port bound after the test. Close() is
+    // idempotent, so a test that already closed the server only verifies that the release succeeded.
+    void TearDown() override
+    {
+        EXPECT_TRUE(Server().Close());
+    }
 
     // Initializes the server on a free loopback port and returns that port.
     uint16_t StartServer(RemoteConsoleServer::DataCallback callback = RecordTo(std::make_shared<Recorder>()))
@@ -538,6 +546,7 @@ class RemoteConsoleTest : public ::testing::Test
 
   private:
 
+    // A fresh instance for every test, closed by TearDown() and by the destructor after it.
     RemoteConsoleServer m_server;
 };
 

@@ -430,11 +430,19 @@ inline bool EstablishConnection(RemoteServer &server, const TestClient &client)
     return ReadExactly(server.GetInputStream(), probe.size()) == probe;
 }
 
-// Base fixture: every test gets its own server instance, and the server's destructor closes it
-// if the test did not call Close().
+// Base fixture: every test gets its own server instance, and the server is closed when the test
+// ends, whether the test called Close() or not.
 class RemoteServerTest : public ::testing::Test
 {
   protected:
+
+    // Closes the server and verifies that it released its sockets, so that a test that failed
+    // before calling Close() does not keep the listening port bound after the test. Close() is
+    // idempotent, so a test that already closed the server only verifies that the release succeeded.
+    void TearDown() override
+    {
+        EXPECT_TRUE(Server().Close());
+    }
 
     // Initializes the server on a free loopback port and returns that port.
     uint16_t StartServer()
@@ -465,7 +473,7 @@ class RemoteServerTest : public ::testing::Test
 
   private:
 
-    // A fresh instance for every test. Its destructor closes it if the test did not call Close().
+    // A fresh instance for every test, closed by TearDown() and by the destructor after it.
     RemoteServer m_server;
 };
 

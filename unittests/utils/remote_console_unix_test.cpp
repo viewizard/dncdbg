@@ -73,10 +73,19 @@ TEST_F(RemoteConsoleUnixTest, InitializeIgnoresSigpipe)
 
     std::array<int, 2> descriptors{};
     ASSERT_EQ(::pipe(descriptors.data()), 0);
-    ASSERT_EQ(::close(descriptors.at(0)), 0);
-    EXPECT_EQ(::write(descriptors.at(1), "x", 1), -1);
-    EXPECT_EQ(errno, EPIPE);
-    EXPECT_EQ(::close(descriptors.at(1)), 0);
+
+    // Both ends are closed before the results are checked, so that a failed check does not leave a
+    // descriptor open after the test. errno is saved before the last close(), because that call may
+    // change it.
+    const int readEndCloseResult = ::close(descriptors.at(0));
+    const ssize_t writeResult = ::write(descriptors.at(1), "x", 1);
+    const int writeError = errno;
+    const int writeEndCloseResult = ::close(descriptors.at(1));
+
+    ASSERT_EQ(readEndCloseResult, 0);
+    EXPECT_EQ(writeResult, -1);
+    EXPECT_EQ(writeError, EPIPE);
+    EXPECT_EQ(writeEndCloseResult, 0);
 }
 
 // The listener must not leak into a child process that the debugger spawns.
