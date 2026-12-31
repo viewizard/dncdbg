@@ -74,7 +74,13 @@ HRESULT WalkMethods(ICorDebugType *pInputType, bool walkBaseType, ICorDebugType 
             };
             if (FAILED(MetadataName::ReadName(readMethodName, assignFuncName)))
             {
-                return S_OK;
+                return S_OK; // Return success to continue walking.
+            }
+
+            // The signature provides the return type and the parameters, so a method without one is skipped.
+            if (pSig == nullptr || cbSig == 0)
+            {
+                return S_OK; // Return success to continue walking.
             }
 
             uint32_t methodGenParamCount = 0;

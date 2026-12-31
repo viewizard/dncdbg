@@ -42,6 +42,7 @@ Upcoming changes compared to the previous version.
 - Fixed the extension method lookup missing the extension methods declared on `object` for a value of a type other than `object`.
 - Fixed `WalkIndexers()` dereferencing a null signature pointer; a property whose getter is missing or has no signature is now skipped.
 - Fixed the member walk dereferencing a null `RootHidden` member value and misreading a partially read class initialization flag.
+- Fixed `WalkMethods()` dereferencing a null signature pointer; a method whose signature is missing or empty is now skipped.
 
 <br>
 <br>
