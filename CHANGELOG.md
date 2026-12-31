@@ -39,6 +39,7 @@ Upcoming changes compared to the previous version.
 - Fixed `ToRelease` taking over the pointer of a holder of another type without detaching the source; such conversions are now rejected.
 - Fixed the conditional access member binding dropping the generic type arguments of the member, so a generic method call now passes them.
 - Fixed the conditional access member binding leaking a reference to the object value that the stack entry already holds.
+- Fixed the extension method lookup missing the extension methods declared on `object` for a value of a type other than `object`.
 
 <br>
 <br>

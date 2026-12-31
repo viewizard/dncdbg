@@ -93,11 +93,17 @@ void AddTypeName(std::vector<std::string> &names, std::string_view name)
 }
 
 // Checks the cached `this` parameter of an extension method against the input element type.
-// Class-like types and arrays match by the metadata type name, strings by the element type or the name,
-// and all other types by the element type only.
+// The `this` parameter of an extension method on System.Object is encoded as ELEMENT_TYPE_OBJECT, the way the C#
+// compiler encodes the `object` keyword, and such a method can be called on a value of any type that converts to
+// `object`. The other class-like types and arrays match by the metadata type name, strings by the element type or
+// the name, and all other types by the element type only.
 [[nodiscard]] bool IsThisParamMatch(const ExtensionMethodInfo &method, CorElementType elemType,
                                     const std::vector<std::string> &ifaceTypeNames)
 {
+    if (method.thisElemType == ELEMENT_TYPE_OBJECT)
+    {
+        return true;
+    }
     if (elemType == ELEMENT_TYPE_CLASS ||
         elemType == ELEMENT_TYPE_VALUETYPE ||
         elemType == ELEMENT_TYPE_SZARRAY ||
