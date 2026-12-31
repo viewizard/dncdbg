@@ -38,20 +38,66 @@ uint32_t RandomTestPid()
     return testPidBase + static_cast<uint32_t>(randomDevice() % 0xFFFFU);
 }
 
+// Parameters of the test pipe instances: byte mode, a single instance, 4 KiB buffers.
+constexpr DWORD pipeMode = PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT;
+constexpr DWORD pipeBufferSize = 4096;
+
+// How long the release check waits for the system to delete a pipe instance whose last handle was closed,
+// and the pause between two attempts.
+constexpr std::chrono::milliseconds pipeReleaseTimeout{1000};
+constexpr std::chrono::milliseconds pipeReleasePoll{1};
+
+// Verifies that the system no longer has a pipe instance for `name`. The system deletes an instance after its
+// last handle is closed, but that deletion can be postponed briefly when an I/O was still pending at that
+// moment, so the check retries until pipeReleaseTimeout elapses. The instance the check creates has no client
+// and no pending I/O, so closing it releases the name again right away.
+void ExpectPipeNameReleased(const std::string &name)
+{
+    const auto deadline = std::chrono::steady_clock::now() + pipeReleaseTimeout;
+    while (true)
+    {
+        const HANDLE probe =
+            CreateNamedPipeA(name.c_str(), PIPE_ACCESS_DUPLEX, pipeMode, 1, pipeBufferSize, pipeBufferSize, 0, nullptr);
+        if (probe != INVALID_HANDLE_VALUE)
+        {
+            CloseHandle(probe);
+            return;
+        }
+
+        const DWORD error = GetLastError();
+        if (error != ERROR_PIPE_BUSY || std::chrono::steady_clock::now() >= deadline)
+        {
+            ADD_FAILURE() << "pipe name is not released: '" << name << "', GetLastError=" << error;
+            return;
+        }
+
+        std::this_thread::sleep_for(pipeReleasePoll);
+    }
+}
+
 // Server end of a byte-mode named pipe with one instance, created with the name the runtime uses.
 class PipeServer
 {
   public:
 
     explicit PipeServer(const std::string &name)
-        : m_pipe(CreateNamedPipeA(name.c_str(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1,
-                                  4096, 4096, 0, nullptr))
+        : m_name(name),
+          m_pipe(CreateNamedPipeA(name.c_str(), PIPE_ACCESS_DUPLEX, pipeMode, 1, pipeBufferSize, pipeBufferSize, 0,
+                                  nullptr)),
+          m_created(m_pipe != INVALID_HANDLE_VALUE)
     {
     }
 
+    // Ends the client connection, closes the instance and verifies that the system released the pipe name, so
+    // that nothing the test created is left behind once the test is over. Every test owns its pipe in a local
+    // object, so this runs on the way out of the test body, on success and on failure alike.
     ~PipeServer()
     {
         Close();
+        if (m_created)
+        {
+            ExpectPipeNameReleased(m_name);
+        }
     }
 
     PipeServer(const PipeServer &) = delete;
@@ -103,10 +149,14 @@ class PipeServer
         return data;
     }
 
+    // Ends the client connection, if there still is one, and closes the handle. The destructor verifies that
+    // the system released the pipe name afterwards.
     void Close()
     {
         if (m_pipe != INVALID_HANDLE_VALUE)
         {
+            // The client may have closed its end already, so a failure here changes nothing.
+            DisconnectNamedPipe(m_pipe);
             CloseHandle(m_pipe);
             m_pipe = INVALID_HANDLE_VALUE;
         }
@@ -114,7 +164,10 @@ class PipeServer
 
   private:
 
+    std::string m_name;
     HANDLE m_pipe;
+    // The instance exists only if CreateNamedPipeA succeeded: a failed creation leaves nothing to release.
+    bool m_created;
 };
 
 std::string PipeNameFor(uint32_t pid)
@@ -219,11 +272,17 @@ TEST(DiagnosticIpcWin32Test, StreamOpenWaitsForBusyPipeInstanceToBecomeFree)
     EXPECT_EQ(pending.wait_for(quietPeriod), std::future_status::timeout);
 
     ipc::IpcStreamClose(first);
-    ASSERT_TRUE(server.Disconnect());
-    ASSERT_TRUE(server.WaitForClient());
+    const bool disconnected = server.Disconnect();
+    const bool secondClientConnected = disconnected && server.WaitForClient();
 
-    ASSERT_EQ(pending.get(), S_OK);
+    // The result of the pending open and the handle it produces are collected before any assertion, so that a
+    // failed assertion neither leaves the handle open nor lets the open outlive this scope.
+    const HRESULT secondResult = pending.get();
     const ipc::IpcStreamGuard guard(second);
+
+    ASSERT_TRUE(disconnected);
+    ASSERT_TRUE(secondClientConnected);
+    ASSERT_EQ(secondResult, S_OK);
     EXPECT_NE(second, invalidIpcHandle);
 }
 

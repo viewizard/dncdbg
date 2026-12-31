@@ -75,6 +75,34 @@ fs::path CreateTestDirectory()
     return dir;
 }
 
+// Removes the endpoint file at `path` and verifies that it is gone, so that no endpoint created by the test is
+// left behind in the file system. The caller guarantees that no socket is bound to `path` anymore.
+void ExpectEndpointRemoved(const fs::path &path)
+{
+    std::error_code ec;
+    fs::remove(path, ec);
+    const bool stillExists = !ec && fs::exists(path, ec);
+    if (ec || stillExists)
+    {
+        ADD_FAILURE() << "endpoint file is still in the file system: '" << path.string() << "', error='" << ec.message()
+                      << "'";
+    }
+}
+
+// Removes the test directory, including every socket file the test created in it, and verifies that it is
+// gone, whether the test passed or failed.
+void RemoveTestDirectory(const fs::path &dir)
+{
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    const bool stillExists = !ec && fs::exists(dir, ec);
+    if (ec || stillExists)
+    {
+        ADD_FAILURE() << "test directory is still in the file system: '" << dir.string() << "', error='" << ec.message()
+                      << "'";
+    }
+}
+
 // Creates an empty regular file.
 void CreateRegularFile(const fs::path &path)
 {
@@ -290,12 +318,11 @@ class DiagnosticIpcUnixTest : public ::testing::Test
             ::unsetenv("TMPDIR");
         }
 
-        std::error_code ec;
         if (!m_defaultTmpSocket.empty())
         {
-            fs::remove(m_defaultTmpSocket, ec);
+            ExpectEndpointRemoved(m_defaultTmpSocket);
         }
-        fs::remove_all(m_dir, ec);
+        RemoveTestDirectory(m_dir);
     }
 
     // Points the endpoint discovery at `dir`, the way a user sets TMPDIR.

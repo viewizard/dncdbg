@@ -136,6 +136,34 @@ fs::path CreateTestDirectory()
     return dir;
 }
 
+// Removes the endpoint file at `path` and verifies that it is gone, so that no endpoint created by the test is
+// left behind in the file system. The caller guarantees that no socket is bound to `path` anymore.
+void ExpectEndpointRemoved(const fs::path &path)
+{
+    std::error_code ec;
+    fs::remove(path, ec);
+    const bool stillExists = !ec && fs::exists(path, ec);
+    if (ec || stillExists)
+    {
+        ADD_FAILURE() << "endpoint file is still in the file system: '" << path.string() << "', error='" << ec.message()
+                      << "'";
+    }
+}
+
+// Removes the test directory, including every socket file the test created in it, and verifies that it is
+// gone, whether the test passed or failed.
+void RemoveTestDirectory(const fs::path &dir)
+{
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    const bool stillExists = !ec && fs::exists(dir, ec);
+    if (ec || stillExists)
+    {
+        ADD_FAILURE() << "test directory is still in the file system: '" << dir.string() << "', error='" << ec.message()
+                      << "'";
+    }
+}
+
 // Creates an empty regular file.
 void CreateRegularFile(const fs::path &path)
 {
@@ -326,14 +354,15 @@ std::string RunServer(FileDescriptor listener, const ServerScript &script)
 }
 
 // Fake runtime that keeps the connection open after its scripted response until this object is destroyed,
-// so the client sees no EOF while the exchange is still running. The destructor releases the hold and waits
-// for the server to finish.
+// so the client sees no EOF while the exchange is still running. The destructor releases the hold, waits for
+// the server to finish and removes the socket file, so the endpoint does not outlive the exchange.
 class HeldServer
 {
   public:
 
     // Replaces any socket file left at `endpointPath` and listens there, applying `script` to the exchange.
     HeldServer(const fs::path &endpointPath, ServerScript script)
+        : m_endpointPath(endpointPath)
     {
         std::error_code ec;
         fs::remove(endpointPath, ec);
@@ -347,6 +376,8 @@ class HeldServer
     {
         m_release.set_value();
         m_server.get();
+        // Closing the listener leaves the socket file in the file system, so the endpoint is removed here.
+        ExpectEndpointRemoved(m_endpointPath);
     }
 
     HeldServer(const HeldServer &) = delete;
@@ -356,6 +387,7 @@ class HeldServer
 
   private:
 
+    fs::path m_endpointPath;
     std::promise<void> m_release;
     std::future<std::string> m_server;
 };
@@ -388,8 +420,7 @@ class DiagnosticClientUnixTest : public ::testing::Test
             ::unsetenv("TMPDIR");
         }
 
-        std::error_code ec;
-        fs::remove_all(m_dir, ec);
+        RemoveTestDirectory(m_dir);
     }
 
     // Points the endpoint discovery at `dir`, the way a user sets TMPDIR.
@@ -418,12 +449,17 @@ class DiagnosticClientUnixTest : public ::testing::Test
         FileDescriptor listener = Listen(EndpointPath());
         if (listener.Get() < 0)
         {
+            // A failed listen() may still have created the socket file.
+            ExpectEndpointRemoved(EndpointPath());
             return E_FAIL;
         }
 
         auto server = std::async(std::launch::async, RunServer, std::move(listener), script);
         const HRESULT hr = client::ResumeRuntime(testPid);
         std::string request = server.get();
+        // Closing the listener leaves the socket file in the file system, so the endpoint of this exchange is
+        // removed right away: it does not outlive the exchange.
+        ExpectEndpointRemoved(EndpointPath());
         if (pReceivedRequest != nullptr)
         {
             *pReceivedRequest = std::move(request);

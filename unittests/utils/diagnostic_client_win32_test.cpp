@@ -14,6 +14,7 @@
 #include <future>
 #include <gtest/gtest.h>
 #include <limits>
+#include <random>
 #include <string_view>
 #include <thread>
 #include <utility>
@@ -34,8 +35,23 @@ using DiagnosticClientTestUtil::OkFrame;
 using DiagnosticClientTestUtil::okFrameSize;
 using DiagnosticClientTestUtil::serverErrorCodes;
 
-// PID of the fake runtime. Its pipe name is unique enough not to collide with a real process.
-constexpr uint32_t testPid = 0x7F00CAFEU;
+// PIDs far above the usual range keep the fake runtime pipes apart from real debuggees.
+constexpr uint32_t testPidBase = 0x7E000000U;
+
+// Number of PIDs available to this test file. One exchange consumes one PID, so even a full run of all
+// tests never needs a pipe name twice.
+constexpr uint32_t testPidRange = 0xFFFFU;
+
+// Returns a PID that no other exchange of this test file uses. Every exchange needs a pipe name of its own:
+// the system releases a pipe name only asynchronously after the last handle to its instance is closed (a
+// pending I/O keeps the instance alive for a short time), so creating the same name again right away fails
+// with ERROR_PIPE_BUSY (231). The first PID is random, so a pipe still held by another run of the tests does
+// not collide with this one either.
+uint32_t NextTestPid()
+{
+    static uint32_t nextPid = static_cast<uint32_t>(std::random_device{}()) % testPidRange;
+    return testPidBase + (nextPid++ % testPidRange);
+}
 
 // Named pipe the runtime creates for `pid`.
 std::string PipeName(uint32_t pid)
@@ -43,20 +59,106 @@ std::string PipeName(uint32_t pid)
     return R"(\\.\pipe\dotnet-diagnostic-)" + std::to_string(pid);
 }
 
+// Parameters of the fake runtime's pipe instance: byte mode, a single instance, 4 KiB buffers.
+constexpr DWORD pipeMode = PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT;
+constexpr DWORD pipeBufferSize = 4096;
+
+// How long the release check waits for the system to delete a pipe instance whose last handle was closed,
+// and the pause between two attempts.
+constexpr std::chrono::milliseconds pipeReleaseTimeout{1000};
+constexpr std::chrono::milliseconds pipeReleasePoll{1};
+
+// Verifies that the system no longer has a pipe instance for `name`. The system deletes an instance after its
+// last handle is closed, but that deletion can be postponed briefly when an I/O was still pending at that
+// moment, so the check retries until pipeReleaseTimeout elapses. The instance the check creates has no client
+// and no pending I/O, so closing it releases the name again right away.
+void ExpectPipeNameReleased(const std::string &name)
+{
+    const auto deadline = std::chrono::steady_clock::now() + pipeReleaseTimeout;
+    while (true)
+    {
+        const HANDLE probe =
+            CreateNamedPipeA(name.c_str(), PIPE_ACCESS_DUPLEX, pipeMode, 1, pipeBufferSize, pipeBufferSize, 0, nullptr);
+        if (probe != INVALID_HANDLE_VALUE)
+        {
+            CloseHandle(probe);
+            return;
+        }
+
+        const DWORD error = GetLastError();
+        if (error != ERROR_PIPE_BUSY || std::chrono::steady_clock::now() >= deadline)
+        {
+            ADD_FAILURE() << "pipe name is not released: '" << name << "', GetLastError=" << error;
+            return;
+        }
+
+        std::this_thread::sleep_for(pipeReleasePoll);
+    }
+}
+
+// RAII owner of a Win32 handle: closes it on scope exit, so that no handle is left open when a test ends
+// early on a failed assertion.
+class UniqueHandle
+{
+  public:
+
+    explicit UniqueHandle(HANDLE handle)
+        : m_handle(handle)
+    {
+    }
+
+    ~UniqueHandle()
+    {
+        Close();
+    }
+
+    UniqueHandle(const UniqueHandle &) = delete;
+    UniqueHandle &operator=(const UniqueHandle &) = delete;
+    UniqueHandle(UniqueHandle &&) = delete;
+    UniqueHandle &operator=(UniqueHandle &&) = delete;
+
+    [[nodiscard]] HANDLE Get() const noexcept
+    {
+        return m_handle;
+    }
+
+    void Close()
+    {
+        if (m_handle != INVALID_HANDLE_VALUE)
+        {
+            CloseHandle(m_handle);
+            m_handle = INVALID_HANDLE_VALUE;
+        }
+    }
+
+  private:
+
+    HANDLE m_handle;
+};
+
 // Fake runtime endpoint: one byte-mode duplex named pipe instance with the name the runtime uses.
 class PipeServer
 {
   public:
 
     explicit PipeServer(const std::string &name)
-        : m_pipe(CreateNamedPipeA(name.c_str(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1,
-                                  4096, 4096, 0, nullptr))
+        : m_name(name),
+          m_pipe(CreateNamedPipeA(name.c_str(), PIPE_ACCESS_DUPLEX, pipeMode, 1, pipeBufferSize, pipeBufferSize, 0,
+                                  nullptr)),
+          m_created(m_pipe != INVALID_HANDLE_VALUE)
     {
     }
 
+    // Ends the client connection, closes the instance and verifies that the system released the pipe name, so
+    // that nothing the test created is left behind once the test is over. Every test owns its pipe in a local
+    // object, so this runs on the way out of the test body, on success and on failure alike.
     ~PipeServer()
     {
         Close();
+        if (m_created)
+        {
+            ExpectPipeNameReleased(m_name);
+        }
     }
 
     PipeServer(const PipeServer &) = delete;
@@ -110,10 +212,14 @@ class PipeServer
         return data;
     }
 
+    // Ends the client connection, if there still is one, and closes the handle. The destructor verifies that
+    // the system released the pipe name afterwards.
     void Close()
     {
         if (m_pipe != INVALID_HANDLE_VALUE)
         {
+            // The client may have closed its end already, so a failure here changes nothing.
+            DisconnectNamedPipe(m_pipe);
             CloseHandle(m_pipe);
             m_pipe = INVALID_HANDLE_VALUE;
         }
@@ -121,7 +227,10 @@ class PipeServer
 
   private:
 
+    std::string m_name;
     HANDLE m_pipe;
+    // The instance exists only if CreateNamedPipeA succeeded: a failed creation leaves nothing to release.
+    bool m_created;
 };
 
 // Behavior of the fake runtime for one ResumeRuntime exchange.
@@ -181,12 +290,11 @@ std::string RunServer(PipeServer &server, const ServerScript &script)
     return request;
 }
 
-// Runs one ResumeRuntime exchange against a fake runtime that follows `script`. A named pipe is created
-// with the runtime's name for testPid, and the request bytes the fake runtime received are returned in
-// `pReceivedRequest`, if given.
-HRESULT Resume(const ServerScript &script, std::string *pReceivedRequest = nullptr)
+// Runs one ResumeRuntime exchange against a fake runtime that follows `script`, with the runtime's pipe
+// named for `pid`. The request bytes the fake runtime received are returned in `pReceivedRequest`, if given.
+HRESULT ResumeExchange(uint32_t pid, const ServerScript &script, std::string *pReceivedRequest = nullptr)
 {
-    const std::string name = PipeName(testPid);
+    const std::string name = PipeName(pid);
     PipeServer server(name);
     if (!server.IsValid())
     {
@@ -196,13 +304,20 @@ HRESULT Resume(const ServerScript &script, std::string *pReceivedRequest = nullp
 
     auto pending = std::async(std::launch::async, [&server, &script] { return RunServer(server, script); });
 
-    const HRESULT hr = client::ResumeRuntime(testPid);
+    const HRESULT hr = client::ResumeRuntime(pid);
     std::string request = pending.get();
     if (pReceivedRequest != nullptr)
     {
         *pReceivedRequest = std::move(request);
     }
     return hr;
+}
+
+// Runs one ResumeRuntime exchange against a fake runtime that follows `script`. The fake runtime gets a PID
+// of its own, so the exchange cannot collide with the pipe name of another exchange.
+HRESULT Resume(const ServerScript &script, std::string *pReceivedRequest = nullptr)
+{
+    return ResumeExchange(NextTestPid(), script, pReceivedRequest);
 }
 
 // ---------------------------------------------------------------------------
@@ -357,20 +472,19 @@ TEST(DiagnosticClientWin32Test, ResumeRuntimeFailsWhenServerClosesBeforeReadingR
 // Waits for the full connect timeout (connectTimeoutMs, 2 seconds): the only pipe instance stays busy.
 TEST(DiagnosticClientWin32Test, ResumeRuntimeFailsWhenPipeStaysBusy)
 {
-    const std::string name = PipeName(testPid);
+    const uint32_t pid = NextTestPid();
+    const std::string name = PipeName(pid);
     PipeServer server(name);
     ASSERT_TRUE(server.IsValid()) << "GetLastError=" << GetLastError();
 
-    const HANDLE busyHandle =
-        CreateFileA(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
-    ASSERT_NE(busyHandle, INVALID_HANDLE_VALUE) << "GetLastError=" << GetLastError();
+    const UniqueHandle busyClient(
+        CreateFileA(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr));
+    ASSERT_NE(busyClient.Get(), INVALID_HANDLE_VALUE) << "GetLastError=" << GetLastError();
     ASSERT_TRUE(server.WaitForClient());
 
     const auto start = std::chrono::steady_clock::now();
-    const HRESULT hr = client::ResumeRuntime(testPid);
+    const HRESULT hr = client::ResumeRuntime(pid);
     const auto elapsed = std::chrono::steady_clock::now() - start;
-
-    CloseHandle(busyHandle);
 
     EXPECT_EQ(hr, HRESULT_FROM_WIN32(ERROR_PIPE_BUSY));
     EXPECT_GE(elapsed, std::chrono::milliseconds{1500});
@@ -382,15 +496,16 @@ TEST(DiagnosticClientWin32Test, ResumeRuntimeFailsWhenPipeStaysBusy)
 
 TEST(DiagnosticClientWin32Test, ResumeRuntimeReportsNotFoundWhenPipeDoesNotExist)
 {
-    EXPECT_EQ(client::ResumeRuntime(testPid), HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
+    // The PID is fresh, so no fake runtime ever created a pipe for it.
+    EXPECT_EQ(client::ResumeRuntime(NextTestPid()), HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
 }
 
 TEST(DiagnosticClientWin32Test, ResumeRuntimeIgnoresPipeOfAnotherPid)
 {
-    PipeServer other(PipeName(testPid + 1));
+    PipeServer other(PipeName(NextTestPid()));
     ASSERT_TRUE(other.IsValid()) << "GetLastError=" << GetLastError();
 
-    EXPECT_EQ(client::ResumeRuntime(testPid), HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
+    EXPECT_EQ(client::ResumeRuntime(NextTestPid()), HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
 }
 
 } // unnamed namespace
