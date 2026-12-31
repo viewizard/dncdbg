@@ -44,6 +44,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/run.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/stackmachine.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_extensionmethods.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_indexers.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
@@ -137,6 +138,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/stackmachine/stackmachine_test.cpp
     debugger/evaluation/stackmachine/stackmachine_test_stub.cpp
     debugger/evaluation/walkers/walker_extensionmethods_test.cpp
+    debugger/evaluation/walkers/walker_indexers_test.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
@@ -676,6 +678,15 @@ set_source_files_properties(
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_extensionmethods.cpp
     debugger/evaluation/walkers/walker_extensionmethods_test.cpp
     PROPERTIES COMPILE_DEFINITIONS "Walkers=WalkersExtensionMethodsTest"
+)
+
+# The other test suites double the walkers, so the indexer walker and its tests are compiled under the
+# WalkersIndexersTest namespace, which lets the real walker and the doubles of the other test suites be linked into
+# the test executable together.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_indexers.cpp
+    debugger/evaluation/walkers/walker_indexers_test.cpp
+    PROPERTIES COMPILE_DEFINITIONS "Walkers=WalkersIndexersTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
