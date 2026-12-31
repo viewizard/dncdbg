@@ -41,6 +41,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/handler_names.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/handler_operators.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/internal_helpers.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/run.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
@@ -129,6 +130,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/stackmachine/handler_operators_test_stub.cpp
     debugger/evaluation/stackmachine/internal_helpers_test.cpp
     debugger/evaluation/stackmachine/internal_helpers_test_stub.cpp
+    debugger/evaluation/stackmachine/run_test.cpp
+    debugger/evaluation/stackmachine/run_test_stub.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
@@ -633,6 +636,19 @@ set_source_files_properties(
 set_source_files_properties(
     debugger/evaluation/stackmachine/internal_helpers_test.cpp
     PROPERTIES COMPILE_DEFINITIONS "EvalStackMachine=EvalStackMachineInternalHelpersTest;Walkers=WalkersInternalHelpersTest"
+)
+
+# The stack machine run tests double the expression parser and the handlers of the stack machine. The other test suites
+# link the real expression parser and the real handlers, so the run and the doubles of its tests are therefore compiled
+# with the expression parser and the stack machine renamed, which lets the real run and the doubles of its tests be
+# linked into the test executable together with the real expression parser and the real handlers of the other test
+# suites. The internal name replacement is the real one: the double of the internal name replacement calls the real
+# helper, which internal_helpers.cpp provides under the namespace of the stack machine helper tests.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/run.cpp
+    debugger/evaluation/stackmachine/run_test.cpp
+    debugger/evaluation/stackmachine/run_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS "EvalStackMachine=EvalStackMachineRunTest;Parser=ParserRunTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
