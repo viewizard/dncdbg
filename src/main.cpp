@@ -1,5 +1,5 @@
 // Copyright (c) 2017-2025 Samsung Electronics Co., Ltd.
-// Copyright (c) 2026 Mikhail Kurinnoi
+// Copyright (c) 2026-2027 Mikhail Kurinnoi
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
@@ -237,7 +237,7 @@ void PrintBuildinfo(std::ostream &out)
 
         << "DNCDbg VCS info:   " << BuildInfo::dncdbgVcsInfo << "\n\n"
         << "Copyright (c) 2017-2025 Samsung Electronics Co., Ltd.\n"
-        << "Copyright (c) 2026 Mikhail Kurinnoi\n"
+        << "Copyright (c) 2026-2027 Mikhail Kurinnoi\n"
         << "Distributed under the MIT License.\n";
 }
 

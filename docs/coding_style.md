@@ -27,7 +27,7 @@ Do not reformat code unrelated to your change.
 - Every source file starts with the copyright and license header. Files inherited from NetCoreDbg keep the original Samsung copyright line above the project line:
 
   ```c++
-  // Copyright (c) 2026 Mikhail Kurinnoi
+  // Copyright (c) 2027 Mikhail Kurinnoi
   // Distributed under the MIT License.
   // See the LICENSE file in the project root for more information.
   ```

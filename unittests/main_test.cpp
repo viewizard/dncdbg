@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Mikhail Kurinnoi
+// Copyright (c) 2026-2027 Mikhail Kurinnoi
 // Distributed under the MIT License.
 // See the LICENSE file in the project root for more information.
 
@@ -562,7 +562,7 @@ TEST(MainOutputTest, PrintBuildinfoWritesVersionBuildDetailsAndCopyright)
 
     expected += "DNCDbg VCS info:   " + std::string(BuildInfo::dncdbgVcsInfo) + "\n\n";
     expected += "Copyright (c) 2017-2025 Samsung Electronics Co., Ltd.\n";
-    expected += "Copyright (c) 2026 Mikhail Kurinnoi\n";
+    expected += "Copyright (c) 2026-2027 Mikhail Kurinnoi\n";
     expected += "Distributed under the MIT License.\n";
 
     std::ostringstream out;
