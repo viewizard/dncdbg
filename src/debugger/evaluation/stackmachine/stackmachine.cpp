@@ -173,7 +173,7 @@ HRESULT EvaluateExpression(ICorDebugThread *pThread, FrameLevel frameLevel, cons
 
     if (pRealDisplayTypeName != nullptr)
     {
-        // The stack entry is not used after this point, so the name is moved instead of copied.
+        // The real display type name is not used after this point, so it is moved instead of copied.
         *pRealDisplayTypeName = std::move(evalStack.front().realDisplayTypeName);
     }
 

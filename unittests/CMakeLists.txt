@@ -42,6 +42,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/handler_operators.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/internal_helpers.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/run.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/stackmachine.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
@@ -132,6 +133,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/stackmachine/internal_helpers_test_stub.cpp
     debugger/evaluation/stackmachine/run_test.cpp
     debugger/evaluation/stackmachine/run_test_stub.cpp
+    debugger/evaluation/stackmachine/stackmachine_test.cpp
+    debugger/evaluation/stackmachine/stackmachine_test_stub.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
@@ -649,6 +652,19 @@ set_source_files_properties(
     debugger/evaluation/stackmachine/run_test.cpp
     debugger/evaluation/stackmachine/run_test_stub.cpp
     PROPERTIES COMPILE_DEFINITIONS "EvalStackMachine=EvalStackMachineRunTest;Parser=ParserRunTest"
+)
+
+# The stack machine tests double the stack machine run, the stack machine helpers and the primitive types layer, which
+# the other test suites double as well. The stack machine and the doubles of its tests are therefore compiled with those
+# names renamed, which lets the real stack machine and the doubles of its tests be linked into the test executable
+# together with the doubles of the other test suites. The metadata helpers (MetadataHelpers) are not renamed: the
+# metadata type names that the stack machine compares are the real ones.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/stackmachine.cpp
+    debugger/evaluation/stackmachine/stackmachine_test.cpp
+    debugger/evaluation/stackmachine/stackmachine_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "EvalStackMachine=EvalStackMachineStackMachineTest;PrimitiveTypes=PrimitiveTypesStackMachineTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
