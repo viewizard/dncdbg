@@ -39,6 +39,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/handler_invocation.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/handler_literals.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/handler_names.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/handler_operators.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/internal_helpers.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
@@ -124,6 +125,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/stackmachine/handler_literals_test_stub.cpp
     debugger/evaluation/stackmachine/handler_names_test.cpp
     debugger/evaluation/stackmachine/handler_names_test_stub.cpp
+    debugger/evaluation/stackmachine/handler_operators_test.cpp
+    debugger/evaluation/stackmachine/handler_operators_test_stub.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
@@ -594,6 +597,23 @@ set_source_files_properties(
     debugger/evaluation/stackmachine/handler_names_test.cpp
     debugger/evaluation/stackmachine/handler_names_test_stub.cpp
     PROPERTIES COMPILE_DEFINITIONS "EvalStackMachine=EvalStackMachineNamesTest"
+)
+
+# The operator handler tests double the stack machine helpers, the evaluation exec helpers, the evaluation value
+# helpers, the primitive types layer, the walkers and the value printer, which the other test suites double as well.
+# The operator handlers and the doubles of their tests are therefore compiled with those names renamed, which lets the
+# real handlers and the doubles of their tests be linked into the test executable together with the doubles of the
+# other test suites. The walkers are renamed as well, since the handlers walk the methods of the operands and the
+# other test suites double the same walk: the stack entries that the handlers and the tests share hold the setter data
+# of the walkers, so the handlers and all their test files are compiled with the same renamed walkers namespace. The
+# metadata helpers (MetadataHelpers) are not renamed: the display and the metadata type names that the handlers
+# resolve are the real ones.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/handler_operators.cpp
+    debugger/evaluation/stackmachine/handler_operators_test.cpp
+    debugger/evaluation/stackmachine/handler_operators_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "EvalExec=EvalExecOperatorsTest;EvalStackMachine=EvalStackMachineOperatorsTest;EvalValueHelpers=EvalValueHelpersOperatorsTest;PrimitiveTypes=PrimitiveTypesOperatorsTest;PrintStringValue=PrintStringValueOperatorsTest;Walkers=WalkersOperatorsTest"
 )
 
 # The stack machine helpers of the literal handler tests are compiled with the stack machine and eval resolver

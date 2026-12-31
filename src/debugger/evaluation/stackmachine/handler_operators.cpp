@@ -8,7 +8,7 @@
 #include "debugger/evaluation/evalhelpers/value.h"
 #include "debugger/evaluation/primitivetypes/types.h"
 #include "debugger/evaluation/walkers/walkers.h"
-#include "debugger/valueprint.h"
+#include "debugger/valueprint.h" // NOLINT(misc-include-cleaner) - unit tests related nolint
 #include "metadata/helpers.h"
 #include "utils/function_ref.h"
 #include "utils/hresult.h"
@@ -572,7 +572,7 @@ HRESULT CoalesceExpression(const Parser::Opcode & /*opcode*/, std::list<EvalStac
 HRESULT SizeOfExpression(const Parser::Opcode & /*opcode*/, std::list<EvalStackEntry> &evalStack, std::string &output,
                          const EvalData &ed)
 {
-    assert(!evalStack.empty());
+    assert(!evalStack.empty()); // The operand must be on the stack.
     HRESULT hr = S_OK;
     // The result replaces the operand, so the entry itself is reused for it.
     EvalStackEntry &resultEntry = evalStack.front();
