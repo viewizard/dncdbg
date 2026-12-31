@@ -53,11 +53,20 @@ HRESULT WalkIndexers(ICorDebugType *pInputType, const WalkIndexersCallback &cb)
                 return S_OK; // Return success to continue walking.
             }
 
+            // A property without a getter has nothing to read, so it is not an indexer.
+            if (mdGetter == mdMethodDefNil)
+            {
+                return S_OK; // Return success to continue walking.
+            }
+
             DWORD getterAttr = 0;
             PCCOR_SIGNATURE pSig = nullptr;
             ULONG cbSig = 0;
+            // The signature provides the parameters of the indexer, so a getter without one is skipped.
             if (FAILED(trMDImport->GetMethodProps(mdGetter, nullptr, nullptr, 0, nullptr, &getterAttr, &pSig, &cbSig,
-                                                  nullptr, nullptr)))
+                                                  nullptr, nullptr)) ||
+                pSig == nullptr ||
+                cbSig == 0)
             {
                 return S_OK; // Return success to continue walking.
             }
