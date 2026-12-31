@@ -10,7 +10,7 @@
 #include "debugger/evaluation/evalhelpers/value.h"
 #include "debugger/evaluation/primitivetypes/types.h"
 #include "debugger/evaluation/walkers/walkers.h"
-#include "debugger/frames.h"
+#include "debugger/frames.h" // NOLINT(misc-include-cleaner) - unit tests related nolint
 #include "metadata/attributes.h"
 #include "metadata/enumerations.h"
 #include "metadata/helpers.h"
@@ -131,10 +131,10 @@ struct MemoryCor20Header
     uint32_t flags;
     uint32_t entryPointToken;
     MemoryDataDirectory resources;
-    MemoryDataDirectory strongNamaSignature;
+    MemoryDataDirectory strongNameSignature;
     MemoryDataDirectory codeManagerTable;
     MemoryDataDirectory vtableFixups;
-    MemoryDataDirectory exportAddressTtableJumps;
+    MemoryDataDirectory exportAddressTableJumps;
     // Null for ordinary IL images; points to a ReadyToRun header ('RTR') for ReadyToRun images.
     MemoryDataDirectory managedNativeHeader;
 };
@@ -472,10 +472,12 @@ HRESULT InitializeStaticFields(ICorDebugThread *pThread, ICorDebugType *pType, F
                 std::memcpy(&auxDataAddr, buffer.data() + auxDataOffset, sizeof(uintptr_t));
                 if (auxDataAddr != 0)
                 {
-                    // Read m_dwFlags from MethodTableAuxiliaryData (at offset 0).
+                    // Read m_dwFlags from MethodTableAuxiliaryData (at offset 0). A partial read leaves the
+                    // flags incomplete, so the flags are used only when the whole DWORD was read.
                     DWORD auxFlags = 0;
                     if (SUCCEEDED(trProcess->ReadMemory(static_cast<CORDB_ADDRESS>(auxDataAddr), sizeof(DWORD),
-                                                        reinterpret_cast<uint8_t *>(&auxFlags), &bytesRead)))
+                                                        reinterpret_cast<uint8_t *>(&auxFlags), &bytesRead)) &&
+                        bytesRead >= sizeof(DWORD))
                     {
                         isClassInitialized = (auxFlags & enumFlagInitialized) != 0;
                     }
@@ -649,6 +651,11 @@ HRESULT WalkMembers(ICorDebugValue *pInputValue, ICorDebugThread *pThread, Frame
     // would refill the queue endlessly, so every unwrap counts against the walk limit.
     const auto queueRootHiddenMemberValue = [&](ICorDebugValue *pValue) -> void
     {
+        if (pValue == nullptr)
+        {
+            return; // Nothing to unwrap.
+        }
+
         if (walkRootCount >= rootHiddenWalkLimit)
         {
             return; // Too many unwraps in this walk; stop unwrapping to prevent an infinite walk.

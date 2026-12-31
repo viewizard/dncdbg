@@ -41,6 +41,7 @@ Upcoming changes compared to the previous version.
 - Fixed the conditional access member binding leaking a reference to the object value that the stack entry already holds.
 - Fixed the extension method lookup missing the extension methods declared on `object` for a value of a type other than `object`.
 - Fixed `WalkIndexers()` dereferencing a null signature pointer; a property whose getter is missing or has no signature is now skipped.
+- Fixed the member walk dereferencing a null `RootHidden` member value and misreading a partially read class initialization flag.
 
 <br>
 <br>
