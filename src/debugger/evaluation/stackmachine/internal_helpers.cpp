@@ -86,10 +86,10 @@ HRESULT GetFrontStackEntryValue(std::list<EvalStackEntry> &evalStack, const Eval
 {
     HRESULT hr = S_OK;
     EvalStackEntry &entry = evalStack.front();
-    Walkers::SetterData *pInputPropertyData = nullptr;
+    Walkers::SetterData *pInputSetterData = nullptr;
     if (entry.editable)
     {
-        pInputPropertyData = entry.setterData.get();
+        pInputSetterData = entry.setterData.get();
     }
     else
     {
@@ -97,7 +97,7 @@ HRESULT GetFrontStackEntryValue(std::list<EvalStackEntry> &evalStack, const Eval
     }
 
     ICorDebugValue *pForcedThisValue = entry.trValue == nullptr ? ed.pForcedThisValue : entry.trValue;
-    if (SUCCEEDED(hr = EvalResolver::ResolveIdentifiers(ed.pThread, ed.frameLevel, pForcedThisValue, pInputPropertyData,
+    if (SUCCEEDED(hr = EvalResolver::ResolveIdentifiers(ed.pThread, ed.frameLevel, pForcedThisValue, pInputSetterData,
                                                         entry.identifiers, ed.specifier, ppResultValue,
                                                         &entry.realDisplayTypeName, pResultSetterData, nullptr)))
     {
@@ -121,7 +121,7 @@ HRESULT GetFrontStackEntryValue(std::list<EvalStackEntry> &evalStack, const Eval
                 testIdentifiers.insert(testIdentifiers.end(), entry.identifiers.cbegin(), entry.identifiers.cend());
 
                 if (SUCCEEDED(EvalResolver::ResolveIdentifiers(
-                        ed.pThread, ed.frameLevel, pForcedThisValue, pInputPropertyData, testIdentifiers, ed.specifier,
+                        ed.pThread, ed.frameLevel, pForcedThisValue, pInputSetterData, testIdentifiers, ed.specifier,
                         ppResultValue, &entry.realDisplayTypeName, pResultSetterData, nullptr)))
                 {
                     return S_OK;

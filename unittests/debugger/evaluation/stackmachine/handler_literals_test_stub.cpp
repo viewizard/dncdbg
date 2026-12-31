@@ -18,18 +18,15 @@
 // other test suites.
 //
 // The stack machine helpers are the real ones: the string literal handler restores the internal names of the
-// expression with the helper of internal_helpers.cpp, which is compiled into the test executable under the renamed
-// namespaces. The other helpers of that file call the eval resolver and the walkers, which the literal handlers never
-// call, so the doubles of those layers at the end of the file only satisfy the link of the test executable.
+// expression with the helper of internal_helpers.cpp, which is compiled into the test executable under the namespaces
+// of the stack machine helper tests. The double at the end of the file forwards the call to that function.
 
 #include "debugger/evaluation/evalhelpers/evalexec.h"
-#include "debugger/evaluation/evalhelpers/evalresolver.h"
 #include "debugger/evaluation/evalhelpers/systemtypes.h"
 #include "debugger/evaluation/primitivetypes/types.h"
-#include "debugger/evaluation/walkers/walkers.h"
+#include "debugger/evaluation/stackmachine/internal_helpers.h"
 #include "unittests/debugger/evaluation/stackmachine/handler_literals_test_util.h"
 #include <cstdint>
-#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -290,34 +287,27 @@ HRESULT GetClass(CorElementType elemType, ICorDebugClass **ppClass)
 } // namespace DNCDbg::SystemTypes
 
 // -----------------------------------------------------------------------------
-// Test doubles of the layers that only the real stack machine helpers call
+// Test doubles of the stack machine helpers
 // -----------------------------------------------------------------------------
 
-namespace DNCDbg::EvalResolver
+// The real internal name replacement, which internal_helpers.cpp compiles under the stack machine namespace of the
+// stack machine helper tests (see unittests/CMakeLists.txt). The declaration is repeated here, since the header of the
+// helpers is included under the stack machine namespace of these tests.
+namespace DNCDbg::EvalStackMachineInternalHelpersTest
 {
 
-// The literal handlers never resolve identifiers. The stack machine helpers of internal_helpers.cpp call the resolver,
-// and the literal handler tests replace it with this double, which only satisfies the link of the test executable.
-HRESULT ResolveIdentifiers(ICorDebugThread * /*pThread*/, FrameLevel /*frameLevel*/,
-                           ICorDebugValue * /*pForcedThisValue*/, Walkers::SetterData * /*pInputSetterData*/,
-                           std::vector<std::string> & /*identifiers*/, FormatSpecifier /*specifier*/,
-                           ICorDebugValue ** /*ppResultValue*/, std::string * /*pRealDisplayTypeName*/,
-                           std::unique_ptr<Walkers::SetterData> * /*pResultSetterData*/,
-                           ICorDebugType ** /*ppResultType*/)
+void ReplaceInternalNames(std::string &expression, bool restore);
+
+} // namespace DNCDbg::EvalStackMachineInternalHelpersTest
+
+namespace DNCDbg::EvalStackMachine
 {
-    return E_NOTIMPL;
+
+// Forwards the restoration of the internal names of a string literal to the real helper, which changes the text of the
+// expression in place, the same way as the handler, which these tests cover, calls that helper.
+void ReplaceInternalNames(std::string &expression, bool restore)
+{
+    DNCDbg::EvalStackMachineInternalHelpersTest::ReplaceInternalNames(expression, restore);
 }
 
-} // namespace DNCDbg::EvalResolver
-
-namespace DNCDbg::Walkers
-{
-
-// The literal handlers never walk methods. The stack machine helpers of internal_helpers.cpp walk the methods of a
-// value, and the walkers are not compiled into the test executable, so this double only satisfies the link.
-HRESULT WalkMethods(ICorDebugValue * /*pInputTypeValue*/, bool /*walkBaseType*/, const WalkMethodsCallback & /*cb*/)
-{
-    return E_NOTIMPL;
-}
-
-} // namespace DNCDbg::Walkers
+} // namespace DNCDbg::EvalStackMachine

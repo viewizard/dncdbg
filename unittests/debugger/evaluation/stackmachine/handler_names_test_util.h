@@ -21,8 +21,9 @@
 // record the calls of the handlers in NamesStub and return the values and the types stored there, so a test
 // configures the values and the types of the stack entries and checks which helpers the handlers called, with which
 // arguments and in which order. The display type names of the metadata helpers are the real ones, while the real
-// internal name replacement is covered by the literal handler tests. The types and the threads of the debuggee are
-// served by the doubles of unittests/metadata/helpers_test_util.h, which the other test suites share.
+// internal name replacement is covered by the literal handler tests and by the stack machine helper tests. The types
+// and the threads of the debuggee are served by the doubles of unittests/metadata/helpers_test_util.h, which the
+// other test suites share.
 //
 // The handlers and the doubles of their tests are compiled with the stack machine namespace renamed (see
 // unittests/CMakeLists.txt), which lets the real handlers and the doubles of their tests be linked into the test

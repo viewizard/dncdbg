@@ -14,8 +14,8 @@
 // The stack machine helpers are doubled by the other test suites as well, so the name handlers and the doubles below
 // are compiled with the stack machine namespace renamed for the name handler tests (see unittests/CMakeLists.txt),
 // which lets the real handlers and these doubles be linked into the test executable together with the doubles of the
-// other test suites. The real internal name replacement is covered by the literal handler tests, which compile the
-// helper of internal_helpers.cpp.
+// other test suites. The real internal name replacement is covered by the literal handler tests and by the stack
+// machine helper tests, which compile the helper of internal_helpers.cpp.
 
 #include "debugger/evaluation/stackmachine/internal_helpers.h"
 #include "unittests/debugger/evaluation/stackmachine/handler_names_test_util.h"

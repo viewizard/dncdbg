@@ -127,6 +127,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/stackmachine/handler_names_test_stub.cpp
     debugger/evaluation/stackmachine/handler_operators_test.cpp
     debugger/evaluation/stackmachine/handler_operators_test_stub.cpp
+    debugger/evaluation/stackmachine/internal_helpers_test.cpp
+    debugger/evaluation/stackmachine/internal_helpers_test_stub.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
@@ -566,32 +568,32 @@ set_source_files_properties(
     "EvalDebugInfoHelpers=EvalDebugInfoHelpersInvocationTest;EvalExec=EvalExecInvocationTest;EvalMetadataHelpers=EvalMetadataHelpersInvocationTest;EvalResolver=EvalResolverInvocationTest;EvalStackMachine=EvalStackMachineInvocationTest;EvalValueHelpers=EvalValueHelpersInvocationTest;SystemTypes=SystemTypesInvocationTest"
 )
 
-# The literal handler tests double the evaluation exec helpers, the eval resolver, the primitive types layer and the
-# system types layer, which the other test suites double as well. The literal handlers and the doubles of their tests
-# are therefore compiled with those names renamed, which lets the real handlers and the doubles of their tests be
-# linked into the test executable together with the doubles of the other test suites. The stack machine namespace is
-# renamed as well, since the handlers and their tests exchange the stack entries and the evaluation data of that
-# namespace, and the other stack machine test suites provide their own stack machine helpers. The stack machine
-# helpers that the handlers call are the real ones: internal_helpers.cpp is compiled under the renamed stack machine
-# and eval resolver namespaces (see below), so the string literal tests restore the internal names with the real
-# helper. The walkers are not renamed: the stack entries that the handlers and the tests share hold the setter data of
-# the walkers, so the setter data type must stay the same in every translation unit of these tests.
+# The literal handler tests double the evaluation exec helpers, the primitive types layer and the system types layer,
+# which the other test suites double as well. The literal handlers and the doubles of their tests are therefore
+# compiled with those names renamed, which lets the real handlers and the doubles of their tests be linked into the
+# test executable together with the doubles of the other test suites. The stack machine namespace is renamed as well,
+# since the handlers and their tests exchange the stack entries and the evaluation data of that namespace, and the
+# other stack machine test suites provide their own stack machine helpers. The stack machine helpers that the handlers
+# call are the real ones: the double of the internal name replacement calls the real helper, which internal_helpers.cpp
+# provides under the namespace of the stack machine helper tests (see below). The walkers are not renamed: the stack
+# entries that the handlers and the tests share hold the setter data of the walkers, so the setter data type must stay
+# the same in every translation unit of these tests.
 set_source_files_properties(
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/handler_literals.cpp
     debugger/evaluation/stackmachine/handler_literals_test.cpp
     debugger/evaluation/stackmachine/handler_literals_test_stub.cpp
     PROPERTIES COMPILE_DEFINITIONS
-    "EvalExec=EvalExecLiteralsTest;EvalResolver=EvalResolverLiteralsTest;EvalStackMachine=EvalStackMachineLiteralsTest;PrimitiveTypes=PrimitiveTypesLiteralsTest;SystemTypes=SystemTypesLiteralsTest"
+    "EvalExec=EvalExecLiteralsTest;EvalStackMachine=EvalStackMachineLiteralsTest;PrimitiveTypes=PrimitiveTypesLiteralsTest;SystemTypes=SystemTypesLiteralsTest"
 )
 
 # The name handler tests double the stack machine helpers, which the other stack machine test suites double as well.
 # The name handlers and the doubles of their tests are therefore compiled with the stack machine namespace renamed,
 # which lets the real handlers and the doubles of their tests be linked into the test executable together with the
 # doubles of the other test suites. The internal name replacement is doubled as well, since the real helper of
-# internal_helpers.cpp is compiled under the namespace of the literal handler tests; the literal handler tests cover
-# the real restoration. The display type names of the metadata helpers are the real ones. The walkers are not renamed:
-# the stack entries that the handlers and the tests share hold the setter data of the walkers, so the setter data type
-# must stay the same in every translation unit of these tests.
+# internal_helpers.cpp is compiled under the namespace of the stack machine helper tests; the literal handler tests
+# cover the real restoration. The display type names of the metadata helpers are the real ones. The walkers are not
+# renamed: the stack entries that the handlers and the tests share hold the setter data of the walkers, so the setter
+# data type must stay the same in every translation unit of these tests.
 set_source_files_properties(
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/handler_names.cpp
     debugger/evaluation/stackmachine/handler_names_test.cpp
@@ -616,12 +618,21 @@ set_source_files_properties(
     "EvalExec=EvalExecOperatorsTest;EvalStackMachine=EvalStackMachineOperatorsTest;EvalValueHelpers=EvalValueHelpersOperatorsTest;PrimitiveTypes=PrimitiveTypesOperatorsTest;PrintStringValue=PrintStringValueOperatorsTest;Walkers=WalkersOperatorsTest"
 )
 
-# The stack machine helpers of the literal handler tests are compiled with the stack machine and eval resolver
-# namespaces renamed. The other helpers of internal_helpers.cpp call the eval resolver and the walkers, which the
-# literal handlers never call, so those calls link against the doubles of the test stub.
+# The stack machine helper tests double the eval resolver, the evaluation debug info helpers, the evaluation exec
+# helpers, the evaluation value helpers and the walkers, which the other test suites double as well. The stack machine
+# helpers and the doubles of their tests are therefore compiled with those names renamed, which lets the real helpers
+# and the doubles of their tests be linked into the test executable together with the doubles of the other test
+# suites. The metadata helpers (MetadataHelpers) are not renamed: the metadata names of the types are the real ones.
+# The literal handler tests restore the internal names of a string literal with the real helper of this test suite.
 set_source_files_properties(
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/internal_helpers.cpp
-    PROPERTIES COMPILE_DEFINITIONS "EvalResolver=EvalResolverLiteralsTest;EvalStackMachine=EvalStackMachineLiteralsTest"
+    debugger/evaluation/stackmachine/internal_helpers_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "EvalDebugInfoHelpers=EvalDebugInfoHelpersInternalHelpersTest;EvalExec=EvalExecInternalHelpersTest;EvalResolver=EvalResolverInternalHelpersTest;EvalStackMachine=EvalStackMachineInternalHelpersTest;EvalValueHelpers=EvalValueHelpersInternalHelpersTest;Walkers=WalkersInternalHelpersTest"
+)
+set_source_files_properties(
+    debugger/evaluation/stackmachine/internal_helpers_test.cpp
+    PROPERTIES COMPILE_DEFINITIONS "EvalStackMachine=EvalStackMachineInternalHelpersTest;Walkers=WalkersInternalHelpersTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
