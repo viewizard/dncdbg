@@ -46,6 +46,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_extensionmethods.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_indexers.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_members.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_methods.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
@@ -142,6 +143,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/walkers/walker_indexers_test.cpp
     debugger/evaluation/walkers/walker_members_test.cpp
     debugger/evaluation/walkers/walker_members_test_stub.cpp
+    debugger/evaluation/walkers/walker_methods_test.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
@@ -704,6 +706,15 @@ set_source_files_properties(
     debugger/evaluation/walkers/walker_members_test_stub.cpp
     PROPERTIES COMPILE_DEFINITIONS
     "EvalExec=EvalExecMembersTest;EvalValueHelpers=EvalValueHelpersMembersTest;GetFrameAt=GetFrameAtMembersTest;PrimitiveTypes=PrimitiveTypesMembersTest;SystemTypes=SystemTypesMembersTest;TypeProxy=TypeProxyMembersTest;Walkers=WalkersMembersTest"
+)
+
+# The other test suites double the walkers, so the method walker and its tests are compiled under the
+# WalkersMethodsTest namespace, which lets the real walker and the doubles of the other test suites be linked into
+# the test executable together.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_methods.cpp
+    debugger/evaluation/walkers/walker_methods_test.cpp
+    PROPERTIES COMPILE_DEFINITIONS "Walkers=WalkersMethodsTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
