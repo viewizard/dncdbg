@@ -45,6 +45,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/stackmachine.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_extensionmethods.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_indexers.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_members.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
@@ -139,6 +140,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/stackmachine/stackmachine_test_stub.cpp
     debugger/evaluation/walkers/walker_extensionmethods_test.cpp
     debugger/evaluation/walkers/walker_indexers_test.cpp
+    debugger/evaluation/walkers/walker_members_test.cpp
+    debugger/evaluation/walkers/walker_members_test_stub.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
@@ -687,6 +690,20 @@ set_source_files_properties(
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_indexers.cpp
     debugger/evaluation/walkers/walker_indexers_test.cpp
     PROPERTIES COMPILE_DEFINITIONS "Walkers=WalkersIndexersTest"
+)
+
+# The member walker tests double the walkers, the evaluation helpers, the frames layer, the primitive types layer, the
+# system types layer and the type proxy helpers, which the other test suites double as well. The member walker and
+# the doubles of its tests are therefore compiled with those names renamed, which lets the real member walker and the
+# doubles of its tests be linked into the test executable together with the doubles of the other test suites. The
+# metadata helpers (MetadataHelpers) are not renamed: the metadata type names that the member walkers resolve are the
+# real ones.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_members.cpp
+    debugger/evaluation/walkers/walker_members_test.cpp
+    debugger/evaluation/walkers/walker_members_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "EvalExec=EvalExecMembersTest;EvalValueHelpers=EvalValueHelpersMembersTest;GetFrameAt=GetFrameAtMembersTest;PrimitiveTypes=PrimitiveTypesMembersTest;SystemTypes=SystemTypesMembersTest;TypeProxy=TypeProxyMembersTest;Walkers=WalkersMembersTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})

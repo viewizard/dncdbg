@@ -400,7 +400,8 @@ struct MemoryReadRequest
 
 // Debuggee process with an in-memory image. ReadMemory() serves the bytes of `image` that start at `imageBase`;
 // a read that is not fully inside the image fails, the same way a read of memory that the debuggee does not
-// have fails.
+// have fails. A read at `partialReadAddress` serves only `partialReadBytes` bytes, the same way as the debuggee
+// serves a read that reaches past the end of its memory.
 class FakeProcess final : public ICorDebugProcess
 {
   public:
@@ -457,14 +458,20 @@ class FakeProcess final : public ICorDebugProcess
         }
 
         const auto offset = static_cast<size_t>(address - imageBase);
-        if (size > 0)
+        uint32_t servedSize = size;
+        if (partialReadBytes != 0 && partialReadBytes < size && address == partialReadAddress)
         {
-            std::memcpy(buffer, image.data() + offset, size);
+            servedSize = partialReadBytes;
+        }
+
+        if (servedSize > 0)
+        {
+            std::memcpy(buffer, image.data() + offset, servedSize);
         }
 
         if (read != nullptr)
         {
-            *read = size;
+            *read = servedSize;
         }
 
         return S_OK;
@@ -611,6 +618,11 @@ class FakeProcess final : public ICorDebugProcess
     CORDB_ADDRESS imageBase{0};
     // The reads requested by the code under test, in call order.
     std::vector<MemoryReadRequest> readRequests;
+    // The address whose read serves `partialReadBytes` bytes instead of the requested count. A zero byte count
+    // disables the partial reads, and a read of at most `partialReadBytes` bytes is served fully, so only a larger
+    // read at that address is served partially.
+    CORDB_ADDRESS partialReadAddress{0};
+    uint32_t partialReadBytes{0};
 
     // The number of references to the object.
     ULONG m_refCount{1};

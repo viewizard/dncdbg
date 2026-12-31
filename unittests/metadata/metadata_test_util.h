@@ -87,8 +87,8 @@ class FakeMetaDataImportBase : public ImportInterface
     };
 
     // A property of a type definition: the type definition that declares the property, the name of the property and
-    // the tokens of the accessor methods of the property. GetPropertyProps() reports the accessor tokens of the
-    // property.
+    // the tokens of the accessor methods of the property. GetPropertyProps() reports the name and the accessor
+    // tokens of the property.
     struct Property
     {
         mdTypeDef parent{mdTypeDefNil};
@@ -1013,11 +1013,12 @@ class FakeMetaDataImportBase : public ImportInterface
         return WriteName(field.name, szField, cchField, pchField);
     }
 
-    // Mirrors IMetaDataImport::GetPropertyProps(): the double reports the setter and the getter of the properties it
-    // tracks, and reports zero flags, no signature and no default value. The metadata API declares the property name
-    // parameter as read-only (LPCWSTR) even though it is an output buffer, so the double reports no property name.
-    HRESULT STDMETHODCALLTYPE GetPropertyProps(mdProperty prop, mdTypeDef *pClass, LPCWSTR /*szProperty*/,
-                                               ULONG /*cchProperty*/, ULONG *pchProperty, DWORD *pdwPropFlags,
+    // Mirrors IMetaDataImport::GetPropertyProps(): the double reports the name, the setter and the getter of the
+    // properties it tracks, and reports zero flags, no signature and no default value. The metadata API declares the
+    // property name parameter as read-only (LPCWSTR) even though it is an output buffer, so the name is written
+    // through a cast of the caller's buffer.
+    HRESULT STDMETHODCALLTYPE GetPropertyProps(mdProperty prop, mdTypeDef *pClass, LPCWSTR szProperty,
+                                               ULONG cchProperty, ULONG *pchProperty, DWORD *pdwPropFlags,
                                                PCCOR_SIGNATURE *ppvSig, ULONG *pbSig, DWORD *pdwCPlusTypeFlag,
                                                UVCP_CONSTANT *ppDefaultValue, ULONG *pcchDefaultValue,
                                                mdMethodDef *pmdSetter, mdMethodDef *pmdGetter,
@@ -1038,10 +1039,6 @@ class FakeMetaDataImportBase : public ImportInterface
         if (pClass != nullptr)
         {
             *pClass = property.parent;
-        }
-        if (pchProperty != nullptr)
-        {
-            *pchProperty = 0;
         }
         if (pdwPropFlags != nullptr)
         {
@@ -1084,7 +1081,9 @@ class FakeMetaDataImportBase : public ImportInterface
             *pcOtherMethod = 0;
         }
 
-        return S_OK;
+        // The metadata API declares the output buffer that receives the name as LPCWSTR.
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast) - the API declares the output buffer as LPCWSTR
+        return WriteName(property.name, const_cast<WCHAR *>(szProperty), cchProperty, pchProperty);
     }
 
     HRESULT STDMETHODCALLTYPE GetParamProps(mdParamDef tk, mdMethodDef *pmd, ULONG *pulSequence, LPWSTR szName,
