@@ -330,15 +330,6 @@ HRESULT FillMethodRanges(ICorDebugModule *pModule, mdhandle_t pdbHandle, PDB::So
 
     for (auto &[sourceIndex, fileMethodRanges] : pdbMethodRanges)
     {
-#ifdef DEBUG_INTERNAL_TESTS
-        // Add in reverse for testing the AddMethodRange() method to build proper nested levels.
-        std::map<size_t, std::set<PDB::MethodRange>> inputMethodRanges;
-        for (auto it = fileMethodRanges.crbegin(); it != fileMethodRanges.crend(); ++it)
-        {
-            const auto &methodRange = *it;
-            AddMethodRange(inputMethodRanges, methodRange, 0, methodRangeQueue);
-        }
-#else
         // Note, don't reorder input data, since it has almost ideal order for us.
         // For example, for Private.CoreLib (about 45518 methods) only 4 relocations were made.
         std::map<size_t, std::set<PDB::MethodRange>> inputMethodRanges;
@@ -346,7 +337,6 @@ HRESULT FillMethodRanges(ICorDebugModule *pModule, mdhandle_t pdbHandle, PDB::So
         {
             AddMethodRange(inputMethodRanges, methodRange, 0, methodRangeQueue);
         }
-#endif // DEBUG_INTERNAL_TESTS
 
         // The flat input for this file is no longer needed; release its memory before building the result.
         std::vector<PDB::MethodRange>().swap(fileMethodRanges);

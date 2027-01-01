@@ -4,6 +4,7 @@ Upcoming changes compared to the previous version.
 #### Changed
 - Updated tree-sitter-c-sharp version to 0.25.2.
 - Removed the debug-only breakpoint count assertion of the module load callback; the breakpoint reload behavior is now covered by unit tests.
+- Removed the debug-only reverse method range ordering of `FillMethodRanges()`; the nested level sorting is now covered by unit tests regardless of the input order.
 
 #### Fixed
 - Fixed the stack trace of a rethrown exception reporting an empty source checksum for a PDB source file without a hash.

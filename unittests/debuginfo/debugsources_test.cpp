@@ -46,11 +46,13 @@ constexpr mdMethodDef secondOuterMethodToken = 0x06000002U;
 constexpr mdMethodDef nestedMethodToken = 0x06000003U;
 constexpr mdMethodDef deeplyNestedMethodToken = 0x06000004U;
 
-// Method tokens of the constructors that the tests declare in the module metadata. The token of the second
-// constructor is larger, because the resolver orders constructor parts that share a source range by token.
+// Method tokens of the constructors that the tests declare in the module metadata. The tokens of the second and
+// the third constructors are larger, because the resolver orders constructor parts that share a source range by
+// token.
 constexpr mdMethodDef ctorToken = 0x06000010U;
 constexpr mdMethodDef secondCtorToken = 0x06000011U;
 constexpr mdMethodDef staticCtorToken = 0x06000012U;
+constexpr mdMethodDef thirdCtorToken = 0x06000013U;
 
 // Type definition tokens of the module metadata of the tests.
 constexpr mdTypeDef firstTypeToken = 0x02000001U;
@@ -852,6 +854,31 @@ TEST_F(DebugSourcesTest, FillMethodRangesSortsRangesIntoDeeplyNestedLevels)
     ExpectMethodRanges(sourceMethodRanges.at(0), {{methodRange}, {nestedMethodRange}, {deeplyNestedMethodRange}});
 }
 
+TEST_F(DebugSourcesTest, FillMethodRangesSortsRangesIntoDeeplyNestedLevelsRegardlessOfOrder)
+{
+    // The ranges of FillMethodRangesSortsRangesIntoDeeplyNestedLevels() in the orders that are not ideal for the
+    // resolver: the deeply nested method is reported first, or the method that contains it is reported after it.
+    // A range that is added around the ranges that are already on a level moves them to the next nested level, so
+    // the nested levels must not depend on the order.
+    const MethodRange methodRange = MakeRange(outerMethodToken, 1, 1, 40, 30);
+    const MethodRange nestedMethodRange = MakeRange(nestedMethodToken, 5, 3, 30, 20);
+    const MethodRange deeplyNestedMethodRange = MakeRange(deeplyNestedMethodToken, 10, 5, 12, 10);
+
+    for (const std::vector<MethodRange> &ranges :
+         {std::vector<MethodRange>{deeplyNestedMethodRange, nestedMethodRange, methodRange},
+          std::vector<MethodRange>{methodRange, deeplyNestedMethodRange, nestedMethodRange}})
+    {
+        FakeModule &module = AddModuleWithoutImage();
+        const PdbHandle pdbHandle{PdbImage()};
+        SetPdbMethodRanges(0, ranges);
+        SourceMethodRanges sourceMethodRanges;
+
+        ASSERT_EQ(DebugSources::FillMethodRanges(&module, pdbHandle.Get(), sourceMethodRanges), S_OK);
+        ASSERT_EQ(sourceMethodRanges.size(), 1U);
+        ExpectMethodRanges(sourceMethodRanges.at(0), {{methodRange}, {nestedMethodRange}, {deeplyNestedMethodRange}});
+    }
+}
+
 TEST_F(DebugSourcesTest, FillMethodRangesSortsRangesOfEachSourceFile)
 {
     FakeModule &module = AddModuleWithoutImage();
@@ -886,6 +913,24 @@ TEST_F(DebugSourcesTest, FillMethodRangesMergesPartsOfConstructor)
     ExpectMethodRanges(sourceMethodRanges.at(0), {{mergedCtorRange, otherCtorRange}});
 }
 
+TEST_F(DebugSourcesTest, FillMethodRangesMergesPartsOfConstructorRegardlessOfOrder)
+{
+    // The ranges of FillMethodRangesMergesPartsOfConstructor() in the reverse order: the parts of the constructor
+    // are reported last-to-first, so the parts are placed before the ranges that are already on the level.
+    FakeModule &module = AddModuleWithoutImage();
+    const PdbHandle pdbHandle{PdbImage()};
+    const MethodRange firstCtorPartRange = MakeLineRange(ctorToken, 5, 1, 30, true);
+    const MethodRange secondCtorPartRange = MakeLineRange(ctorToken, 7, 1, 20, true);
+    const MethodRange mergedCtorRange = MakeRange(ctorToken, 5, 1, 7, 20, true);
+    const MethodRange otherCtorRange = MakeLineRange(secondCtorToken, 10, 1, 15, true);
+    SetPdbMethodRanges(0, {otherCtorRange, secondCtorPartRange, firstCtorPartRange});
+    SourceMethodRanges sourceMethodRanges;
+
+    ASSERT_EQ(DebugSources::FillMethodRanges(&module, pdbHandle.Get(), sourceMethodRanges), S_OK);
+    ASSERT_EQ(sourceMethodRanges.size(), 1U);
+    ExpectMethodRanges(sourceMethodRanges.at(0), {{mergedCtorRange, otherCtorRange}});
+}
+
 TEST_F(DebugSourcesTest, FillMethodRangesKeepsSharedConstructorPartsOnSeparateLevels)
 {
     // Constructor parts that share the same source range (for example, `int i = 0;`) are nested into one another,
@@ -905,6 +950,57 @@ TEST_F(DebugSourcesTest, FillMethodRangesKeepsSharedConstructorPartsOnSeparateLe
         ASSERT_EQ(DebugSources::FillMethodRanges(&module, pdbHandle.Get(), sourceMethodRanges), S_OK);
         ASSERT_EQ(sourceMethodRanges.size(), 1U);
         ExpectMethodRanges(sourceMethodRanges.at(0), {{firstPart}, {secondPart}});
+    }
+}
+
+TEST_F(DebugSourcesTest, FillMethodRangesKeepsThreeSharedConstructorPartsOnSeparateLevels)
+{
+    // Three constructor parts that share the same source range are nested into one another as well, so every part
+    // goes to its own nested level: the part with the smaller method token displaces the part with the larger one
+    // to the next level, and the displaced part displaces the part that is already there, if any. The nested
+    // levels must not depend on the order of the input data.
+    const MethodRange firstPart = MakeLineRange(ctorToken, 5, 1, 20, true);
+    const MethodRange secondPart = MakeLineRange(secondCtorToken, 5, 1, 20, true);
+    const MethodRange thirdPart = MakeLineRange(thirdCtorToken, 5, 1, 20, true);
+
+    for (const std::vector<MethodRange> &ranges : {std::vector<MethodRange>{firstPart, secondPart, thirdPart},
+                                                   std::vector<MethodRange>{thirdPart, secondPart, firstPart}})
+    {
+        FakeModule &module = AddModuleWithoutImage();
+        const PdbHandle pdbHandle{PdbImage()};
+        SetPdbMethodRanges(0, ranges);
+        SourceMethodRanges sourceMethodRanges;
+
+        ASSERT_EQ(DebugSources::FillMethodRanges(&module, pdbHandle.Get(), sourceMethodRanges), S_OK);
+        ASSERT_EQ(sourceMethodRanges.size(), 1U);
+        ExpectMethodRanges(sourceMethodRanges.at(0), {{firstPart}, {secondPart}, {thirdPart}});
+    }
+}
+
+TEST_F(DebugSourcesTest, FillMethodRangesSortsAllRangesOfSourceFileRegardlessOfOrder)
+{
+    // A source file with methods of two nested levels and the parts of a constructor, reported in the order that is
+    // ideal for the resolver and in the reverse one. The nested levels of the whole file must not depend on the
+    // order of the input data.
+    const MethodRange outerRange = MakeRange(outerMethodToken, 1, 1, 20, 30);
+    const MethodRange secondOuterRange = MakeRange(secondOuterMethodToken, 30, 1, 40, 30);
+    const MethodRange nestedRange = MakeRange(nestedMethodToken, 5, 3, 8, 20);
+    const MethodRange firstCtorPartRange = MakeLineRange(ctorToken, 22, 1, 30, true);
+    const MethodRange secondCtorPartRange = MakeLineRange(ctorToken, 23, 1, 20, true);
+    const MethodRange mergedCtorRange = MakeRange(ctorToken, 22, 1, 23, 20, true);
+
+    for (const std::vector<MethodRange> &ranges :
+         {std::vector<MethodRange>{outerRange, secondOuterRange, nestedRange, firstCtorPartRange, secondCtorPartRange},
+          std::vector<MethodRange>{secondCtorPartRange, firstCtorPartRange, nestedRange, secondOuterRange, outerRange}})
+    {
+        FakeModule &module = AddModuleWithoutImage();
+        const PdbHandle pdbHandle{PdbImage()};
+        SetPdbMethodRanges(0, ranges);
+        SourceMethodRanges sourceMethodRanges;
+
+        ASSERT_EQ(DebugSources::FillMethodRanges(&module, pdbHandle.Get(), sourceMethodRanges), S_OK);
+        ASSERT_EQ(sourceMethodRanges.size(), 1U);
+        ExpectMethodRanges(sourceMethodRanges.at(0), {{outerRange, mergedCtorRange, secondOuterRange}, {nestedRange}});
     }
 }
 
