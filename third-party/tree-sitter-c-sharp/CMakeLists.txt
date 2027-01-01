@@ -12,7 +12,7 @@ endif()
 # Create static library for the C# parser
 add_library(tree-sitter-csharp STATIC ${TS_CSHARP_SRCS})
 
-# The parser is linked statically into dncdbg and dncdbg_unittests. Without this macro
+# The parser is linked statically into dncdbg and dncdbg_unit_tests. Without this macro
 # parser.c defines TS_PUBLIC as __declspec(dllexport) on Windows, so link.exe exports
 # tree_sitter_c_sharp from the executables and creates <exe>.lib and <exe>.exp next to them.
 target_compile_definitions(tree-sitter-csharp PRIVATE TREE_SITTER_HIDE_SYMBOLS)

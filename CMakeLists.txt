@@ -349,12 +349,12 @@ if(DNCDBG_UNIT_TESTS)
         list(FILTER DNCDBG_GTEST_COMPILE_OPTIONS EXCLUDE REGEX "source-charset")
         set_directory_properties(PROPERTIES COMPILE_OPTIONS "${DNCDBG_GTEST_COMPILE_OPTIONS}")
     endif()
-    # unittests/ uses its own main() (gtest_main.cpp) and links GTest::gtest, so googletest's
+    # unit-tests/ uses its own main() (gtest_main.cpp) and links GTest::gtest, so googletest's
     # gtest_main is not needed.
     add_subdirectory(third-party/googletest EXCLUDE_FROM_ALL)
     if(MSVC)
         set_directory_properties(PROPERTIES COMPILE_OPTIONS "${DNCDBG_SAVED_COMPILE_OPTIONS}")
     endif()
     enable_testing()
-    add_subdirectory(unittests)
+    add_subdirectory(unit-tests)
 endif()
