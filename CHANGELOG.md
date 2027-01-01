@@ -6,6 +6,7 @@ Upcoming changes compared to the previous version.
 - Removed the debug-only breakpoint count assertion of the module load callback; the breakpoint reload behavior is now covered by unit tests.
 - Removed the debug-only reverse method range ordering of `FillMethodRanges()`; the nested level sorting is now covered by unit tests regardless of the input order.
 - Removed the debug-only internal tests define; an unexpected value size now fails the evaluation of the boolean and `$pid`/`$tid` values with `E_FAIL`.
+- Restricted the comparison of the custom scalar types to integral values; a comparison with a `bool` or a floating-point value no longer compiles.
 
 #### Fixed
 - Fixed the stack trace of a rethrown exception reporting an empty source checksum for a PDB source file without a hash.

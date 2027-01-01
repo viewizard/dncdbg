@@ -33,30 +33,37 @@ namespace DNCDbg
 template <typename T>
 struct CustomScalarType
 {
+    // The comparison operators with a plain scalar accept integral values only. A value of one custom scalar type
+    // is never compared with a value of another one, because the comparison would mix the types that the template
+    // exists to keep apart. A bool is excluded as well, because the custom scalar types convert to bool only as an
+    // explicit validity check, not as a value.
+    template <typename U>
+    using EnableIfIntegralScalar = std::enable_if_t<std::is_integral_v<U> && !std::is_same_v<U, bool>>;
+
     friend bool operator==(T a, T b) noexcept
     {
-        return a.GetScalarValue() == b.GetScalarValue();
+        return ScalarEquals(a.GetScalarValue(), b.GetScalarValue());
     }
-    template <typename U>
+    template <typename U, typename = EnableIfIntegralScalar<U>>
     friend bool operator==(T a, U b) noexcept
     {
-        return a.GetScalarValue() == b;
+        return ScalarEquals(a.GetScalarValue(), b);
     }
-    template <typename U>
+    template <typename U, typename = EnableIfIntegralScalar<U>>
     friend bool operator==(U a, T b) noexcept
     {
-        return a == b.GetScalarValue();
+        return ScalarEquals(a, b.GetScalarValue());
     }
     friend bool operator!=(T a, T b) noexcept
     {
         return !(a == b);
     }
-    template <typename U>
+    template <typename U, typename = EnableIfIntegralScalar<U>>
     friend bool operator!=(T a, U b) noexcept
     {
         return !(a == b);
     }
-    template <typename U>
+    template <typename U, typename = EnableIfIntegralScalar<U>>
     friend bool operator!=(U a, T b) noexcept
     {
         return !(a == b);
@@ -68,6 +75,27 @@ struct CustomScalarType
     }
 
   private:
+
+    // Compares two integral values that can differ in signedness and width. The usual arithmetic conversions
+    // would compare a negative signed value as a large unsigned one, so the sign is checked first and the
+    // comparison itself is performed on values of one signedness. Such a comparison does not trigger the
+    // signed/unsigned mismatch warning (C4389) either.
+    template <typename A, typename B>
+    [[nodiscard]] static constexpr bool ScalarEquals(A a, B b) noexcept
+    {
+        if constexpr (std::is_signed_v<A> == std::is_signed_v<B>)
+        {
+            return a == b;
+        }
+        else if constexpr (std::is_signed_v<A>)
+        {
+            return a >= 0 && static_cast<std::make_unsigned_t<A>>(a) == b;
+        }
+        else
+        {
+            return b >= 0 && a == static_cast<std::make_unsigned_t<B>>(b);
+        }
+    }
 
     CustomScalarType() = default;
     friend T;
