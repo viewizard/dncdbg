@@ -43,6 +43,7 @@ Upcoming changes compared to the previous version.
 - Fixed `WalkIndexers()` dereferencing a null signature pointer; a property whose getter is missing or has no signature is now skipped.
 - Fixed the member walk dereferencing a null `RootHidden` member value and misreading a partially read class initialization flag.
 - Fixed `WalkMethods()` dereferencing a null signature pointer; a method whose signature is missing or empty is now skipped.
+- Fixed the local constant resolution relying on the platform's empty vector data pointer; an empty constant signature now fails explicitly with `E_POINTER`.
 
 <br>
 <br>

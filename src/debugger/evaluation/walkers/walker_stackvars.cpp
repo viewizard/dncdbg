@@ -7,7 +7,7 @@
 #include "debugger/evaluation/evalhelpers/metadata.h"
 #include "debugger/evaluation/evalhelpers/value.h"
 #include "debugger/evaluation/walkers/walkers.h"
-#include "debugger/frames.h"
+#include "debugger/frames.h" // NOLINT(misc-include-cleaner) - unit tests related nolint
 #include "debuginfo/debuginfo.h"
 #include "metadata/enumerations.h"
 #include "metadata/helpers.h"
@@ -402,7 +402,7 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
         trILFrame.Free();
     }
 
-    // Enumerate local constants (literals) from PDB
+    // Enumerate the local constants (literals) from the PDB.
     {
         std::vector<PDB::LocalConstant> localConstants;
         if (SUCCEEDED(DebugInfo::GetLocalConstants(trModule, methodDef, currentIlOffset, localConstants)))
@@ -414,7 +414,7 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
                     continue;
                 }
 
-                // Skip compiler-generated constants
+                // Skip compiler-generated constants.
                 if (MetadataHelpers::IsSynthesizedLocalName(constant.name))
                 {
                     continue;
@@ -422,6 +422,11 @@ HRESULT WalkStackVars(ICorDebugThread *pThread, FrameLevel frameLevel, const Wal
 
                 const auto getValue = [&](ICorDebugValue **ppResultValue, std::string *pFallbackTypeName) -> HRESULT
                 {
+                    if (constant.signature.empty())
+                    {
+                        return E_POINTER;
+                    }
+
                     PCCOR_SIGNATURE pConstSig = constant.signature.data();
                     PCCOR_SIGNATURE pConstSigEnd = pConstSig + constant.signature.size();
 
