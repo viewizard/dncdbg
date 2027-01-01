@@ -404,6 +404,26 @@ TEST(ExpressionParserTest, DereferenceAndAddressOfIncrementAreRejected)
     }
 }
 
+TEST(ExpressionParserTest, DereferenceOfPointerCastOperandIsRejected)
+{
+    // `*(T*)p++` is `*((T*)(p++))` and `*(T*)p++->q` is `*((T*)(p++->q))`: the value of a pointer
+    // cast may be a postfix expression or a cast or step expression, so the input parses and the
+    // unknown `*` prefix operator is reported.
+    const std::list<std::pair<std::string_view, std::string_view>> cases = {
+        {"*(T*)p++", "Unknown prefix unary expression: *(T*)p++"},
+        {"*(T*)p++->q", "Unknown prefix unary expression: *(T*)p++->q"},
+        {"*(T*)++p", "Unknown prefix unary expression: *(T*)++p"},
+    };
+
+    for (const auto &[expression, expected] : cases)
+    {
+        const ProgramResult result = Generate(expression);
+        EXPECT_EQ(result.hr, E_INVALIDARG) << expression;
+        EXPECT_EQ(result.output, expected) << expression;
+        EXPECT_TRUE(result.program.empty()) << expression;
+    }
+}
+
 // -----------------------------------------------------------------------------
 // Member access and invocation
 // -----------------------------------------------------------------------------
@@ -500,10 +520,14 @@ TEST(ExpressionParserTest, GenericMemberInvocationEmitsTypeArgumentAndArguments)
 
 TEST(ExpressionParserTest, NamedArgumentIsNotImplemented)
 {
-    const ProgramResult result = Generate("Foo(x: 1)");
-    EXPECT_EQ(result.hr, E_NOTIMPL);
-    EXPECT_EQ(result.output, "Named argument (x: value) not implemented.");
-    EXPECT_TRUE(result.program.empty());
+    // `async` and `await` are keywords elsewhere, but names before the `:` of an argument.
+    for (const std::string_view expression : {"Foo(x: 1)", "Foo(async: 1)", "Foo(await: 1)"})
+    {
+        const ProgramResult result = Generate(expression);
+        EXPECT_EQ(result.hr, E_NOTIMPL) << expression;
+        EXPECT_EQ(result.output, "Named argument (x: value) not implemented.") << expression;
+        EXPECT_TRUE(result.program.empty()) << expression;
+    }
 }
 
 TEST(ExpressionParserTest, RefOutAndInArgumentsAreNotImplemented)
@@ -730,9 +754,24 @@ TEST(ExpressionParserTest, CheckedAndUncheckedAreNotImplemented)
     }
 }
 
+TEST(ExpressionParserTest, CheckedAndUncheckedAreAssignmentTargets)
+{
+    // `unchecked(x) = v` assigns to the checked expression, so the outer node is an assignment.
+    for (const std::string_view expression : {"checked(a) = 1", "unchecked(a) = 1"})
+    {
+        const ProgramResult result = Generate(expression);
+        EXPECT_EQ(result.hr, E_NOTIMPL) << expression;
+        EXPECT_EQ(result.output, "Assignment expressions not implemented.") << expression;
+        EXPECT_TRUE(result.program.empty()) << expression;
+    }
+}
+
 TEST(ExpressionParserTest, LambdaAndQueryAreNotImplemented)
 {
-    for (const std::string_view expression : {"x => x", "() => 1", "(ref @class) => 1", "(out x, @ref) => 1"})
+    for (const std::string_view expression : {"x => x", "() => 1", "(ref @class) => 1", "(out x, @ref) => 1",
+                                              // A non-ASCII space between the modifier and the name: the scanner
+                                              // matches the grammar extras, independent of the process locale.
+                                              "(ref\xC2\xA0x) => 1"})
     {
         const ProgramResult result = Generate(expression);
         EXPECT_EQ(result.hr, E_NOTIMPL) << expression;
@@ -740,10 +779,14 @@ TEST(ExpressionParserTest, LambdaAndQueryAreNotImplemented)
         EXPECT_TRUE(result.program.empty()) << expression;
     }
 
-    const ProgramResult queryResult = Generate("from x in y select x");
-    EXPECT_EQ(queryResult.hr, E_NOTIMPL);
-    EXPECT_EQ(queryResult.output, "LINQ query expression not implemented.");
-    EXPECT_TRUE(queryResult.program.empty());
+    // `_` is a discard in patterns, but an ordinary range variable name in a query.
+    for (const std::string_view expression : {"from x in y select x", "from _ in y select y"})
+    {
+        const ProgramResult result = Generate(expression);
+        EXPECT_EQ(result.hr, E_NOTIMPL) << expression;
+        EXPECT_EQ(result.output, "LINQ query expression not implemented.") << expression;
+        EXPECT_TRUE(result.program.empty()) << expression;
+    }
 }
 
 TEST(ExpressionParserTest, AssignmentIsNotImplemented)

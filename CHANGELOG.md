@@ -1,6 +1,9 @@
 ## [Unreleased]
 Upcoming changes compared to the previous version.
 
+#### Changed
+- Updated tree-sitter-c-sharp version to 0.25.2.
+
 #### Fixed
 - Fixed the stack trace of a rethrown exception reporting an empty source checksum for a PDB source file without a hash.
 - Fixed `Continue()` leaving the stop event flag cleared when resuming the process fails, so `IsRunning()` no longer reports a stopped debuggee as running.

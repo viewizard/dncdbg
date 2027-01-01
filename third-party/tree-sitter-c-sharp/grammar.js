@@ -78,6 +78,8 @@ export default grammar({
     // `conditional_access_expression` to appear in both lvalue and
     // non-lvalue contexts. Tree-sitter needs GLR for the decision.
     [$.lvalue_expression, $.non_lvalue_expression],
+    // After `*(T*)p++`, an access extends the operand (`->q`) and anything else ends it (`+ 1`).
+    [$.non_lvalue_expression, $._pointer_cast_postfix_operand],
     [$.type, $.nullable_type],
     [$.type, $._array_base_type],
     [$.type, $._pointer_base_type],
@@ -339,7 +341,6 @@ export default grammar({
       $.is_expression,
       $.as_expression,
       $.cast_expression,
-      $.checked_expression,
       $.lambda_expression,
       $.sizeof_expression,
       $.typeof_expression,
@@ -356,6 +357,8 @@ export default grammar({
       $.member_access_expression,
       $._simple_name,
       $.element_access_expression,
+      // `unchecked(x) = v`.
+      $.checked_expression,
       // Keeps `(a)[0]` an element access rather than a cast (see `cast_expression`).
       prec.dynamic(-5, alias($.bracketed_argument_list, $.element_binding_expression)),
       alias($._pointer_indirection_expression, $.prefix_unary_expression),
@@ -487,9 +490,16 @@ export default grammar({
       field('value', choice(
         $.lvalue_expression,
         $.parenthesized_expression,
+        $._pointer_cast_postfix_operand,
+        alias($._pointer_cast_expression, $.cast_expression),
+        alias($._pointer_step_expression, $.prefix_unary_expression),
         alias($._address_of_expression, $.prefix_unary_expression),
       )),
     )),
+
+    // `*(T*)p++` is `*((T*)(p++))`. An access after it extends the operand instead, so that
+    // `*(T*)p++->q` is `*((T*)(p++->q))`.
+    _pointer_cast_postfix_operand: $ => prec.dynamic(-1, $.postfix_unary_expression),
 
     // Address-of is split out from `prefix_unary_expression` so that
     // `&` can't act as a fallback when the lexer would otherwise
@@ -690,18 +700,15 @@ export default grammar({
 
     // C# 14 simple-lambda parameter list with modifiers. Each element is
     // either a bare identifier or one or more modifiers (scoped/ref/out/in/
-    // readonly) followed by an identifier. The opening token is the
-    // external _lambda_paren_open; the closing ')' is the regular literal.
+    // readonly) followed by an identifier. The opening token is the external
+    // _lambda_paren_open; the closing ')' is the regular literal.
     _implicit_parameter_list_with_modifiers: $ => seq(
       $._lambda_paren_open,
-      commaSep1(choice(
-        seq(
-          repeat1(alias(
-            choice('scoped', 'ref', 'out', 'in', 'readonly'),
-            $.modifier,
-          )),
-          alias($.identifier, $.implicit_parameter),
-        ),
+      commaSep1(seq(
+        repeat(alias(
+          choice('scoped', 'ref', 'out', 'in', 'readonly'),
+          $.modifier,
+        )),
         alias($.identifier, $.implicit_parameter),
       )),
       ')',
@@ -726,7 +733,9 @@ export default grammar({
     from_clause: $ => seq(
       'from',
       optional(field('type', $.type)),
-      field('name', $.identifier),
+      // `_` is a token of its own in patterns; here it is an ordinary name. Upstream aliases the
+      // `discard` rule, which the trimmed grammar does not have, so alias the token directly.
+      field('name', choice($.identifier, alias('_', $.identifier))),
       'in',
       $.expression,
     ),
@@ -790,8 +799,15 @@ export default grammar({
 
     argument_list: $ => seq('(', commaSep($.argument), ')'),
 
+    // Keywords elsewhere, but names before the `:` of an argument.
+    // A rule of their own adds far fewer parser states than listing them inline.
+    _keyword_argument_name: _ => choice('async', 'await'),
+
     argument: $ => prec(1, seq(
-      optional(seq(field('name', $.identifier), ':')),
+      optional(seq(
+        field('name', choice($.identifier, alias($._keyword_argument_name, $.identifier))),
+        ':',
+      )),
       optional(choice('ref', 'out', 'in')),
       $.expression,
     )),

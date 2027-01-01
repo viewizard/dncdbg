@@ -65,36 +65,38 @@ static inline bool is_line_break(int32_t c) {
     return c == '\n' || c == '\r' || c == 0x85 || c == 0x2028 || c == 0x2029;
 }
 
-// Skip whitespace, line comments (//...), and block comments (/* ... */).
-// Does NOT skip preprocessor directives — simple-lambda parameter lists
-// cannot legally contain them.
-static void skip_ws_and_comments(TSLexer *lexer) {
+// C# whitespace other than the line terminators.
+static inline bool is_line_space(int32_t c) {
+    return c == ' ' || c == '\t' || c == '\v' || c == '\f' || c == 0xA0 || c == 0x1680 ||
+           (c >= 0x2000 && c <= 0x200A) || c == 0x202F || c == 0x205F || c == 0x3000;
+}
+
+// Match the grammar extras independently of the process locale.
+static inline bool is_extras_space(int32_t c) {
+    return is_line_space(c) || is_line_break(c) || c == 0xFEFF;
+}
+
+// Reads ahead past what the grammar takes as extras: whitespace, line comments (//...) and block
+// comments (/* ... */). The trimmed grammar has no preprocessor directives, so a directive line is
+// not skipped here. Returns false at a `/` that starts neither comment.
+static bool skip_extras(TSLexer *lexer) {
     for (;;) {
-        int32_t c = lexer->lookahead;
-        if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+        while (is_extras_space(lexer->lookahead)) advance(lexer);
+        if (lexer->lookahead != '/') return true;
+        advance(lexer);
+        if (lexer->lookahead == '/') {
+            while (!lexer->eof(lexer) && !is_line_break(lexer->lookahead)) advance(lexer);
+        } else if (lexer->lookahead == '*') {
             advance(lexer);
-        } else if (c == '/') {
-            advance(lexer);
-            if (lexer->lookahead == '/') {
-                while (lexer->lookahead != 0 && lexer->lookahead != '\n') {
-                    advance(lexer);
-                }
-            } else if (lexer->lookahead == '*') {
+            bool star = false;
+            while (!(star && lexer->lookahead == '/')) {
+                if (lexer->eof(lexer)) return false;
+                star = lexer->lookahead == '*';
                 advance(lexer);
-                int32_t prev = 0;
-                while (lexer->lookahead != 0 &&
-                       !(prev == '*' && lexer->lookahead == '/')) {
-                    prev = lexer->lookahead;
-                    advance(lexer);
-                }
-                if (lexer->lookahead == '/') advance(lexer);
-            } else {
-                // a stray '/' isn't valid in a param list; bail out by
-                // making the caller see something unexpected
-                return;
             }
+            advance(lexer);
         } else {
-            return;
+            return false;
         }
     }
 }
@@ -205,8 +207,7 @@ typedef enum {
 //
 //   element (',' element)* ')' '=>'
 //
-//   element  := modifier+ identifier
-//             | identifier
+//   element  := modifier* identifier
 //
 //   modifier ∈ { scoped, ref, out, in, readonly }
 //
@@ -228,7 +229,7 @@ static LambdaScanResult scan_lambda_paren_open(TSLexer *lexer) {
     // an extra (not part of any token), so even on NO_PAREN return the
     // wrapper's fall-through into other handlers is safe — those
     // handlers do their own whitespace skipping.
-    while (iswspace((wint_t)lexer->lookahead)) {
+    while (is_extras_space(lexer->lookahead)) {
         skip(lexer);
     }
     if (lexer->lookahead != '(') return LAMBDA_SCAN_NO_PAREN;
@@ -250,14 +251,14 @@ static LambdaScanResult scan_lambda_paren_open(TSLexer *lexer) {
     bool expecting_element = true;
 
     for (;;) {
-        skip_ws_and_comments(lexer);
+        if (!skip_extras(lexer)) BAIL;
         int32_t c = lexer->lookahead;
 
         if (c == 0) BAIL;   // EOF mid-list
 
         if (c == ')') {
             advance(lexer);
-            skip_ws_and_comments(lexer);
+            if (!skip_extras(lexer)) BAIL;
             if (!saw_hard_modifier) BAIL;
             if (lexer->lookahead != '=') BAIL;
             advance(lexer);
@@ -281,7 +282,7 @@ static LambdaScanResult scan_lambda_paren_open(TSLexer *lexer) {
         // vs readonly).
         bool consumed_name = false;
         while (!consumed_name) {
-            skip_ws_and_comments(lexer);
+            if (!skip_extras(lexer)) BAIL;
             bool verbatim = lexer->lookahead == '@';  // `@ref` is a name, not a modifier
             if (verbatim) advance(lexer);
             if (!is_id_start(lexer->lookahead)) BAIL;
@@ -316,16 +317,18 @@ static LambdaScanResult scan_lambda_paren_open(TSLexer *lexer) {
 #undef BAIL
 
 static bool scan_interpolation_format_text(TSLexer *lexer, Interpolation *interpolation) {
+    // `$@"` sets both the regular and the verbatim flag.
+    bool single_line = is_regular(interpolation) && !is_verbatim(interpolation);
     bool found = false;
     while (!lexer->eof(lexer) && lexer->lookahead != '}') {
-        if (is_regular(interpolation) && is_line_break(lexer->lookahead)) break;
+        if (single_line && is_line_break(lexer->lookahead)) break;
         int32_t c = lexer->lookahead;
         if (c == '"' && !is_verbatim(interpolation)) break;
         advance(lexer);
         if (c == '"') {
             if (lexer->lookahead != '"') break;
             advance(lexer);
-        } else if (c == '\\' && is_regular(interpolation)) {
+        } else if (c == '\\' && single_line) {
             if (lexer->lookahead == '"' || lexer->lookahead == '\\') advance(lexer);
         }
         lexer->mark_end(lexer);
@@ -376,14 +379,20 @@ bool tree_sitter_c_sharp_external_scanner_scan(void *payload, TSLexer *lexer, co
 
     if (valid_symbols[OPT_SEMI]) {
         lexer->result_symbol = OPT_SEMI;
+        // The `;` can be on a later line. Without one the token ends here, before any whitespace.
+        lexer->mark_end(lexer);
+        while (is_extras_space(lexer->lookahead)) {
+            skip(lexer);
+        }
         if (lexer->lookahead == ';') {
             advance(lexer);
+            lexer->mark_end(lexer);
         }
         return true;
     }
 
     if (valid_symbols[RAW_STRING_START]) {
-        while (iswspace((wint_t)lexer->lookahead)) {
+        while (is_extras_space(lexer->lookahead)) {
             skip(lexer);
         }
 
@@ -399,6 +408,9 @@ bool tree_sitter_c_sharp_external_scanner_scan(void *payload, TSLexer *lexer, co
                 scanner->quote_count = quote_count;
                 return true;
             }
+            // An ordinary string. The quotes are already taken, so nothing below may read on from
+            // here: in `"@"` it would find a verbatim string's `@"`.
+            return false;
         }
     }
 
@@ -443,7 +455,7 @@ bool tree_sitter_c_sharp_external_scanner_scan(void *payload, TSLexer *lexer, co
 
     if (valid_symbols[INTERPOLATION_REGULAR_START] || valid_symbols[INTERPOLATION_VERBATIM_START] ||
         valid_symbols[INTERPOLATION_RAW_START]) {
-        while (iswspace((wint_t)lexer->lookahead)) {
+        while (is_extras_space(lexer->lookahead)) {
             skip(lexer);
         }
 
@@ -603,7 +615,7 @@ bool tree_sitter_c_sharp_external_scanner_scan(void *payload, TSLexer *lexer, co
         uint8_t brace_advanced = 0;
         Interpolation *current_interpolation = array_back(&scanner->interpolation_stack);
 
-        while (iswspace((wint_t)lexer->lookahead)) {
+        while (is_extras_space(lexer->lookahead)) {
             advance(lexer);
         }
 
