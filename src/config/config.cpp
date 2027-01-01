@@ -52,9 +52,18 @@ constexpr uint32_t minAllowedRemoteConsolePort = 1;
 constexpr uint32_t maxAllowedRemoteConsolePort = 65535;
 
 // Parses a numeric environment variable value; returns std::nullopt if the value is not a valid
-// number (the entire value must be consumed, so trailing garbage is rejected).
+// number. Only decimal digits are accepted: the entire value must be consumed, so a sign,
+// whitespace and trailing garbage are rejected.
 std::optional<uint32_t> ParseEnvNumber(std::string_view envVal) noexcept
 {
+    // std::from_chars() analyzes the value the same way as the std::strtoul() subject sequence, which permits a
+    // leading minus sign even for an unsigned value, and the standard library implementations differ in whether they
+    // accept it. The value must start with a digit, so a negative value is reported as a parse failure everywhere.
+    if (envVal.empty() || envVal.front() < '0' || envVal.front() > '9')
+    {
+        return std::nullopt;
+    }
+
     uint32_t value = 0;
     const auto result = std::from_chars(envVal.data(), envVal.data() + envVal.size(), value);
     if (result.ec != std::errc{} || result.ptr != envVal.data() + envVal.size())

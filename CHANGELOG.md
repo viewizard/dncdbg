@@ -51,6 +51,7 @@ Upcoming changes compared to the previous version.
 - Fixed `WalkMethods()` dereferencing a null signature pointer; a method whose signature is missing or empty is now skipped.
 - Fixed the local constant resolution relying on the platform's empty vector data pointer; an empty constant signature now fails explicitly with `E_POINTER`.
 - Fixed the signature parser casting an out-of-range element type byte to `CorElementType`, which is undefined behavior; such a byte is now rejected with `E_INVALIDARG`.
+- Fixed a negative `DNCDBG_*` environment variable value being accepted as a large unsigned value; the sign is now rejected as a parse failure.
 
 <br>
 <br>
