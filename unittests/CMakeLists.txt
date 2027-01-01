@@ -47,6 +47,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_indexers.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_members.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_methods.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_stackvars.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/frames.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/goto.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/managedcallback.cpp
@@ -144,6 +145,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/walkers/walker_members_test.cpp
     debugger/evaluation/walkers/walker_members_test_stub.cpp
     debugger/evaluation/walkers/walker_methods_test.cpp
+    debugger/evaluation/walkers/walker_stackvars_test.cpp
+    debugger/evaluation/walkers/walker_stackvars_test_stub.cpp
     debugger/frames_test.cpp
     debugger/frames_test_stub.cpp
     debugger/goto_test.cpp
@@ -715,6 +718,19 @@ set_source_files_properties(
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_methods.cpp
     debugger/evaluation/walkers/walker_methods_test.cpp
     PROPERTIES COMPILE_DEFINITIONS "Walkers=WalkersMethodsTest"
+)
+
+# The stack variables walker tests double the walkers, the frames layer, the evaluation value helpers, the evaluation
+# metadata helpers, the evaluation exec helpers and the debug info layer, which the other test suites double as well.
+# The stack variables walker and the doubles of its tests are therefore compiled with those names renamed, which lets
+# the real walker and the doubles of its tests be linked into the test executable together with the doubles of the
+# other test suites.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_stackvars.cpp
+    debugger/evaluation/walkers/walker_stackvars_test.cpp
+    debugger/evaluation/walkers/walker_stackvars_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "DebugInfo=DebugInfoStackVarsTest;EvalExec=EvalExecStackVarsTest;EvalMetadataHelpers=EvalMetadataHelpersStackVarsTest;EvalValueHelpers=EvalValueHelpersStackVarsTest;GetFrameAt=GetFrameAtStackVarsTest;Walkers=WalkersStackVarsTest"
 )
 
 add_executable(dncdbg_unittests ${DNCDBG_UNIT_TEST_SOURCES})
