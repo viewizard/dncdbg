@@ -118,7 +118,7 @@ HRESULT DereferenceAndUnboxValue(ICorDebugValue *pValue, ICorDebugValue **ppOutp
     }
 
     const auto findIt = stub.dereferenceResults.find(pValue);
-    if (findIt != stub.dereferenceResults.end())
+    if (findIt != stub.dereferenceResults.cend())
     {
         if (FAILED(findIt->second.result))
         {
@@ -290,7 +290,7 @@ HRESULT GetFrameNamedLocalVariable(ICorDebugModule *pModule, mdMethodDef methodT
         WalkerStackVarsStub::LocalVariableRequest{pModule, methodToken, ilOffset, localIndex});
 
     const auto findIt = stub.localVariables.find(localIndex);
-    if (findIt == stub.localVariables.end())
+    if (findIt == stub.localVariables.cend())
     {
         return E_FAIL;
     }

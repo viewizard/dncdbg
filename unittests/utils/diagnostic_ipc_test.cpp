@@ -47,7 +47,7 @@ constexpr size_t sentinelPayloadSize = 99;
 WireBytes MakeWireBytes(uint16_t size, uint8_t commandSet, uint8_t commandId, uint16_t reserved)
 {
     WireBytes bytes{};
-    std::copy(expectedMagic.begin(), expectedMagic.end(), bytes.begin());
+    std::copy(expectedMagic.cbegin(), expectedMagic.cend(), bytes.begin());
     bytes.at(sizeOffset) = static_cast<uint8_t>(size & byteMask);
     bytes.at(sizeOffset + 1) = static_cast<uint8_t>((size >> secondByteShift) & byteMask);
     bytes.at(commandSetOffset) = commandSet;

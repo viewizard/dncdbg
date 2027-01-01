@@ -1029,7 +1029,7 @@ inline HRESULT STDMETHODCALLTYPE FakeWalkerObjectValue::GetFieldValue(ICorDebugC
 
     *ppValue = nullptr;
     const auto findIt = m_pOwner->fieldValues.find({classToken, fieldDef});
-    if (findIt == m_pOwner->fieldValues.end() || findIt->second == nullptr)
+    if (findIt == m_pOwner->fieldValues.cend() || findIt->second == nullptr)
     {
         return E_FAIL;
     }
@@ -1134,7 +1134,7 @@ inline HRESULT STDMETHODCALLTYPE FakeWalkerArrayValue::GetElementAtPosition(ULON
 
     *ppValue = nullptr;
     const auto findIt = m_pOwner->elements.find(nPosition);
-    if (findIt == m_pOwner->elements.end() || findIt->second == nullptr)
+    if (findIt == m_pOwner->elements.cend() || findIt->second == nullptr)
     {
         return E_FAIL;
     }
@@ -1262,7 +1262,7 @@ inline HRESULT STDMETHODCALLTYPE FakeWalkerType::GetStaticFieldValue(mdFieldDef 
 
     *ppValue = nullptr;
     const auto findIt = staticFieldValues.find(fieldDef);
-    if (findIt == staticFieldValues.end())
+    if (findIt == staticFieldValues.cend())
     {
         return E_FAIL;
     }

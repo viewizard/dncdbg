@@ -118,9 +118,9 @@ void EmitMessage(nlohmann::json &message, std::string &output)
 
     // Build "Content-Length: <size>\r\n\r\n" on the stack (no heap, no stream formatting).
     std::array<char, CONTENT_LENGTH.size() + maxSizeDigits + TWO_CRLF.size()> header{};
-    char *pCursor = std::copy(CONTENT_LENGTH.begin(), CONTENT_LENGTH.end(), header.data());
+    char *pCursor = std::copy(CONTENT_LENGTH.cbegin(), CONTENT_LENGTH.cend(), header.data());
     pCursor = std::to_chars(pCursor, header.data() + header.size(), output.size()).ptr;
-    pCursor = std::copy(TWO_CRLF.begin(), TWO_CRLF.end(), pCursor);
+    pCursor = std::copy(TWO_CRLF.cbegin(), TWO_CRLF.cend(), pCursor);
 
     stream.write(header.data(), static_cast<std::streamsize>(pCursor - header.data()));
     stream.write(output.data(), static_cast<std::streamsize>(output.size()));

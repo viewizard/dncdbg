@@ -348,7 +348,7 @@ HRESULT ResolveTypeParameters(const std::vector<std::string> &params, ICorDebugT
 
     // Note, the work stack is LIFO, push in reverse order to process `params` in original order.
     frames.reserve(params.size());
-    for (auto it = params.rbegin(); it != params.rend(); ++it)
+    for (auto it = params.crbegin(); it != params.crend(); ++it)
     {
         frames.emplace_back().typeName = *it;
     }
@@ -446,7 +446,7 @@ HRESULT ResolveTypeParameters(const std::vector<std::string> &params, ICorDebugT
             IfFailRet(pThread->GetAppDomain(&trAppDomain));
             IfFailRet(trAppDomain->QueryInterface(IID_ICorDebugAppDomain2, reinterpret_cast<void **>(&trAppDomain2)));
 
-            for (auto irank = frame.ranks.rbegin(); irank != frame.ranks.rend(); ++irank)
+            for (auto irank = frame.ranks.crbegin(); irank != frame.ranks.crend(); ++irank)
             {
                 const ToRelease<ICorDebugType> trElementType = ToRelease<ICorDebugType>(trType.Detach());
                 IfFailRet(trAppDomain2->GetArrayOrPointerType(*irank > 1 ? ELEMENT_TYPE_ARRAY : ELEMENT_TYPE_SZARRAY,

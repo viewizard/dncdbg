@@ -31,8 +31,8 @@ TEST(Base64Test, EmptyInputEncodesAndDecodesToEmptyString)
 TEST(Base64Test, EmptyIteratorRangeEncodesAndDecodesToEmptyBuffer)
 {
     const std::vector<uint8_t> empty;
-    EXPECT_EQ(base64::encode_into<std::string>(empty.begin(), empty.end()), std::string{});
-    EXPECT_EQ(base64::decode_into<std::vector<uint8_t>>(empty.begin(), empty.end()), std::vector<uint8_t>{});
+    EXPECT_EQ(base64::encode_into<std::string>(empty.cbegin(), empty.cend()), std::string{});
+    EXPECT_EQ(base64::decode_into<std::vector<uint8_t>>(empty.cbegin(), empty.cend()), std::vector<uint8_t>{});
 }
 
 // ---------------------------------------------------------------------------
@@ -125,7 +125,7 @@ TEST(Base64Test, EveryInputLengthRoundTrips)
 TEST(Base64Test, BinaryBytesAreEncodedAndDecoded)
 {
     const std::vector<uint8_t> bytes{0x49, 0x13, 0xf1, 0xfd};
-    const auto encoded = base64::encode_into<std::string>(bytes.begin(), bytes.end());
+    const auto encoded = base64::encode_into<std::string>(bytes.cbegin(), bytes.cend());
     EXPECT_EQ(encoded, "SRPx/Q==");
     EXPECT_EQ(base64::decode_into<std::vector<uint8_t>>(encoded), bytes);
 }
@@ -134,11 +134,11 @@ TEST(Base64Test, AlphabetPunctuationCharactersAreEncodedAndDecoded)
 {
     // "+" and "/" are the last two characters of the alphabet, with the values 62 and 63.
     const std::vector<uint8_t> plus{0xfb, 0xef, 0xbe};
-    EXPECT_EQ(base64::encode_into<std::string>(plus.begin(), plus.end()), "++++");
+    EXPECT_EQ(base64::encode_into<std::string>(plus.cbegin(), plus.cend()), "++++");
     EXPECT_EQ(base64::decode_into<std::vector<uint8_t>>("++++"), plus);
 
     const std::vector<uint8_t> slash{0xff, 0xff, 0xff};
-    EXPECT_EQ(base64::encode_into<std::string>(slash.begin(), slash.end()), "////");
+    EXPECT_EQ(base64::encode_into<std::string>(slash.cbegin(), slash.cend()), "////");
     EXPECT_EQ(base64::decode_into<std::vector<uint8_t>>("////"), slash);
 }
 
@@ -163,10 +163,10 @@ TEST(Base64Test, Int32BytesRoundTripThroughVector)
 TEST(Base64Test, StdByteBuffersAreAccepted)
 {
     const std::vector<std::byte> plain{std::byte{'f'}, std::byte{'o'}, std::byte{'o'}};
-    EXPECT_EQ(base64::encode_into<std::string>(plain.begin(), plain.end()), "Zm9v");
+    EXPECT_EQ(base64::encode_into<std::string>(plain.cbegin(), plain.cend()), "Zm9v");
 
     const std::vector<std::byte> encoded{std::byte{'Z'}, std::byte{'m'}, std::byte{'9'}, std::byte{'v'}};
-    EXPECT_EQ(base64::decode_into<std::string>(encoded.begin(), encoded.end()), "foo");
+    EXPECT_EQ(base64::decode_into<std::string>(encoded.cbegin(), encoded.cend()), "foo");
 }
 
 // ---------------------------------------------------------------------------
@@ -176,9 +176,9 @@ TEST(Base64Test, StdByteBuffersAreAccepted)
 TEST(Base64Test, DecodeIntoVectorFromIteratorRange)
 {
     const std::string encoded = "Zm9vYmFy";
-    const std::vector<char> input(encoded.begin(), encoded.end());
+    const std::vector<char> input(encoded.cbegin(), encoded.cend());
 
-    const auto decoded = base64::decode_into<std::vector<uint8_t>>(input.begin(), input.end());
+    const auto decoded = base64::decode_into<std::vector<uint8_t>>(input.cbegin(), input.cend());
     const std::vector<uint8_t> expected{'f', 'o', 'o', 'b', 'a', 'r'};
     EXPECT_EQ(decoded, expected);
 }
@@ -192,9 +192,9 @@ TEST(Base64Test, DecodeIntoStringFromStringView)
 TEST(Base64Test, EncodeFromIteratorRangeMatchesStringView)
 {
     const std::string text = "foobar";
-    const std::vector<uint8_t> bytes(text.begin(), text.end());
+    const std::vector<uint8_t> bytes(text.cbegin(), text.cend());
 
-    EXPECT_EQ(base64::encode_into<std::string>(bytes.begin(), bytes.end()), base64::to_base64(text));
+    EXPECT_EQ(base64::encode_into<std::string>(bytes.cbegin(), bytes.cend()), base64::to_base64(text));
 }
 
 TEST(Base64Test, EncodeIntoByteVectorFromStringView)

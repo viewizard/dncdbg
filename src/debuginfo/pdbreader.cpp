@@ -2394,7 +2394,7 @@ HRESULT ListSourceLinkSources(mdhandle_t pdbHandle, SourceFileIndexWithNameAndUR
 
     // Refer to the `documents` object in place; `sourceLink` outlives it for the rest of the function.
     const auto documentsIt = sourceLink.find("documents");
-    if (documentsIt == sourceLink.end() || !documentsIt->is_object())
+    if (documentsIt == sourceLink.cend() || !documentsIt->is_object())
     {
         return E_FAIL;
     }

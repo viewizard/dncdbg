@@ -1489,7 +1489,7 @@ TEST(ParseLiteralLocalSigTest, ParsesInlineValue)
     const std::vector<uint8_t> value{0x2A, 0x00, 0x00, 0x00};
     std::vector<uint8_t> sig;
     AppendElementType(sig, ELEMENT_TYPE_I4);
-    sig.insert(sig.end(), value.begin(), value.end());
+    sig.insert(sig.end(), value.cbegin(), value.cend());
 
     SigConstant sigConstant;
     sigConstant.elementType.elemType = ELEMENT_TYPE_STRING;
@@ -1534,7 +1534,7 @@ TEST(ParseLiteralLocalSigTest, HandlesStringConstants)
     std::vector<uint8_t> stringSig;
     AppendElementType(stringSig, ELEMENT_TYPE_STRING);
     AppendCompressedUint(stringSig, static_cast<uint32_t>(text.size()));
-    stringSig.insert(stringSig.end(), text.begin(), text.end());
+    stringSig.insert(stringSig.end(), text.cbegin(), text.cend());
     SigConstant stringConstant;
     ASSERT_EQ(ParseLiteralLocalSig(&metadataImport, stringSig.data(), SigEnd(stringSig), stringConstant), S_OK);
     EXPECT_EQ(stringConstant.elementType.elemType, ELEMENT_TYPE_STRING);
@@ -1594,7 +1594,7 @@ TEST(ParseLiteralLocalSigTest, ParsesValueAfterModifierAndGenericType)
     AppendElementType(modifiedSig, ELEMENT_TYPE_CMOD_OPT);
     AppendTypeToken(modifiedSig, modifierRef, typeRefTokenTag);
     AppendElementType(modifiedSig, ELEMENT_TYPE_I4);
-    modifiedSig.insert(modifiedSig.end(), modifiedValue.begin(), modifiedValue.end());
+    modifiedSig.insert(modifiedSig.end(), modifiedValue.cbegin(), modifiedValue.cend());
 
     SigConstant modifiedConstant;
     ASSERT_EQ(ParseLiteralLocalSig(&metadataImport, modifiedSig.data(), SigEnd(modifiedSig), modifiedConstant), S_OK);

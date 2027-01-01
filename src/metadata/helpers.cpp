@@ -709,7 +709,7 @@ HRESULT GetFQMDTypeNameByTypeDef(mdTypeDef tkTypeDef, IMetaDataImport *pMDImport
     metadataName.clear();
     // Reserve the exact size upfront, so Phase 2 never reallocates.
     metadataName.reserve(totalNameSize);
-    for (auto it = nameStack.rbegin(); it != nameStack.rend(); ++it)
+    for (auto it = nameStack.crbegin(); it != nameStack.crend(); ++it)
     {
         if (!metadataName.empty())
         {
@@ -823,6 +823,8 @@ std::vector<std::string> GetGenericParamNamesInTypeChain(IMetaDataImport *pMDImp
     }
 
     std::vector<std::string> names;
+    // Note, the chain is iterated with non-const reverse iterators, since std::make_move_iterator() over const
+    // iterators would copy the names instead of moving them.
     for (auto it = chainNames.rbegin(); it != chainNames.rend(); ++it)
     {
         names.insert(names.end(), std::make_move_iterator(it->begin()), std::make_move_iterator(it->end()));
@@ -917,7 +919,7 @@ HRESULT GetFQDisplayNameForTypeDef(mdTypeDef tkTypeDef, IMetaDataImport *pMDImpo
     displayTypeName.clear();
     // Reserve upfront to avoid reallocations while the name is assembled.
     displayTypeName.reserve(totalNameSize);
-    for (auto it = nameStack.rbegin(); it != nameStack.rend(); ++it)
+    for (auto it = nameStack.crbegin(); it != nameStack.crend(); ++it)
     {
         if (!displayTypeName.empty())
         {

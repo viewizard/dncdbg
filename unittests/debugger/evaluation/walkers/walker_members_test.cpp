@@ -200,7 +200,7 @@ void AppendUint32LE(std::vector<uint8_t> &blob, uint32_t value)
 void AppendSerString(std::vector<uint8_t> &blob, std::string_view text)
 {
     blob.push_back(static_cast<uint8_t>(text.size()));
-    blob.insert(blob.end(), text.begin(), text.end());
+    blob.insert(blob.end(), text.cbegin(), text.cend());
 }
 
 // Builds the blob of a DebuggerBrowsableAttribute with the browsable state `state` and no named arguments.

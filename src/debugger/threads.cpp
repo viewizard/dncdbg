@@ -170,7 +170,7 @@ void Add(ICorDebugThread *pThread, ThreadId threadId)
         const std::shared_lock readLock(state.userThreadsMutex);
         const UserThreads &userThreads = state.userThreads;
         const auto it = LowerBound(userThreads, threadId);
-        if (it != userThreads.end() && it->first == threadId && (state.processAttached || state.mainThread))
+        if (it != userThreads.cend() && it->first == threadId && (state.processAttached || state.mainThread))
         {
             return;
         }
@@ -274,7 +274,7 @@ std::string GetThreadName(ICorDebugThread *pThread)
 
     const UserThreads &userThreads = state.userThreads;
     const auto it = LowerBound(userThreads, threadId);
-    if (it != userThreads.end() && it->first == threadId)
+    if (it != userThreads.cend() && it->first == threadId)
     {
         return it->second;
     }

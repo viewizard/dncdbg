@@ -180,7 +180,7 @@ void AppendUint16LE(std::vector<uint8_t> &blob, uint16_t value)
 void AppendSerString(std::vector<uint8_t> &blob, std::string_view text)
 {
     AppendCompressedUint(blob, static_cast<uint32_t>(text.size()));
-    blob.insert(blob.end(), text.begin(), text.end());
+    blob.insert(blob.end(), text.cbegin(), text.cend());
 }
 
 // Appends the TypeDefOrRefEncoded encoding (ECMA-335 II.23.2.8) of `token` to `sig`. The encoding carries the table

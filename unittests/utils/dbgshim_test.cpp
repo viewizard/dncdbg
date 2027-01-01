@@ -97,7 +97,7 @@ TEST_F(DbgShimTest, GettersReturnDistinctFunctions)
         reinterpret_cast<const void *>(shim.GetRegisterForRuntimeStartup()),
         reinterpret_cast<const void *>(shim.GetUnregisterForRuntimeStartup()),
     };
-    const std::set<const void *> unique(functions.begin(), functions.end());
+    const std::set<const void *> unique(functions.cbegin(), functions.cend());
     EXPECT_EQ(unique.size(), functions.size()) << "two getters return the same function";
 }
 

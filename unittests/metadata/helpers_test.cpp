@@ -119,7 +119,7 @@ std::vector<uint8_t> MakeStringAttributeBlob(std::string_view text)
     blob.push_back(blobPrologLowByte);
     blob.push_back(blobPrologHighByte);
     blob.push_back(static_cast<uint8_t>(text.size()));
-    blob.insert(blob.end(), text.begin(), text.end());
+    blob.insert(blob.end(), text.cbegin(), text.cend());
     return blob;
 }
 

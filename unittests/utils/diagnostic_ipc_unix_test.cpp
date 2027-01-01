@@ -283,12 +283,12 @@ std::string MakePayload(size_t size)
 
 std::vector<uint8_t> ToBytes(const std::string &text)
 {
-    return {text.begin(), text.end()};
+    return {text.cbegin(), text.cend()};
 }
 
 std::string ToString(const std::vector<uint8_t> &bytes)
 {
-    return {bytes.begin(), bytes.end()};
+    return {bytes.cbegin(), bytes.cend()};
 }
 
 // Fixture: every test gets its own directory under /tmp. TMPDIR is restored after each test, and a socket

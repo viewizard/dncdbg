@@ -206,7 +206,7 @@ class FakeValue final : public ICorDebugGenericValue, public ICorDebugObjectValu
 
         const size_t valueSize = GetElementTypeSize(elemType);
         std::fill_n(static_cast<uint8_t *>(pTo), valueSize, uint8_t{0});
-        std::copy_n(bytes.begin(), std::min(bytes.size(), valueSize), static_cast<uint8_t *>(pTo));
+        std::copy_n(bytes.cbegin(), std::min(bytes.size(), valueSize), static_cast<uint8_t *>(pTo));
         return S_OK;
     }
 

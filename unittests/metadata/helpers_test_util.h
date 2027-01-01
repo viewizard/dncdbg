@@ -1442,7 +1442,7 @@ inline HRESULT STDMETHODCALLTYPE FakeModule::GetFunctionFromToken(mdMethodDef me
     }
 
     const auto findIt = functions.find(methodDef);
-    if (findIt == functions.end() || findIt->second == nullptr)
+    if (findIt == functions.cend() || findIt->second == nullptr)
     {
         return E_FAIL;
     }
@@ -1470,7 +1470,7 @@ inline HRESULT STDMETHODCALLTYPE FakeModule::GetClassFromToken(mdTypeDef typeDef
     }
 
     const auto findIt = classes.find(typeDef);
-    if (findIt == classes.end() || findIt->second == nullptr)
+    if (findIt == classes.cend() || findIt->second == nullptr)
     {
         return E_FAIL;
     }
@@ -1888,7 +1888,7 @@ class FakeObjectValue final : public ICorDebugObjectValue
 
         *ppValue = nullptr;
         const auto findIt = fieldValues.find({classToken, fieldDef});
-        if (findIt == fieldValues.end() || findIt->second == nullptr)
+        if (findIt == fieldValues.cend() || findIt->second == nullptr)
         {
             return E_FAIL;
         }

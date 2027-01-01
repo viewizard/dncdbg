@@ -200,6 +200,7 @@ Do not use lowercase suffixes such as `0u`, `1ul`, `1000000ull` or `1.0f`. This 
 ## Rationale for common cases
 
 - Prefer `const` for values that are not modified, and pass read-only objects by `const` reference.
+- Prefer constant iterators: use `cbegin()`/`cend()` instead of `begin()`/`end()` (for example `std::find_if(m_data.cbegin(), m_data.cend(), ...)`) and `crbegin()`/`crend()` instead of `rbegin()`/`rend()`, unless the iterator is used to modify the container or to move its elements.
 - Define namespace-scope constants in headers as `inline constexpr`, not `constexpr`.
 - Use `static constexpr` for `class`/`struct` members and plain `constexpr` inside functions (except lambda capture workarounds like MSVC C3493 or expression did not evaluate to a constant workarounds like MSVC C2131).
 - Mark functions `noexcept` when they cannot throw, and `[[nodiscard]]` when their result must not be ignored, as done in the existing code.

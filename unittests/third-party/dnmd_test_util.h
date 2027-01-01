@@ -75,12 +75,12 @@ inline void AppendU64(std::vector<uint8_t> &out, uint64_t value)
 
 inline void AppendBytes(std::vector<uint8_t> &out, const std::vector<uint8_t> &data)
 {
-    out.insert(out.end(), data.begin(), data.end());
+    out.insert(out.end(), data.cbegin(), data.cend());
 }
 
 inline void AppendString(std::vector<uint8_t> &out, std::string_view text)
 {
-    out.insert(out.end(), text.begin(), text.end());
+    out.insert(out.end(), text.cbegin(), text.cend());
 }
 
 inline size_t AlignTo4(size_t value)
@@ -301,7 +301,7 @@ class BlobHeapBuilder
 
     uint32_t Add(std::string_view text)
     {
-        const std::vector<uint8_t> blob(text.begin(), text.end());
+        const std::vector<uint8_t> blob(text.cbegin(), text.cend());
         return Add(blob);
     }
 
@@ -331,7 +331,7 @@ class GuidHeapBuilder
 
     uint32_t Add(const std::array<uint8_t, 16> &guid)
     {
-        m_data.insert(m_data.end(), guid.begin(), guid.end());
+        m_data.insert(m_data.end(), guid.cbegin(), guid.cend());
         return static_cast<uint32_t>(m_data.size() / 16);
     }
 
@@ -1078,7 +1078,7 @@ inline std::vector<uint8_t> BuildPdbStream(const std::array<uint8_t, pdbIdSize> 
                                            const std::array<uint32_t, maxTableCount> &referencedRowCounts)
 {
     std::vector<uint8_t> out;
-    out.insert(out.end(), pdbId.begin(), pdbId.end());
+    out.insert(out.end(), pdbId.cbegin(), pdbId.cend());
     AppendU32(out, entryPoint);
     uint64_t mask = 0;
     for (size_t i = 0; i < maxTableCount; ++i)

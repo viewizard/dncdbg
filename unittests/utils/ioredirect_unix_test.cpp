@@ -326,7 +326,7 @@ TEST_F(IORedirectUnixTest, LargeOutputIsDeliveredInChunksWithoutLoss)
 
     const std::string output = Recorder()->Stdout();
     EXPECT_EQ(output.size(), largeOutputSize);
-    EXPECT_TRUE(std::all_of(output.begin(), output.end(), [](char c) { return c == 'x'; }));
+    EXPECT_TRUE(std::all_of(output.cbegin(), output.cend(), [](char c) { return c == 'x'; }));
     // The data does not fit into one read, so it must arrive in several chunks, none larger than the buffer.
     EXPECT_GT(Recorder()->CallbackCount(), 1U);
     EXPECT_LE(Recorder()->MaxChunkSize(), maxReadChunkSize);

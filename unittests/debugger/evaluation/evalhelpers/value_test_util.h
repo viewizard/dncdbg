@@ -524,7 +524,7 @@ class FakeGenericValue final : public ICorDebugGenericValue
         }
 
         std::fill_n(static_cast<uint8_t *>(pTo), size, uint8_t{0});
-        std::copy_n(bytes.begin(), std::min<size_t>(bytes.size(), size), static_cast<uint8_t *>(pTo));
+        std::copy_n(bytes.cbegin(), std::min<size_t>(bytes.size(), size), static_cast<uint8_t *>(pTo));
         return S_OK;
     }
 
@@ -692,7 +692,7 @@ class FakeObjectValue final : public ICorDebugObjectValue, public ICorDebugValue
 
         *ppValue = nullptr;
         const auto findIt = fieldValues.find({classToken, fieldDef});
-        if (findIt == fieldValues.end() || findIt->second == nullptr)
+        if (findIt == fieldValues.cend() || findIt->second == nullptr)
         {
             return E_FAIL;
         }

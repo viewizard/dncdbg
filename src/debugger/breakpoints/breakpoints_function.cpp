@@ -260,7 +260,7 @@ bool IsTargetFunction(std::string_view fullName, const std::vector<std::string_v
     // Program.ClassB.ClassA.MethodB
 
     size_t end = fullName.size();
-    for (auto it = targetName.rbegin(); it != targetName.rend(); ++it)
+    for (auto it = targetName.crbegin(); it != targetName.crend(); ++it)
     {
         if (end == 0)
         {

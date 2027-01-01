@@ -55,7 +55,7 @@ void MakeRequestHeader(uint8_t commandSet, uint8_t commandId, IpcHeader &outHead
 // host endianness pitfalls).
 void SerializeHeader(const IpcHeader &header, std::array<uint8_t, headerSize> &out)
 {
-    std::copy(header.magic.begin(), header.magic.end(), out.begin());
+    std::copy(header.magic.cbegin(), header.magic.cend(), out.begin());
 
     uint8_t *pBytes = out.data();
     pBytes[offsetSize] = static_cast<uint8_t>(static_cast<uint32_t>(header.size) & byteMask);

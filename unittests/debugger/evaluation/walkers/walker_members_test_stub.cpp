@@ -118,7 +118,7 @@ HRESULT DereferenceAndUnboxValue(ICorDebugValue *pValue, ICorDebugValue **ppOutp
     }
 
     const auto findIt = stub.dereferenceResults.find(pValue);
-    if (findIt != stub.dereferenceResults.end())
+    if (findIt != stub.dereferenceResults.cend())
     {
         if (FAILED(findIt->second.result))
         {

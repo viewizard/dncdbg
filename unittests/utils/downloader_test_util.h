@@ -308,7 +308,7 @@ class HttpTestServer
         {
             const std::scoped_lock guard(m_mutex);
             const auto route = m_routes.find(target);
-            if (route != m_routes.end())
+            if (route != m_routes.cend())
             {
                 response = route->second.response;
                 delay = route->second.delay;

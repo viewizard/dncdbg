@@ -333,7 +333,7 @@ HRESULT FillMethodRanges(ICorDebugModule *pModule, mdhandle_t pdbHandle, PDB::So
 #ifdef DEBUG_INTERNAL_TESTS
         // Add in reverse for testing the AddMethodRange() method to build proper nested levels.
         std::map<size_t, std::set<PDB::MethodRange>> inputMethodRanges;
-        for (auto it = fileMethodRanges.rbegin(); it != fileMethodRanges.rend(); ++it)
+        for (auto it = fileMethodRanges.crbegin(); it != fileMethodRanges.crend(); ++it)
         {
             const auto &methodRange = *it;
             AddMethodRange(inputMethodRanges, methodRange, 0, methodRangeQueue);

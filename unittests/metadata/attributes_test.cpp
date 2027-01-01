@@ -109,7 +109,7 @@ void AppendUint32LE(std::vector<uint8_t> &blob, uint32_t value)
 void AppendSerString(std::vector<uint8_t> &blob, std::string_view text)
 {
     AppendCompressedUint(blob, static_cast<uint32_t>(text.size()));
-    blob.insert(blob.end(), text.begin(), text.end());
+    blob.insert(blob.end(), text.cbegin(), text.cend());
 }
 
 // Builds the blob of an attribute whose constructor takes a single string argument and that has no named

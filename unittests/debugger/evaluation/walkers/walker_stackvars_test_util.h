@@ -586,7 +586,7 @@ class FakeFrame final : public ICorDebugILFrame
         }
 
         const auto findIt = variables.find(index);
-        if (findIt == variables.end())
+        if (findIt == variables.cend())
         {
             return E_FAIL;
         }

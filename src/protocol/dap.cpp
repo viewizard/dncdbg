@@ -508,7 +508,7 @@ void CommandsWorker()
         {
             // Look the key up once instead of calling contains() and then at(), which would search twice.
             const auto messageIt = responseBody.find("message");
-            if (messageIt == responseBody.end())
+            if (messageIt == responseBody.cend())
             {
                 c.response.emplace("message", "Failed command '" + c.command + "' : " + FormatHexErrorCode(hr));
             }

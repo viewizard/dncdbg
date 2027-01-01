@@ -408,7 +408,7 @@ class FakeMetaDataImportBase : public ImportInterface
         for (const auto &entry : m_typeDefNames)
         {
             const auto findIt = m_enclosingTypes.find(entry.first);
-            const mdToken enclosingType = (findIt != m_enclosingTypes.end()) ? findIt->second : mdTypeDefNil;
+            const mdToken enclosingType = (findIt != m_enclosingTypes.cend()) ? findIt->second : mdTypeDefNil;
             if (enclosingType == tkEnclosingClass && entry.second == szTypeDef)
             {
                 *ptd = entry.first;
@@ -460,7 +460,7 @@ class FakeMetaDataImportBase : public ImportInterface
         }
 
         const auto findIt = m_typeDefNames.find(td);
-        if (findIt == m_typeDefNames.end())
+        if (findIt == m_typeDefNames.cend())
         {
             return E_INVALIDARG;
         }
@@ -468,13 +468,13 @@ class FakeMetaDataImportBase : public ImportInterface
         if (pdwTypeDefFlags != nullptr)
         {
             // A nested type definition is reported as a nested type with public visibility, so IsTdNested() is true.
-            *pdwTypeDefFlags = (m_enclosingTypes.find(td) != m_enclosingTypes.end()) ? tdNestedPublic : 0;
+            *pdwTypeDefFlags = (m_enclosingTypes.find(td) != m_enclosingTypes.cend()) ? tdNestedPublic : 0;
         }
 
         if (ptkExtends != nullptr)
         {
             const auto extendsIt = m_typeDefExtends.find(td);
-            *ptkExtends = (extendsIt != m_typeDefExtends.end()) ? extendsIt->second : mdTokenNil;
+            *ptkExtends = (extendsIt != m_typeDefExtends.cend()) ? extendsIt->second : mdTokenNil;
         }
 
         return WriteName(findIt->second, szTypeDef, cchTypeDef, pchTypeDef);
@@ -491,7 +491,7 @@ class FakeMetaDataImportBase : public ImportInterface
         }
 
         const auto findIt = m_interfaceImpls.find(iiImpl);
-        if (findIt == m_interfaceImpls.end())
+        if (findIt == m_interfaceImpls.cend())
         {
             return E_INVALIDARG;
         }
@@ -517,7 +517,7 @@ class FakeMetaDataImportBase : public ImportInterface
         }
 
         const auto findIt = m_typeRefNames.find(tr);
-        if (findIt == m_typeRefNames.end())
+        if (findIt == m_typeRefNames.cend())
         {
             return E_INVALIDARG;
         }
@@ -638,7 +638,7 @@ class FakeMetaDataImportBase : public ImportInterface
                                              DWORD * /*pdwImplFlags*/) override
     {
         const auto findIt = m_methodDefs.find(mb);
-        if (findIt == m_methodDefs.end())
+        if (findIt == m_methodDefs.cend())
         {
             return E_INVALIDARG;
         }
@@ -670,7 +670,7 @@ class FakeMetaDataImportBase : public ImportInterface
                                                 ULONG * /*pbSig*/) override
     {
         const auto findIt = m_memberRefs.find(mr);
-        if (findIt == m_memberRefs.end())
+        if (findIt == m_memberRefs.cend())
         {
             return E_INVALIDARG;
         }
@@ -768,7 +768,7 @@ class FakeMetaDataImportBase : public ImportInterface
         }
 
         const auto findIt = m_typeSpecs.find(typespec);
-        if (findIt == m_typeSpecs.end())
+        if (findIt == m_typeSpecs.cend())
         {
             return E_INVALIDARG;
         }
@@ -887,7 +887,7 @@ class FakeMetaDataImportBase : public ImportInterface
         }
 
         const auto findIt = m_attributes.find(cv);
-        if (findIt == m_attributes.end())
+        if (findIt == m_attributes.cend())
         {
             return E_INVALIDARG;
         }
@@ -936,7 +936,7 @@ class FakeMetaDataImportBase : public ImportInterface
         if (TypeFromToken(mb) == mdtFieldDef)
         {
             const auto findIt = m_fieldDefs.find(mb);
-            if (findIt != m_fieldDefs.end())
+            if (findIt != m_fieldDefs.cend())
             {
                 parent = findIt->second.parent;
                 pName = &findIt->second.name;
@@ -945,7 +945,7 @@ class FakeMetaDataImportBase : public ImportInterface
         else if (TypeFromToken(mb) == mdtMethodDef)
         {
             const auto findIt = m_methodDefs.find(mb);
-            if (findIt != m_methodDefs.end())
+            if (findIt != m_methodDefs.cend())
             {
                 parent = findIt->second.parent;
                 pName = &findIt->second.name;
@@ -979,7 +979,7 @@ class FakeMetaDataImportBase : public ImportInterface
         }
 
         const auto findIt = m_fieldDefs.find(mb);
-        if (findIt == m_fieldDefs.end())
+        if (findIt == m_fieldDefs.cend())
         {
             return E_INVALIDARG;
         }
@@ -1030,7 +1030,7 @@ class FakeMetaDataImportBase : public ImportInterface
         }
 
         const auto findIt = m_propertyDefs.find(prop);
-        if (findIt == m_propertyDefs.end())
+        if (findIt == m_propertyDefs.cend())
         {
             return E_INVALIDARG;
         }
@@ -1098,7 +1098,7 @@ class FakeMetaDataImportBase : public ImportInterface
         }
 
         const auto findIt = m_params.find(tk);
-        if (findIt == m_params.end())
+        if (findIt == m_params.cend())
         {
             return E_INVALIDARG;
         }
@@ -1177,13 +1177,13 @@ class FakeMetaDataImportBase : public ImportInterface
             return E_INVALIDARG;
         }
 
-        if (m_typeDefNames.find(tdNestedClass) == m_typeDefNames.end())
+        if (m_typeDefNames.find(tdNestedClass) == m_typeDefNames.cend())
         {
             return E_INVALIDARG;
         }
 
         const auto findIt = m_enclosingTypes.find(tdNestedClass);
-        if (findIt == m_enclosingTypes.end())
+        if (findIt == m_enclosingTypes.cend())
         {
             return E_FAIL; // The type definition is not nested.
         }
@@ -1347,7 +1347,7 @@ class FakeMetaDataImportBase : public ImportInterface
         if (TypeFromToken(token) == mdtTypeRef)
         {
             const auto findIt = m_typeRefNames.find(token);
-            if (findIt != m_typeRefNames.end())
+            if (findIt != m_typeRefNames.cend())
             {
                 return &findIt->second;
             }
@@ -1355,7 +1355,7 @@ class FakeMetaDataImportBase : public ImportInterface
         else if (TypeFromToken(token) == mdtTypeDef)
         {
             const auto findIt = m_typeDefNames.find(token);
-            if (findIt != m_typeDefNames.end())
+            if (findIt != m_typeDefNames.cend())
             {
                 return &findIt->second;
             }
@@ -1372,7 +1372,7 @@ class FakeMetaDataImportBase : public ImportInterface
         if (TypeFromToken(typeToken) == mdtMemberRef)
         {
             const auto findIt = m_memberRefs.find(typeToken);
-            if (findIt == m_memberRefs.end())
+            if (findIt == m_memberRefs.cend())
             {
                 return nullptr;
             }
@@ -1381,7 +1381,7 @@ class FakeMetaDataImportBase : public ImportInterface
         if (TypeFromToken(typeToken) == mdtMethodDef)
         {
             const auto findIt = m_methodDefs.find(typeToken);
-            if (findIt == m_methodDefs.end())
+            if (findIt == m_methodDefs.cend())
             {
                 return nullptr;
             }
@@ -1470,7 +1470,7 @@ class FakeMetaDataImport2 final : public FakeMetaDataImportBase<IMetaDataImport2
         }
 
         const auto findIt = m_genericParams.find(gp);
-        if (findIt == m_genericParams.end())
+        if (findIt == m_genericParams.cend())
         {
             return E_INVALIDARG;
         }

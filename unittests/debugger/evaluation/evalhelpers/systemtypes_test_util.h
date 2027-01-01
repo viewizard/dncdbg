@@ -291,7 +291,7 @@ class FakeModule final : public ICorDebugModule
     [[nodiscard]] FakeClass *FindClass(mdTypeDef typeDef)
     {
         const auto findIt = m_classes.find(typeDef);
-        return (findIt != m_classes.end()) ? &findIt->second : nullptr;
+        return (findIt != m_classes.cend()) ? &findIt->second : nullptr;
     }
 
     // The metadata import of the module, reported by GetMetaDataInterface(), or nullptr when the module has no

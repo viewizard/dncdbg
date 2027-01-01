@@ -83,7 +83,7 @@ std::vector<unsigned char> StoredBlock(std::string_view data, bool isFinal)
     out.push_back(static_cast<unsigned char>(len >> bitsPerByte));
     out.push_back(static_cast<unsigned char>(nlen & byteMask));
     out.push_back(static_cast<unsigned char>(nlen >> bitsPerByte));
-    out.insert(out.end(), data.begin(), data.end());
+    out.insert(out.end(), data.cbegin(), data.cend());
     return out;
 }
 
@@ -285,8 +285,8 @@ TEST(MinizTest, UncompressReportsBufErrorWhenOutputIsTooSmall)
 TEST(MinizTest, Uncompress2ReportsConsumedInputLength)
 {
     // Bytes that follow the zlib stream are not part of the compressed data and stay unconsumed.
-    std::vector<unsigned char> input(zlibHelloStream.begin(), zlibHelloStream.end());
-    input.insert(input.end(), trailingBytes.begin(), trailingBytes.end());
+    std::vector<unsigned char> input(zlibHelloStream.cbegin(), zlibHelloStream.cend());
+    input.insert(input.end(), trailingBytes.cbegin(), trailingBytes.cend());
 
     std::vector<unsigned char> out(outputBufferSize, 0);
     auto outLen = static_cast<mz_ulong>(out.size());
@@ -518,7 +518,7 @@ TEST(MinizTest, TinflDecompressesMultipleStoredBlocks)
 
     auto input = StoredBlock(std::string_view(payload).substr(0, maxStoredBlockSize), false);
     const auto tail = StoredBlock(std::string_view(payload).substr(maxStoredBlockSize), true);
-    input.insert(input.end(), tail.begin(), tail.end());
+    input.insert(input.end(), tail.cbegin(), tail.cend());
 
     size_t outLen = 0;
     void *pHeap = tinfl_decompress_mem_to_heap(input.data(), input.size(), &outLen, 0);
