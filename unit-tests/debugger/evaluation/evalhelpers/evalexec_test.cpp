@@ -828,6 +828,21 @@ TEST_F(EvalExecTest, CreateBooleanTrueSetsValue)
     EXPECT_EQ(pValue, &m_value);
 }
 
+// A created value whose size is not the size of a bool fails the boolean value creation without writing the TRUE
+// value, since the managed debugging API copies the whole value.
+TEST_F(EvalExecTest, CreateBooleanTrueSizeMismatchFails)
+{
+    m_value.valueSize = sizeof(uint16_t);
+
+    ICorDebugValue *pValue = nullptr;
+    EXPECT_EQ(EvalExec::CreateBooleanValue(&m_thread, &pValue, true), E_FAIL);
+    EXPECT_EQ(pValue, nullptr);
+    ASSERT_EQ(m_eval.createValueRequests.size(), 1U);
+    EXPECT_EQ(m_value.getSizeCalls, 1U);
+    EXPECT_EQ(m_value.setValueCalls, 0U);
+    EXPECT_EQ(m_value.m_refCount, 1U);
+}
+
 // A failed value creation fails the boolean value creation before the value is set.
 TEST_F(EvalExecTest, CreateBooleanPropagatesValueCreationFailure)
 {

@@ -750,6 +750,27 @@ TEST_F(EvalResolverTest, ProcessIdPseudoVariablePropagatesSetValueFailure)
     ExpectNoLayerCalls(GetStub());
 }
 
+// A created value whose size is not the size of the process ID fails the resolution of $pid without filling the
+// value, since the managed debugging API copies the whole value.
+TEST_F(EvalResolverTest, ProcessIdPseudoVariableValueSizeMismatchFails)
+{
+    m_value.valueSize = sizeof(uint16_t);
+
+    std::vector<std::string> identifiers{"$pid"};
+    ToRelease<ICorDebugValue> trResultValue;
+
+    EXPECT_EQ(EvalResolver::ResolveIdentifiers(&m_thread, FrameLevel{0}, nullptr, nullptr, identifiers,
+                                               FormatSpecifier::None, &trResultValue, nullptr, nullptr, nullptr),
+              E_FAIL);
+    EXPECT_EQ(trResultValue.GetPtr(), nullptr);
+    EXPECT_EQ(m_thread.createEvalCalls, 1U);
+    ASSERT_EQ(m_eval.createValueRequests.size(), 1U);
+    EXPECT_EQ(m_value.getSizeCalls, 1U);
+    EXPECT_EQ(m_value.setValueCalls, 0U);
+    EXPECT_EQ(m_value.m_refCount, 1U);
+    ExpectNoLayerCalls(GetStub());
+}
+
 // The identifiers after $pid follow the members of the created value.
 TEST_F(EvalResolverTest, ProcessIdPseudoVariableWalksMembers)
 {
@@ -770,8 +791,7 @@ TEST_F(EvalResolverTest, ProcessIdPseudoVariableWalksMembers)
     ExpectNoLookupCalls(stub);
 }
 
-// $tid creates a 4-byte unsigned integer value of the thread ID of the thread, without reading the process of the
-// thread.
+// $tid creates a 4-byte unsigned integer value with the thread ID, without reading the process of the thread.
 TEST_F(EvalResolverTest, ThreadIdPseudoVariableCreatesValue)
 {
     constexpr uint32_t threadId = 0x42D;
@@ -876,6 +896,27 @@ TEST_F(EvalResolverTest, ThreadIdPseudoVariablePropagatesSetValueFailure)
               E_FAIL);
     EXPECT_EQ(trResultValue.GetPtr(), nullptr);
     EXPECT_EQ(m_value.setValueCalls, 1U);
+    ExpectNoLayerCalls(GetStub());
+}
+
+// A created value whose size is not the size of the thread ID fails the resolution of $tid without filling the
+// value, since the managed debugging API copies the whole value.
+TEST_F(EvalResolverTest, ThreadIdPseudoVariableValueSizeMismatchFails)
+{
+    m_value.valueSize = sizeof(uint16_t);
+
+    std::vector<std::string> identifiers{"$tid"};
+    ToRelease<ICorDebugValue> trResultValue;
+
+    EXPECT_EQ(EvalResolver::ResolveIdentifiers(&m_thread, FrameLevel{0}, nullptr, nullptr, identifiers,
+                                               FormatSpecifier::None, &trResultValue, nullptr, nullptr, nullptr),
+              E_FAIL);
+    EXPECT_EQ(trResultValue.GetPtr(), nullptr);
+    EXPECT_EQ(m_thread.createEvalCalls, 1U);
+    ASSERT_EQ(m_eval.createValueRequests.size(), 1U);
+    EXPECT_EQ(m_value.getSizeCalls, 1U);
+    EXPECT_EQ(m_value.setValueCalls, 0U);
+    EXPECT_EQ(m_value.m_refCount, 1U);
     ExpectNoLayerCalls(GetStub());
 }
 

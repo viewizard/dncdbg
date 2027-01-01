@@ -260,11 +260,6 @@ target_compile_definitions(dncdbg PRIVATE
     $<$<CONFIG:Debug>:DEBUG>
 )
 
-# Define "DEBUG_INTERNAL_TESTS" only when the configuration is "Debug"
-target_compile_definitions(dncdbg PRIVATE
-    $<$<CONFIG:Debug>:DEBUG_INTERNAL_TESTS>
-)
-
 # =============================================================================
 # Link libraries
 # =============================================================================

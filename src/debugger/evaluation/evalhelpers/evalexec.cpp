@@ -709,27 +709,38 @@ HRESULT CreateArray(ICorDebugThread *pThread, ICorDebugType *pElementType, std::
 
 HRESULT CreateBooleanValue(ICorDebugThread *pThread, ICorDebugValue **ppValue, bool setToTrue)
 {
+    if (pThread == nullptr || ppValue == nullptr)
+    {
+        return E_INVALIDARG;
+    }
+
     HRESULT hr = S_OK;
     ToRelease<ICorDebugEval> trEval;
     IfFailRet(pThread->CreateEval(&trEval));
-    IfFailRet(trEval->CreateValue(ELEMENT_TYPE_BOOLEAN, nullptr, ppValue));
 
-    if (!setToTrue)
+    ToRelease<ICorDebugValue> trValue;
+    IfFailRet(trEval->CreateValue(ELEMENT_TYPE_BOOLEAN, nullptr, &trValue));
+
+    if (setToTrue)
     {
-        return S_OK;
+        uint8_t boolValue = 1; // TRUE
+
+        // The managed debugging API copies the whole value, so the TRUE value can only be written into a value that
+        // has the size of a boolean.
+        uint32_t cbSize = 0;
+        IfFailRet(trValue->GetSize(&cbSize));
+        if (cbSize != sizeof(boolValue))
+        {
+            return E_FAIL;
+        }
+
+        ToRelease<ICorDebugGenericValue> trGenericValue;
+        IfFailRet(trValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
+        IfFailRet(trGenericValue->SetValue(static_cast<void *>(&boolValue)));
     }
 
-#ifdef DEBUG_INTERNAL_TESTS
-    uint32_t cbSize = 0;
-    IfFailRet((*ppValue)->GetSize(&cbSize));
-    assert(cbSize == 1);
-#endif // DEBUG_INTERNAL_TESTS
-
-    uint8_t boolValue = 1; // TRUE
-
-    ToRelease<ICorDebugGenericValue> trGenValue;
-    IfFailRet((*ppValue)->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenValue)));
-    return trGenValue->SetValue(static_cast<void *>(&boolValue));
+    *ppValue = trValue.Detach();
+    return S_OK;
 }
 
 HRESULT CreateLiteralFieldValue(ICorDebugThread *pThread, const SigConstant &sigConstant, UVCP_CONSTANT pRawValue,

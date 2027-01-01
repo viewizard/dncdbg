@@ -70,6 +70,34 @@ HRESULT FollowNestedFindType(ICorDebugThread *pThread, const std::string &displa
     return E_FAIL;
 }
 
+// Creates a 4-byte unsigned integer value of the given process or thread ID.
+HRESULT CreateU4IdValue(ICorDebugThread *pThread, DWORD id, ICorDebugValue **ppValue)
+{
+    HRESULT hr = S_OK;
+
+    ToRelease<ICorDebugEval> trEval;
+    IfFailRet(pThread->CreateEval(&trEval));
+
+    ToRelease<ICorDebugValue> trValue;
+    IfFailRet(trEval->CreateValue(ELEMENT_TYPE_U4, nullptr, &trValue));
+
+    // The managed debugging API copies the whole value, so the ID can only be written into a value that has the
+    // size of the ID.
+    uint32_t cbSize = 0;
+    IfFailRet(trValue->GetSize(&cbSize));
+    if (cbSize != sizeof(id))
+    {
+        return E_FAIL;
+    }
+
+    ToRelease<ICorDebugGenericValue> trGenericValue;
+    IfFailRet(trValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
+    IfFailRet(trGenericValue->SetValue(static_cast<void *>(&id)));
+
+    *ppValue = trValue.Detach();
+    return S_OK;
+}
+
 // Follows the identifiers through the members of pValue or, for ValueKind::Static, through the static members
 // of pType (no instance value is needed in this case; only the first identifier is resolved as a static member).
 HRESULT FollowIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICorDebugValue *pValue, ICorDebugType *pType,
@@ -317,40 +345,14 @@ HRESULT ResolveIdentifiers(ICorDebugThread *pThread, FrameLevel frameLevel, ICor
         DWORD processId = 0;
         IfFailRet(trProcess->GetID(&processId));
 
-        ToRelease<ICorDebugEval> trEval;
-        IfFailRet(pThread->CreateEval(&trEval));
-        IfFailRet(trEval->CreateValue(ELEMENT_TYPE_U4, nullptr, &trResolvedValue));
-
-#ifdef DEBUG_INTERNAL_TESTS
-        uint32_t cbSize = 0;
-        IfFailRet(trResolvedValue->GetSize(&cbSize));
-        assert(cbSize == 4);
-#endif // DEBUG_INTERNAL_TESTS
-
-        ToRelease<ICorDebugGenericValue> trGenericValue;
-        IfFailRet(
-            trResolvedValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
-        IfFailRet(trGenericValue->SetValue(static_cast<void *>(&processId)));
+        IfFailRet(CreateU4IdValue(pThread, processId, &trResolvedValue));
     }
     else if (firstIdentifier == "$tid")
     {
         DWORD threadId = 0;
         IfFailRet(pThread->GetID(&threadId));
 
-        ToRelease<ICorDebugEval> trEval;
-        IfFailRet(pThread->CreateEval(&trEval));
-        IfFailRet(trEval->CreateValue(ELEMENT_TYPE_U4, nullptr, &trResolvedValue));
-
-#ifdef DEBUG_INTERNAL_TESTS
-        uint32_t cbSize = 0;
-        IfFailRet(trResolvedValue->GetSize(&cbSize));
-        assert(cbSize == 4);
-#endif // DEBUG_INTERNAL_TESTS
-
-        ToRelease<ICorDebugGenericValue> trGenericValue;
-        IfFailRet(
-            trResolvedValue->QueryInterface(IID_ICorDebugGenericValue, reinterpret_cast<void **>(&trGenericValue)));
-        IfFailRet(trGenericValue->SetValue(static_cast<void *>(&threadId)));
+        IfFailRet(CreateU4IdValue(pThread, threadId, &trResolvedValue));
     }
     else
     {
