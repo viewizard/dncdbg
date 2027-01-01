@@ -31,6 +31,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/textwitheval.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/typeproxy.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evalhelpers/value.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evaluation.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/primitivetypes/binaryoperators.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/primitivetypes/cast.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/primitivetypes/types.cpp
@@ -121,6 +122,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/evalhelpers/typeproxy_test_stub.cpp
     debugger/evaluation/evalhelpers/value_test.cpp
     debugger/evaluation/evalhelpers/value_test_stub.cpp
+    debugger/evaluation/evaluation_test.cpp
+    debugger/evaluation/evaluation_test_stub.cpp
     debugger/evaluation/primitivetypes/binaryoperators_test.cpp
     debugger/evaluation/primitivetypes/cast_test.cpp
     debugger/evaluation/primitivetypes/types_test.cpp
@@ -422,6 +425,18 @@ set_source_files_properties(
 set_source_files_properties(
     debugger/breakpoints/internal_helpers_test.cpp
     PROPERTIES COMPILE_DEFINITIONS "BreakpointHelpers=BreakpointHelpersInternalTest"
+)
+
+# The evaluation tests double the eval exec helpers, the system types layer, the eval waiter, the type proxy helpers and
+# the walkers, which the other test suites double as well. The evaluation layer and the doubles of its tests are
+# therefore compiled with those names renamed, which lets the real evaluation layer and the doubles of its tests be
+# linked into the test executable together with the doubles of the other test suites.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/evaluation.cpp
+    debugger/evaluation/evaluation_test.cpp
+    debugger/evaluation/evaluation_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "EvalExec=EvalExecEvaluationTest;EvalWaiter=EvalWaiterEvaluationTest;Evaluation=EvaluationTest;SystemTypes=SystemTypesEvaluationTest;TypeProxy=TypeProxyEvaluationTest;Walkers=WalkersEvaluationTest"
 )
 
 # The eval debug info helpers tests double the debug info layer, the metadata helpers and the signature parser, which
