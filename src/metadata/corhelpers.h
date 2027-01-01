@@ -91,15 +91,26 @@ inline HRESULT CorSigUncompressData_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATUR
 }
 
 // Based on diagnostics/src/shared/inc/corhlprpriv.h `CorSigUncompressElementType_EndPtr()`.
-// Reads the element type byte of a signature into `typeOut` and advances the signature pointer by one byte.
+// Reads the element type byte of a signature into `typeOut` and advances the signature pointer by one byte. A byte
+// that is neither a base element type (below ELEMENT_TYPE_MAX, the first invalid element type) nor a modifier
+// element type (up to ELEMENT_TYPE_PINNED) is rejected, since casting it to the CorElementType enumeration is
+// undefined behavior.
 inline HRESULT CorSigUncompressElementType_EndPtr(PCCOR_SIGNATURE &pSig, PCCOR_SIGNATURE pSigEnd,
                                                   CorElementType &typeOut)
 {
     HRESULT hr = S_OK;
     IfFailRet(CheckBounds(pSig, pSigEnd));
 
-    // Read the element type as a single byte
-    typeOut = static_cast<CorElementType>(*pSig);
+    // Read the element type as a single byte.
+    const uint8_t elemType = *pSig;
+    if ((elemType >= static_cast<uint8_t>(ELEMENT_TYPE_MAX) &&
+         elemType < static_cast<uint8_t>(ELEMENT_TYPE_MODIFIER)) ||
+        elemType > static_cast<uint8_t>(ELEMENT_TYPE_PINNED))
+    {
+        return E_INVALIDARG;
+    }
+
+    typeOut = static_cast<CorElementType>(elemType);
     pSig++;
 
     return S_OK;

@@ -80,6 +80,9 @@ constexpr uint8_t trailingSentinelByte = 0xAAU;
 // The marker byte that encodes a null string constant.
 constexpr uint8_t nullStringMarker = 0xFFU;
 
+// An element type byte that the CorElementType enumeration cannot hold, which no signature may contain.
+constexpr uint8_t outOfRangeElementTypeByte = 0xFFU;
+
 // Array sizes of the array shape tests.
 constexpr uint32_t firstArraySize = 5;
 constexpr uint32_t secondArraySize = 7;
@@ -796,20 +799,22 @@ TEST(ParseElementTypeTest, ParsesByRefWrappedTypes)
 
 TEST(ParseElementTypeTest, RejectsUnsupportedElementTypes)
 {
-    const auto parseSingleByte = [](CorElementType elemType) -> HRESULT
+    const auto parseSingleByte = [](uint8_t elemTypeByte) -> HRESULT
     {
-        const std::vector<uint8_t> sig{static_cast<uint8_t>(elemType)};
+        const std::vector<uint8_t> sig{elemTypeByte};
         PCCOR_SIGNATURE pSig = sig.data();
         SigElementType elementType;
         return ParseElementType(nullptr, pSig, SigEnd(sig), 0, elementType, nullptr, true);
     };
 
-    EXPECT_EQ(parseSingleByte(ELEMENT_TYPE_TYPEDBYREF), E_NOTIMPL);
-    EXPECT_EQ(parseSingleByte(ELEMENT_TYPE_PTR), E_NOTIMPL);
-    EXPECT_EQ(parseSingleByte(ELEMENT_TYPE_FNPTR), E_INVALIDARG);
-    EXPECT_EQ(parseSingleByte(ELEMENT_TYPE_PINNED), E_INVALIDARG);
-    EXPECT_EQ(parseSingleByte(ELEMENT_TYPE_SENTINEL), E_INVALIDARG);
-    EXPECT_EQ(parseSingleByte(ELEMENT_TYPE_MAX), E_INVALIDARG);
+    EXPECT_EQ(parseSingleByte(static_cast<uint8_t>(ELEMENT_TYPE_TYPEDBYREF)), E_NOTIMPL);
+    EXPECT_EQ(parseSingleByte(static_cast<uint8_t>(ELEMENT_TYPE_PTR)), E_NOTIMPL);
+    EXPECT_EQ(parseSingleByte(static_cast<uint8_t>(ELEMENT_TYPE_FNPTR)), E_INVALIDARG);
+    EXPECT_EQ(parseSingleByte(static_cast<uint8_t>(ELEMENT_TYPE_PINNED)), E_INVALIDARG);
+    EXPECT_EQ(parseSingleByte(static_cast<uint8_t>(ELEMENT_TYPE_SENTINEL)), E_INVALIDARG);
+    EXPECT_EQ(parseSingleByte(static_cast<uint8_t>(ELEMENT_TYPE_MAX)), E_INVALIDARG);
+    // A byte outside the values of the CorElementType enumeration is not an element type at all.
+    EXPECT_EQ(parseSingleByte(outOfRangeElementTypeByte), E_INVALIDARG);
 
     // A generic instantiation must be based on a class or a value type.
     std::vector<uint8_t> genericSig;
