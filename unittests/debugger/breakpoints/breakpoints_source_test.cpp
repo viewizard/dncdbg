@@ -2446,4 +2446,39 @@ TEST_F(SourceBreakpointsTest, ResolvesBreakpointAgainAfterModuleUnload)
     EXPECT_EQ(hitBreakpointIds, std::vector<uint32_t>{1U});
 }
 
+// A module unload drops every resolved location of the module, so a module load that follows resolves the same
+// locations again without keeping a stale location or adding a duplicate one. The client events of the reset and of
+// the re-resolved breakpoint are covered by ResolvesBreakpointAgainAfterModuleUnload.
+TEST_F(SourceBreakpointsTest, ResolvesEveryLocationAgainAfterModuleUnload)
+{
+    SetResolution(pSourcePath, testLine, 0, m_fileIndex,
+                  {MakeLocation(&m_module, testMethodToken, firstIlOffset, testLine, 0),
+                   MakeLocation(&m_module, otherMethodToken, otherIlOffset, testLine, 0)});
+    SetSourceBreakpoint(true, SourceBreakpoint(testLine, 0));
+    ExpectNoMessages();
+    ASSERT_EQ(GetStub().activateRequests.size(), 2U);
+
+    ASSERT_EQ(SourceBreakpoints::ManagedCallbackUnloadModule(&m_module), S_OK);
+
+    // The unload removes every resolved location of the module, so its code points report no hit.
+    ASSERT_EQ(GetStub().deactivateRequests.size(), 2U);
+    static_cast<void>(TakeEventBody("breakpoint")); // The reset breakpoint is reported to the client.
+    SetHitSequencePoint();
+    std::vector<uint32_t> hitBreakpointIds;
+    EXPECT_EQ(CheckBreakpointHit(&m_module, testMethodToken, firstIlOffset, hitBreakpointIds), S_FALSE);
+    EXPECT_EQ(CheckBreakpointHit(&m_module, otherMethodToken, otherIlOffset, hitBreakpointIds), S_FALSE);
+    EXPECT_TRUE(hitBreakpointIds.empty());
+
+    // The module load resolves the same two locations again, so both code points report the breakpoint once.
+    ASSERT_EQ(SourceBreakpoints::ManagedCallbackLoadModule(&m_module), S_OK);
+    ASSERT_EQ(GetStub().activateRequests.size(), 4U);
+    static_cast<void>(TakeEventBody("breakpoint")); // The re-resolved breakpoint is reported to the client.
+    const std::vector<uint32_t> expectedHitBreakpointIds{1U};
+    ASSERT_EQ(CheckBreakpointHit(&m_module, testMethodToken, firstIlOffset, hitBreakpointIds), S_OK);
+    EXPECT_EQ(hitBreakpointIds, expectedHitBreakpointIds);
+    hitBreakpointIds.clear();
+    ASSERT_EQ(CheckBreakpointHit(&m_module, otherMethodToken, otherIlOffset, hitBreakpointIds), S_OK);
+    EXPECT_EQ(hitBreakpointIds, expectedHitBreakpointIds);
+}
+
 } // unnamed namespace

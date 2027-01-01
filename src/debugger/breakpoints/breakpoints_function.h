@@ -30,10 +30,6 @@ HRESULT SetFunctionBreakpoints(bool haveProcess, const std::vector<FunctionBreak
 HRESULT CheckBreakpointHit(ICorDebugThread *pThread, ICorDebugBreakpoint *pBreakpoint,
                            std::vector<uint32_t> &hitBreakpointIds);
 
-#ifdef DEBUG_INTERNAL_TESTS
-size_t GetBreakpointsCount();
-#endif // DEBUG_INTERNAL_TESTS
-
 // Important! Callback-related methods must control the success codes they return.
 // Do not let the debugger API return an uncontrolled success code.
 // Bad:

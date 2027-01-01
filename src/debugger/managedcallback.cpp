@@ -333,17 +333,7 @@ HRESULT STDMETHODCALLTYPE ManagedCallback::LoadModule(ICorDebugAppDomain *pAppDo
 
     if (module.symbolStatus == SymbolStatus::Loaded)
     {
-#ifdef DEBUG_INTERNAL_TESTS
-        const size_t bpCountBeforeLoad = Breakpoints::GetBreakpointsCount();
-#endif // DEBUG_INTERNAL_TESTS
         Breakpoints::ManagedCallbackLoadModule(pModule);
-#ifdef DEBUG_INTERNAL_TESTS
-        const size_t bpCountAfterLoad = Breakpoints::GetBreakpointsCount();
-        Breakpoints::ManagedCallbackUnloadModule(pModule);
-        assert(bpCountBeforeLoad == Breakpoints::GetBreakpointsCount());
-        Breakpoints::ManagedCallbackLoadModule(pModule);
-        assert(bpCountAfterLoad == Breakpoints::GetBreakpointsCount());
-#endif // DEBUG_INTERNAL_TESTS
     }
 
     const bool privateCoreLib = (module.name == "System.Private.CoreLib.dll");

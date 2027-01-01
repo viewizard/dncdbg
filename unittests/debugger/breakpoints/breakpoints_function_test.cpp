@@ -1731,6 +1731,41 @@ TEST_F(FunctionBreakpointsTest, ResetsHitCountAtModuleUnload)
     EXPECT_EQ(GetStub().hitConditionRequests.at(2).hitCount, 1U);
 }
 
+// A module unload drops every resolved location of the module, so a module load that follows resolves the same
+// locations again without keeping a stale location or adding a duplicate one.
+TEST_F(FunctionBreakpointsTest, ResolvesEveryLocationAgainAfterModuleUnload)
+{
+    const mdMethodDef firstMethodDef = AddMethodWithUserCode(pTypeName, pMethodName);
+    const mdMethodDef secondMethodDef = AddMethodWithUserCode(pOtherTypeName, pMethodName, otherIlOffset);
+    SetFunctionBreakpoint(false, FunctionBreakpoint(pMethodName, ""));
+    ASSERT_EQ(FunctionBreakpoints::ManagedCallbackLoadModule(&m_module), S_OK);
+    ASSERT_EQ(TakeEventBodies({"breakpoint"}).size(), 1U); // The resolved breakpoint.
+    ASSERT_EQ(GetStub().activateRequests.size(), 2U);
+
+    ASSERT_EQ(FunctionBreakpoints::ManagedCallbackUnloadModule(&m_module), S_OK);
+    ASSERT_EQ(TakeEventBodies({"breakpoint"}).size(), 1U); // The reset breakpoint.
+    ASSERT_EQ(GetStub().deactivateRequests.size(), 2U);
+
+    // The unloaded module keeps no resolved location, so its code points report no hit.
+    std::vector<uint32_t> hitBreakpointIds;
+    EXPECT_EQ(CheckBreakpointHit(&m_module, firstMethodDef, firstUserCodeIlOffset, hitBreakpointIds), S_FALSE);
+    EXPECT_EQ(CheckBreakpointHit(&m_module, secondMethodDef, otherIlOffset, hitBreakpointIds), S_FALSE);
+    EXPECT_TRUE(hitBreakpointIds.empty());
+
+    // The module load resolves the same two locations again.
+    ASSERT_EQ(FunctionBreakpoints::ManagedCallbackLoadModule(&m_module), S_OK);
+    ASSERT_EQ(TakeEventBodies({"breakpoint"}).size(), 1U); // The breakpoint of the loaded module.
+    ASSERT_EQ(GetStub().activateRequests.size(), 4U);
+
+    const std::vector<uint32_t> expectedHitBreakpointIds{1U};
+    ASSERT_EQ(CheckBreakpointHit(&m_module, firstMethodDef, firstUserCodeIlOffset, hitBreakpointIds), S_OK);
+    EXPECT_EQ(hitBreakpointIds, expectedHitBreakpointIds);
+    hitBreakpointIds.clear();
+    ASSERT_EQ(CheckBreakpointHit(&m_module, secondMethodDef, otherIlOffset, hitBreakpointIds), S_OK);
+    EXPECT_EQ(hitBreakpointIds, expectedHitBreakpointIds);
+    ExpectNoMessages();
+}
+
 // A module whose base address cannot be read fails the unload callback, and the resolved breakpoints of the module
 // stay in the layer.
 TEST_F(FunctionBreakpointsTest, ReportsFailureOfModuleAddressAtUnload)

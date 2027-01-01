@@ -764,22 +764,6 @@ HRESULT SetFunctionBreakpoints(bool haveProcess, const std::vector<FunctionBreak
     return S_OK;
 }
 
-#ifdef DEBUG_INTERNAL_TESTS
-size_t GetBreakpointsCount()
-{
-    const std::scoped_lock lock(GetBreakpointsMutex());
-
-    size_t count = 0;
-
-    for (const auto &functionBreakpoints : GetFuncBreakpoints())
-    {
-        count += functionBreakpoints.second.resolvedBreakpoints.size();
-    }
-
-    return count;
-}
-#endif // DEBUG_INTERNAL_TESTS
-
 void Initialize()
 {
     const std::scoped_lock lock(GetBreakpointsMutex());

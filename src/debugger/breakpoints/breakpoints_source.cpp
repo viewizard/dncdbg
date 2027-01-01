@@ -1296,28 +1296,6 @@ HRESULT SetSourceBreakpoints(bool haveProcess, const Source &source,
     return S_OK;
 }
 
-#ifdef DEBUG_INTERNAL_TESTS
-size_t GetBreakpointsCount()
-{
-    const std::scoped_lock lock(GetBreakpointsMutex());
-
-    size_t count = 0;
-
-    for (const auto &fileResolvedBreakpoints : GetSourceResolvedBreakpoints())
-    {
-        for (const auto &lineResolvedBreakpoints : fileResolvedBreakpoints.second)
-        {
-            for (const auto &managedSourceBreakpoint : lineResolvedBreakpoints.second)
-            {
-                count += managedSourceBreakpoint.resolvedBreakpoints.size();
-            }
-        }
-    }
-
-    return count;
-}
-#endif // DEBUG_INTERNAL_TESTS
-
 void Initialize()
 {
     const std::scoped_lock lock(GetBreakpointsMutex());

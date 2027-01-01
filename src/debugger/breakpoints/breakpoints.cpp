@@ -181,13 +181,6 @@ HRESULT ManagedCallbackExitThread(ICorDebugThread *pThread)
     return ExceptionBreakpoints::ManagedCallbackExitThread(pThread);
 }
 
-#ifdef DEBUG_INTERNAL_TESTS
-size_t GetBreakpointsCount()
-{
-    return FunctionBreakpoints::GetBreakpointsCount() + SourceBreakpoints::GetBreakpointsCount();
-}
-#endif // DEBUG_INTERNAL_TESTS
-
 void Initialize()
 {
     // Clear the protocol-provided breakpoints first, while the shared managed breakpoint

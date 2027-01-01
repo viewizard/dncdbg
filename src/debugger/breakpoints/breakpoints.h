@@ -37,10 +37,6 @@ HRESULT SetExceptionBreakpoints(const std::vector<ExceptionBreakpoint> &exceptio
 
 HRESULT GetExceptionInfo(ICorDebugThread *pThread, ExceptionInfo &exceptionInfo);
 
-#ifdef DEBUG_INTERNAL_TESTS
-size_t GetBreakpointsCount();
-#endif // DEBUG_INTERNAL_TESTS
-
 // Important! Callback-related methods must control the success codes they return.
 // Do not let the debugger API return an uncontrolled success code.
 // Bad:
