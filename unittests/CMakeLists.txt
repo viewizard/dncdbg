@@ -44,6 +44,7 @@ set(DNCDBG_UNIT_TEST_SOURCES
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/run.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/stackmachine/stackmachine.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_extensionmethods.cpp
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_generatedclassfields.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_indexers.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_members.cpp
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_methods.cpp
@@ -141,6 +142,8 @@ set(DNCDBG_UNIT_TEST_SOURCES
     debugger/evaluation/stackmachine/stackmachine_test.cpp
     debugger/evaluation/stackmachine/stackmachine_test_stub.cpp
     debugger/evaluation/walkers/walker_extensionmethods_test.cpp
+    debugger/evaluation/walkers/walker_generatedclassfields_test.cpp
+    debugger/evaluation/walkers/walker_generatedclassfields_test_stub.cpp
     debugger/evaluation/walkers/walker_indexers_test.cpp
     debugger/evaluation/walkers/walker_members_test.cpp
     debugger/evaluation/walkers/walker_members_test_stub.cpp
@@ -686,6 +689,18 @@ set_source_files_properties(
     ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_extensionmethods.cpp
     debugger/evaluation/walkers/walker_extensionmethods_test.cpp
     PROPERTIES COMPILE_DEFINITIONS "Walkers=WalkersExtensionMethodsTest"
+)
+
+# The generated class fields walker tests call the real walker and double the evaluation value helpers and the debug
+# info layer, which the other test suites double as well. The generated class fields walker and the doubles of its
+# tests are therefore compiled with those names renamed, which lets the real walker and the doubles of its tests be
+# linked into the test executable together with the doubles of the other test suites.
+set_source_files_properties(
+    ${PROJECT_SOURCE_DIR}/src/debugger/evaluation/walkers/walker_generatedclassfields.cpp
+    debugger/evaluation/walkers/walker_generatedclassfields_test.cpp
+    debugger/evaluation/walkers/walker_generatedclassfields_test_stub.cpp
+    PROPERTIES COMPILE_DEFINITIONS
+    "DebugInfo=DebugInfoGeneratedClassFieldsTest;EvalValueHelpers=EvalValueHelpersGeneratedClassFieldsTest;Walkers=WalkersGeneratedClassFieldsTest"
 )
 
 # The other test suites double the walkers, so the indexer walker and its tests are compiled under the
