@@ -10,17 +10,20 @@
 #include <array>
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <gtest/gtest.h>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 
 #if defined(_WIN32)
 #include <windows.h>
 #else
+#include <cerrno>
 #include <sys/stat.h>
-#include <sys/types.h>
 #include <unistd.h>
 #endif
 
@@ -30,7 +33,10 @@ namespace IORedirectTestUtil
 
 using StreamType = DNCDbg::IORedirect::StreamType;
 
-inline constexpr std::chrono::milliseconds outputTimeout{10000};
+// The wait timeouts below are a few seconds: far above what a working operation needs, so a normal run never
+// reaches them, and short enough for a stuck wait to fail the expectation instead of blocking the test run.
+// A test that runs into several of them is stopped by the per-test watchdog (see gtest_main.cpp).
+inline constexpr std::chrono::milliseconds outputTimeout{5000};
 // Upper bound for Reset() when the worker threads are blocked: they must be interrupted, not waited for.
 inline constexpr std::chrono::milliseconds resetTimeout{5000};
 // Must match the size of the worker read buffer in IORedirect (readBufferSize).
@@ -86,13 +92,14 @@ inline StdStreamIdentity GetStdStreamIdentity()
 inline void WriteToFd(int fd, std::string_view data)
 {
     const ssize_t written = ::write(fd, data.data(), data.size());
-    EXPECT_EQ(written, static_cast<ssize_t>(data.size()));
+    EXPECT_EQ(written, static_cast<ssize_t>(data.size())) << "write() failed, errno=" << errno;
 }
 
 #endif
 
 // Writes bytes to the standard output / error the way a child process does. Inside Exec() these writes go
-// to the redirection pipes, so the data is delivered through the output callback.
+// to the redirection pipes, so the data is delivered through the output callback. The worker threads start
+// only after Exec() returns, so the data written this way must fit into the pipe buffer.
 inline void WriteStdoutBytes(std::string_view data)
 {
 #if defined(_WIN32)
@@ -154,8 +161,9 @@ std::chrono::milliseconds ElapsedTime(Callable callable)
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
 }
 
-// Collects the output delivered by IORedirect. The callback runs on the worker threads, so its data is
-// protected by a mutex. Tests wait for the expected amount of data instead of relying on timing.
+// Collects the output delivered by IORedirect. The callback runs on the worker threads, so access to the
+// recorded data is protected by a mutex. Tests wait for the expected amount of data instead of relying on
+// timing.
 class OutputRecorder
 {
   public:
@@ -227,6 +235,22 @@ inline DNCDbg::IORedirect::OutputCallback RecordOutput(const std::shared_ptr<Out
         recorder->Record(type, data);
     };
 }
+
+// Fixture that gives every test its own output recorder. The test files of every platform derive their
+// fixtures from it, so the recorder lifetime is the same everywhere.
+class IORedirectRecorderTest : public ::testing::Test
+{
+  protected:
+
+    [[nodiscard]] const std::shared_ptr<OutputRecorder> &Recorder() const
+    {
+        return m_recorder;
+    }
+
+  private:
+
+    std::shared_ptr<OutputRecorder> m_recorder = std::make_shared<OutputRecorder>();
+};
 
 } // namespace IORedirectTestUtil
 
