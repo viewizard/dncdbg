@@ -80,7 +80,10 @@ class IORedirect
     // The provided callback `func` should create a child process (e.g., via
     // CreateProcessForLaunch). During the callback execution, the standard file
     // descriptors (stdin/stdout/stderr) are temporarily replaced with the pipe
-    // endpoints so the child process inherits them.
+    // endpoints so the child process inherits them. The child process inherits no
+    // other pipe ends: the debugger-side ends stay private to this process, so an
+    // output pipe reports EOF as soon as the child process closes the standard
+    // stream that uses it.
     //
     // After the callback returns, the child-side pipe ends are closed,
     // and worker threads begin reading from the child's stdout and stderr.

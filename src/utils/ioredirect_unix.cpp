@@ -348,6 +348,19 @@ IORedirect::SavedStdFiles IORedirect::RedirectStdFiles(PipeHandle stdinHandle, P
         return saved;
     }
 
+    // dup2() clears the close-on-exec flag of the descriptor it creates, so the child process inherits the
+    // standard descriptors. It leaves the flag untouched when a pipe handle already has the descriptor number
+    // (which happens when the debugger itself was started without that standard descriptor), so the flag is
+    // cleared explicitly here.
+    if (!SetInheritable(STDIN_FILENO, true) ||
+        !SetInheritable(STDOUT_FILENO, true) ||
+        !SetInheritable(STDERR_FILENO, true))
+    {
+        LOGE(log << "IORedirect::RedirectStdFiles: failed to make the standard descriptors inheritable");
+        RestoreStdFiles(saved); // Put the original descriptors back.
+        return saved;
+    }
+
     return saved;
 }
 

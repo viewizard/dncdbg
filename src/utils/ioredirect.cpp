@@ -118,12 +118,23 @@ void IORedirect::Exec(FunctionRef<void()> func)
         return;
     }
 
-    // The child process must inherit only the child-side pipe ends; the debugger-side
-    // ends stay private to this process.
+    // The child process must inherit only the child-side pipe ends (on POSIX, through the
+    // standard descriptors); the debugger-side ends stay private to this process.
+#ifdef _WIN32
+    // A Windows child process inherits the pipe handles by their values, so the child-side
+    // ends must be inheritable.
+    constexpr bool childEndsInheritable = true;
+#else
+    // A POSIX child process inherits the standard descriptors, which RedirectStdFiles()
+    // creates with dup2(). The pipe ends themselves stay close-on-exec: an inherited
+    // duplicate of a pipe end would keep the pipe open in the child process even after it
+    // closed the standard stream that uses it.
+    constexpr bool childEndsInheritable = false;
+#endif // _WIN32
     // The calls are short-circuited: the first failure skips the rest and the session is released.
-    const bool inheritanceSet = SetInheritable(m_stdinRead, true) &&
-                                SetInheritable(m_stdoutWrite, true) &&
-                                SetInheritable(m_stderrWrite, true) &&
+    const bool inheritanceSet = SetInheritable(m_stdinRead, childEndsInheritable) &&
+                                SetInheritable(m_stdoutWrite, childEndsInheritable) &&
+                                SetInheritable(m_stderrWrite, childEndsInheritable) &&
                                 SetInheritable(m_stdinWrite, false) &&
                                 SetInheritable(m_stdoutRead, false) &&
                                 SetInheritable(m_stderrRead, false);

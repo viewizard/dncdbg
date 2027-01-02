@@ -26,6 +26,45 @@ namespace
 // debugger-side worker thread drains it.
 constexpr DWORD pipeBufferSize = 65536;
 
+// Clears the inheritable flag of the handle behind a C runtime file descriptor.
+// _dup() and _dup2() duplicate a handle as inheritable, so a descriptor that holds a pipe end
+// would leak another copy of the end into the child process. The child process must get the pipe
+// ends only through its standard handles: with an extra copy, it would keep a pipe open after
+// closing the standard stream that uses it. A negative descriptor means that the descriptor is
+// not open and is skipped.
+void MakeFdNonInheritable(int fd)
+{
+    if (fd < 0)
+    {
+        return;
+    }
+
+    const HANDLE handle = reinterpret_cast<HANDLE>(_get_osfhandle(fd));
+    if (handle == INVALID_HANDLE_VALUE || handle == nullptr)
+    {
+        return;
+    }
+
+    // A descriptor that the CRT treats as a console-less stream has no real OS handle behind it,
+    // so the flags are queried first instead of testing the value of the handle.
+    DWORD flags = 0;
+    if (!GetHandleInformation(handle, &flags))
+    {
+        return;
+    }
+
+    if ((flags & HANDLE_FLAG_INHERIT) == 0)
+    {
+        return; // Already private to this process.
+    }
+
+    if (!SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0))
+    {
+        LOGE(log << "IORedirect::RedirectStdFiles: failed to clear the inheritance of a descriptor, error="
+                 << GetLastError());
+    }
+}
+
 } // unnamed namespace
 
 // Create an unnamed pipe. Returns true on success.
@@ -313,7 +352,9 @@ IORedirect::SavedStdFiles IORedirect::RedirectStdFiles(PipeHandle stdinHandle, P
     // redirection below fails halfway.
     saved.valid = true;
 
-    // Set new Win32 standard handles.
+    // Set new Win32 standard handles. The handles are set again after the C runtime descriptors
+    // are redirected, because _dup2() rebinds them to the descriptor handles; the calls here keep
+    // the streams redirected even when the matching C runtime descriptor is not open.
     if (!SetStdHandle(STD_INPUT_HANDLE, stdinHandle) ||
         !SetStdHandle(STD_OUTPUT_HANDLE, stdoutHandle) ||
         !SetStdHandle(STD_ERROR_HANDLE, stderrHandle))
@@ -372,6 +413,12 @@ IORedirect::SavedStdFiles IORedirect::RedirectStdFiles(PipeHandle stdinHandle, P
         saved.origStderrFd = _dup(stderrFd);
     }
 
+    // The saved copies hold the debugger's own standard streams, which the child process must
+    // not inherit either: _dup() creates them as inheritable.
+    MakeFdNonInheritable(saved.origStdinFd);
+    MakeFdNonInheritable(saved.origStdoutFd);
+    MakeFdNonInheritable(saved.origStderrFd);
+
     // Redirect the C runtime file descriptors, so C stdio functions in this process
     // use the pipes as well while the child process is being created.
     constexpr int openFlagsIn = _O_RDONLY | _O_BINARY;
@@ -390,6 +437,10 @@ IORedirect::SavedStdFiles IORedirect::RedirectStdFiles(PipeHandle stdinHandle, P
             if (_dup2(newStdinFd, stdinFd) == -1)
             {
                 LOGE(log << "IORedirect::RedirectStdFiles: _dup2(stdin) failed, errno=" << errno);
+            }
+            else
+            {
+                MakeFdNonInheritable(stdinFd); // _dup2() made the descriptor inheritable.
             }
             _close(newStdinFd); // The duplicate is referenced by stdinFd now.
         }
@@ -413,6 +464,10 @@ IORedirect::SavedStdFiles IORedirect::RedirectStdFiles(PipeHandle stdinHandle, P
             {
                 LOGE(log << "IORedirect::RedirectStdFiles: _dup2(stdout) failed, errno=" << errno);
             }
+            else
+            {
+                MakeFdNonInheritable(stdoutFd); // _dup2() made the descriptor inheritable.
+            }
             _close(newStdoutFd); // The duplicate is referenced by stdoutFd now.
         }
     }
@@ -435,12 +490,29 @@ IORedirect::SavedStdFiles IORedirect::RedirectStdFiles(PipeHandle stdinHandle, P
             {
                 LOGE(log << "IORedirect::RedirectStdFiles: _dup2(stderr) failed, errno=" << errno);
             }
+            else
+            {
+                MakeFdNonInheritable(stderrFd); // _dup2() made the descriptor inheritable.
+            }
             _close(newStderrFd); // The duplicate is referenced by stderrFd now.
         }
     }
     else
     {
         CloseHandle(stderrDup);
+    }
+
+    // _dup2() also rebound the Win32 standard handles to the private descriptor handles, so the
+    // pipe ends are set as the standard handles again. The descriptor handles are not inheritable
+    // (see above), so the child process inherits each pipe end exactly once: through the standard
+    // handle that uses it.
+    if (!SetStdHandle(STD_INPUT_HANDLE, stdinHandle) ||
+        !SetStdHandle(STD_OUTPUT_HANDLE, stdoutHandle) ||
+        !SetStdHandle(STD_ERROR_HANDLE, stderrHandle))
+    {
+        LOGE(log << "IORedirect::RedirectStdFiles: SetStdHandle failed, error=" << GetLastError());
+        RestoreStdFiles(saved);
+        return saved;
     }
 
     return saved;
