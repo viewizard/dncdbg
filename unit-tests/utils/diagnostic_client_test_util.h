@@ -11,8 +11,8 @@
 #include <cstdint>
 #include <string>
 
-// Helpers shared by the DiagnosticClient unit tests of macOS, Linux and Windows: the ResumeRuntime
-// request and the wire frames that the fake runtime answers with.
+// Helpers shared by the DiagnosticClient unit tests of macOS, Linux and Windows: the ResumeRuntime request, the
+// wire frames that the fake runtime answers with, and the timing of the responses that it sends in pieces.
 namespace DiagnosticClientTestUtil
 {
 
@@ -22,8 +22,19 @@ namespace ipc = DNCDbg::DiagnosticIpc;
 inline constexpr uint16_t okFrameSize = static_cast<uint16_t>(ipc::headerSize);
 inline constexpr uint16_t errorFrameSize = static_cast<uint16_t>(ipc::headerSize + sizeof(int32_t));
 
-// Payload size larger than the client's drain chunk (64 bytes), so that the drain loop runs several times.
+// Payload size larger than the drain chunk of the client (64 bytes), so the client has to run its drain loop more
+// than once.
 inline constexpr size_t drainPayloadSize = 300;
+
+// Announced frame size of a response whose payload is one HRESULT followed by drainPayloadSize drain bytes.
+inline constexpr uint16_t drainFrameSize = static_cast<uint16_t>(ipc::headerSize + sizeof(int32_t) + drainPayloadSize);
+
+// Payload byte that the client does not interpret; used to extend a payload with bytes that have to be drained.
+inline constexpr char drainPayloadFiller = 'x';
+
+// Delay between the chunks of a response that the fake runtime sends in pieces, so that the client has to
+// assemble the response from several reads.
+inline constexpr int chunkDelayMs = 5;
 
 // Number of bits in a byte and the mask of a byte, used to encode and decode the little-endian header fields.
 inline constexpr uint32_t bitsPerByte = 8;
@@ -47,7 +58,10 @@ inline constexpr std::array<HRESULT, 10> serverErrorCodes{ipc::DS_IPC_E_BAD_ENCO
                                                           ipc::DS_IPC_E_INSUFFICIENT_BUFFER,
                                                           ipc::DS_IPC_E_ENVVAR_NOT_FOUND};
 
-// The exact ResumeRuntime request: "DOTNET_IPC_V1\0", size 20, command set 0x04, command id 0x01, reserved 0.
+// The exact ResumeRuntime request: "DOTNET_IPC_V1\0", then the size (headerSize = 20, little-endian), the command
+// set 0x04, the command id 0x01 and the reserved field 0x0000. The bytes are spelled out instead of being taken
+// from the DiagnosticIpc constants, so that a change to the request breaks the test instead of following the
+// change silently.
 inline std::string ExpectedRequest()
 {
     std::string request("DOTNET_IPC_V1", ipc::magicSize); // 13 characters plus the terminating NUL
@@ -92,6 +106,21 @@ inline std::string OkFrame()
 inline std::string ErrorFrame(HRESULT status)
 {
     return MakeFrame(errorFrameSize, serverCommandSet, serverErrorCommandId, Int32Bytes(static_cast<int32_t>(status)));
+}
+
+// Error response whose payload is shorter than the HRESULT it must carry: the payload holds `payloadSize` zero
+// bytes, so the client has to reject the response.
+inline std::string TruncatedErrorFrame(size_t payloadSize)
+{
+    return MakeFrame(static_cast<uint16_t>(ipc::headerSize + payloadSize), serverCommandSet, serverErrorCommandId,
+                     std::string(payloadSize, '\0'));
+}
+
+// Payload of a response that carries one HRESULT followed by drainPayloadSize bytes that the client has to drain
+// without interpreting them. The announced size of such a response is drainFrameSize.
+inline std::string DrainingPayload(HRESULT status)
+{
+    return Int32Bytes(static_cast<int32_t>(status)) + std::string(drainPayloadSize, drainPayloadFiller);
 }
 
 } // namespace DiagnosticClientTestUtil
