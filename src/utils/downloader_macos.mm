@@ -8,6 +8,7 @@
 #include "utils/downloader.h"
 #include "utils/int_to_string.h"
 #import <Foundation/Foundation.h>
+#include <cstdint>
 #include <dispatch/dispatch.h>
 #include <utility>
 
@@ -19,6 +20,12 @@ namespace
 
 constexpr NSInteger httpStatusOk = 200;
 constexpr NSInteger httpStatusMultipleChoices = 300;
+
+// NSURLSession has no value that disables the timeout: a zero timeout interval makes the session
+// fall back to its defaults (60 seconds per request). The libcurl and WinHTTP implementations treat
+// a zero configured timeout as unlimited, so zero is expressed with an interval far beyond any
+// request.
+constexpr NSTimeInterval unlimitedTimeoutIntervalSeconds = 100.0 * 365.0 * 24.0 * 60.0 * 60.0;
 
 std::string NSStringToString(NSString *pValue)
 {
@@ -62,14 +69,19 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
             return false;
         }
 
-        const auto requestTimeoutSeconds = static_cast<NSTimeInterval>(Config::GetHttpRequestTimeoutMs()) / 1000.0;
+        const uint32_t requestTimeoutMs = Config::GetHttpRequestTimeoutMs();
+        // A zero timeout disables the limit, as in the libcurl and WinHTTP implementations (see
+        // unlimitedTimeoutIntervalSeconds).
+        const NSTimeInterval requestTimeoutSeconds = requestTimeoutMs == 0
+                                                         ? unlimitedTimeoutIntervalSeconds
+                                                         : static_cast<NSTimeInterval>(requestTimeoutMs) / 1000.0;
         NSURLSessionConfiguration *const pConfiguration = [NSURLSessionConfiguration ephemeralSessionConfiguration];
         pConfiguration.timeoutIntervalForRequest = requestTimeoutSeconds;
         pConfiguration.timeoutIntervalForResource = requestTimeoutSeconds;
 
         // dispatch_semaphore_create() fails only when the system is out of memory.
-        dispatch_semaphore_t const semaphore = dispatch_semaphore_create(0);
-        if (semaphore == nullptr)
+        dispatch_semaphore_t const pSemaphore = dispatch_semaphore_create(0);
+        if (pSemaphore == nullptr)
         {
             output = "Failed to create the completion semaphore";
             return false;
@@ -109,16 +121,16 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
                           }
                       }
 
-                      dispatch_semaphore_signal(semaphore);
+                      dispatch_semaphore_signal(pSemaphore);
                     }];
 
         [pTask resume];
         // DownloadSource is intentionally synchronous because the downloaded data is returned to the caller.
         // NOLINTNEXTLINE(clang-analyzer-optin.performance.GCDAntipattern)
-        dispatch_semaphore_wait(semaphore, DISPATCH_TIME_FOREVER);
+        dispatch_semaphore_wait(pSemaphore, DISPATCH_TIME_FOREVER);
         [pSession invalidateAndCancel];
         // Without ARC, dispatch_semaphore_create() returns a +1 reference that must be balanced.
-        dispatch_release(semaphore);
+        dispatch_release(pSemaphore);
 
         if (succeeded)
         {

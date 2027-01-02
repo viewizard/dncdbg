@@ -12,7 +12,9 @@ namespace DNCDbg
 
 // Downloads the contents of an HTTP or HTTPS resource into `output`.
 // Returns `true` on success. On failure, returns `false` and `output`
-// contains a human-readable error message.
+// contains a human-readable error message. `urlStr` and `output` may refer
+// to the same object, in which case the downloaded data or the error message
+// replaces the URL.
 [[nodiscard]] bool DownloadSource(const std::string &urlStr, std::string &output);
 
 } // namespace DNCDbg

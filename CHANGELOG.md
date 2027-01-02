@@ -3,6 +3,8 @@ Upcoming changes compared to the previous version.
 
 #### Fixed
 - Fixed the Linux and macOS transport opening a descriptor for an empty endpoint path; the path is now rejected with `E_FAIL` before any descriptor is created.
+- Fixed the macOS zero `DNCDBG_HTTP_REQUEST_TIMEOUT` value falling back to the NSURLSession default; zero now disables the request timeout, as on other platforms.
+- Fixed the libcurl implementation following endless redirect loops until the request timeout expires; the redirect count is now limited, as on other platforms.
 
 <br>
 <br>

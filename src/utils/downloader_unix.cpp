@@ -43,6 +43,17 @@ constexpr std::string_view statusLinePrefix = "http/";
 // libcurl expresses its timeouts in whole seconds.
 constexpr uint32_t millisecondsPerSecond = 1000;
 
+// Number of redirects that are followed before the request fails. libcurl releases
+// before 8.3.0 follow an unlimited number of redirects by default, so a redirect
+// loop keeps the request running until the request timeout expires. Setting the
+// limit explicitly stops such a loop the same way the WinHTTP and NSURLSession
+// implementations do.
+constexpr long maxRedirectCount = 30;
+
+// Connect timeout used when the request timeout is disabled. CURLOPT_CONNECTTIMEOUT treats zero
+// as its 300 second default instead of no limit, so a practically unlimited value (365 days) is used.
+constexpr long unlimitedConnectTimeoutSeconds = 365L * 24L * 60L * 60L;
+
 // Restrict both direct requests and redirect targets to HTTP and HTTPS.
 // libcurl 7.85.0 deprecated the numeric protocol options in favor of the
 // string-based variants, so the variant matching the build-time headers is
@@ -339,6 +350,10 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
         return false;
     }
 
+    // Declared before the cleanup guard, so the buffer outlives the libcurl handle that holds a
+    // pointer to it.
+    ResponseBuffer response;
+
     const struct EasyCleanup
     {
         EasyCleanup(CURL *pHandle, CurlEasyCleanup cleanupFunction)
@@ -361,7 +376,6 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
         CurlEasyCleanup m_cleanup;
     } easyCleanup(pCurl, api.easyCleanup);
 
-    ResponseBuffer response;
     const auto setopt = [&api, pCurl](CURLoption option, auto value)
     {
         return api.easySetopt(pCurl, option, value) == CURLE_OK;
@@ -369,13 +383,14 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
 
     const uint32_t requestTimeoutMs = Config::GetHttpRequestTimeoutMs();
     // libcurl uses whole seconds. Round up, so a non-zero sub-second value is
-    // not truncated to zero, which would disable the timeout. Zero itself is
-    // kept as zero, matching libcurl's "no timeout" convention.
+    // not truncated to zero, which would disable the timeout. Zero is kept as
+    // zero, because CURLOPT_TIMEOUT treats it as no limit.
     const long requestTimeoutSeconds =
         requestTimeoutMs == 0
             ? 0L
             : static_cast<long>((static_cast<uint64_t>(requestTimeoutMs) + millisecondsPerSecond - 1) /
                                 millisecondsPerSecond);
+    const long connectTimeoutSeconds = requestTimeoutMs == 0 ? unlimitedConnectTimeoutSeconds : requestTimeoutSeconds;
 
     // CURLOPT_NOSIGNAL disables the signal-based name resolution timeouts,
     // which are unsafe in multithreaded applications.
@@ -399,8 +414,9 @@ bool DownloadSource(const std::string &urlStr, std::string &output)
         !setopt(CURLOPT_USERAGENT, "dncdbg") ||
         !setopt(CURLOPT_ACCEPT_ENCODING, "") ||
         !setopt(CURLOPT_FOLLOWLOCATION, 1L) ||
+        !setopt(CURLOPT_MAXREDIRS, maxRedirectCount) ||
         !setopt(CURLOPT_NOSIGNAL, 1L) ||
-        !setopt(CURLOPT_CONNECTTIMEOUT, requestTimeoutSeconds) ||
+        !setopt(CURLOPT_CONNECTTIMEOUT, connectTimeoutSeconds) ||
         !setopt(CURLOPT_TIMEOUT, requestTimeoutSeconds))
     {
         output = "Unable to configure the libcurl request";

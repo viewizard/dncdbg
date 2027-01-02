@@ -16,7 +16,7 @@ These environment variables can be set in the DNCDbg process environment before 
 | `DNCDBG_DAP_REQUEST_TIMEOUT` | The timeout for executing a single DAP request, in milliseconds (range 0 - 4294967295); defaults to 15000 ms (15 seconds) |
 | `DNCDBG_NORMAL_EVAL_TIMEOUT` | The timeout for executing an evaluation, in milliseconds (range 0 - 4294967295); defaults to 5000 ms (5 seconds) |
 | `DNCDBG_ABORT_EVAL_TIMEOUT` | The timeout for aborting an evaluation that exceeds the evaluation timeout, in milliseconds (range 0 - 4294967295); defaults to 5000 ms (5 seconds) |
-| `DNCDBG_HTTP_REQUEST_TIMEOUT` | The timeout for executing an HTTP/HTTPS request, in milliseconds (range 0 - 4294967295); defaults to 60000 ms (60 seconds) |
+| `DNCDBG_HTTP_REQUEST_TIMEOUT` | The timeout for executing an HTTP/HTTPS request, in milliseconds (range 0 - 4294967295); zero disables the limit; defaults to 60000 ms (60 seconds) |
 
 ### Limits
 
