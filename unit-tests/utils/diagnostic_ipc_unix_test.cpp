@@ -43,29 +43,45 @@ constexpr size_t sunPathSize = sizeof(sockaddr_un::sun_path);
 // Listen backlog for the test servers.
 constexpr int backlog = 8;
 
-// Upper bound for every blocking step on the peer side, so that a broken implementation fails the test
-// instead of hanging the whole run.
-constexpr time_t peerTimeoutSec = 10;
+// Read and write timeout of an accepted connection, so that a peer side stalled by a broken implementation
+// fails the test instead of hanging the whole run: the timeout ends the wait well before the 10-second test
+// watchdog (see gtest_main.cpp) fires.
+constexpr time_t peerTimeoutSec = 5;
 
 // Payload big enough to overflow the socket buffers of both Linux and macOS.
 constexpr size_t largePayloadSize = 8U * 1024U * 1024U;
 
-// Size of the alphabet of the payload bytes, and the values that the tests store in a handle and use as the
-// size of a small read buffer.
+// Size of the alphabet that MakePayload() builds the payload bytes from.
 constexpr size_t alphabetSize = 26;
+
+// Value that the tests store in an output handle before the call, so that a handle the call leaves alone is
+// easy to spot.
 constexpr IpcHandle staleHandleValue = 42;
+
+// Size of the read buffer of the test whose peer closes the connection after sending fewer bytes than the read
+// asks for.
 constexpr size_t smallReadBufferSize = 10;
 
-// The chunk size and the delay between the chunks of the payloads that the tests write in pieces.
+// Chunk size and delay between chunks for the payloads that the tests write in pieces.
 constexpr size_t payloadChunkSize = 100;
 constexpr int chunkDelayMs = 20;
 
+// Delay of the peer before it starts serving the connection in the tests where the transport layer must wait
+// for the peer instead of failing. The delay is well below ioTimeoutMs, so the wait ends and the call succeeds.
+constexpr std::chrono::milliseconds peerDelay{300};
+
+// Lower bound of the wait for the I/O timeout of the transport layer. The implementation waits ioTimeoutMs, and the
+// margin below that value keeps the check stable when the wait ends a little early.
+constexpr std::chrono::milliseconds minIoTimeoutWait{1500};
+
 // Creates a uniquely named directory under /tmp. The macOS temporary directory is too long for socket
-// paths (sun_path holds only 104 bytes there), so /tmp is used for every socket file.
+// paths (sun_path holds only 104 bytes there), so /tmp is used for every socket file. The process id
+// keeps the name unique across concurrent test runs.
 fs::path CreateTestDirectory()
 {
     std::random_device randomDevice;
-    const fs::path dir = fs::path("/tmp") / ("dncdbg_ipc_test_" + std::to_string(randomDevice()));
+    const std::string name = "dncdbg_ipc_test_" + std::to_string(::getpid()) + "_" + std::to_string(randomDevice());
+    const fs::path dir = fs::path("/tmp") / name;
     std::error_code ec;
     fs::create_directories(dir, ec);
     if (ec)
@@ -177,25 +193,30 @@ sockaddr_un MakeAddress(const std::string &path)
     return addr;
 }
 
-// Creates a listening socket bound to `path`. The returned descriptor is invalid on failure.
-FileDescriptor Listen(const std::string &path)
+// Creates an AF_UNIX socket of `type` bound to `path`. The returned descriptor is invalid on failure.
+FileDescriptor BindSocket(int type, const std::string &path)
 {
-    FileDescriptor listener(::socket(AF_UNIX, SOCK_STREAM, 0));
-    if (listener.Get() < 0)
+    FileDescriptor bound(::socket(AF_UNIX, type, 0));
+    if (bound.Get() < 0)
     {
         ADD_FAILURE() << "socket() failed, errno=" << errno;
-        return listener;
+        return bound;
     }
 
     const sockaddr_un addr = MakeAddress(path);
-    if (::bind(listener.Get(), reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) != 0)
+    if (::bind(bound.Get(), reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) != 0)
     {
         ADD_FAILURE() << "bind() failed for " << path << ", errno=" << errno;
-        listener.Reset();
-        return listener;
+        bound.Reset();
     }
+    return bound;
+}
 
-    if (::listen(listener.Get(), backlog) != 0)
+// Creates a listening socket bound to `path`. The returned descriptor is invalid on failure.
+FileDescriptor Listen(const std::string &path)
+{
+    FileDescriptor listener = BindSocket(SOCK_STREAM, path);
+    if (listener.Get() >= 0 && ::listen(listener.Get(), backlog) != 0)
     {
         ADD_FAILURE() << "listen() failed, errno=" << errno;
         listener.Reset();
@@ -203,8 +224,8 @@ FileDescriptor Listen(const std::string &path)
     return listener;
 }
 
-// Accepts one pending connection. Reads on the accepted socket time out, so a broken implementation
-// cannot hang the test.
+// Accepts one pending connection. Reads and writes on the accepted socket time out, so a broken
+// implementation cannot hang the test.
 FileDescriptor Accept(const FileDescriptor &listener)
 {
     FileDescriptor connection(::accept(listener.Get(), nullptr, nullptr));
@@ -217,6 +238,7 @@ FileDescriptor Accept(const FileDescriptor &listener)
     timeval timeout{};
     timeout.tv_sec = peerTimeoutSec;
     ::setsockopt(connection.Get(), SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+    ::setsockopt(connection.Get(), SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
     return connection;
 }
 
@@ -225,6 +247,26 @@ FileDescriptor Accept(const FileDescriptor &listener)
 void CreateSocketFile(const fs::path &path)
 {
     Listen(path.string());
+}
+
+// Verifies that `handle` is a closed descriptor. No descriptor is opened between the call under test and this
+// check, so the number cannot have been reused in the meantime.
+void ExpectDescriptorClosed(IpcHandle handle)
+{
+    errno = 0;
+    const int descriptorFlags = ::fcntl(handle, F_GETFD, 0);
+    const int error = errno;
+    EXPECT_EQ(descriptorFlags, -1);
+    EXPECT_EQ(error, EBADF);
+}
+
+// Returns the number of the lowest free descriptor at the moment of the call. The probe socket is closed again
+// before the return, so the returned number is free for the next caller as well: a descriptor that the code under
+// test did not release takes this number away and moves the next free number above it.
+int LowestFreeDescriptor()
+{
+    const FileDescriptor probe(::socket(AF_UNIX, SOCK_STREAM, 0));
+    return probe.Get();
 }
 
 // Blocking write from the peer side of the connection. Returns false on failure.
@@ -358,7 +400,7 @@ class DiagnosticIpcUnixTest : public ::testing::Test
 // IpcEndpointResolve: endpoint discovery in the temp directory
 // ---------------------------------------------------------------------------
 
-TEST_F(DiagnosticIpcUnixTest, EndpointResolveReturnsNotFoundWhenTempDirIsEmpty)
+TEST_F(DiagnosticIpcUnixTest, EndpointResolveReturnsNotFoundWhenTempDirHasNoEntries)
 {
     UseTempDir(Dir().string());
 
@@ -367,11 +409,40 @@ TEST_F(DiagnosticIpcUnixTest, EndpointResolveReturnsNotFoundWhenTempDirIsEmpty)
     EXPECT_TRUE(endpoint.empty());
 }
 
+TEST_F(DiagnosticIpcUnixTest, EndpointResolveClosesTempDirectoryDescriptor)
+{
+    // The scan opens the temp directory, so every outcome of the lookup must release that descriptor as well:
+    // a leaked descriptor would move the next free descriptor above the value it has now.
+    const int expectedDescriptor = LowestFreeDescriptor();
+    ASSERT_GE(expectedDescriptor, 0);
+    UseTempDir(Dir().string());
+
+    std::string endpoint;
+    EXPECT_EQ(ipc::IpcEndpointResolve(1234, endpoint), HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
+    EXPECT_EQ(LowestFreeDescriptor(), expectedDescriptor);
+
+    const std::string name = "dotnet-diagnostic-1234-5-socket";
+    CreateSocketFile(Dir() / name);
+    EXPECT_EQ(ipc::IpcEndpointResolve(1234, endpoint), S_OK);
+    EXPECT_EQ(LowestFreeDescriptor(), expectedDescriptor);
+}
+
 TEST_F(DiagnosticIpcUnixTest, EndpointResolveReturnsNotFoundWhenTempDirDoesNotExist)
 {
     UseTempDir((Dir() / "missing").string());
 
-    std::string endpoint;
+    std::string endpoint = "stale";
+    EXPECT_EQ(ipc::IpcEndpointResolve(1234, endpoint), HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
+    EXPECT_TRUE(endpoint.empty());
+}
+
+TEST_F(DiagnosticIpcUnixTest, EndpointResolveReturnsNotFoundWhenTempDirIsAFile)
+{
+    // A regular file instead of a directory cannot hold endpoints, and must not be mistaken for an empty one.
+    CreateRegularFile(Dir() / "temp");
+    UseTempDir((Dir() / "temp").string());
+
+    std::string endpoint = "stale";
     EXPECT_EQ(ipc::IpcEndpointResolve(1234, endpoint), HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
     EXPECT_TRUE(endpoint.empty());
 }
@@ -382,7 +453,7 @@ TEST_F(DiagnosticIpcUnixTest, EndpointResolveFindsSocketForPid)
     CreateSocketFile(Dir() / name);
     UseTempDir(Dir().string());
 
-    std::string endpoint;
+    std::string endpoint = "stale";
     EXPECT_EQ(ipc::IpcEndpointResolve(1234, endpoint), S_OK);
     EXPECT_EQ(endpoint, (Dir() / name).string());
 }
@@ -394,7 +465,7 @@ TEST_F(DiagnosticIpcUnixTest, EndpointResolveDoesNotDuplicateSeparatorForTrailin
     CreateSocketFile(Dir() / name);
     UseTempDir(Dir().string() + "/");
 
-    std::string endpoint;
+    std::string endpoint = "stale";
     EXPECT_EQ(ipc::IpcEndpointResolve(1234, endpoint), S_OK);
     EXPECT_EQ(endpoint, (Dir() / name).string());
 }
@@ -417,40 +488,54 @@ TEST_F(DiagnosticIpcUnixTest, EndpointResolveIgnoresSocketsOfOtherPids)
     EXPECT_EQ(endpoint, (Dir() / name).string());
 }
 
-TEST_F(DiagnosticIpcUnixTest, EndpointResolveRejectsRegularFileWithMatchingName)
+TEST_F(DiagnosticIpcUnixTest, EndpointResolveRejectsEntriesThatAreNotSockets)
 {
     CreateRegularFile(Dir() / "dotnet-diagnostic-1234-5-socket");
+    std::error_code ec;
+    fs::create_directories(Dir() / "dotnet-diagnostic-1234-6-socket", ec);
+    ASSERT_FALSE(ec) << ec.message();
     UseTempDir(Dir().string());
 
-    std::string endpoint;
+    std::string endpoint = "stale";
     EXPECT_EQ(ipc::IpcEndpointResolve(1234, endpoint), HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
     EXPECT_TRUE(endpoint.empty());
 }
 
 TEST_F(DiagnosticIpcUnixTest, EndpointResolveRejectsMalformedSocketNames)
 {
-    const std::array<std::string, 11> malformed{
+    // Every name below has the shape of a diagnostic socket name but breaks one rule of the format. Each name is
+    // added and checked on its own, so a name that the lookup accepts is reported with the offending name.
+    const std::array<std::string, 17> malformed{
         "dotnet-diagnostic--socket",              // prefix and suffix with nothing in between
+        "dotnet-diagnostic-",                     // prefix only
+        "dotnet-diagnostic-1234-12345678",        // missing suffix
         "dotnet-diagnostic-1234-socket",          // no disambiguation key
         "dotnet-diagnostic-1234--socket",         // empty disambiguation key
         "dotnet-diagnostic-1234-abc-socket",      // non-numeric disambiguation key
+        "dotnet-diagnostic-1234-567abc-socket",   // letters after the digits of the disambiguation key
+        "dotnet-diagnostic-1234-5-6-socket",      // second dash inside the disambiguation key
         "dotnet-diagnostic-1234-5-sockets",       // wrong suffix
+        "dotnet-diagnostic-1234-5-SOCKET",        // suffix is case-sensitive
         "dotnet-diagnostic-1234-5-socket-x",      // trailing characters
         "xdotnet-diagnostic-1234-5-socket",       // wrong prefix
         "dotnet-diagnostic-1234x-5-socket",       // non-digit right after the PID
+        "dotnet-diagnostic-+1234-5-socket",       // plus sign in the PID
         "dotnet-diagnostic-01234-5-socket",       // leading zero: the runtime never writes one
         "dotnet-diagnostic-12345678901-5-socket", // PID longer than uint32_t can hold
         "dotnet-diagnostic--5-socket",            // empty PID
     };
-    for (const std::string &name : malformed)
-    {
-        CreateSocketFile(Dir() / name);
-    }
     UseTempDir(Dir().string());
 
-    std::string endpoint;
-    EXPECT_EQ(ipc::IpcEndpointResolve(1234, endpoint), HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
-    EXPECT_TRUE(endpoint.empty());
+    for (const std::string &name : malformed)
+    {
+        SCOPED_TRACE(name);
+
+        CreateSocketFile(Dir() / name);
+
+        std::string endpoint = "stale";
+        EXPECT_EQ(ipc::IpcEndpointResolve(1234, endpoint), HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
+        EXPECT_TRUE(endpoint.empty());
+    }
 }
 
 TEST_F(DiagnosticIpcUnixTest, EndpointResolveAcceptsPidZeroAndRejectsLeadingZeros)
@@ -458,8 +543,9 @@ TEST_F(DiagnosticIpcUnixTest, EndpointResolveAcceptsPidZeroAndRejectsLeadingZero
     CreateSocketFile(Dir() / "dotnet-diagnostic-00-7-socket");
     UseTempDir(Dir().string());
 
-    std::string endpoint;
+    std::string endpoint = "stale";
     EXPECT_EQ(ipc::IpcEndpointResolve(0, endpoint), HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
+    EXPECT_TRUE(endpoint.empty());
 
     const std::string name = "dotnet-diagnostic-0-7-socket";
     CreateSocketFile(Dir() / name);
@@ -467,40 +553,109 @@ TEST_F(DiagnosticIpcUnixTest, EndpointResolveAcceptsPidZeroAndRejectsLeadingZero
     EXPECT_EQ(endpoint, (Dir() / name).string());
 }
 
-TEST_F(DiagnosticIpcUnixTest, EndpointResolveAcceptsMaximumPid)
+TEST_F(DiagnosticIpcUnixTest, EndpointResolveAcceptsDisambiguationKeyWithLeadingZeros)
 {
-    // 4294967296 does not fit into uint32_t and must not match UINT32_MAX.
-    CreateSocketFile(Dir() / "dotnet-diagnostic-4294967296-7-socket");
-    const std::string name = "dotnet-diagnostic-" + std::to_string(std::numeric_limits<uint32_t>::max()) + "-7-socket";
+    // Only the PID must be canonical: the disambiguation key is opaque to this client, so a key with a leading
+    // zero still matches.
+    const std::string name = "dotnet-diagnostic-1234-007-socket";
     CreateSocketFile(Dir() / name);
     UseTempDir(Dir().string());
 
-    std::string endpoint;
+    std::string endpoint = "stale";
+    EXPECT_EQ(ipc::IpcEndpointResolve(1234, endpoint), S_OK);
+    EXPECT_EQ(endpoint, (Dir() / name).string());
+}
+
+TEST_F(DiagnosticIpcUnixTest, EndpointResolveAcceptsMaximumPid)
+{
+    // 4294967296 does not fit into uint32_t and must not be mistaken for UINT32_MAX. The 11-digit name starts with
+    // the digits of UINT32_MAX, so a parser that cut the digit run at the maximum PID length would match it.
+    CreateSocketFile(Dir() / "dotnet-diagnostic-4294967296-7-socket");
+    CreateSocketFile(Dir() / "dotnet-diagnostic-42949672950-7-socket");
+    UseTempDir(Dir().string());
+
+    std::string endpoint = "stale";
+    EXPECT_EQ(ipc::IpcEndpointResolve(std::numeric_limits<uint32_t>::max(), endpoint),
+              HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
+    EXPECT_TRUE(endpoint.empty());
+
+    const std::string name = "dotnet-diagnostic-" + std::to_string(std::numeric_limits<uint32_t>::max()) + "-7-socket";
+    CreateSocketFile(Dir() / name);
     EXPECT_EQ(ipc::IpcEndpointResolve(std::numeric_limits<uint32_t>::max(), endpoint), S_OK);
     EXPECT_EQ(endpoint, (Dir() / name).string());
 }
 
 TEST_F(DiagnosticIpcUnixTest, EndpointResolvePicksLexicallySmallestNameWhenSeveralMatch)
 {
+    // A directory lists its entries in no particular file system order, so the lookup must not depend on it: the
+    // lexically smallest name wins, and "...-10-..." sorts before "...-100-...", which sorts before "...-9-...",
+    // although 9 is the smallest key numerically.
     CreateSocketFile(Dir() / "dotnet-diagnostic-42-300-socket");
     CreateSocketFile(Dir() / "dotnet-diagnostic-42-100-socket");
     CreateSocketFile(Dir() / "dotnet-diagnostic-42-200-socket");
+    CreateSocketFile(Dir() / "dotnet-diagnostic-42-9-socket");
+    CreateSocketFile(Dir() / "dotnet-diagnostic-42-10-socket");
     UseTempDir(Dir().string());
 
-    std::string endpoint;
+    std::string endpoint = "stale";
     EXPECT_EQ(ipc::IpcEndpointResolve(42, endpoint), S_OK);
-    EXPECT_EQ(endpoint, (Dir() / "dotnet-diagnostic-42-100-socket").string());
+    EXPECT_EQ(endpoint, (Dir() / "dotnet-diagnostic-42-10-socket").string());
 }
 
 TEST_F(DiagnosticIpcUnixTest, EndpointResolveRejectsPathLongerThanSunPath)
 {
-    // The socket name matches, but the full path does not fit into sockaddr_un::sun_path.
+    // The socket name matches, but the full path does not fit into sockaddr_un::sun_path. A regular file stands in
+    // for the socket: no socket can be bound to a path the kernel refuses as an address in the first place.
     const fs::path longDir = Dir() / std::string(120, 'a') / std::string(120, 'b');
     std::error_code ec;
     fs::create_directories(longDir, ec);
     ASSERT_FALSE(ec) << ec.message();
     CreateRegularFile(longDir / "dotnet-diagnostic-1234-5-socket");
     UseTempDir(longDir.string());
+
+    std::string endpoint = "stale";
+    EXPECT_EQ(ipc::IpcEndpointResolve(1234, endpoint), E_FAIL);
+    EXPECT_TRUE(endpoint.empty());
+}
+
+TEST_F(DiagnosticIpcUnixTest, EndpointResolveAcceptsPathJustUnderSunPathLimit)
+{
+    // The longest endpoint the discovery must accept: a full path of sun_path bytes without the terminating NUL.
+    const std::string name = "dotnet-diagnostic-1234-5-socket";
+    const std::string dir = Dir().string();
+    // Two separators: one between the fixture directory and the subdirectory, one before the socket name.
+    constexpr size_t separatorCount = 2;
+    ASSERT_GT(sunPathSize - 1U, dir.size() + name.size() + separatorCount);
+    const std::string subdir(sunPathSize - 1U - dir.size() - name.size() - separatorCount, 'a');
+    const fs::path endpointDir = Dir() / subdir;
+    std::error_code ec;
+    fs::create_directories(endpointDir, ec);
+    ASSERT_FALSE(ec) << ec.message();
+    CreateSocketFile(endpointDir / name);
+    UseTempDir(endpointDir.string());
+
+    std::string endpoint = "stale";
+    EXPECT_EQ(ipc::IpcEndpointResolve(1234, endpoint), S_OK);
+    ASSERT_EQ(endpoint.size(), sunPathSize - 1U);
+    EXPECT_EQ(endpoint, (endpointDir / name).string());
+}
+
+TEST_F(DiagnosticIpcUnixTest, EndpointResolveRejectsPathAtSunPathLimit)
+{
+    // One byte above the accepted path length: a full path of sun_path bytes does not fit into
+    // sockaddr_un::sun_path with its terminating NUL. The length is checked before the entry type is looked at, so
+    // a regular file stands in for the socket: no socket can be bound to a path the kernel refuses as an address.
+    const std::string name = "dotnet-diagnostic-1234-5-socket";
+    const std::string dir = Dir().string();
+    constexpr size_t separatorCount = 2;
+    ASSERT_GT(sunPathSize, dir.size() + name.size() + separatorCount + 1U);
+    const std::string subdir(sunPathSize - dir.size() - name.size() - separatorCount, 'a');
+    const fs::path endpointDir = Dir() / subdir;
+    std::error_code ec;
+    fs::create_directories(endpointDir, ec);
+    ASSERT_FALSE(ec) << ec.message();
+    CreateRegularFile(endpointDir / name);
+    UseTempDir(endpointDir.string());
 
     std::string endpoint = "stale";
     EXPECT_EQ(ipc::IpcEndpointResolve(1234, endpoint), E_FAIL);
@@ -518,7 +673,7 @@ TEST_F(DiagnosticIpcUnixTest, EndpointResolveUsesTmpWhenTempDirIsUnsetOrEmpty)
     CreateSocketFile(fs::path("/tmp") / name);
 
     ::unsetenv("TMPDIR");
-    std::string endpoint;
+    std::string endpoint = "stale";
     EXPECT_EQ(ipc::IpcEndpointResolve(pid, endpoint), S_OK);
     EXPECT_EQ(endpoint, "/tmp/" + name);
 
@@ -534,9 +689,33 @@ TEST_F(DiagnosticIpcUnixTest, EndpointResolveUsesTmpWhenTempDirIsUnsetOrEmpty)
 
 TEST_F(DiagnosticIpcUnixTest, StreamOpenRejectsPathAtSunPathLimit)
 {
+    // A path of sun_path bytes does not fit into sockaddr_un::sun_path with its terminating NUL: it is rejected
+    // up front, so no descriptor is opened and the lowest free descriptor stays free.
+    const int expectedDescriptor = LowestFreeDescriptor();
+    ASSERT_GE(expectedDescriptor, 0);
+
     IpcHandle handle = staleHandleValue;
     EXPECT_EQ(ipc::IpcStreamOpen(std::string(sunPathSize, 'a'), handle), E_FAIL);
     EXPECT_EQ(handle, invalidIpcHandle);
+
+    EXPECT_EQ(LowestFreeDescriptor(), expectedDescriptor);
+}
+
+TEST_F(DiagnosticIpcUnixTest, StreamOpenAcceptsPathJustUnderSunPathLimit)
+{
+    // The longest path the transport must accept: sun_path without the terminating NUL.
+    const std::string prefix = Dir().string() + "/";
+    ASSERT_LT(prefix.size(), sunPathSize - 1U);
+    const std::string path = prefix + std::string(sunPathSize - 1U - prefix.size(), 'a');
+    ASSERT_EQ(path.size(), sunPathSize - 1U);
+
+    const FileDescriptor listener = Listen(path);
+    ASSERT_GE(listener.Get(), 0);
+
+    IpcHandle handle = invalidIpcHandle;
+    EXPECT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
+    const ipc::IpcStreamGuard guard(handle);
+    EXPECT_NE(handle, invalidIpcHandle);
 }
 
 TEST_F(DiagnosticIpcUnixTest, StreamOpenFailsWhenNoSocketExists)
@@ -546,12 +725,38 @@ TEST_F(DiagnosticIpcUnixTest, StreamOpenFailsWhenNoSocketExists)
     EXPECT_EQ(handle, invalidIpcHandle);
 }
 
+TEST_F(DiagnosticIpcUnixTest, StreamOpenFailsWhenEndpointIsEmpty)
+{
+    // An empty path is not a valid socket address: it is rejected up front, so no descriptor is opened and the
+    // lowest free descriptor stays free.
+    const int expectedDescriptor = LowestFreeDescriptor();
+    ASSERT_GE(expectedDescriptor, 0);
+
+    IpcHandle handle = staleHandleValue;
+    EXPECT_EQ(ipc::IpcStreamOpen(std::string(), handle), E_FAIL);
+    EXPECT_EQ(handle, invalidIpcHandle);
+
+    EXPECT_EQ(LowestFreeDescriptor(), expectedDescriptor);
+}
+
 TEST_F(DiagnosticIpcUnixTest, StreamOpenFailsWhenPathIsRegularFile)
 {
     const std::string path = SocketPath("not_a_socket");
     CreateRegularFile(path);
 
     IpcHandle handle = invalidIpcHandle;
+    EXPECT_EQ(ipc::IpcStreamOpen(path, handle), E_FAIL);
+    EXPECT_EQ(handle, invalidIpcHandle);
+}
+
+TEST_F(DiagnosticIpcUnixTest, StreamOpenFailsWhenEndpointIsNotAStreamSocket)
+{
+    // A datagram socket is a socket file as well, but a stream connection to it is refused.
+    const std::string path = SocketPath("datagram.sock");
+    const FileDescriptor datagram = BindSocket(SOCK_DGRAM, path);
+    ASSERT_GE(datagram.Get(), 0);
+
+    IpcHandle handle = staleHandleValue;
     EXPECT_EQ(ipc::IpcStreamOpen(path, handle), E_FAIL);
     EXPECT_EQ(handle, invalidIpcHandle);
 }
@@ -565,6 +770,21 @@ TEST_F(DiagnosticIpcUnixTest, StreamOpenFailsWhenSocketFileHasNoListener)
     IpcHandle handle = staleHandleValue;
     EXPECT_EQ(ipc::IpcStreamOpen(path, handle), E_FAIL);
     EXPECT_EQ(handle, invalidIpcHandle);
+}
+
+TEST_F(DiagnosticIpcUnixTest, StreamOpenReleasesDescriptorWhenConnectFails)
+{
+    // The socket descriptor is created before connect() discovers that no endpoint listens at the path. The error
+    // path must close it, so no descriptor is left behind: the next socket() call has to receive the same lowest
+    // free number again.
+    const int expectedDescriptor = LowestFreeDescriptor();
+    ASSERT_GE(expectedDescriptor, 0);
+
+    IpcHandle handle = invalidIpcHandle;
+    ASSERT_EQ(ipc::IpcStreamOpen(SocketPath("no_listener.sock"), handle), E_FAIL);
+    EXPECT_EQ(handle, invalidIpcHandle);
+
+    EXPECT_EQ(LowestFreeDescriptor(), expectedDescriptor);
 }
 
 TEST_F(DiagnosticIpcUnixTest, StreamOpenConnectsToListeningSocket)
@@ -592,9 +812,7 @@ TEST_F(DiagnosticIpcUnixTest, StreamCloseReleasesDescriptor)
     ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
     ipc::IpcStreamClose(handle);
 
-    errno = 0;
-    EXPECT_EQ(::fcntl(handle, F_GETFD, 0), -1);
-    EXPECT_EQ(errno, EBADF);
+    ExpectDescriptorClosed(handle);
 }
 
 TEST_F(DiagnosticIpcUnixTest, StreamGuardClosesDescriptorOnScopeExit)
@@ -609,9 +827,7 @@ TEST_F(DiagnosticIpcUnixTest, StreamGuardClosesDescriptorOnScopeExit)
         const ipc::IpcStreamGuard guard(handle);
     }
 
-    errno = 0;
-    EXPECT_EQ(::fcntl(handle, F_GETFD, 0), -1);
-    EXPECT_EQ(errno, EBADF);
+    ExpectDescriptorClosed(handle);
 }
 
 TEST_F(DiagnosticIpcUnixTest, StreamCloseAcceptsInvalidHandle)
@@ -619,7 +835,8 @@ TEST_F(DiagnosticIpcUnixTest, StreamCloseAcceptsInvalidHandle)
     // Must be a no-op, not a close(-1) call, which would set errno.
     errno = 0;
     ipc::IpcStreamClose(invalidIpcHandle);
-    EXPECT_EQ(errno, 0);
+    const int error = errno;
+    EXPECT_EQ(error, 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -631,6 +848,25 @@ TEST_F(DiagnosticIpcUnixTest, ReadAllAndWriteAllZeroLengthSucceedWithoutTouching
     // The handle is invalid on purpose: a zero-length transfer must not reach the descriptor at all.
     EXPECT_EQ(ipc::IpcStreamReadAll(invalidIpcHandle, nullptr, 0), S_OK);
     EXPECT_EQ(ipc::IpcStreamWriteAll(invalidIpcHandle, nullptr, 0), S_OK);
+
+    // On a valid handle a zero-length transfer must not send or consume a byte either: the connection still
+    // works afterwards.
+    const std::string path = SocketPath("zero_length.sock");
+    const FileDescriptor listener = Listen(path);
+    ASSERT_GE(listener.Get(), 0);
+
+    IpcHandle handle = invalidIpcHandle;
+    ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
+    const ipc::IpcStreamGuard guard(handle);
+    const FileDescriptor peer = Accept(listener);
+    ASSERT_GE(peer.Get(), 0);
+
+    EXPECT_EQ(ipc::IpcStreamWriteAll(handle, nullptr, 0), S_OK);
+    EXPECT_EQ(ipc::IpcStreamReadAll(handle, nullptr, 0), S_OK);
+
+    const std::vector<uint8_t> request = ToBytes("ping");
+    ASSERT_EQ(ipc::IpcStreamWriteAll(handle, request.data(), request.size()), S_OK);
+    EXPECT_EQ(ReadBytes(peer.Get(), request.size()), "ping");
 }
 
 TEST_F(DiagnosticIpcUnixTest, ReadAllAndWriteAllFailOnInvalidHandle)
@@ -718,6 +954,54 @@ TEST_F(DiagnosticIpcUnixTest, ReadAllAssemblesDataArrivingInPieces)
     EXPECT_EQ(ToString(received), payload);
 }
 
+TEST_F(DiagnosticIpcUnixTest, ReadAllWaitsForDataThatArrivesLater)
+{
+    // The first read() finds no data and returns EAGAIN, so the reader has to wait for the peer and must not
+    // fail as long as the data arrives within the I/O timeout.
+    const std::string path = SocketPath("delayed_read.sock");
+    const FileDescriptor listener = Listen(path);
+    ASSERT_GE(listener.Get(), 0);
+
+    IpcHandle handle = invalidIpcHandle;
+    ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
+    const ipc::IpcStreamGuard guard(handle);
+    const FileDescriptor peer = Accept(listener);
+    ASSERT_GE(peer.Get(), 0);
+
+    auto writer = std::async(std::launch::async, [fd = peer.Get()]
+    {
+        std::this_thread::sleep_for(peerDelay);
+        return WriteBytes(fd, "late");
+    });
+
+    std::vector<uint8_t> received(4);
+    EXPECT_EQ(ipc::IpcStreamReadAll(handle, received.data(), received.size()), S_OK);
+    EXPECT_TRUE(writer.get());
+    EXPECT_EQ(ToString(received), "late");
+}
+
+TEST_F(DiagnosticIpcUnixTest, ReadAllSucceedsWhenPeerClosesRightAfterTheData)
+{
+    // EOF is only an error while bytes are missing: once the requested length has arrived, the closed peer does
+    // not fail the call.
+    const std::string path = SocketPath("eof_after_data.sock");
+    const FileDescriptor listener = Listen(path);
+    ASSERT_GE(listener.Get(), 0);
+
+    IpcHandle handle = invalidIpcHandle;
+    ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
+    const ipc::IpcStreamGuard guard(handle);
+    FileDescriptor peer = Accept(listener);
+    ASSERT_GE(peer.Get(), 0);
+
+    ASSERT_TRUE(WriteBytes(peer.Get(), "abc"));
+    peer.Reset();
+
+    std::vector<uint8_t> received(3);
+    EXPECT_EQ(ipc::IpcStreamReadAll(handle, received.data(), received.size()), S_OK);
+    EXPECT_EQ(ToString(received), "abc");
+}
+
 TEST_F(DiagnosticIpcUnixTest, WriteAllDeliversLargePayloadWhilePeerReads)
 {
     // Much larger than the socket buffers: WriteAll must wait for the reader and not fail.
@@ -738,7 +1022,60 @@ TEST_F(DiagnosticIpcUnixTest, WriteAllDeliversLargePayloadWhilePeerReads)
     EXPECT_EQ(ipc::IpcStreamWriteAll(handle, reinterpret_cast<const uint8_t *>(payload.data()), payload.size()), S_OK);
     const std::string received = reader.get();
     EXPECT_EQ(received.size(), payload.size());
+    // A failing EXPECT_EQ would print both payloads in full, so only the comparison result is reported.
     EXPECT_TRUE(received == payload);
+}
+
+TEST_F(DiagnosticIpcUnixTest, WriteAllWaitsWhilePeerStartsReadingLate)
+{
+    // The payload overflows the socket buffers, so send() finds no room and returns EAGAIN: the writer has to
+    // wait for the peer and must not fail as long as the peer starts draining within the I/O timeout.
+    const std::string path = SocketPath("late_read.sock");
+    const FileDescriptor listener = Listen(path);
+    ASSERT_GE(listener.Get(), 0);
+
+    IpcHandle handle = invalidIpcHandle;
+    ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
+    const ipc::IpcStreamGuard guard(handle);
+    const FileDescriptor peer = Accept(listener);
+    ASSERT_GE(peer.Get(), 0);
+
+    const std::string payload = MakePayload(largePayloadSize);
+    auto reader = std::async(std::launch::async, [fd = peer.Get(), size = payload.size()]
+    {
+        std::this_thread::sleep_for(peerDelay);
+        return ReadBytes(fd, size);
+    });
+
+    EXPECT_EQ(ipc::IpcStreamWriteAll(handle, reinterpret_cast<const uint8_t *>(payload.data()), payload.size()), S_OK);
+    const std::string received = reader.get();
+    EXPECT_EQ(received.size(), payload.size());
+    // A failing EXPECT_EQ would print both payloads in full, so only the comparison result is reported.
+    EXPECT_TRUE(received == payload);
+}
+
+TEST_F(DiagnosticIpcUnixTest, ReadAllDeliversLargePayloadWhilePeerWrites)
+{
+    // Much larger than the socket buffers: ReadAll must wait for the peer and not fail.
+    const std::string path = SocketPath("large_read.sock");
+    const FileDescriptor listener = Listen(path);
+    ASSERT_GE(listener.Get(), 0);
+
+    IpcHandle handle = invalidIpcHandle;
+    ASSERT_EQ(ipc::IpcStreamOpen(path, handle), S_OK);
+    const ipc::IpcStreamGuard guard(handle);
+    const FileDescriptor peer = Accept(listener);
+    ASSERT_GE(peer.Get(), 0);
+
+    const std::string payload = MakePayload(largePayloadSize);
+    auto writer = std::async(std::launch::async, [fd = peer.Get(), &payload] { return WriteBytes(fd, payload); });
+
+    std::vector<uint8_t> received(payload.size());
+    EXPECT_EQ(ipc::IpcStreamReadAll(handle, received.data(), received.size()), S_OK);
+    EXPECT_TRUE(writer.get());
+    EXPECT_EQ(received.size(), payload.size());
+    // A failing EXPECT_EQ would print both payloads in full, so only the comparison result is reported.
+    EXPECT_TRUE(ToString(received) == payload);
 }
 
 TEST_F(DiagnosticIpcUnixTest, ReadAllFailsWhenPeerClosesEarly)
@@ -756,8 +1093,13 @@ TEST_F(DiagnosticIpcUnixTest, ReadAllFailsWhenPeerClosesEarly)
     ASSERT_TRUE(WriteBytes(peer.Get(), "abc"));
     peer.Reset();
 
-    std::vector<uint8_t> buffer(smallReadBufferSize);
+    std::vector<uint8_t> buffer(smallReadBufferSize, 0);
     EXPECT_EQ(ipc::IpcStreamReadAll(handle, buffer.data(), buffer.size()), E_FAIL);
+
+    // The bytes that did arrive are handed to the caller before the missing ones are reported.
+    EXPECT_EQ(buffer.at(0), 'a');
+    EXPECT_EQ(buffer.at(1), 'b');
+    EXPECT_EQ(buffer.at(2), 'c');
 }
 
 TEST_F(DiagnosticIpcUnixTest, WriteAllFailsWithoutRaisingSigPipeWhenPeerIsGone)
@@ -778,7 +1120,8 @@ TEST_F(DiagnosticIpcUnixTest, WriteAllFailsWithoutRaisingSigPipeWhenPeerIsGone)
     EXPECT_EQ(ipc::IpcStreamWriteAll(handle, data.data(), data.size()), E_FAIL);
 }
 
-// The two tests below wait for the full I/O timeout (ioTimeoutMs, 2 seconds each).
+// The two tests below wait for the full I/O timeout (ioTimeoutMs, 2 seconds each) and check that the call does
+// not give up before it elapses.
 TEST_F(DiagnosticIpcUnixTest, ReadAllFailsOnIoTimeoutWhenPeerSendsNothing)
 {
     // The peer stays connected and silent: the read must give up after the I/O timeout.
@@ -793,7 +1136,12 @@ TEST_F(DiagnosticIpcUnixTest, ReadAllFailsOnIoTimeoutWhenPeerSendsNothing)
     ASSERT_GE(peer.Get(), 0);
 
     std::vector<uint8_t> buffer(1);
-    EXPECT_EQ(ipc::IpcStreamReadAll(handle, buffer.data(), buffer.size()), E_FAIL);
+    const auto start = std::chrono::steady_clock::now();
+    const HRESULT hr = ipc::IpcStreamReadAll(handle, buffer.data(), buffer.size());
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+
+    EXPECT_EQ(hr, E_FAIL);
+    EXPECT_GE(elapsed, minIoTimeoutWait);
 }
 
 TEST_F(DiagnosticIpcUnixTest, WriteAllFailsOnIoTimeoutWhenPeerNeverReads)
@@ -811,7 +1159,12 @@ TEST_F(DiagnosticIpcUnixTest, WriteAllFailsOnIoTimeoutWhenPeerNeverReads)
     ASSERT_GE(peer.Get(), 0);
 
     const std::vector<uint8_t> payload(largePayloadSize, 0x5A);
-    EXPECT_EQ(ipc::IpcStreamWriteAll(handle, payload.data(), payload.size()), E_FAIL);
+    const auto start = std::chrono::steady_clock::now();
+    const HRESULT hr = ipc::IpcStreamWriteAll(handle, payload.data(), payload.size());
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+
+    EXPECT_EQ(hr, E_FAIL);
+    EXPECT_GE(elapsed, minIoTimeoutWait);
 }
 
 } // unnamed namespace
