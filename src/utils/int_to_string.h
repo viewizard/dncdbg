@@ -16,8 +16,9 @@ namespace DNCDbg
 {
 
 // Appends the decimal representation of an integer to `out`. The buffer size is derived from the type:
-// digits10 + 2 is always enough to hold the optional sign and every digit of the largest possible value of T.
-// std::to_chars() writes into a stack buffer, so no temporary std::string is created.
+// digits10 + 2 is always enough to hold the optional sign and every digit of the largest possible value of T,
+// so the conversion cannot fail and the result of std::to_chars() needs no error handling. The text is written
+// into a stack buffer, so no temporary std::string is created.
 template <typename T>
 void AppendInteger(std::string &out, T value)
 {
@@ -31,7 +32,7 @@ void AppendInteger(std::string &out, T value)
 
 // Returns the decimal representation of an integer. See AppendInteger().
 template <typename T>
-std::string IntegerToString(T value)
+[[nodiscard]] std::string IntegerToString(T value)
 {
     std::string result;
     AppendInteger(result, value);
