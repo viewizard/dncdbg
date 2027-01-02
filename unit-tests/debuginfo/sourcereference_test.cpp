@@ -275,8 +275,7 @@ TEST_F(SourceReferenceLayerTest, GetSourceReferenceReportsSourceLinkUrl)
 TEST_F(SourceReferenceLayerTest, GetSourceReferenceRejectsSourceOnDisk)
 {
     const FileSystemTestUtil::TestDirectory tempDir;
-    const std::filesystem::path sourcePath = tempDir.Path() / "Program.cs";
-    FileSystemTestUtil::CreateTestFile(sourcePath);
+    const std::filesystem::path sourcePath = FileSystemTestUtil::CreateTestFile(tempDir.Path() / "Program.cs");
     PdbImageBuilder builder;
     AddEmbeddedSourceDocument(builder, sourcePath.generic_u8string());
     util::MetadataInstance instance;
@@ -416,8 +415,7 @@ TEST_F(SourceReferenceLayerTest, LoadModuleReportsEmbeddedSourcesInDocumentOrder
 TEST_F(SourceReferenceLayerTest, LoadModuleSkipsEmbeddedSourceOnDisk)
 {
     const FileSystemTestUtil::TestDirectory tempDir;
-    const std::filesystem::path sourcePath = tempDir.Path() / "Program.cs";
-    FileSystemTestUtil::CreateTestFile(sourcePath);
+    const std::filesystem::path sourcePath = FileSystemTestUtil::CreateTestFile(tempDir.Path() / "Program.cs");
     PdbImageBuilder builder;
     AddEmbeddedSourceDocument(builder, sourcePath.generic_u8string());
     AddEmbeddedSourceDocument(builder, pOtherPath);
@@ -530,8 +528,7 @@ TEST_F(SourceReferenceLayerTest, LoadModuleAcceptsMalformedSourceLink)
 TEST_F(SourceReferenceLayerTest, LoadModuleSkipsSourceLinkSourceOnDisk)
 {
     const FileSystemTestUtil::TestDirectory tempDir;
-    const std::filesystem::path existingSourcePath = tempDir.Path() / "Program.cs";
-    FileSystemTestUtil::CreateTestFile(existingSourcePath);
+    const std::filesystem::path existingSourcePath = FileSystemTestUtil::CreateTestFile(tempDir.Path() / "Program.cs");
     const std::filesystem::path missingSourcePath = tempDir.Path() / "Other.cs";
     PdbImageBuilder builder;
     builder.AddDocument(existingSourcePath.generic_u8string());
