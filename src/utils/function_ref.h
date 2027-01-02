@@ -5,6 +5,7 @@
 #ifndef UTILS_FUNCTION_REF_H
 #define UTILS_FUNCTION_REF_H
 
+#include <cstddef>
 #include <cstring>
 #include <memory>
 #include <type_traits>
@@ -47,6 +48,11 @@ class FunctionRef<R(Args...)>
     {
     }
 
+    // The nullptr literal converts to FunctionPtr, but such a reference has no callable and could only fail when it
+    // is called, so the conversion is rejected at compile time. A function pointer that holds nullptr is not rejected,
+    // because its value is only known at run time.
+    FunctionRef(std::nullptr_t) = delete;
+
     // Other function pointers that are invocable with Args... and whose result converts to R, for example
     // int(*)(int) for a FunctionRef<void(int)>. Like the callable constructor, they are accepted implicitly.
     template <typename Fn, typename = std::enable_if_t<!std::is_same_v<Fn, FunctionPtr> &&
@@ -69,13 +75,15 @@ class FunctionRef<R(Args...)>
 
     using Invoker = R (*)(const FunctionRef &, Args...);
 
-    // For a void signature the callable's result (if any) is discarded, as with std::function.
+    // For a void signature the callable's result (if any) is discarded, as with std::function. The cast marks the
+    // discard as intentional, so a [[nodiscard]] result does not trigger a warning. The function pointer invoker
+    // below discards the result in the same way.
     template <typename F>
     static R InvokeObject(const FunctionRef &self, Args... args)
     {
         if constexpr (std::is_void_v<R>)
         {
-            (*static_cast<const F *>(self.m_pCallable))(std::forward<Args>(args)...);
+            static_cast<void>((*static_cast<const F *>(self.m_pCallable))(std::forward<Args>(args)...));
         }
         else
         {
@@ -88,7 +96,7 @@ class FunctionRef<R(Args...)>
     {
         if constexpr (std::is_void_v<R>)
         {
-            ToFunctionPtr<Fn>(self.m_pCallable)(std::forward<Args>(args)...);
+            static_cast<void>(ToFunctionPtr<Fn>(self.m_pCallable)(std::forward<Args>(args)...));
         }
         else
         {

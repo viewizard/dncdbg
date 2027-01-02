@@ -12,6 +12,8 @@ Upcoming changes compared to the previous version.
 - Fixed `DLClose()` passing a null handle to the loader on Windows; a null handle now returns `false`.
 - Fixed `RemoveExtension()` returning `..` for a file name that consists of dots only, such as `...`.
 - Fixed the Linux build failing on the narrowing conversion of the `readlink()` result in `GetExeAbsPath()`.
+- Fixed `FunctionRef` with a `void` signature triggering a `[[nodiscard]]` warning when it discards the callable's result; the discard is now explicit.
+- Fixed `FunctionRef` accepting a `nullptr` literal, which created a reference without a callable to invoke.
 
 <br>
 <br>
