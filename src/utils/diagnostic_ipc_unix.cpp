@@ -279,6 +279,14 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
 {
     outHandle = invalidIpcHandle;
 
+    // An empty path is rejected before a descriptor is created: on Linux a zero-filled sun_path is an abstract
+    // namespace address, so connect() alone cannot be relied on to reject it.
+    if (endpoint.empty())
+    {
+        LOGE(log << "DiagnosticIpc: socket path is empty");
+        return E_FAIL;
+    }
+
     if (endpoint.size() >= sunPathMax)
     {
         LOGE(log << "DiagnosticIpc: socket path is too long (" << endpoint.size() << "): " << endpoint);
@@ -349,10 +357,16 @@ HRESULT IpcStreamOpen(const std::string &endpoint, IpcHandle &outHandle)
 
         int soError = 0;
         socklen_t soErrorLen = sizeof(soError);
-        if (::getsockopt(fd, SOL_SOCKET, SO_ERROR, &soError, &soErrorLen) < 0 || soError != 0)
+        if (::getsockopt(fd, SOL_SOCKET, SO_ERROR, &soError, &soErrorLen) < 0)
         {
-            LOGD(log << "DiagnosticIpc: connect() failed to '" << endpoint
-                     << "', SO_ERROR=" << (soErrorLen == sizeof(soError) ? soError : errno));
+            LOGE(log << "DiagnosticIpc: getsockopt(SO_ERROR) failed for '" << endpoint << "', errno=" << errno);
+            ::close(fd);
+            return E_FAIL;
+        }
+
+        if (soError != 0)
+        {
+            LOGD(log << "DiagnosticIpc: connect() failed to '" << endpoint << "', SO_ERROR=" << soError);
             ::close(fd);
             return E_FAIL;
         }

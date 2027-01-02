@@ -1,3 +1,12 @@
+## [Unreleased]
+Upcoming changes compared to the previous version.
+
+#### Fixed
+- Fixed the Linux and macOS transport opening a descriptor for an empty endpoint path; the path is now rejected with `E_FAIL` before any descriptor is created.
+
+<br>
+<br>
+
 ## Version 1.4.3
 
 #### Changed
