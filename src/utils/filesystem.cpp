@@ -27,7 +27,8 @@ constexpr std::string_view pathSeparators{"/\\"};
 } // unnamed namespace
 
 // Function returns only the file name part of the full path. Only the path separators of the current OS split
-// the path, so a backslash is an ordinary file name character on Unix.
+// the path, so a backslash is an ordinary file name character on Unix. A path that ends with a separator has no
+// file name, so an empty string is returned for it.
 std::string GetBasename(const std::string &path)
 {
     return GetLastPathComponent(path, FileSystem::pathSeparatorSymbols);
@@ -42,7 +43,8 @@ bool IsFullPath(const std::string &path)
 }
 
 // Function returns only the file name part of the full path. Unlike GetBasename(), both '/' and '\\' are
-// treated as separators on every platform.
+// treated as separators on every platform. A path that ends with a separator has no file name, so an empty
+// string is returned for it.
 std::string GetFileName(const std::string &path)
 {
     return GetLastPathComponent(path, pathSeparators);
@@ -70,14 +72,16 @@ std::string GetParentPath(const std::string &fullPath)
 }
 
 // Function removes the extension of the last path component. A dot in a directory name, a leading dot of a
-// hidden file name and the "." and ".." names are not treated as an extension.
+// hidden file name and a name that consists of dots only (the "." and ".." names included) are not treated as
+// an extension. A path that ends with a separator has no file name, so it is returned unchanged.
 std::string RemoveExtension(const std::string &fileName)
 {
     const size_t lastSeparatorPos = fileName.find_last_of(pathSeparators);
     const size_t nameStart = lastSeparatorPos == std::string::npos ? 0 : lastSeparatorPos + 1;
     const std::string_view name = std::string_view{fileName}.substr(nameStart);
     const size_t lastDotPos = name.find_last_of('.');
-    if (lastDotPos == std::string_view::npos || lastDotPos == 0 || name == "..")
+    const bool isDotsOnlyName = name.find_first_not_of('.') == std::string_view::npos;
+    if (lastDotPos == std::string_view::npos || lastDotPos == 0 || isDotsOnlyName)
     {
         return fileName;
     }

@@ -12,6 +12,7 @@
 #include "utils/filesystem.h"
 #include <array>
 #include <climits> // PATH_MAX NOLINT(misc-include-cleaner)
+#include <cstdio>  // NOLINT(misc-include-cleaner) - unit tests related nolint
 #include <cstdlib>
 #include <unistd.h>
 
@@ -50,7 +51,13 @@ std::string GetExePathImpl()
     static const std::string selfLink("/proc/self/exe");
     std::array<char, PATH_MAX> buffer{};
     const ssize_t r = readlink(selfLink.c_str(), buffer.data(), PATH_MAX);
-    return {buffer.data(), r < 0 ? 0 : r};
+    // A negative result means that the path could not be read, so there is nothing to return.
+    if (r < 0)
+    {
+        return {};
+    }
+    // The length is checked to be non-negative above, so the conversion to the unsigned size type is safe.
+    return {buffer.data(), static_cast<size_t>(r)};
 }
 #endif
 

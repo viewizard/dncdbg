@@ -10,6 +10,8 @@ Upcoming changes compared to the previous version.
 - Fixed `DLOpen()` loading the main program on Linux for an empty path; an empty path now fails on every platform.
 - Fixed `DLSym()` passing a null handle or symbol name to the loader; a null handle or symbol name now returns `nullptr`.
 - Fixed `DLClose()` passing a null handle to the loader on Windows; a null handle now returns `false`.
+- Fixed `RemoveExtension()` returning `..` for a file name that consists of dots only, such as `...`.
+- Fixed the Linux build failing on the narrowing conversion of the `readlink()` result in `GetExeAbsPath()`.
 
 <br>
 <br>
