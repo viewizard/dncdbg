@@ -5,6 +5,11 @@ Upcoming changes compared to the previous version.
 - Fixed the Linux and macOS transport opening a descriptor for an empty endpoint path; the path is now rejected with `E_FAIL` before any descriptor is created.
 - Fixed the macOS zero `DNCDBG_HTTP_REQUEST_TIMEOUT` value falling back to the NSURLSession default; zero now disables the request timeout, as on other platforms.
 - Fixed the libcurl implementation following endless redirect loops until the request timeout expires; the redirect count is now limited, as on other platforms.
+- Fixed `DLOpen()` and `DLClose()` passing a null loader error message to the output streams when the loader reports no message.
+- Fixed `DLOpen()` loading the main program on macOS and Linux for a null path; a null path now fails on every platform.
+- Fixed `DLOpen()` loading the main program on Linux for an empty path; an empty path now fails on every platform.
+- Fixed `DLSym()` passing a null handle or symbol name to the loader; a null handle or symbol name now returns `nullptr`.
+- Fixed `DLClose()` passing a null handle to the loader on Windows; a null handle now returns `false`.
 
 <br>
 <br>

@@ -17,15 +17,37 @@
 namespace DNCDbg
 {
 
+namespace
+{
+
+// Returns the message of the last dynamic loader error. dlerror() does not have to provide a message
+// for every failure, and a null pointer must not be passed to the output streams, so the fallback
+// text is used when the message is missing.
+[[nodiscard]] const char *LastLoaderError()
+{
+    const char *const pError = ::dlerror();
+    return (pError != nullptr) ? pError : "unknown error";
+}
+
+} // unnamed namespace
+
 // This function loads the specified library and returns a handle (which then
 // can be passed to DLSym and DLClose functions).
 // In case of error, the function returns nullptr.
 DLHandle DLOpen(const char *pPath)
 {
+    // A null path specifies no library, but dlopen() treats it as a reference to the main program, and on Linux
+    // an empty path matches the main program as well, since the name of the main program is an empty string, so
+    // the path is checked here instead of passing it to the OS loader.
+    if (pPath == nullptr || pPath[0] == '\0')
+    {
+        return nullptr;
+    }
+
     void *const pLibrary = ::dlopen(pPath, RTLD_GLOBAL | RTLD_NOW);
     if (pLibrary == nullptr)
     {
-        const char *pError = ::dlerror();
+        const char *const pError = LastLoaderError();
         std::cerr << "dlopen() error: " << pError << "\n";
         LOGE(log << "dlopen() error: " << pError);
     }
@@ -36,11 +58,18 @@ DLHandle DLOpen(const char *pPath)
 // and returns its address; in case of error, the function returns nullptr.
 void *DLSym(DLHandle handle, const char *pSymbolName)
 {
+    // A null handle is not a library returned by DLOpen(), and some platforms treat it as the default search scope,
+    // so it is rejected here. A null symbol name names no symbol, so it is rejected here as well.
+    if (handle == nullptr || pSymbolName == nullptr)
+    {
+        return nullptr;
+    }
+
     ::dlerror(); // Clear any existing error
 
     void *const pSymbol = ::dlsym(handle, pSymbolName);
 
-    const char *pError = ::dlerror();
+    const char *const pError = ::dlerror();
     if (pError != nullptr)
     {
         std::cerr << "dlsym() error: " << pError << "\n";
@@ -64,7 +93,7 @@ bool DLClose(DLHandle handle)
     const int result = ::dlclose(handle);
     if (result != 0)
     {
-        const char *pError = ::dlerror();
+        const char *const pError = LastLoaderError();
         std::cerr << "dlclose() error: " << pError << "\n";
         LOGE(log << "dlclose() error: " << pError);
     }

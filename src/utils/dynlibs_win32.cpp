@@ -16,6 +16,13 @@ namespace DNCDbg
 // In case of error, the function returns nullptr.
 DLHandle DLOpen(const char *pPath)
 {
+    // A null path specifies no library and an empty path names no file, so the path is checked here instead of
+    // passing it to the OS loader.
+    if (pPath == nullptr || pPath[0] == '\0')
+    {
+        return nullptr;
+    }
+
     return reinterpret_cast<DLHandle>(::LoadLibraryExA(pPath, nullptr, 0));
 }
 
@@ -23,6 +30,13 @@ DLHandle DLOpen(const char *pPath)
 // and returns its address; in case of error, the function returns nullptr.
 void *DLSym(DLHandle handle, const char *pSymbolName)
 {
+    // A null handle references no module, and a null symbol name names no export; GetProcAddress() does not
+    // define the behavior for either argument, so they are checked here instead of passing them to the OS loader.
+    if (handle == nullptr || pSymbolName == nullptr)
+    {
+        return nullptr;
+    }
+
     return reinterpret_cast<void *>(::GetProcAddress(reinterpret_cast<HMODULE>(handle), pSymbolName));
 }
 
@@ -30,6 +44,13 @@ void *DLSym(DLHandle handle, const char *pSymbolName)
 // In case of error, this function returns `false`.
 bool DLClose(DLHandle handle)
 {
+    // A null handle references no module, but FreeLibrary() does not define the behavior for one, so the
+    // handle is checked here instead of passing it to the OS loader.
+    if (handle == nullptr)
+    {
+        return false;
+    }
+
     return ::FreeLibrary(reinterpret_cast<HMODULE>(handle)) != FALSE;
 }
 
