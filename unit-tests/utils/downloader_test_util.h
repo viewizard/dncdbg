@@ -56,9 +56,10 @@ inline constexpr size_t maxRequestSize = 64U * 1024U;
 // Size of the buffer used to read requests.
 inline constexpr size_t receiveBufferSize = 1024U;
 // Listen backlog of the server, enough to hold the connections of the concurrent download tests.
-inline constexpr int listenBacklog = 16;
-// Upper bound for every read on an accepted connection.
-inline constexpr int32_t receiveTimeoutSeconds = 5;
+inline constexpr int32_t listenBacklog = 16;
+// Upper bound for every read and write on an accepted connection, so a client that stops sending or
+// stops reading cannot keep the server thread blocked.
+inline constexpr int32_t socketTimeoutSeconds = 5;
 // Poll interval of the accept loop, which bounds how long the destructor waits for the thread to notice m_stop.
 inline constexpr int32_t acceptPollIntervalMicroseconds = 20000;
 // Granularity used when the server waits for a registered delay.
@@ -103,16 +104,18 @@ inline bool SendAll(SocketHandle socket, std::string_view data)
     return true;
 }
 
-inline void SetReceiveTimeout(SocketHandle socket) noexcept
+inline void SetSocketTimeouts(SocketHandle socket) noexcept
 {
 #if defined(_WIN32)
     constexpr DWORD millisecondsPerSecond = 1000U;
-    const DWORD timeoutMs = static_cast<DWORD>(receiveTimeoutSeconds) * millisecondsPerSecond;
+    const DWORD timeoutMs = static_cast<DWORD>(socketTimeoutSeconds) * millisecondsPerSecond;
     ::setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char *>(&timeoutMs), sizeof(timeoutMs));
+    ::setsockopt(socket, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char *>(&timeoutMs), sizeof(timeoutMs));
 #else
     timeval timeout{};
-    timeout.tv_sec = receiveTimeoutSeconds;
+    timeout.tv_sec = socketTimeoutSeconds;
     ::setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+    ::setsockopt(socket, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
 #endif
 }
 
@@ -132,7 +135,7 @@ inline std::string MakeResponse(std::string_view status, std::string_view body, 
 }
 
 // Serves registered raw responses on 127.0.0.1 from a background thread. Requests are handled one
-// at a time, and each connection is closed after its response.
+// at a time, and a connection is closed after its response unless the route holds it open.
 class HttpTestServer
 {
   public:
@@ -140,7 +143,17 @@ class HttpTestServer
     HttpTestServer()
     {
         OpenListeningSocket();
-        m_thread = std::thread([this] { Run(); });
+        try
+        {
+            m_thread = std::thread([this] { Run(); });
+        }
+        catch (...)
+        {
+            // The destructor does not run when the constructor throws, so the resources acquired by
+            // OpenListeningSocket() are released here.
+            Release();
+            throw;
+        }
     }
 
     ~HttpTestServer()
@@ -150,10 +163,7 @@ class HttpTestServer
         {
             m_thread.join();
         }
-        CloseSocket(m_listen);
-#if defined(_WIN32)
-        ::WSACleanup();
-#endif
+        Release();
     }
 
     HttpTestServer(const HttpTestServer &) = delete;
@@ -163,11 +173,15 @@ class HttpTestServer
 
     // Registers the raw response for a request target (path and optional query). A request for an
     // unregistered target receives "404 Not Found". `delay` is applied before the response is sent.
+    // `holdOpenDelay` keeps the connection open after the response has been sent, so a test can
+    // verify that the client ends the body at the declared size instead of waiting for the
+    // connection to close.
     void AddRoute(std::string target, std::string rawResponse,
-                  std::chrono::milliseconds delay = std::chrono::milliseconds{0})
+                  std::chrono::milliseconds delay = std::chrono::milliseconds{0},
+                  std::chrono::milliseconds holdOpenDelay = std::chrono::milliseconds{0})
     {
         const std::scoped_lock guard(m_mutex);
-        m_routes[std::move(target)] = Route{std::move(rawResponse), delay};
+        m_routes[std::move(target)] = Route{std::move(rawResponse), delay, holdOpenDelay};
     }
 
     // Returns the absolute URL of a request target on this server. Without a target the URL has no path.
@@ -179,22 +193,45 @@ class HttpTestServer
         return url;
     }
 
+    // Returns the request line ("<method> <request-target> <version>") of the last request that the
+    // server handled, or an empty string if it has not handled a request yet. DownloadSource() is
+    // synchronous, so the line is filled in by the time the download call returns.
+    [[nodiscard]] std::string LastRequestLine() const
+    {
+        const std::scoped_lock guard(m_mutex);
+        return m_lastRequestLine;
+    }
+
   private:
 
     struct Route
     {
         std::string response;
         std::chrono::milliseconds delay{0};
+        std::chrono::milliseconds holdOpenDelay{0};
     };
 
     [[noreturn]] void Fail(const char *pWhat)
     {
+        Release();
+        throw std::runtime_error(std::string(pWhat) + " failed");
+    }
+
+    // Releases the listening socket and, on Windows, the Winsock reference held by the instance.
+    // A repeated call releases nothing.
+    void Release() noexcept
+    {
         CloseSocket(m_listen);
         m_listen = invalidSocket;
 #if defined(_WIN32)
-        ::WSACleanup();
+        // Balances the WSAStartup() call of OpenListeningSocket(). Winsock counts its references, so
+        // the flag keeps a repeated call of Release() from releasing the reference of another user.
+        if (m_winsockStarted)
+        {
+            m_winsockStarted = false;
+            ::WSACleanup();
+        }
 #endif
-        throw std::runtime_error(std::string(pWhat) + " failed");
     }
 
     void OpenListeningSocket()
@@ -205,6 +242,7 @@ class HttpTestServer
         {
             throw std::runtime_error("WSAStartup failed");
         }
+        m_winsockStarted = true;
 #endif
         m_listen = ::socket(AF_INET, SOCK_STREAM, 0);
         if (m_listen == invalidSocket)
@@ -220,7 +258,7 @@ class HttpTestServer
         {
             Fail("bind()");
         }
-        if (::listen(m_listen, listenBacklog) != 0)
+        if (::listen(m_listen, static_cast<int>(listenBacklog)) != 0)
         {
             Fail("listen()");
         }
@@ -273,7 +311,7 @@ class HttpTestServer
         const int enable = 1;
         ::setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &enable, sizeof(enable));
 #endif
-        SetReceiveTimeout(client);
+        SetSocketTimeouts(client);
 
         // Read until the end of the header block. Request bodies are not used by the downloader.
         std::string request;
@@ -305,52 +343,74 @@ class HttpTestServer
 
         std::string response = MakeResponse("404 Not Found", "not found");
         std::chrono::milliseconds delay{0};
+        std::chrono::milliseconds holdOpenDelay{0};
         {
             const std::scoped_lock guard(m_mutex);
+            m_lastRequestLine = requestLine;
             const auto route = m_routes.find(target);
             if (route != m_routes.cend())
             {
                 response = route->second.response;
                 delay = route->second.delay;
+                holdOpenDelay = route->second.holdOpenDelay;
             }
         }
 
+        WaitWhileRunning(delay);
+        // Holding the connection open only makes sense while the client is still receiving, so a route
+        // that could not send its response is closed right away.
+        if (!m_stop && SendAll(client, response))
+        {
+            WaitWhileRunning(holdOpenDelay);
+        }
+    }
+
+    // Sleeps for `delay` in small steps, so the destructor does not have to wait for the whole
+    // delay of a route that the test no longer needs.
+    void WaitWhileRunning(std::chrono::milliseconds delay)
+    {
         const auto deadline = std::chrono::steady_clock::now() + delay;
         while (!m_stop && std::chrono::steady_clock::now() < deadline)
         {
             std::this_thread::sleep_for(delayPollInterval);
-        }
-        if (!m_stop)
-        {
-            SendAll(client, response);
         }
     }
 
     SocketHandle m_listen = invalidSocket;
     uint16_t m_port = 0;
     std::atomic<bool> m_stop{false};
-    std::mutex m_mutex;
+    mutable std::mutex m_mutex;
+    // Request line of the last request that was handled, see LastRequestLine().
+    std::string m_lastRequestLine;
     std::map<std::string, Route> m_routes;
     std::thread m_thread;
+#if defined(_WIN32)
+    // Set once the Winsock reference held by the instance has been acquired.
+    bool m_winsockStarted = false;
+#endif
 };
 
 // Default value of DNCDBG_HTTP_REQUEST_TIMEOUT (see Config::GetHttpRequestTimeoutMs()).
 inline constexpr uint32_t defaultHttpRequestTimeoutMs = 60000;
 
 // Sets DNCDBG_HTTP_REQUEST_TIMEOUT for the tests, so that Config::GetHttpRequestTimeoutMs() returns
-// `timeoutMs` while the other settings keep the values from the process environment.
+// `timeoutMs`. The other settings are reset to their process environment values, the same way
+// Config::Initialize() does it for a new session.
 inline void SetHttpRequestTimeoutMs(uint32_t timeoutMs)
 {
     DNCDbg::Config::Initialize({{"DNCDBG_HTTP_REQUEST_TIMEOUT", std::to_string(timeoutMs)}});
 }
 
-// Starts a fresh loopback server for every test and restores the default request timeout afterwards.
+// Starts a fresh loopback server for every test. The request timeout is set to the default value
+// for the duration of the test and restored afterwards, so that the configuration is not changed
+// for the tests that follow.
 class DownloaderTest : public ::testing::Test
 {
   protected:
 
     void SetUp() override
     {
+        m_savedTimeoutMs = DNCDbg::Config::GetHttpRequestTimeoutMs();
         SetHttpRequestTimeoutMs(defaultHttpRequestTimeoutMs);
         m_server = std::make_unique<HttpTestServer>();
     }
@@ -358,7 +418,7 @@ class DownloaderTest : public ::testing::Test
     void TearDown() override
     {
         m_server.reset();
-        SetHttpRequestTimeoutMs(defaultHttpRequestTimeoutMs);
+        SetHttpRequestTimeoutMs(m_savedTimeoutMs);
     }
 
     // Returns the loopback server of the test.
@@ -370,6 +430,8 @@ class DownloaderTest : public ::testing::Test
   private:
 
     std::unique_ptr<HttpTestServer> m_server;
+    // Request timeout that was in effect before the test, restored by TearDown().
+    uint32_t m_savedTimeoutMs = defaultHttpRequestTimeoutMs;
 };
 
 } // namespace DownloaderTestUtil
